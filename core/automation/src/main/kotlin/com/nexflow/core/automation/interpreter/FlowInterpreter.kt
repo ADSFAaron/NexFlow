@@ -25,6 +25,10 @@ import com.nexflow.core.automation.model.Variable
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.nexflow.core.automation.LogText
 
 /**
@@ -445,8 +449,18 @@ class FlowInterpreter(
         ExpressionEvaluator.interpolate(template, variables)
 
     private fun interpolateAction(action: Action, variables: Map<String, String>): Action {
-        val interpolatedConfig = action.config.mapValues { (_, v) -> interpolate(v, variables) }
-        return action.copy(config = interpolatedConfig)
+        fun resolveText(value: JsonElement): JsonElement =
+            if (value is JsonPrimitive && value.isString) JsonPrimitive(interpolate(value.content, variables))
+            else value
+
+        val resolved = action.configJson.mapValues { (key, value) ->
+            if (action.type == ActionType.SHOW_MENU && key == "options" && value is JsonArray) {
+                JsonArray(value.map(::resolveText))
+            } else {
+                resolveText(value)
+            }
+        }
+        return action.copy(configJson = JsonObject(resolved))
     }
 
     /** @see ExpressionEvaluator.evaluate */

@@ -63,7 +63,7 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
                 type = TriggerType.valueOf(tj.type),
                 // A "once" moment from elsewhere is another device's or another day's — already
                 // spent. Dropped, so the trigger is armed afresh when the flow is enabled here.
-                config = tj.config.toStringMap() - OnceTrigger.KEY_AT,
+                configJson = JsonObject(tj.config - OnceTrigger.KEY_AT),
             )
         },
         triggerLogic = TriggerLogic.valueOf(triggerLogic),
@@ -71,7 +71,7 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
             Condition(
                 id = cj.id,
                 type = cj.type,
-                config = cj.config.toStringMap(),
+                configJson = cj.config,
                 negate = cj.negate,
             )
         },
@@ -79,7 +79,7 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
             Action(
                 id = aj.id,
                 type = ActionType.valueOf(aj.type),
-                config = aj.config.toStringMap(),
+                configJson = aj.config,
                 order = aj.order,
                 enabled = aj.enabled,
             )
@@ -117,21 +117,13 @@ fun AutomationFlow.toFlowJson(): FlowJson = FlowJson(
     enabled = enabled,
     createdAt = java.time.Instant.ofEpochMilli(createdAt).toString(),
     updatedAt = java.time.Instant.ofEpochMilli(updatedAt).toString(),
-    triggers = triggers.map { TriggerJson(it.id, it.type.name, it.config.toJsonObject()) },
+    triggers = triggers.map { TriggerJson(it.id, it.type.name, it.configJson) },
     triggerLogic = triggerLogic.name,
     conditions = conditions.map {
-        ConditionJson(it.id, it.type, it.config.toJsonObject(), it.negate)
+        ConditionJson(it.id, it.type, it.configJson, it.negate)
     },
     actions = actions.map {
-        ActionJson(it.id, it.type.name, it.config.toJsonObject(), it.order, it.enabled)
+        ActionJson(it.id, it.type.name, it.configJson, it.order, it.enabled)
     },
     variables = variables.map { VariableJson(it.name, it.type.name, JsonPrimitive(it.defaultValue)) },
 )
-
-// Non-primitive values (e.g. a real JSON array for SHOW_MENU options) keep their JSON text,
-// matching how the editor stores them.
-private fun JsonObject.toStringMap(): Map<String, String> =
-    entries.associate { (k, v) -> k to ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) }
-
-private fun Map<String, String>.toJsonObject(): JsonObject =
-    JsonObject(mapValues { (_, v) -> JsonPrimitive(v) })

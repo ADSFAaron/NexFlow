@@ -875,7 +875,7 @@ private fun FlowDetailContent(
                         initialValues = trigger.config,
                         availableVariables = flowVariables,
                         onConfirm = { values ->
-                            vm.updateTrigger(trigger.copy(config = values))
+                            vm.updateTrigger(trigger.withTextFields(values))
                             pendingConfig = null
                         },
                         onDismiss = { pendingConfig = null },
@@ -934,8 +934,8 @@ private fun FlowDetailContent(
                         availableVariables = flowVariables,
                         onConfirm = { values ->
                             vm.updateCondition(
-                                condition.copy(
-                                    config = values - NEGATE_KEY,
+                                condition.withTextFields(
+                                    fields = values - NEGATE_KEY,
                                     negate = values[NEGATE_KEY] == "true",
                                 ),
                             )
@@ -1012,7 +1012,7 @@ private fun FlowDetailContent(
                         initialValues = normalizeConfigForEditing(action.type, action.config),
                         availableVariables = flowVariables,
                         onConfirm = { values ->
-                            vm.updateAction(action.copy(config = values))
+                            vm.updateAction(action.withTextFields(values))
                             pendingConfig = null
                         },
                         onDismiss = { pendingConfig = null },

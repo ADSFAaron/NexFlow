@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -156,26 +155,20 @@ class FlowRepositoryImpl @Inject constructor(
     private fun TriggerJson.toDomain() = Trigger(
         id = id,
         type = runCatching { TriggerType.valueOf(type) }.getOrDefault(TriggerType.MANUAL),
-        config = config.entries.associate { (k, v) ->
-            k to (v.jsonPrimitive.contentOrNull ?: v.toString())
-        },
+        configJson = config,
     )
 
     private fun ConditionJson.toDomain() = Condition(
         id = id,
         type = type,
-        config = config.entries.associate { (k, v) ->
-            k to (v.jsonPrimitive.contentOrNull ?: v.toString())
-        },
+        configJson = config,
         negate = negate,
     )
 
     private fun ActionJson.toDomain() = Action(
         id = id,
         type = runCatching { ActionType.valueOf(type) }.getOrDefault(ActionType.TOAST),
-        config = config.entries.associate { (k, v) ->
-            k to (v.jsonPrimitive.contentOrNull ?: v.toString())
-        },
+        configJson = config,
         order = order,
         enabled = enabled,
     )
@@ -249,20 +242,20 @@ class FlowRepositoryImpl @Inject constructor(
     private fun Trigger.toJson() = TriggerJson(
         id = id,
         type = type.name,
-        config = JsonObject(config.mapValues { JsonPrimitive(it.value) }),
+        config = configJson,
     )
 
     private fun Condition.toJson() = ConditionJson(
         id = id,
         type = type,
-        config = JsonObject(config.mapValues { JsonPrimitive(it.value) }),
+        config = configJson,
         negate = negate,
     )
 
     private fun Action.toJson() = ActionJson(
         id = id,
         type = type.name,
-        config = JsonObject(config.mapValues { JsonPrimitive(it.value) }),
+        config = configJson,
         order = order,
         enabled = enabled,
     )

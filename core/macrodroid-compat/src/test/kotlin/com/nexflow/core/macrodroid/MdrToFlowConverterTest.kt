@@ -229,7 +229,7 @@ class MdrToFlowConverterTest {
         )
         assertEquals(actions.indices.toList(), actions.map { it.order })
         assertEquals("Pick one", actions[1].value("title"))
-        assertEquals("""["A","B","C"]""", actions[1].value("options"))
+        assertEquals(Json.parseToJsonElement("""["A","B","C"]"""), actions[1].config["options"])
         assertEquals(listOf("A", "B", "C"), actions.filter { it.type == "MENU_CASE" }.map { it.value("option") })
     }
 

@@ -24,6 +24,9 @@ import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -63,6 +66,26 @@ class FlowInterpreterTest {
 
     private fun action(type: ActionType, order: Int, config: Map<String, String> = emptyMap()) =
         Action(id = "a$order", type = type, config = config, order = order, enabled = true)
+
+    @Test
+    fun `menu interpolation keeps each label in one array element`() = runTest {
+        val config = Json.parseToJsonElement("""{"options":["{{label}}"],"other":{"keep":"{{label}}"}}""").jsonObject
+        val menu = Action("menu", ActionType.SHOW_MENU, config, 0, true)
+        val label = """One","Two"""
+        var observed: Action? = null
+        val executor = object : ActionExecutor {
+            override val supportedType = ActionType.SHOW_MENU
+            override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
+                observed = action
+                return ActionResult.Skipped()
+            }
+        }
+        FlowInterpreter(mapOf(ActionType.SHOW_MENU to executor)).execute(
+            flow(listOf(menu, action(ActionType.END_MENU, 1)), listOf(Variable("label", VariableType.STRING, label))),
+        )
+        assertEquals(kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(label))), observed?.configJson?.get("options"))
+        assertEquals(config["other"], observed?.configJson?.get("other"))
+    }
 
     // ----- expression evaluator -----
 

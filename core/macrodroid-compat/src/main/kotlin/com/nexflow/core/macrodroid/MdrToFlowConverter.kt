@@ -189,8 +189,7 @@ object MdrToFlowConverter {
             config = JsonObject(
                 mapOf(
                     "title" to JsonPrimitive(title),
-                    // The editor stores the option list as JSON text inside the config value.
-                    "options" to JsonPrimitive(JsonArray(buttons.map(::JsonPrimitive)).toString()),
+                    "options" to JsonArray(buttons.map(::JsonPrimitive)),
                 ),
             ),
             order = order,

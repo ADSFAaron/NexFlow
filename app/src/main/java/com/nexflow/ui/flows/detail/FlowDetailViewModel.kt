@@ -127,7 +127,7 @@ class FlowDetailViewModel @Inject constructor(
 
     /** Confirming a TIME trigger (re-)arms a "once" for its next occurrence; see [OnceTrigger]. */
     private fun Trigger.armed(): Trigger =
-        if (type == TriggerType.TIME) copy(config = OnceTrigger.stamp(config, System.currentTimeMillis())) else this
+        if (type == TriggerType.TIME) withTextFields(OnceTrigger.stamp(config, System.currentTimeMillis())) else this
 
     fun removeTrigger(id: String) = edit { copy(triggers = triggers.filter { it.id != id }) }
 
@@ -207,8 +207,8 @@ class FlowDetailViewModel @Inject constructor(
         }
 
         val optionsJson = kotlinx.serialization.json.Json.encodeToString(newOptions)
-        val updatedShowMenu = sorted[showMenuIdx].copy(
-            config = mapOf("title" to newTitle, "options" to optionsJson),
+        val updatedShowMenu = sorted[showMenuIdx].withTextFields(
+            mapOf("title" to newTitle, "options" to optionsJson),
         )
 
         // Build new block: for each new option reuse existing case (preserving body), add empty if new

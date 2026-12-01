@@ -56,7 +56,7 @@ object OnceTrigger {
     fun stampMissing(flow: Flow, now: Long): Flow {
         if (flow.triggers.none(::needsMoment)) return flow
         return flow.copy(
-            triggers = flow.triggers.map { if (needsMoment(it)) it.copy(config = stamp(it.config, now)) else it },
+            triggers = flow.triggers.map { if (needsMoment(it)) it.withTextFields(stamp(it.config, now)) else it },
         )
     }
 

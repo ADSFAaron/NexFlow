@@ -26,6 +26,7 @@ import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.data.local.NexFlowDatabase
+import com.nexflow.data.toDomain
 import com.nexflow.data.toFlowJson
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
@@ -37,7 +38,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -119,6 +123,31 @@ class ImportReimportTest {
             listOf("33333333-3333-4333-8333-333333333333"),
             copy.actions.map { it.id },
         )
+    }
+
+    @Test
+    fun `import and Room export preserve structured step config`() {
+        val config = Json.parseToJsonElement(
+            """{"title":"Choose","options":["A","B"],"number":7,"flag":false,"nested":{"value":null},"text":"007"}""",
+        ).jsonObject
+        val empty = JsonObject(emptyMap())
+        val flow = FlowJson(
+            schemaVersion = FlowSerializer.CURRENT_SCHEMA_VERSION, id = "structured", name = "Menu",
+            description = "", tags = emptyList(), enabled = true, createdAt = "", updatedAt = "",
+            triggers = listOf(TriggerJson("start", "MANUAL", empty)), triggerLogic = "ANY", conditions = emptyList(),
+            actions = listOf(ActionJson("menu", "SHOW_MENU", config, 0, true), ActionJson("end", "END_MENU", empty, 1, true)),
+            variables = emptyList(),
+        )
+        // Keep this a persistence test. Config validators may reject unknown keys on file import.
+        runBlocking { repository.save(flow.toDomain()) }
+        val stored = allFlows().single()
+        assertEquals(false, stored.enabled)
+        val updated = stored.actions.first().withTextFields(stored.actions.first().config + ("title" to "Updated"))
+        val edited = stored.copy(actions = listOf(updated, stored.actions.last()))
+        runBlocking { repository.save(edited) }
+        val exported = FlowSerializer.decode(FlowSerializer.encode(allFlows().single().toFlowJson())).getOrThrow()
+        assertEquals(config - "title", exported.actions.first().config - "title")
+        assertEquals(JsonPrimitive("Updated"), exported.actions.first().config["title"])
     }
 
     @Test

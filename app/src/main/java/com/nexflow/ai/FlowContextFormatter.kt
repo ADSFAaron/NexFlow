@@ -16,8 +16,6 @@
 package com.nexflow.ai
 
 import com.nexflow.core.automation.model.Flow
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Renders an existing flow as the context preamble for "edit this flow with Gemini".
@@ -45,7 +43,7 @@ object FlowContextFormatter {
         if (flow.triggers.isEmpty()) {
             appendLine("  (none — this flow only runs manually)")
         } else {
-            flow.triggers.forEach { appendLine("  - ${it.type.name} config: ${it.config.toConfigText()}") }
+            flow.triggers.forEach { appendLine("  - ${it.type.name} config: ${it.configJson}") }
         }
 
         appendLine("actions:")
@@ -54,7 +52,7 @@ object FlowContextFormatter {
         } else {
             flow.actions.sortedBy { it.order }.forEachIndexed { index, action ->
                 val disabled = if (action.enabled) "" else " (disabled)"
-                appendLine("  ${index + 1}. ${action.type.name}$disabled config: ${action.config.toConfigText()}")
+                appendLine("  ${index + 1}. ${action.type.name}$disabled config: ${action.configJson}")
             }
         }
 
@@ -63,7 +61,4 @@ object FlowContextFormatter {
             flow.variables.forEach { appendLine("  - ${it.name}: ${it.type.name} = ${it.defaultValue}") }
         }
     }.trimEnd()
-
-    private fun Map<String, String>.toConfigText(): String =
-        JsonObject(mapValues { (_, v) -> JsonPrimitive(v) }).toString()
 }

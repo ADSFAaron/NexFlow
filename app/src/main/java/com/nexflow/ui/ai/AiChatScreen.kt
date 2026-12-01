@@ -1818,20 +1818,20 @@ private fun previewStep(row: FlowDiffRow, context: Context, isTrigger: Boolean):
         val type = runCatching { TriggerType.valueOf(row.type) }.getOrNull()
         icon = type?.info(context)?.icon
         label = type?.info(context)?.label ?: row.type
-        summary = type?.configSummary(context, row.config).orEmpty()
+        summary = type?.configSummary(context, row.config.toStringMap()).orEmpty()
     } else {
         val type = runCatching { ActionType.valueOf(row.type) }.getOrNull()
         icon = type?.info(context)?.icon
         label = type?.info(context)?.label ?: row.type
-        summary = type?.configSummary(context, row.config).orEmpty()
+        summary = type?.configSummary(context, row.config.toStringMap()).orEmpty()
     }
     val changes = if (row.kind == DiffKind.CHANGED) {
         row.changedKeys.map { key ->
             context.getString(
                 R.string.ai_diff_field_change,
                 key,
-                row.previousConfig[key].orEmpty(),
-                row.config[key].orEmpty(),
+                row.previousConfig[key]?.toString().orEmpty(),
+                row.config[key]?.toString().orEmpty(),
             )
         }
     } else {
