@@ -33,6 +33,8 @@ import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.FlowDocumentTooLarge
+import com.nexflow.core.flowschema.NexArchiveKind
+import com.nexflow.core.flowschema.VerifiedNexArchive
 import com.nexflow.core.flowschema.InvalidFlowDocumentEncoding
 import com.nexflow.core.flowschema.ImportItemKind
 import com.nexflow.core.flowschema.ImportWarning
@@ -41,9 +43,11 @@ import com.nexflow.core.flowschema.UnsupportedFlowSchemaVersion
 import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.core.macrodroid.MdrToFlowConverter
 import com.nexflow.core.macrodroid.parser.MdrParser
+import com.nexflow.data.FlowAssetStore
 import com.nexflow.data.acceptsV2Drafts
 import com.nexflow.data.toDomain
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +55,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.BufferedInputStream
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
@@ -69,6 +74,7 @@ data class ImportResult(
     val rejected: List<String> = emptyList(),
     val rejectedMacros: List<RejectedMacro> = emptyList(),
     @StringRes val readError: Int? = null,
+    val readErrorDetail: String? = null,
 ) {
     val failed: Boolean get() = error != null || readError != null || rejected.isNotEmpty() ||
         (imported == 0 && rejectedMacros.isNotEmpty())
@@ -80,11 +86,16 @@ class ImportViewModel internal constructor(
     private val globalVariableRepository: GlobalVariableRepository,
     private val formatVersion: Int,
     private val includeV2Drafts: Boolean = false,
+    private val assetStore: FlowAssetStore? = null,
 ) : ViewModel() {
     @Inject constructor(
         repository: FlowRepository,
         globalVariableRepository: GlobalVariableRepository,
-    ) : this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts)
+        assetStore: FlowAssetStore,
+    ) : this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts, assetStore)
+
+    internal constructor(repository: FlowRepository, globalVariableRepository: GlobalVariableRepository) :
+        this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts)
 
     private val _result = MutableStateFlow<ImportResult?>(null)
     val result: StateFlow<ImportResult?> = _result.asStateFlow()
@@ -138,41 +149,48 @@ class ImportViewModel internal constructor(
                 _result.update { ImportResult(error = "Parse failed: ${e.message}") }
                 return@launch
             }
-            if (flowJson.assets.orEmpty().isNotEmpty()) {
-                readFailure(R.string.flows_import_assets_required)
-                return@launch
-            }
-
-            fun warning(code: String, vararg args: String, itemKind: ImportItemKind? = null, itemId: String? = null) =
-                ImportWarning(code, args.toList(), flowJson.id, flowJson.name, itemKind, itemId)
-
-            val problems = FlowSchemaValidator.validate(
-                flowJson, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME,
-                expectedVersion = flowJson.schemaVersion,
-            ).filter { it.severity != ValidationError.Severity.STRICT }
-            val (errors, schemaWarnings) = problems.partition { it.isError }
-            // Refuse before touching anything: not even the globals it declares are created.
-            if (errors.isNotEmpty()) {
-                _result.update { ImportResult(rejected = errors.map { "${it.field}: ${it.message}" }) }
-                return@launch
-            }
-
-            val domain = try {
-                flowJson.toDomain()
-            } catch (error: IllegalArgumentException) {
-                _result.update { ImportResult(rejected = listOf(error.message ?: "Unsupported flow data")) }
-                return@launch
-            }
-            val warnings = schemaWarnings
-                .map { warning(ImportWarnings.SCHEMA_ERROR, it.field, it.message) }
-                .toMutableList()
-            flowJson.actions.filter { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }.forEach { action ->
-                warnings += warning(ImportWarnings.NEEDS_BINDING, itemKind = ImportItemKind.ACTION, itemId = action.id)
-            }
-            warnings += reconcileGlobals(flowJson).map { (code, name) -> warning(code, name) }
-            val id = insertImported(domain)
-            _result.update { ImportResult(imported = 1, warnings = warnings.map { it.copy(flowId = id) }) }
+            importDecodedFlow(flowJson)
         }
+    }
+
+    private suspend fun importDecodedFlow(flowJson: FlowJson, archive: VerifiedNexArchive? = null) {
+        if (archive == null && flowJson.assets.orEmpty().isNotEmpty()) {
+            readFailure(R.string.flows_import_assets_required)
+            return
+        }
+
+        fun warning(code: String, vararg args: String, itemKind: ImportItemKind? = null, itemId: String? = null) =
+            ImportWarning(code, args.toList(), flowJson.id, flowJson.name, itemKind, itemId)
+
+        val problems = FlowSchemaValidator.validate(
+            flowJson, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME,
+            expectedVersion = flowJson.schemaVersion,
+        ).filter { it.severity != ValidationError.Severity.STRICT }
+        val (errors, schemaWarnings) = problems.partition { it.isError }
+        // Refuse before touching anything: not even the globals it declares are created.
+        if (errors.isNotEmpty()) {
+            _result.update { ImportResult(rejected = errors.map { "${it.field}: ${it.message}" }) }
+            return
+        }
+
+        val domain = try {
+            flowJson.toDomain()
+        } catch (error: IllegalArgumentException) {
+            _result.update { ImportResult(rejected = listOf(error.message ?: "Unsupported flow data")) }
+            return
+        }
+        val warnings = schemaWarnings
+            .map { warning(ImportWarnings.SCHEMA_ERROR, it.field, it.message) }
+            .toMutableList()
+        flowJson.actions.filter { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }.forEach { action ->
+            warnings += warning(ImportWarnings.NEEDS_BINDING, itemKind = ImportItemKind.ACTION, itemId = action.id)
+        }
+        val persist: suspend () -> String = {
+            warnings += reconcileGlobals(flowJson).map { (code, name) -> warning(code, name) }
+            insertImported(domain)
+        }
+        val id = if (archive == null) persist() else checkNotNull(assetStore).importPack(archive, persist)
+        _result.update { ImportResult(imported = 1, warnings = warnings.map { it.copy(flowId = id) }) }
     }
 
     /** A concurrent import or an unreadable stored row can also own the requested id. */
@@ -235,8 +253,15 @@ class ImportViewModel internal constructor(
             val content = try {
                 withContext(Dispatchers.IO) {
                     require(uri.scheme == ContentResolver.SCHEME_CONTENT)
-                    resolver.openInputStream(uri)?.use(FlowSerializer::readDocument)
-                        ?: throw IOException("No stream")
+                    val stream = resolver.openInputStream(uri) ?: throw IOException("No stream")
+                    stream.buffered().use { input ->
+                        if (input.isZip()) {
+                            importArchive(input)
+                            null
+                        } else {
+                            FlowSerializer.readDocument(input)
+                        }
+                    }
                 }
             } catch (_: FlowDocumentTooLarge) {
                 readFailure(R.string.flows_import_file_too_large)
@@ -254,7 +279,36 @@ class ImportViewModel internal constructor(
                 readFailure(R.string.flows_import_file_unreadable)
                 return@launch
             }
-            importAuto(content)
+            if (content != null) importAuto(content)
+        }
+    }
+
+    private fun BufferedInputStream.isZip(): Boolean {
+        mark(4)
+        val zip = read() == 0x50 && read() == 0x4b
+        reset()
+        return zip
+    }
+
+    private suspend fun importArchive(input: BufferedInputStream) {
+        val store = assetStore
+        if (store == null || !(includeV2Drafts || formatVersion == 2)) {
+            readFailure(R.string.flows_import_pack_unavailable)
+            return
+        }
+        try {
+            store.open(input).use { archive ->
+                if (archive.manifest.kind == NexArchiveKind.FLOW_PACK) {
+                    importDecodedFlow(checkNotNull(archive.flow), archive)
+                } else {
+                    readFailure(R.string.flows_import_pack_required)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            _result.value = ImportResult(readError = R.string.flows_import_pack_invalid,
+                readErrorDetail = error.message.orEmpty().take(400))
         }
     }
 

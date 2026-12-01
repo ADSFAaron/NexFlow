@@ -214,6 +214,7 @@ import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.trigger.TriggerVariables
 import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.Locator
+import com.nexflow.data.FLOW_PACK_MIME
 import com.nexflow.data.uiTapConfig
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.service.AllTriggersGate
@@ -237,6 +238,7 @@ import com.nexflow.ui.flows.detail.config.TriggerInfo
 import com.nexflow.ui.flows.detail.config.category
 import com.nexflow.ui.flows.detail.config.configSummary
 import com.nexflow.ui.flows.detail.config.info
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -427,25 +429,29 @@ private fun FlowDetailContent(
         if (fromIdx >= 0 && toIdx >= 0) vm.reorderActions(fromIdx, toIdx)
     }
 
-    val onShare = share@{
-        val json = vm.exportAsJson() ?: return@share
-        val dir = File(context.cacheDir, "flow_exports").also { it.mkdirs() }
+    val onShare: () -> Unit = {
         val safeName = f.name
             .replace(Regex("""[/\\:*?"<>|]"""), "_")
             .trim()
+            .take(80)
             .ifBlank { "flow" }
-        val file = File(dir, "$safeName.flow")
-        file.writeText(json)
-        val uri = FileProvider.getUriForFile(
-            context, "${context.packageName}.fileprovider", file,
-        )
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/json"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "$safeName.flow")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        scope.launch {
+            try {
+                val file = vm.exportFile(File(context.cacheDir, "flow_exports"), safeName) ?: return@launch
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = if (file.extension == "flowpack") FLOW_PACK_MIME else "application/json"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, file.name)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(intent, resources.getString(R.string.fd_export_flow)))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                snackbarHostState.showSnackbar(resources.getString(R.string.fd_export_failed))
+            }
         }
-        context.startActivity(Intent.createChooser(intent, resources.getString(R.string.fd_export_flow)))
     }
 
     Scaffold(

@@ -1069,4 +1069,8 @@
     <string name="logmsg_ui_node_outcome_unknown">The outcome of step %1$s is unknown. Check the screen before running again.</string>
     <string name="run_step_ui_node_state_already_set">The target already has the requested state</string>
     <string name="fd_typed_action_read_only">This step uses settings that can be edited in the exported flow file.</string>
+    <string name="flows_import_pack_unavailable">This app build does not support importing flowpacks.</string>
+    <string name="flows_import_pack_invalid">The flowpack could not be imported (%1$s).</string>
+    <string name="flows_import_pack_required">Choose a flowpack to import a flow.</string>
+    <string name="fd_export_failed">Could not export this flow.</string>
 </resources>

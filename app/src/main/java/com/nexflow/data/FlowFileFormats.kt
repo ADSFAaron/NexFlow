@@ -17,6 +17,8 @@ package com.nexflow.data
 
 import com.nexflow.BuildConfig
 
+internal const val FLOW_PACK_MIME = "application/vnd.nexflow.flowpack+zip"
+
 /** Allows draft testing on the separate GitHub debug app used for physical-device acceptance. */
 internal val acceptsV2Drafts: Boolean
     get() = BuildConfig.DEBUG && BuildConfig.FLAVOR == "github" &&

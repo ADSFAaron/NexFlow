@@ -35,6 +35,7 @@ import com.nexflow.core.flowschema.VariableJson
 import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.V2Actions
+import com.nexflow.data.FlowAssetStore
 import com.nexflow.data.acceptsV2Drafts
 import com.nexflow.data.toActionJson
 import com.nexflow.data.toDomainAction
@@ -64,13 +65,18 @@ class FlowRepositoryImpl internal constructor(
     private val stepDao: ExecutionStepDao,
     private val formatVersion: Int,
     private val includeV2Drafts: Boolean = false,
+    private val assetStore: FlowAssetStore? = null,
 ) : FlowRepository {
     @Inject constructor(
         db: NexFlowDatabase,
         flowDao: FlowDao,
         logDao: ExecutionLogDao,
         stepDao: ExecutionStepDao,
-    ) : this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts)
+        assetStore: FlowAssetStore,
+    ) : this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts, assetStore)
+
+    internal constructor(db: NexFlowDatabase, flowDao: FlowDao, logDao: ExecutionLogDao, stepDao: ExecutionStepDao) :
+        this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts)
 
     private val json = Json
 
@@ -84,7 +90,7 @@ class FlowRepositoryImpl internal constructor(
         flowDao.getById(id)?.readFlow()
 
     override suspend fun save(flow: AutomationFlow) {
-        flowDao.upsert(flow.toEntity())
+        saveWithAssets(flow) { flowDao.upsert(it) }
     }
 
     override suspend fun updateExisting(id: String, transform: (AutomationFlow) -> AutomationFlow): Boolean =
@@ -95,9 +101,20 @@ class FlowRepositoryImpl internal constructor(
         }
 
     override suspend fun insertIfAbsent(flow: AutomationFlow): Boolean =
-        flowDao.insertIfAbsent(flow.toEntity()) != -1L
+        saveWithAssets(flow) { flowDao.insertIfAbsent(it) != -1L }
+
+    private suspend fun <T> saveWithAssets(flow: AutomationFlow, save: suspend (FlowEntity) -> T): T {
+        val entity = flow.toEntity()
+        val assets = flow.metadata?.assets.orEmpty()
+        if (assetStore == null || assets.isEmpty()) return save(entity)
+        return db.withTransaction {
+            assetStore.requireAvailable(assets)
+            save(entity)
+        }
+    }
 
     override suspend fun delete(id: String) {
+        assetStore?.reconcile()
         flowDao.deleteById(id)
     }
 

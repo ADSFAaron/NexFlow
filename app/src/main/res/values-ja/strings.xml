@@ -1040,4 +1040,8 @@
     <string name="logmsg_ui_node_outcome_unknown">ステップ %1$s の結果は不明です。再実行の前に画面を確認してください。</string>
     <string name="run_step_ui_node_state_already_set">対象はすでに指定の状態です</string>
     <string name="fd_typed_action_read_only">このステップの設定はエクスポートしたフローファイルで編集できます。</string>
+    <string name="flows_import_pack_unavailable">このアプリビルドはフローパックのインポートに対応していません。</string>
+    <string name="flows_import_pack_invalid">フローパックをインポートできませんでした（%1$s）。</string>
+    <string name="flows_import_pack_required">フローをインポートする場合はフローパックを選択してください。</string>
+    <string name="fd_export_failed">このフローをエクスポートできませんでした。</string>
 </resources>

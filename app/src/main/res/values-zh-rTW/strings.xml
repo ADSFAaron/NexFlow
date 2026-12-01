@@ -1040,4 +1040,8 @@
     <string name="logmsg_ui_node_outcome_unknown">步驟 %1$s 的結果未確定。重新執行前請檢查畫面。</string>
     <string name="run_step_ui_node_state_already_set">目標已是指定狀態</string>
     <string name="fd_typed_action_read_only">可以在匯出的流程檔中修改此步驟的設定。</string>
+    <string name="flows_import_pack_unavailable">這個 App 版本不支援匯入流程包。</string>
+    <string name="flows_import_pack_invalid">無法匯入流程包（%1$s）。</string>
+    <string name="flows_import_pack_required">請選擇流程包以匯入流程。</string>
+    <string name="fd_export_failed">無法匯出此流程。</string>
 </resources>

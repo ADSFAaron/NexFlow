@@ -97,6 +97,13 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 - App 重啟時，未終止且無派送意圖的執行標記為 `INTERRUPTED`。已記錄派送意圖且結果未知的執行標記為 `OUTCOME_UNKNOWN`，保留 actionId。兩種狀態都由使用者重新決定是否執行。
 - Xperia 的 14 項 instrumentation 全數通過，包含 Room 6→7 與 1→7 保留資料、重啟判定、步驟保留及 DI。Room 7 的版本快照一併提交。
 
+## App 流程包往返與入口驗證
+
+- 隔離測試版的檔案選擇和外部 `content://` 開啟／分享支援 `.flowpack`。依實際 ZIP 格式和 manifest 驗證。流程與全域變數在同一個 Room 交易保存，已驗證素材以 SHA-256 儲存在 App 私有檔案。草稿匯入後停用。
+- 同檔重匯會另存流程並共用相同素材。保留素材供當次工作階段的復原功能使用；重新啟動時清理缺少流程引用的檔案。含素材的流程由編輯器匯出 `.flowpack`，純 JSON 流程匯出 `.flow`。
+- v2 主畫面的外部 Intent 只能接收文件。由 App 建立的桌面捷徑使用與流程 ID 綁定的憑證。開啟與分享的 URI 都由同一匯入器驗證。
+- Xperia 的 18 項 instrumentation 通過，驗證內容 URI 匯入、原檔刪除後匯出、同檔重匯、交易回滾、復原及清理、MIME 路由和捷徑憑證。GitHub／Play 單元測試通過。
+
 ## 進度
 
 | 工作包 | 狀態與驗證 |
@@ -109,8 +116,8 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 | W05 查詢 | 前景 APP 的 NODE 支援關係與範圍、等待／斷言和查詢，區分歧義、確定缺席及未知並防止讀取 invalid 輸出。實機與 JVM 有對應驗證；其他視窗及滾動容器整合待完成。 |
 | W06 動作 | 實機驗證前景 APP 的 NODE 點擊、文字與勾選狀態，已支援純 TEXT_TRANSFORM。長按、手勢、捲動、全域動作、待使用者續跑與完整 policy 待實作。 |
 | W07 OCR／圖片 | 待實作。 |
-| W08 Room／證據 | Room 7 已保存凍結 Flow、執行階段、派送意圖及有限增量步驟。實機通過 6→7 及 1→7 保留資料升級和重啟判定。v2 切換清理、素材保存和證據儲存待實作。 |
-| W09 檔案契約 | JSON 串流及三種 ZIP 容器的共用驗證與打包已接入核心和 CLI。App 素材包的原子匯入、示範／診斷輸出、能力檔案及差異預覽待實作。 |
+| W08 Room／證據 | Room 7 支援凍結 Flow、執行階段、派送意圖與有限增量步驟。實機驗證升級、重啟復原及素材引用清理。v2 切換清理與執行證據儲存待實作。 |
+| W09 檔案契約 | 核心與 CLI 共用 ZIP 驗證和打包。已在隔離版實機驗證 `.flowpack` 匯入、素材交易與匯出。示範／診斷輸出、能力檔案及差異預覽待實作。 |
 | W10 編輯器 | 已在隔離版實機驗證一般匯入、從審查開啟原步驟、基本 NODE 校正、保存與派送後的日誌 actionId。完整目標選取、定位預覽、其他 UI 動作及診斷匯出待實作。 |
 | W11 除錯器 | 待實作。 |
 | W12 示範證據 | 待實作。 |

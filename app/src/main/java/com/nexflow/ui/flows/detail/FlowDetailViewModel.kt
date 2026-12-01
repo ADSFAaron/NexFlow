@@ -36,9 +36,11 @@ import com.nexflow.permissions.PermissionReminder
 import com.nexflow.permissions.PermissionSetup
 import com.nexflow.permissions.PermissionSetupManager
 import com.nexflow.permissions.PermissionSetupResult
+import com.nexflow.data.FlowAssetStore
 import com.nexflow.data.bindUiTap
 import com.nexflow.data.toFlowJson
 import com.nexflow.data.validateV2Edit
+import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.GlobalVariableJson
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.service.FlowEngine
@@ -47,7 +49,10 @@ import com.nexflow.trigger.OnceTrigger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -69,6 +74,7 @@ class FlowDetailViewModel @Inject constructor(
     private val flowEngine: FlowEngine,
     private val permissionChecker: FlowPermissionChecker,
     private val shortcutSyncManager: ShortcutSyncManager,
+    private val assetStore: FlowAssetStore? = null,
 ) : ViewModel() {
 
     private val flowId: String = checkNotNull(savedStateHandle["flowId"])
@@ -383,26 +389,47 @@ class FlowDetailViewModel @Inject constructor(
     fun setIcon(icon: String?, iconColor: String?) =
         editAndRefreshShortcut { copy(icon = icon, iconColor = iconColor) }
 
-    fun exportAsJson(): String? {
+    suspend fun exportFile(directory: File, fileName: String): File? {
+        val document = exportDocument() ?: return null
+        return withContext(Dispatchers.IO) {
+            if (!directory.isDirectory) directory.mkdirs()
+            check(directory.isDirectory) { "Could not open export directory" }
+            if (document.assets.orEmpty().isEmpty()) {
+                File(directory, "$fileName.flow").apply {
+                    writeText(Json { prettyPrint = true }.encodeToString(document))
+                }
+            } else {
+                File(directory, "$fileName.flowpack").also {
+                    checkNotNull(assetStore).writePack(it, document)
+                }
+            }
+        }
+    }
+
+    private fun exportDocument(): FlowJson? {
         val f = flow.value ?: return null
-        val json = Json { prettyPrint = true }
-        val flowJson = f.toFlowJson().copy(
+        return f.toFlowJson().copy(
             // Declare the globals this flow uses so it still runs after import elsewhere;
             // only the declaration travels, never this device's live value.
             globalVariables = referencedGlobals(f).map { g ->
                 GlobalVariableJson(g.name, g.type.name, g.defaultValue)
             },
         )
-        return json.encodeToString(flowJson)
     }
 
     /** Globals named by a `{{g:x}}` reference or a `g:x` SET_VARIABLE target anywhere in [f]. */
     private fun referencedGlobals(f: Flow): List<GlobalVariable> {
-        val text = (f.actions.flatMap { it.config.values } + f.triggers.flatMap { it.config.values })
-            .joinToString("\n")
+        val text = (f.actions.flatMap { it.config.values } + f.triggers.flatMap { it.config.values } +
+            f.conditions.flatMap { it.config.values }).joinToString("\n")
         val referenced = GLOBAL_REF_REGEX.findAll(text).map { it.groupValues[1].trim() }.toMutableSet()
-        f.actions.filter { it.type == ActionType.SET_VARIABLE }
-            .mapNotNull { it.config["variable_name"] ?: it.config["name"] }
+        f.actions.flatMap {
+            when (it.type) {
+                ActionType.SET_VARIABLE -> listOfNotNull(it.config["variable_name"] ?: it.config["name"])
+                ActionType.TEXT_TRANSFORM -> listOfNotNull(it.config["output_variable"])
+                ActionType.UI_QUERY -> listOfNotNull(it.config["output_variable"], it.config["status_variable"])
+                else -> emptyList()
+            }
+        }
             .filter { it.startsWith(FlowInterpreter.GLOBAL_PREFIX) }
             .forEach { referenced += it.removePrefix(FlowInterpreter.GLOBAL_PREFIX) }
         return globalVariables.value.filter { it.name in referenced }

@@ -43,6 +43,7 @@ object PinShortcutHelper {
         Intent(context, ShortcutRunActivity::class.java).apply {
             action = FlowExecutionService.ACTION_RUN_FLOW
             putExtra(FlowExecutionService.EXTRA_FLOW_ID, flowId)
+            putExtra(ShortcutApproval.EXTRA_PROOF, ShortcutApproval.sign(context, flowId))
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
 

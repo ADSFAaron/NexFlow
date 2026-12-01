@@ -19,6 +19,7 @@ import android.app.Application
 import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.nexflow.data.FlowAssetStore
 import com.nexflow.service.ExecutionJournal
 import com.nexflow.work.LogPrunerWorker
 import dagger.hilt.android.HiltAndroidApp
@@ -34,6 +35,7 @@ class NexFlowApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var executionJournal: ExecutionJournal
+    @Inject lateinit var flowAssetStore: FlowAssetStore
 
     private val startup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -49,10 +51,11 @@ class NexFlowApplication : Application(), Configuration.Provider {
         startup.launch {
             try {
                 executionJournal.reconcile()
+                flowAssetStore.reconcile()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Log.w("NexFlowApplication", "Run journal reconciliation failed", error)
+                Log.w("NexFlowApplication", "Local execution data reconciliation failed", error)
             }
         }
     }

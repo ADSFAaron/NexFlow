@@ -41,6 +41,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.data.FLOW_PACK_MIME
+import com.nexflow.data.acceptsV2Drafts
 import com.nexflow.event.ImportEventSource
 import com.nexflow.event.ImportPayload
 import com.nexflow.event.NfcReaderMode
@@ -107,8 +109,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        handleShareIntent(intent)
-        handleRunFlowIntent(intent)
+        if (savedInstanceState == null) {
+            handleShareIntent(intent)
+            handleRunFlowIntent(intent)
+        }
     }
 
     /**
@@ -168,17 +172,25 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleShareIntent(intent)
         handleRunFlowIntent(intent)
     }
 
     private fun handleRunFlowIntent(intent: Intent?) {
         if (intent?.action != FlowExecutionService.ACTION_RUN_FLOW) return
-        val flowId = intent.getStringExtra(FlowExecutionService.EXTRA_FLOW_ID) ?: return
-        startForegroundService(Intent(this, FlowExecutionService::class.java).apply {
-            action = FlowExecutionService.ACTION_RUN_FLOW
-            putExtra(FlowExecutionService.EXTRA_FLOW_ID, flowId)
-        })
+        val flowId = try {
+            intent.getStringExtra(FlowExecutionService.EXTRA_FLOW_ID)?.takeIf { it.length <= 100 }
+        } catch (_: BadParcelableException) {
+            null
+        } ?: return
+        lifecycleScope.launch {
+            // Existing launchers may still have a v1 shortcut targeting MainActivity.
+            // A v2 run requires the proof provided by ShortcutRunActivity.
+            if (repository.getById(flowId)?.schemaVersion == 1) {
+                FlowExecutionService.runFlow(this@MainActivity, flowId)
+            }
+        }
     }
 
     private fun handleShareIntent(intent: Intent?) {
@@ -187,9 +199,13 @@ class MainActivity : AppCompatActivity() {
             when (intent.action) {
                 Intent.ACTION_VIEW -> intent.data?.contentDocument()
                 Intent.ACTION_SEND -> {
-                    if (intent.type !in setOf("application/json", "text/plain")) return
+                    val isPack = intent.type == FLOW_PACK_MIME || intent.type == "application/zip"
+                    if (isPack && !acceptsV2Drafts || !isPack && intent.type !in setOf("application/json", "text/plain")) {
+                        return
+                    }
                     val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
                     if (uri != null) uri.contentDocument()
+                    else if (isPack) null
                     else intent.getStringExtra(Intent.EXTRA_TEXT)
                         ?.takeIf { it.firstOrNull { ch -> !ch.isWhitespace() } == '{' }
                         ?.let { ImportPayload.Text(it) }
@@ -203,7 +219,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun Uri.contentDocument(): ImportPayload.Document? =
-        takeIf { scheme == ContentResolver.SCHEME_CONTENT }?.let { ImportPayload.Document(it) }
+        takeIf { scheme == ContentResolver.SCHEME_CONTENT && !authority.isNullOrBlank() }
+            ?.let { ImportPayload.Document(it) }
 
     private fun dispatchNfcTag(tag: Tag) {
         val tagId = tag.id.joinToString("") { "%02X".format(it) }
