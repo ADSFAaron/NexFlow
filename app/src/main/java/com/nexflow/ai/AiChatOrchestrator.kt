@@ -263,7 +263,6 @@ class AiChatOrchestrator @Inject constructor(
                         val preamble = history.first().parts.mapNotNull { it.text }.joinToString("\n")
                         val draft = FlowDraftMapper.fromArgs(
                             call.args,
-                            context,
                             knownGlobals = globalVariableRepository.currentValues().keys,
                             // A flow being edited may point at an app since uninstalled. That's
                             // the user's to fix; rejecting it would fail every edit of that flow.

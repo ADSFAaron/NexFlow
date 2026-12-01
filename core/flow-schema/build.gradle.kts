@@ -13,7 +13,6 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core:automation"))
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit5.api)
@@ -21,6 +20,12 @@ dependencies {
     testRuntimeOnly(libs.junit5.platform.launcher)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
+}
+
+tasks.processResources {
+    from(rootProject.file("docs/flow-catalog.json")) {
+        into("com/nexflow/core/flowschema")
+    }
 }
 
 tasks.withType<Test> {

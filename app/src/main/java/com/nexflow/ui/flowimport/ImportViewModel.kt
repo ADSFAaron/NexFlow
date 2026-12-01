@@ -18,7 +18,7 @@ package com.nexflow.ui.flowimport
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexflow.core.automation.interpreter.FlowInterpreter
-import com.nexflow.FlavorFeatures
+import com.nexflow.BuildConfig
 import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.repository.FlowRepository
@@ -91,7 +91,7 @@ class ImportViewModel @Inject constructor(
                 val conversion = MdrToFlowConverter.convert(macro)
                 val flow = conversion.flow
                 val conversionIssues = conversion.warnings.filterNot { it.code == ImportWarnings.TAP_SWIPE_GITHUB_ONLY }
-                val validationErrors = (FlowSchemaValidator.validate(flow) + unavailableTypes(flow))
+                val validationErrors = FlowSchemaValidator.validate(flow, flavor = BuildConfig.FLAVOR)
                     .filter { it.isError }
                 if (conversionIssues.isNotEmpty() || validationErrors.isNotEmpty()) {
                     rejected += RejectedMacro(flow.name, conversionIssues, validationErrors.map { "${it.field}: ${it.message}" })
@@ -119,9 +119,8 @@ class ImportViewModel @Inject constructor(
             fun warning(code: String, vararg args: String, itemKind: ImportItemKind? = null, itemId: String? = null) =
                 ImportWarning(code, args.toList(), flowJson.id, flowJson.name, itemKind, itemId)
 
-            val problems = FlowSchemaValidator.validate(flowJson)
-                .filter { it.severity != ValidationError.Severity.STRICT } +
-                unavailableTypes(flowJson)
+            val problems = FlowSchemaValidator.validate(flowJson, flavor = BuildConfig.FLAVOR)
+                .filter { it.severity != ValidationError.Severity.STRICT }
             val (errors, schemaWarnings) = problems.partition { it.isError }
             // Refuse before touching anything: not even the globals it declares are created.
             if (errors.isNotEmpty()) {
@@ -135,19 +134,6 @@ class ImportViewModel @Inject constructor(
             warnings += reconcileGlobals(flowJson).map { (code, name) -> warning(code, name) }
             repository.save(flowJson.toDomain())
             _result.update { ImportResult(imported = 1, warnings = warnings) }
-        }
-    }
-
-    private fun unavailableTypes(flow: FlowJson): List<ValidationError> = buildList {
-        flow.triggers.forEachIndexed { index, trigger ->
-            if (FlavorFeatures.hiddenTriggerTypes.any { it.name == trigger.type }) {
-                add(ValidationError("triggers[$index].type", "Unavailable in this build: ${trigger.type}"))
-            }
-        }
-        flow.actions.forEachIndexed { index, action ->
-            if (FlavorFeatures.hiddenActionTypes.any { it.name == action.type }) {
-                add(ValidationError("actions[$index].type", "Unavailable in this build: ${action.type}"))
-            }
         }
     }
 

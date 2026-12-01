@@ -15,8 +15,6 @@
  */
 package com.nexflow.validation
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ConditionJson
@@ -33,7 +31,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class FlowConfigValidatorTest {
 
-    private val validator = FlowConfigValidator(ApplicationProvider.getApplicationContext<Context>())
+    private val validator = FlowConfigValidator()
 
     private fun config(vararg pairs: Pair<String, String>) = JsonObject(pairs.associate { (k, v) -> k to JsonPrimitive(v) })
 

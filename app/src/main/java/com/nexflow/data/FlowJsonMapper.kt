@@ -117,7 +117,10 @@ fun AutomationFlow.toFlowJson(): FlowJson = FlowJson(
     enabled = enabled,
     createdAt = java.time.Instant.ofEpochMilli(createdAt).toString(),
     updatedAt = java.time.Instant.ofEpochMilli(updatedAt).toString(),
-    triggers = triggers.map { TriggerJson(it.id, it.type.name, it.configJson) },
+    triggers = triggers.map {
+        val config = if (it.type == TriggerType.TIME) JsonObject(it.configJson - OnceTrigger.KEY_AT) else it.configJson
+        TriggerJson(it.id, it.type.name, config)
+    },
     triggerLogic = triggerLogic.name,
     conditions = conditions.map {
         ConditionJson(it.id, it.type, it.configJson, it.negate)

@@ -66,7 +66,7 @@ class StoreValidator(
         val problems = mutableListOf<String>()
         checkMeta(folder, meta, flow, base, problems)
 
-        FlowSchemaValidator.validate(flow).forEach { problems += "flow.json ${it.field}: ${it.message}" }
+        FlowSchemaValidator.validate(flow, catalog).forEach { problems += "flow.json ${it.field}: ${it.message}" }
 
         val steps = flow.triggers.mapIndexed { i, t -> Step("trigger", i, t.id, t.type, t.config) } +
             flow.conditions.mapIndexed { i, c -> Step("condition", i, c.id, c.type, c.config) } +
@@ -75,21 +75,10 @@ class StoreValidator(
         val entries = steps.associateWith { step -> catalogEntry(step) }
 
         steps.forEach { step ->
-            val entry = entries.getValue(step)
-            if (entry == null) {
-                problems += "${step.where}: unknown ${step.kind} type"
-                return@forEach
-            }
+            if (entries.getValue(step) == null) return@forEach
             step.config.forEach { (key, value) ->
                 val text = value.text()
                 val isSetup = Triple(step.kind, step.id, key) in setupTargets
-                val keyEntry = entry.keys[key]
-                if (keyEntry == null) {
-                    problems += "${step.where}.$key: not a setting of ${step.type}"
-                    return@forEach
-                }
-                // Blank is "not set", which every control allows; the editor saves it that way too.
-                if (!isSetup && text.isNotBlank()) checkValue(step, key, text, keyEntry, entry, problems)
                 if (FieldPolicy.isPersonal(key)) {
                     when {
                         isSetup -> Unit
@@ -178,33 +167,6 @@ class StoreValidator(
                 .forEach { problems += "$where.label: missing for language $it" }
         }
         return targets
-    }
-
-    private fun checkValue(
-        step: Step,
-        key: String,
-        text: String,
-        keyEntry: FlowCatalog.KeyEntry,
-        stepEntry: FlowCatalog.StepEntry,
-        problems: MutableList<String>,
-    ) {
-        val where = "${step.where}.$key"
-        keyEntry.values?.let { allowed ->
-            if (text !in allowed) problems += "$where: \"$text\" is not one of $allowed"
-        }
-        val min = keyEntry.min
-        val max = keyEntry.max
-        if (min != null && max != null) {
-            val n = text.toIntOrNull()
-            if (n == null || n !in min..max) problems += "$where: must be a whole number in $min..$max"
-        }
-        keyEntry.unitRanges?.let { ranges ->
-            val unitKey = stepEntry.keys.entries.firstOrNull { it.value.input == "Unit" }?.key
-            val unit = unitKey?.let { step.config[it]?.text() } ?: ranges.keys.first()
-            val range = ranges[unit] ?: return@let
-            val n = text.toIntOrNull()
-            if (n == null || n !in range[0]..range[1]) problems += "$where: must be a whole number in ${range[0]}..${range[1]} ($unit)"
-        }
     }
 
     /**

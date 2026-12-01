@@ -15,16 +15,14 @@
  */
 package com.nexflow.core.flowschema
 
-import com.nexflow.core.automation.model.ActionType
-import com.nexflow.core.automation.model.ConditionType
-import com.nexflow.core.automation.model.TriggerType
-import com.nexflow.core.automation.model.VariableType
+import kotlinx.serialization.json.JsonObject
 
 private val UUID_REGEX = Regex(
     "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
     RegexOption.IGNORE_CASE,
 )
 private val VARIABLE_NAME_REGEX = Regex("^[a-zA-Z_][a-zA-Z0-9_]*$")
+private val VARIABLE_TYPES = setOf("STRING", "INTEGER", "BOOLEAN", "DECIMAL")
 private const val MAX_ACTIONS_NESTING = 20
 
 object FlowSchemaValidator {
@@ -35,7 +33,11 @@ object FlowSchemaValidator {
      * so a flow exported from this app always imports back. A [ValidationError.Severity.STRICT]
      * is harmless on a device and only matters to the flow store, which wants uniform files.
      */
-    fun validate(flow: FlowJson): List<ValidationError> {
+    fun validate(
+        flow: FlowJson,
+        catalog: FlowCatalog = FlowCatalog.bundled,
+        flavor: String? = null,
+    ): List<ValidationError> {
         val errors = mutableListOf<ValidationError>()
 
         if (flow.schemaVersion != FlowSerializer.CURRENT_SCHEMA_VERSION) {
@@ -54,24 +56,30 @@ object FlowSchemaValidator {
             errors += ValidationError("trigger_logic", "Must be ANY or ALL")
         }
 
-        flow.triggers.forEachIndexed { i, t ->
-            if (TriggerType.entries.none { it.name == t.type }) {
-                errors += ValidationError("triggers[$i].type", "Unknown trigger: ${t.type}")
+        fun validateStep(kind: String, index: Int, type: String, config: JsonObject, entry: FlowCatalog.StepEntry?) {
+            val path = "${kind}s[$index]"
+            if (entry == null) {
+                errors += ValidationError("$path.type", "Unknown $kind: $type")
+                return
             }
+            if (flavor != null && flavor !in entry.flavors) {
+                errors += ValidationError("$path.type", "Unavailable in this build: $type")
+            }
+            errors += entry.validateConfig(type, config, path, allowBlank = true)
+        }
+
+        flow.triggers.forEachIndexed { i, t ->
+            validateStep("trigger", i, t.type, t.config, catalog.triggers[t.type])
             // Item ids live inside their flow's row, so any unique string works; MacroDroid's are numbers.
             if (!UUID_REGEX.matches(t.id)) errors += strict("triggers[$i].id", "Invalid UUID")
         }
 
         flow.conditions.forEachIndexed { i, condition ->
-            if (ConditionType.fromId(condition.type) == null) {
-                errors += ValidationError("conditions[$i].type", "Unknown condition: ${condition.type}")
-            }
+            validateStep("condition", i, condition.type, condition.config, catalog.conditions[condition.type.trim().uppercase()])
         }
 
         flow.actions.forEachIndexed { i, a ->
-            if (ActionType.entries.none { it.name == a.type }) {
-                errors += ValidationError("actions[$i].type", "Unknown action: ${a.type}")
-            }
+            validateStep("action", i, a.type, a.config, catalog.actions[a.type])
             if (!UUID_REGEX.matches(a.id)) errors += strict("actions[$i].id", "Invalid UUID")
             if (a.order < 0) errors += ValidationError("actions[$i].order", "Must be ≥ 0")
         }
@@ -82,13 +90,13 @@ object FlowSchemaValidator {
             if (!VARIABLE_NAME_REGEX.matches(v.name)) {
                 errors += warning("variables[$i].name", "Invalid identifier: ${v.name}")
             }
-            if (v.type !in listOf("STRING", "INTEGER", "BOOLEAN", "DECIMAL")) {
+            if (v.type !in VARIABLE_TYPES) {
                 errors += ValidationError("variables[$i].type", "Unknown type: ${v.type}")
             }
         }
 
         flow.globalVariables.forEachIndexed { i, variable ->
-            if (VariableType.entries.none { it.name == variable.type }) {
+            if (variable.type !in VARIABLE_TYPES) {
                 errors += ValidationError("global_variables[$i].type", "Unknown type: ${variable.type}")
             }
         }

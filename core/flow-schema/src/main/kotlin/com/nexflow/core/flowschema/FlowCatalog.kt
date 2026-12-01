@@ -69,6 +69,14 @@ data class FlowCatalog(
     companion object {
         const val CURRENT_VERSION = 1
 
+        /** Shared contract shipped in the app and JVM distribution. */
+        val bundled: FlowCatalog by lazy {
+            val stream = checkNotNull(FlowCatalog::class.java.getResourceAsStream("/com/nexflow/core/flowschema/flow-catalog.json")) {
+                "Missing bundled flow catalog"
+            }
+            stream.bufferedReader(Charsets.UTF_8).use { decode(it.readText()) }
+        }
+
         @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
         private val JSON = Json {
             prettyPrint = true

@@ -42,6 +42,19 @@ class FlowSchemaValidatorTest {
 
     private fun FlowJson.problems() = FlowSchemaValidator.validate(this)
 
+    @Test
+    fun `catalog checks the selected unit on the JVM`() {
+        val flow = valid()
+        fun delay(unit: String) = flow.copy(actions = listOf(flow.actions.single().copy(
+            type = "DELAY",
+            config = JsonObject(mapOf("duration_value" to JsonPrimitive(4000), "duration_unit" to JsonPrimitive(unit))),
+        )))
+        assertTrue(delay("MS").problems().isEmpty())
+        val problem = delay("SEC").problems().single()
+        assertEquals("actions[0].config.duration_value", problem.field)
+        assertTrue("0..3600" in problem.message)
+    }
+
     private fun blocks(vararg types: String): List<ValidationError> = valid().copy(
         actions = types.mapIndexed { index, type ->
             ActionJson(uuid(), type, JsonObject(emptyMap()), index, true)

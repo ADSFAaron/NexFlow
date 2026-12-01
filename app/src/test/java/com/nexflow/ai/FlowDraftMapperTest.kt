@@ -15,9 +15,6 @@
  */
 package com.nexflow.ai
 
-import android.content.Context
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -30,11 +27,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class FlowDraftMapperTest {
-
-    private val context = mockk<Context> {
-        every { getString(any()) } returns "x"
-        every { getString(any(), *anyVararg()) } returns "x"
-    }
 
     private val uuidRegex =
         Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
@@ -69,7 +61,7 @@ class FlowDraftMapperTest {
 
     @Test
     fun `valid args produce a schema-valid disabled flow with injected ids`() {
-        val result = FlowDraftMapper.fromArgs(validArgs(), context)
+        val result = FlowDraftMapper.fromArgs(validArgs())
 
         assertTrue(result.isValid, "expected valid draft, got: ${result.errors}")
         assertNotNull(result.flow)
@@ -103,7 +95,7 @@ class FlowDraftMapperTest {
                 )
             }
         }
-        val result = FlowDraftMapper.fromArgs(args, context)
+        val result = FlowDraftMapper.fromArgs(args)
         assertTrue(result.isValid, "expected valid draft, got: ${result.errors}")
         assertEquals("\"hi\"", result.flow!!.actions[0].config["message"].toString())
     }
@@ -112,7 +104,6 @@ class FlowDraftMapperTest {
     fun `unknown action type is an error listing valid types`() {
         val result = FlowDraftMapper.fromArgs(
             validArgs(actions = listOf("FROBNICATE" to buildJsonObject { })),
-            context,
         )
         assertFalse(result.isValid)
         assertTrue(result.errors.any { "unknown action type \"FROBNICATE\"" in it })
@@ -131,9 +122,9 @@ class FlowDraftMapperTest {
         )
 
         listOf(openApp, shortcut).forEach { actions ->
-            val rejected = FlowDraftMapper.fromArgs(validArgs(actions = actions), context, isInstalled = { false })
+            val rejected = FlowDraftMapper.fromArgs(validArgs(actions = actions), isInstalled = { false })
             assertTrue(rejected.errors.any { "com.made.up" in it && "not installed" in it }, "$rejected")
-            assertTrue(FlowDraftMapper.fromArgs(validArgs(actions = actions), context, isInstalled = { true }).isValid)
+            assertTrue(FlowDraftMapper.fromArgs(validArgs(actions = actions), isInstalled = { true }).isValid)
         }
     }
 
@@ -141,7 +132,7 @@ class FlowDraftMapperTest {
     fun `an empty optional package is left alone`() {
         val toast = listOf("NOTIFICATION" to buildJsonObject { put("title", "t"); put("tap_package", "") })
 
-        assertTrue(FlowDraftMapper.fromArgs(validArgs(actions = toast), context, isInstalled = { false }).isValid)
+        assertTrue(FlowDraftMapper.fromArgs(validArgs(actions = toast), isInstalled = { false }).isValid)
     }
 
     @Test
@@ -150,7 +141,7 @@ class FlowDraftMapperTest {
             "SET_VARIABLE" to buildJsonObject { put("variable_name", "g:counter"); put("value", "1") },
         )
 
-        val undeclared = FlowDraftMapper.fromArgs(validArgs(actions = setGlobal), context)
+        val undeclared = FlowDraftMapper.fromArgs(validArgs(actions = setGlobal))
         assertFalse(undeclared.isValid)
         assertTrue(
             undeclared.errors.any { "g:counter" in it && "does not exist" in it },
@@ -159,7 +150,6 @@ class FlowDraftMapperTest {
 
         val declared = FlowDraftMapper.fromArgs(
             validArgs(actions = setGlobal),
-            context,
             knownGlobals = setOf("counter"),
         )
         assertTrue(declared.isValid, "expected valid draft, got: ${declared.errors}")
@@ -170,7 +160,6 @@ class FlowDraftMapperTest {
                     "SET_VARIABLE" to buildJsonObject { put("variable_name", "counter"); put("value", "1") },
                 ),
             ),
-            context,
         )
         assertTrue(local.isValid, "a local variable may be created on the fly, got: ${local.errors}")
     }
@@ -179,7 +168,6 @@ class FlowDraftMapperTest {
     fun `unknown config key is an error naming the allowed keys`() {
         val result = FlowDraftMapper.fromArgs(
             validArgs(actions = listOf("TOAST" to buildJsonObject { put("msg", "hi") })),
-            context,
         )
         assertFalse(result.isValid)
         assertTrue(result.errors.any { "unknown key \"msg\"" in it && "message" in it })
@@ -189,7 +177,6 @@ class FlowDraftMapperTest {
     fun `enum config value outside the allowed set is an error`() {
         val result = FlowDraftMapper.fromArgs(
             validArgs(actions = listOf("WIFI_TOGGLE" to buildJsonObject { put("state", "MAYBE") })),
-            context,
         )
         assertFalse(result.isValid)
         assertTrue(result.errors.any { "invalid value \"MAYBE\"" in it && "TOGGLE" in it })
@@ -197,7 +184,7 @@ class FlowDraftMapperTest {
 
     @Test
     fun `missing name, triggers or actions are errors`() {
-        val result = FlowDraftMapper.fromArgs(buildJsonObject { }, context)
+        val result = FlowDraftMapper.fromArgs(buildJsonObject { })
         assertFalse(result.isValid)
         assertTrue(result.errors.any { it.startsWith("name:") })
         assertTrue(result.errors.any { it.startsWith("triggers:") })
@@ -210,7 +197,7 @@ class FlowDraftMapperTest {
             validArgs().forEach { (k, v) -> if (k != "trigger_logic") put(k, v) }
             put("trigger_logic", "SOMETIMES")
         }
-        val result = FlowDraftMapper.fromArgs(args, context)
+        val result = FlowDraftMapper.fromArgs(args)
         assertTrue(result.errors.any { "trigger_logic" in it })
     }
 
@@ -223,7 +210,6 @@ class FlowDraftMapperTest {
                     "TOAST" to buildJsonObject { put("message", "hi") },
                 ),
             ),
-            context,
         )
         assertFalse(result.isValid, "IF_BLOCK without END_IF must not validate")
     }
@@ -232,7 +218,6 @@ class FlowDraftMapperTest {
     fun `menu markers must be balanced`() {
         val orphanCase = FlowDraftMapper.fromArgs(
             validArgs(actions = listOf("MENU_CASE" to buildJsonObject { })),
-            context,
         )
         assertTrue(orphanCase.errors.any { "MENU_CASE outside" in it })
 
@@ -243,7 +228,6 @@ class FlowDraftMapperTest {
                     "MENU_CASE" to buildJsonObject { },
                 ),
             ),
-            context,
         )
         assertTrue(unclosed.errors.any { "unclosed SHOW_MENU" in it })
     }
@@ -264,7 +248,7 @@ class FlowDraftMapperTest {
                 )
             }
         }
-        val result = FlowDraftMapper.fromArgs(args, context)
+        val result = FlowDraftMapper.fromArgs(args)
         assertTrue(result.isValid, "expected valid draft, got: ${result.errors}")
         assertEquals("TOAST", result.flow!!.actions[0].type)
     }

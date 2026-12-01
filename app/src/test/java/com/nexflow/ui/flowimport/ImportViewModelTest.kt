@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -72,13 +73,14 @@ class ImportViewModelTest {
         withTriggers: Boolean = true,
         triggerType: String = "TIME",
         actionType: String = "TOAST",
+        actionConfig: JsonObject = JsonObject(emptyMap()),
     ) = FlowSerializer.encode(
         FlowJson(
             schemaVersion = 1, id = id, name = "Morning", description = "", tags = emptyList(),
             enabled = false, createdAt = "2026-01-01T00:00:00Z", updatedAt = "2026-01-01T00:00:00Z",
             triggers = if (withTriggers) listOf(TriggerJson(uuid(), triggerType, JsonObject(emptyMap()))) else emptyList(),
             triggerLogic = triggerLogic, conditions = emptyList(),
-            actions = listOf(ActionJson(uuid(), actionType, JsonObject(emptyMap()), order = 0, enabled = true)),
+            actions = listOf(ActionJson(uuid(), actionType, actionConfig, order = 0, enabled = true)),
             variables = emptyList(),
             globalVariables = listOf(GlobalVariableJson("count", "INTEGER", "0")),
         ),
@@ -92,6 +94,14 @@ class ImportViewModelTest {
         assertTrue(result.failed)
         assertEquals(0, result.imported)
         assertTrue(result.rejected.single().startsWith("trigger_logic:"), "${result.rejected}")
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
+    }
+
+    @Test
+    fun `an unrecognized config key rejects the import before global declarations`() {
+        vm.importFlowJson(file(actionConfig = JsonObject(mapOf("colour" to JsonPrimitive("red")))))
+        assertTrue(vm.result.value!!.rejected.single().contains("unknown key \"colour\" for TOAST"))
         assertTrue(saved.isEmpty())
         coVerify(exactly = 0) { globals.save(any(), any()) }
     }

@@ -21,6 +21,7 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.ConditionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.trigger.TriggerHandler
+import com.nexflow.core.flowschema.FlowCatalog
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -63,6 +64,15 @@ class ExecutionBindingsTest {
     @Before
     fun setUp() {
         hiltRule.inject()
+    }
+
+    @Test
+    fun packagedCatalogMatchesThisFlavor() {
+        val catalog = FlowCatalog.bundled
+        val actions = catalog.actions.filterValues { BuildConfig.FLAVOR in it.flavors }.keys
+        val triggers = catalog.triggers.filterValues { BuildConfig.FLAVOR in it.flavors }.keys
+        assertEquals((ActionType.entries - FlavorFeatures.hiddenActionTypes).map { it.name }.toSet(), actions)
+        assertEquals((TriggerType.entries - FlavorFeatures.hiddenTriggerTypes).map { it.name }.toSet(), triggers)
     }
 
     @Test

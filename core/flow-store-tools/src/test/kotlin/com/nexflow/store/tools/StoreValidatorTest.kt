@@ -225,17 +225,17 @@ class StoreValidatorTest {
 
     @Nested
     inner class Catalog {
-        @Test fun `an unknown action type fails`() = assertFails(check(flow(actions = listOf(action("TELEPORT")))), "unknown action type")
+        @Test fun `an unknown action type fails`() = assertFails(check(flow(actions = listOf(action("TELEPORT")))), "Unknown action: TELEPORT")
 
         @Test fun `an unknown setting fails`() =
-            assertFails(check(flow(actions = listOf(action("TOAST", "colour" to "red")))), "not a setting of TOAST")
+            assertFails(check(flow(actions = listOf(action("TOAST", "colour" to "red")))), "unknown key \"colour\" for TOAST")
 
         @Test fun `a value outside its dropdown fails`() =
-            assertFails(check(flow(triggers = listOf(trigger("TIME", "time" to "07:30", "repeat" to "SOMETIMES")))), "is not one of")
+            assertFails(check(flow(triggers = listOf(trigger("TIME", "time" to "07:30", "repeat" to "SOMETIMES")))), "invalid value")
 
         @Test fun `conditions are checked too`() = assertFails(
             check(flow(conditions = listOf(condition("BATTERY_LEVEL", "direction" to "SIDEWAYS", "level" to "20")))),
-            "is not one of",
+            "invalid value",
         )
 
         @Test fun `a flow must arrive switched off`() = assertFails(check(flow().copy(enabled = true)), "must be false")
