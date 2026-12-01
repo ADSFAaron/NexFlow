@@ -26,6 +26,7 @@ data class NodeMatch(val node: UiNode, val candidateCount: Int, val occurrence: 
 object NodeSelector {
     fun resolve(snapshot: ScreenSnapshot, target: TargetSpec): UiResult<NodeMatch> {
         val primary = target.primary
+        val matcher = TreeMatcher(snapshot)
         var failure = UiResult.Failed(UiFailure.UNSUPPORTED_LOCATOR)
         for (locator in listOf(primary) + target.alternatives) {
             if (locator.packageName != snapshot.identity.packageName || locator.window != primary.window) {
@@ -33,11 +34,11 @@ object NodeSelector {
             }
 
             val node = locator as? Locator.Node
-            if (node == null || node.window != WindowKind.APP ||
-                node.ancestor != null || node.descendant != null || node.within != null
-            ) continue
+            if (node == null || node.window != WindowKind.APP) continue
+            if (!node.supportsWindow(snapshot.identity.packageName)) return UiResult.Failed(UiFailure.WRONG_WINDOW)
+            if (!matcher.canEvaluate(node)) return UiResult.Failed(UiFailure.UNSUPPORTED_LOCATOR)
 
-            val matches = snapshot.nodes.filter { it.matches(node) }
+            val matches = snapshot.nodes.filter { matcher.matches(it, node) }
             if (matches.isEmpty()) {
                 failure = UiResult.Failed(UiFailure.NOT_FOUND, 0)
                 continue
@@ -69,7 +70,40 @@ object NodeSelector {
         return null
     }
 
-    private fun UiNode.matches(selector: Locator.Node): Boolean =
+    private class TreeMatcher(private val snapshot: ScreenSnapshot) {
+        private val byPath by lazy { snapshot.nodes.associateBy(UiNode::path) }
+        private val children by lazy {
+            snapshot.nodes.asSequence().filter { it.path.isNotEmpty() }.groupBy { it.path.dropLast(1) }
+        }
+        private val regions = HashMap<Locator.Node, UiBounds>()
+        private val matched = HashMap<Pair<List<Int>, Locator.Node>, Boolean>()
+
+        fun canEvaluate(selector: Locator.Node): Boolean {
+            selector.within?.let { region ->
+                val content = snapshot.identity.contentBounds ?: return false
+                regions[selector] = CoordinateMapper.contentRegion(region, content) ?: return false
+            }
+            return (selector.ancestor?.let(::canEvaluate) != false) &&
+                (selector.descendant?.let(::canEvaluate) != false)
+        }
+
+        fun matches(node: UiNode, selector: Locator.Node): Boolean {
+            if (!node.matchesFields(selector) || regions[selector]?.contains(node.bounds) == false) return false
+            val ancestor = selector.ancestor
+            val descendant = selector.descendant
+            if (ancestor == null && descendant == null) return true
+            return matched.getOrPut(node.path to selector) {
+                (ancestor == null || (node.path.lastIndex downTo 0).any { depth ->
+                    byPath[node.path.take(depth)]?.let { matches(it, ancestor) } == true
+                }) && (descendant == null || hasDescendant(node, descendant))
+            }
+        }
+
+        private fun hasDescendant(node: UiNode, selector: Locator.Node): Boolean =
+            children[node.path].orEmpty().any { matches(it, selector) || hasDescendant(it, selector) }
+    }
+
+    private fun UiNode.matchesFields(selector: Locator.Node): Boolean =
         (selector.resourceId == null || selector.resourceId == resourceId) &&
             (selector.className == null || selector.className == className) &&
             (selector.visible == null || selector.visible == visible) &&
@@ -78,6 +112,11 @@ object NodeSelector {
             (selector.checked == null || selector.checked == checked) &&
             matchesText(text, selector.text) &&
             matchesText(contentDescription, selector.contentDescription)
+
+    private fun Locator.Node.supportsWindow(packageName: String, depth: Int = 0): Boolean =
+        depth <= 4 && this.packageName == packageName && window == WindowKind.APP &&
+            ancestor?.supportsWindow(packageName, depth + 1) != false &&
+            descendant?.supportsWindow(packageName, depth + 1) != false
 
     private fun matchesText(text: String?, match: TextMatch?): Boolean {
         if (match == null) return true

@@ -24,5 +24,5 @@ import com.nexflow.core.automation.model.TriggerType
  */
 object FlavorFeatures {
     val hiddenTriggerTypes: Set<TriggerType> = emptySet()
-    val hiddenActionTypes: Set<ActionType> = setOf(ActionType.UI_TAP)
+    val hiddenActionTypes: Set<ActionType> = FlavorGates.TYPED_ACTIONS
 }

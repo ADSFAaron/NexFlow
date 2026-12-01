@@ -1,0 +1,220 @@
+/*
+ * Copyright 2026 NexFlow Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.nexflow.core.automation.ui
+
+import com.nexflow.core.automation.LogText
+import com.nexflow.core.automation.execution.RunContext
+import com.nexflow.core.automation.executor.ActionExecutor
+import com.nexflow.core.automation.executor.ActionResult
+import com.nexflow.core.automation.interpreter.FlowInterpreter
+import com.nexflow.core.automation.interpreter.InterpreterResult
+import com.nexflow.core.automation.model.Action
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.model.Flow
+import com.nexflow.core.automation.model.TriggerLogic
+import com.nexflow.core.automation.model.Variable
+import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.flowschema.ActionPolicy
+import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.FlowMetadata
+import com.nexflow.core.flowschema.FlowRequirements
+import com.nexflow.core.flowschema.Locator
+import com.nexflow.core.flowschema.QueryProperty
+import com.nexflow.core.flowschema.QuerySource
+import com.nexflow.core.flowschema.TargetSpec
+import com.nexflow.core.flowschema.TextOperation
+import com.nexflow.core.flowschema.TextTransformConfig
+import com.nexflow.core.flowschema.UiAssertConfig
+import com.nexflow.core.flowschema.UiPredicate
+import com.nexflow.core.flowschema.UiQueryConfig
+import com.nexflow.core.flowschema.UiWaitConfig
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class TypedUiStepsTest {
+    private val app = "com.nexflow.fixture"
+    private val target = TargetSpec(Locator.Node(app, resourceId = "price"))
+    private val present = UiPredicate.TargetPresent(target)
+
+    @Test
+    fun `exists commits false only when the target is known absent`() = runTest {
+        val driver = TestDriver(listOf(screen(0)))
+        val query = action(
+            ActionType.UI_QUERY,
+            Json.encodeToJsonElement(UiQueryConfig(QueryProperty.EXISTS, QuerySource.NODE, "exists", "status", target)),
+        )
+        val flow = flow(listOf(query, observe()), listOf(
+            Variable("exists", VariableType.BOOLEAN, "true"),
+            Variable("status", VariableType.STRING, "old"),
+        ))
+        val values = mutableMapOf<String, String>()
+        val reader = NodeReadExecutor(ActionType.UI_QUERY, driver)
+        val result = FlowInterpreter(mapOf(reader.supportedType to reader, ActionType.TOAST to collectInto(values)))
+            .execute(flow)
+        assertEquals(InterpreterResult.Success, result)
+        assertEquals(mapOf("exists" to "false", "status" to "NOT_FOUND"), values)
+        assertEquals(1, driver.observations)
+    }
+
+    @Test
+    fun `an ambiguous read invalidates its output without overwriting the global`() = runTest {
+        val driver = TestDriver(listOf(screen(2)))
+        val query = action(
+            ActionType.UI_QUERY,
+            Json.encodeToJsonElement(UiQueryConfig(QueryProperty.EXISTS, QuerySource.NODE, "g:exists", "g:status", target)),
+        )
+        val flow = flow(listOf(query), emptyList())
+        val run = RunContext(flow)
+        val written = mutableMapOf<String, String>()
+        val result = FlowInterpreter(mapOf(ActionType.UI_QUERY to NodeReadExecutor(ActionType.UI_QUERY, driver))).execute(
+            flow,
+            globalVariables = mapOf("exists" to "true", "status" to "old"),
+            globalVariableTypes = mapOf("exists" to VariableType.BOOLEAN, "status" to VariableType.STRING),
+            onGlobalVariableSet = { name, value -> written[name] = value },
+            run = run,
+        )
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_failed", "AMBIGUOUS")), result)
+        assertTrue(run.outputs.isUnavailable("g:exists"))
+        assertEquals(mapOf("status" to "AMBIGUOUS"), written)
+    }
+
+    @Test
+    fun `assert samples once while wait requires continuous matching samples`() = runTest {
+        val observed = listOf(screen(1), UiResult.Failed(UiFailure.SERVICE_DISCONNECTED), screen(1), screen(1), screen(1))
+        val policy = ActionPolicy(preconditions = listOf(present), timeoutMs = 600, stableMs = 200)
+        val driver = TestDriver(observed)
+        val wait = action(ActionType.UI_WAIT, Json.encodeToJsonElement(UiWaitConfig()), policy)
+        val result = FlowInterpreter(mapOf(ActionType.UI_WAIT to NodeReadExecutor(ActionType.UI_WAIT, driver, testScheduler.timeSource)))
+            .execute(flow(listOf(wait), emptyList()))
+        assertEquals(InterpreterResult.Success, result)
+        assertEquals(5, driver.observations)
+
+        val assertion = action(ActionType.UI_ASSERT, Json.encodeToJsonElement(UiAssertConfig), policy.copy(stableMs = 0))
+        val failed = TestDriver(listOf(screen(0), screen(1)))
+        assertEquals(
+            InterpreterResult.Failure(LogText.of("ui_read_failed", "ASSERTION_FAILED")),
+            FlowInterpreter(mapOf(ActionType.UI_ASSERT to NodeReadExecutor(ActionType.UI_ASSERT, failed)))
+                .execute(flow(listOf(assertion), emptyList())),
+        )
+        assertEquals(1, failed.observations)
+    }
+
+    @Test
+    fun `unavailable screen never satisfies an expected false wait`() = runTest {
+        val driver = TestDriver(listOf(UiResult.Failed(UiFailure.SERVICE_DISCONNECTED)))
+        val wait = action(
+            ActionType.UI_WAIT,
+            Json.encodeToJsonElement(UiWaitConfig(expectedResult = false)),
+            ActionPolicy(preconditions = listOf(present), timeoutMs = 300, stableMs = 0),
+        )
+        val result = FlowInterpreter(mapOf(ActionType.UI_WAIT to NodeReadExecutor(ActionType.UI_WAIT, driver, testScheduler.timeSource)))
+            .execute(flow(listOf(wait), emptyList()))
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_failed", "TIMEOUT")), result)
+    }
+
+    @Test
+    fun `parse number preserves exact digits and scale and rejects a price range`() = runTest {
+        val config = TextTransformConfig(
+            "{{raw}}", TextOperation.PARSE_NUMBER, "price",
+            decimalSeparator = ".", groupingSeparator = ",", prefix = "NT$ ",
+        )
+        val transform = action(ActionType.TEXT_TRANSFORM, Json.encodeToJsonElement(config))
+        fun document(input: String) = flow(listOf(transform, observe()), listOf(
+            Variable("raw", VariableType.STRING, input),
+            Variable("price", VariableType.DECIMAL, "-1"),
+        ))
+        val values = mutableMapOf<String, String>()
+        val interpreter = FlowInterpreter(mapOf(ActionType.TOAST to collectInto(values)))
+        assertEquals(InterpreterResult.Success, interpreter.execute(document("NT$ 9,007,199,254,740,993.0100")))
+        assertEquals("9007199254740993.0100", values["price"])
+
+        val invalid = document("NT$ 100–200")
+        val run = RunContext(invalid)
+        values.clear()
+        assertEquals(
+            InterpreterResult.Failure(LogText.of("text_transform_failed", "INVALID_INPUT")),
+            interpreter.execute(invalid, run = run),
+        )
+        assertTrue(run.outputs.isUnavailable("price"))
+        assertTrue(values.isEmpty())
+    }
+
+    @Test
+    fun `replace treats a literal pattern as text while interpolating only the input`() = runTest {
+        val action = action(ActionType.TEXT_TRANSFORM, Json.encodeToJsonElement(
+            TextTransformConfig("{{raw}}", TextOperation.REPLACE_LITERAL, "result", "{{pattern}}", "Literal"),
+        ))
+        val flow = flow(listOf(action, observe()), listOf(
+            Variable("raw", VariableType.STRING, "{{pattern}}"),
+            Variable("pattern", VariableType.STRING, "not the pattern"),
+            Variable("result", VariableType.STRING, ""),
+        ))
+        val values = mutableMapOf<String, String>()
+        val result = FlowInterpreter(mapOf(ActionType.TOAST to collectInto(values))).execute(flow)
+        assertEquals(InterpreterResult.Success, result)
+        assertEquals("Literal", values["result"])
+    }
+
+    private fun observe() = Action("observe", ActionType.TOAST, emptyMap(), 1, true)
+
+    private fun collectInto(output: MutableMap<String, String>) = object : ActionExecutor {
+        override val supportedType = ActionType.TOAST
+        override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
+            output.putAll(variables)
+            return ActionResult.Success
+        }
+    }
+
+    private fun action(
+        type: ActionType, config: kotlinx.serialization.json.JsonElement, policy: ActionPolicy? = null,
+    ) = Action("test", type, config.jsonObject, 0, true, policy)
+
+    private fun flow(actions: List<Action>, variables: List<Variable>) = Flow(
+        "flow", 2, "Fixture", "", null, tags = emptyList(), enabled = false,
+        createdAt = 0, updatedAt = 0, triggers = emptyList(), triggerLogic = TriggerLogic.ANY,
+        conditions = emptyList(), actions = actions, variables = variables,
+        metadata = FlowMetadata(FlowRequirements("1.8.0", listOf("github"), emptyList()),
+            FlowExecution(allowedPackages = listOf(app)), emptyList()),
+    )
+
+    private fun screen(matches: Int): UiResult<ScreenSnapshot> {
+        val bounds = UiBounds(0, 0, 100, 100)
+        val nodes = (0 until matches).map {
+            UiNode(listOf(it), "price", "NT$ 100.20", null, null, bounds, true, true, false, null)
+        }
+        return UiResult.Available(ScreenSnapshot(ScreenIdentity(1, 0, 1, app, 0, 0, bounds), 0, nodes))
+    }
+
+    private class TestDriver(private val results: List<UiResult<ScreenSnapshot>>) : UiNodeDriver {
+        var observations = 0
+            private set
+
+        override suspend fun observe(packageName: String) = results[minOf(observations++, results.lastIndex)]
+
+        override suspend fun tap(
+            snapshot: ScreenSnapshot,
+            target: TargetSpec,
+            allowClickableAncestor: Boolean,
+            acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+            onDispatchStarted: () -> Unit,
+        ): UiResult<TapDispatch> = error("Read-only steps cannot dispatch a click")
+    }
+}

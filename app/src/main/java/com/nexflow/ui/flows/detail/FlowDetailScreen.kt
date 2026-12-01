@@ -203,6 +203,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.FlavorFeatures
+import com.nexflow.FlavorGates
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Condition
@@ -1019,6 +1020,17 @@ private fun FlowDetailContent(
                         onSave = { vm.bindTapTarget(action.id, it) },
                         onDismiss = { pendingConfig = null },
                         onDelete = deleteAction,
+                    )
+                    action.type in FlavorGates.TYPED_ACTIONS -> AlertDialog(
+                        onDismissRequest = { pendingConfig = null },
+                        title = { Text(action.type.info(context).label) },
+                        text = { Text(stringResource(R.string.fd_typed_action_read_only)) },
+                        confirmButton = {
+                            TextButton(onClick = { pendingConfig = null }) { Text(stringResource(R.string.action_ok)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = deleteAction) { Text(stringResource(R.string.action_delete)) }
+                        },
                     )
                     action.type == ActionType.SHOW_MENU -> {
                         val currentOptions = runCatching {

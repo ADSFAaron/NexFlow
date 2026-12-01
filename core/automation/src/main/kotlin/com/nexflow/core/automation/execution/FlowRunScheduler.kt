@@ -16,9 +16,11 @@
 package com.nexflow.core.automation.execution
 
 import com.nexflow.core.flowschema.FlowExecution
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface ScheduledRun<out T> {
@@ -27,6 +29,7 @@ sealed interface ScheduledRun<out T> {
     data object UiQueueFull : ScheduledRun<Nothing>
     data object UiQueueTimedOut : ScheduledRun<Nothing>
     data object RunTimedOut : ScheduledRun<Nothing>
+    data object PauseTimedOut : ScheduledRun<Nothing>
 }
 
 /** One instance per runtime. Screens are exclusively leased to one whole run at a time. */
@@ -46,30 +49,62 @@ class FlowRunScheduler {
     suspend fun <T> run(
         execution: FlowExecution,
         needsScreen: Boolean,
+        control: RunControl? = null,
         block: suspend () -> T,
     ): ScheduledRun<T> {
         require(execution.queueTimeoutMs >= 0)
         require(execution.runTimeoutMs > 0)
-        val ticket = if (needsScreen) Ticket() else null
+        require(execution.pauseExpiryMs > 0)
+        val lease = Lease(execution.queueTimeoutMs, needsScreen)
         try {
-            if (ticket != null) {
-                when (admit(ticket, execution.queueTimeoutMs > 0)) {
-                    Admission.BUSY -> return ScheduledRun.UiBusy
-                    Admission.FULL -> return ScheduledRun.UiQueueFull
-                    Admission.WAIT -> {
-                        val acquired = withTimeoutOrNull(execution.queueTimeoutMs) { ticket.admitted.await() }
-                        if (acquired == null) return ScheduledRun.UiQueueTimedOut
-                    }
-                    Admission.READY -> Unit
-                }
-            }
-            currentCoroutineContext().ensureActive()
-            return withTimeoutOrNull(execution.runTimeoutMs) { ScheduledRun.Finished(block()) }
-                ?: ScheduledRun.RunTimedOut
+            lease.acquire()
+            control?.running()
+            return withTimeoutOrNull(execution.runTimeoutMs) {
+                val result = withContext(ScreenLease(execution.pauseExpiryMs, lease::whileReleased)) { block() }
+                ScheduledRun.Finished(result)
+            } ?: ScheduledRun.RunTimedOut
+        } catch (abort: QueueAborted) {
+            return abort.outcome
+        } catch (_: PauseExpired) {
+            return ScheduledRun.PauseTimedOut
         } finally {
-            if (ticket != null) release(ticket)
+            lease.release()
         }
     }
+
+    private inner class Lease(private val queueTimeoutMs: Long, private val needsScreen: Boolean) {
+        private var ticket: Ticket? = null
+
+        suspend fun acquire() {
+            currentCoroutineContext().ensureActive()
+            if (!needsScreen) return
+            val next = Ticket()
+            ticket = next
+            when (admit(next, queueTimeoutMs > 0)) {
+                Admission.BUSY -> throw QueueAborted(ScheduledRun.UiBusy)
+                Admission.FULL -> throw QueueAborted(ScheduledRun.UiQueueFull)
+                Admission.WAIT -> {
+                    val acquired = withTimeoutOrNull(queueTimeoutMs) { next.admitted.await() }
+                    if (acquired == null) throw QueueAborted(ScheduledRun.UiQueueTimedOut)
+                }
+                Admission.READY -> Unit
+            }
+            currentCoroutineContext().ensureActive()
+        }
+
+        suspend fun whileReleased(block: suspend () -> Unit) {
+            release()
+            block()
+            acquire()
+        }
+
+        fun release() {
+            ticket?.let(this@FlowRunScheduler::release)
+            ticket = null
+        }
+    }
+
+    private class QueueAborted(val outcome: ScheduledRun<Nothing>) : CancellationException()
 
     private fun admit(ticket: Ticket, canWait: Boolean): Admission = synchronized(lock) {
         when {

@@ -58,7 +58,7 @@ class ExecutionBindingsTest {
         ActionType.IF_BLOCK, ActionType.ELSE_BLOCK, ActionType.END_IF,
         ActionType.REPEAT_BLOCK, ActionType.END_REPEAT, ActionType.SET_VARIABLE,
         // SHOW_MENU has an executor; MENU_CASE/END_MENU are control-flow markers (FlowInterpreter).
-        ActionType.MENU_CASE, ActionType.END_MENU,
+        ActionType.MENU_CASE, ActionType.END_MENU, ActionType.TEXT_TRANSFORM,
     )
 
     @Before
@@ -97,7 +97,8 @@ class ExecutionBindingsTest {
         )
         val missing = ActionType.entries
             .filter { it !in interpreterHandled }
-            .filter { it !in FlavorFeatures.hiddenActionTypes } // SMS/Call absent in play flavor
+            .filter { it !in FlavorFeatures.hiddenActionTypes ||
+                BuildConfig.FLAVOR == "github" && it in FlavorGates.TYPED_ACTIONS }
             .filter { it !in supported.toSet() }
         assertTrue("Action types without an executor: $missing", missing.isEmpty())
     }

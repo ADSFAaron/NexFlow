@@ -16,6 +16,9 @@
 package com.nexflow.di
 
 import com.nexflow.core.automation.executor.ActionExecutor
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.ui.NodeMutationExecutor
+import com.nexflow.core.automation.ui.NodeReadExecutor
 import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.uiautomation.AndroidUiNodeDriver
 import dagger.Module
@@ -30,4 +33,19 @@ object UiAutomationModule {
     @Provides
     @IntoSet
     fun provideUiTap(driver: AndroidUiNodeDriver): ActionExecutor = UiTapExecutor(driver)
+
+    @Provides @IntoSet
+    fun provideUiQuery(driver: AndroidUiNodeDriver): ActionExecutor = NodeReadExecutor(ActionType.UI_QUERY, driver)
+
+    @Provides @IntoSet
+    fun provideUiWait(driver: AndroidUiNodeDriver): ActionExecutor = NodeReadExecutor(ActionType.UI_WAIT, driver)
+
+    @Provides @IntoSet
+    fun provideUiAssert(driver: AndroidUiNodeDriver): ActionExecutor = NodeReadExecutor(ActionType.UI_ASSERT, driver)
+
+    @Provides @IntoSet
+    fun provideUiSetText(driver: AndroidUiNodeDriver): ActionExecutor = NodeMutationExecutor(ActionType.UI_SET_TEXT, driver)
+
+    @Provides @IntoSet
+    fun provideUiSetChecked(driver: AndroidUiNodeDriver): ActionExecutor = NodeMutationExecutor(ActionType.UI_SET_CHECKED, driver)
 }

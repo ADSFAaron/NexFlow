@@ -25,14 +25,16 @@ import com.nexflow.core.automation.condition.ConditionResult
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.execution.FlowRunScheduler
 import com.nexflow.core.automation.execution.RunContext
+import com.nexflow.core.automation.execution.RunControlState
+import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.execution.ScheduledRun
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.interpreter.InterpreterResult
 import com.nexflow.core.automation.interpreter.SlidingWindowRateLimiter
 import com.nexflow.core.automation.interpreter.StepReport
 import com.nexflow.core.automation.model.ActionType
-import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.Flow as AutomationFlow
@@ -57,6 +59,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -101,6 +105,7 @@ class FlowEngine @Inject constructor(
 
     private val runningLock = Any()
     private val _runningFlows = MutableStateFlow<List<RunningFlow>>(emptyList())
+    private val activeRuns = mutableMapOf<String, ActiveRun>()
 
     /**
      * The flows executing right now, oldest first — the single source of truth behind every
@@ -109,6 +114,18 @@ class FlowEngine @Inject constructor(
      * never merely a display copy that could drift from what the engine is really doing.
      */
     val runningFlows: StateFlow<List<RunningFlow>> = _runningFlows.asStateFlow()
+
+    fun pauseRun(runId: String): Boolean =
+        synchronized(runningLock) { activeRuns[runId] }?.run?.control?.requestPause() == true
+
+    fun resumeRun(runId: String): Boolean =
+        synchronized(runningLock) { activeRuns[runId] }?.run?.control?.resume() == true
+
+    fun cancelRun(runId: String): Boolean {
+        val job = synchronized(runningLock) { activeRuns[runId]?.job } ?: return false
+        job.cancel()
+        return true
+    }
 
     fun start(scope: CoroutineScope) {
         engineJob = scope.launch {
@@ -277,26 +294,28 @@ class FlowEngine @Inject constructor(
     ): ExecutionStatus? {
         // Skip if this flow is already executing — rapid repeated triggers must not stack
         // overlapping runs of the same flow.
-        if (!beginRun(flow)) return null
+        val run = RunContext(flow)
+        if (!beginRun(run, currentCoroutineContext().job)) return null
         try {
-            val run = RunContext(flow)
             val steps = StepCollector()
             val startMs = System.currentTimeMillis()
             val outcome = try {
                 scheduledExecution(run, triggerVariables, onActionStart, steps)
             } catch (e: CancellationException) {
-                val stopped = interruptedDispatch(run, steps)
-                    ?: RunOutcome(ExecutionStatus.SKIPPED, context.getString(R.string.run_stopped_midway))
+                val unknown = interruptedDispatch(run, steps)
+                val stopped = unknown ?: RunOutcome(ExecutionStatus.SKIPPED, context.getString(R.string.run_stopped_midway))
+                run.control?.finish(if (unknown == null) RunPhase.CANCELLED else RunPhase.OUTCOME_UNKNOWN, stopped.error)
                 saveOutcome(run, startMs, steps, stopped)
                 throw e
             } catch (e: Exception) {
                 interruptedDispatch(run, steps)
                     ?: RunOutcome(ExecutionStatus.FAIL, LogText.of("unexpected", e.message))
             }
+            run.control?.finish(outcome.phase(), outcome.error)
             saveOutcome(run, startMs, steps, outcome)
             return outcome.status
         } finally {
-            endRun(flow.id)
+            endRun(run)
         }
     }
 
@@ -310,10 +329,10 @@ class FlowEngine @Inject constructor(
         if (flow.schemaVersion != 2) return executeFlow(run, triggerVariables, onActionStart, steps)
         val execution = flow.metadata?.execution ?: return scheduleFailure("EXECUTION_REQUIRED")
         val needsScreen = flow.actions.any { action ->
-            action.enabled && (action.type == ActionType.UI_TAP ||
+            action.enabled && (V2Actions.contains(action.type.name) && action.type != ActionType.TEXT_TRANSFORM ||
                 FlowCatalog.bundled.actions[action.type.name]?.capabilities.orEmpty().any { it.startsWith("ui.") })
         }
-        return when (val scheduled = scheduler.run(execution, needsScreen) {
+        return when (val scheduled = scheduler.run(execution, needsScreen, run.control) {
             executeFlow(run, triggerVariables, onActionStart, steps)
         }) {
             is ScheduledRun.Finished -> scheduled.result
@@ -321,6 +340,7 @@ class FlowEngine @Inject constructor(
             ScheduledRun.UiQueueFull -> scheduleFailure("UI_QUEUE_FULL")
             ScheduledRun.UiQueueTimedOut -> scheduleFailure("UI_QUEUE_TIMEOUT")
             ScheduledRun.RunTimedOut -> interruptedDispatch(run, steps) ?: scheduleFailure("RUN_TIMEOUT")
+            ScheduledRun.PauseTimedOut -> scheduleFailure("PAUSE_EXPIRED")
         }
     }
 
@@ -331,7 +351,11 @@ class FlowEngine @Inject constructor(
         steps: StepCollector,
     ): RunOutcome {
         val flow = run.flow
-        val globals = globalVariableRepository.currentValues()
+        val needsTypedOutputs = flow.schemaVersion == 2 && flow.actions.any {
+            it.enabled && (it.type == ActionType.TEXT_TRANSFORM || it.type == ActionType.UI_QUERY)
+        }
+        val typedGlobals = if (needsTypedOutputs) globalVariableRepository.observeAll().first() else null
+        val globals = typedGlobals?.associate { it.name to it.currentValue } ?: globalVariableRepository.currentValues()
         val triggerValues = defaultTriggerVariables() + suppliedTriggerValues
         // Evaluate after queue admission, against the values the actions will see.
         val gate = conditionGate.evaluate(flow.conditions, conditionVariables(flow, globals, triggerValues))
@@ -358,6 +382,7 @@ class FlowEngine @Inject constructor(
             onStep = steps::add,
             recordResolvedConfig = DetailedLogPrefs.isEnabled(context),
             run = run,
+            globalVariableTypes = typedGlobals.orEmpty().associate { it.name to it.type },
         )
         return when (result) {
             is InterpreterResult.Success -> RunOutcome(ExecutionStatus.SUCCESS)
@@ -368,7 +393,7 @@ class FlowEngine @Inject constructor(
 
     private fun interruptedDispatch(run: RunContext, steps: StepCollector): RunOutcome? {
         val pending = run.pendingUiDispatch ?: return null
-        val message = LogText.of(UiTapExecutor.UNKNOWN_RESULT, pending.action.id)
+        val message = pending.uncertaintyMessage()
         steps.add(StepReport(
             actionId = pending.action.id,
             actionType = pending.action.type,
@@ -400,7 +425,15 @@ class FlowEngine @Inject constructor(
         }
     }
 
-    private data class RunOutcome(val status: ExecutionStatus, val error: String? = null)
+    private data class RunOutcome(val status: ExecutionStatus, val error: String? = null) {
+        fun phase(): RunPhase = when {
+            error?.let(LogText::parse)?.code in setOf("ui_tap_outcome_unknown", "ui_node_outcome_unknown") -> RunPhase.OUTCOME_UNKNOWN
+            status == ExecutionStatus.FAIL -> RunPhase.FAILED
+            else -> RunPhase.SUCCEEDED
+        }
+    }
+
+    private data class ActiveRun(val run: RunContext, val job: Job)
 
     /**
      * Claim the run slot for [flow]. Compare-and-set under a lock rather than a plain
@@ -410,15 +443,18 @@ class FlowEngine @Inject constructor(
      *
      * @return false when the flow is already running, in which case this run is dropped.
      */
-    private fun beginRun(flow: AutomationFlow): Boolean = synchronized(runningLock) {
+    private fun beginRun(run: RunContext, job: Job): Boolean = synchronized(runningLock) {
+        val flow = run.flow
         if (_runningFlows.value.any { it.id == flow.id }) return false
+        activeRuns[run.id] = ActiveRun(run, job)
         _runningFlows.value = _runningFlows.value +
-            RunningFlow(flow.id, flow.name, System.currentTimeMillis())
+            RunningFlow(flow.id, flow.name, System.currentTimeMillis(), run.id, run.control?.state)
         true
     }
 
-    private fun endRun(flowId: String) = synchronized(runningLock) {
-        _runningFlows.value = _runningFlows.value.filterNot { it.id == flowId }
+    private fun endRun(run: RunContext) = synchronized(runningLock) {
+        activeRuns.remove(run.id)
+        _runningFlows.value = _runningFlows.value.filterNot { it.runId == run.id }
     }
 
     /**
@@ -468,4 +504,6 @@ data class RunningFlow(
     val id: String,
     val name: String,
     val startedAt: Long,
+    val runId: String,
+    val control: StateFlow<RunControlState>?,
 )

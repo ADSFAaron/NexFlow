@@ -17,6 +17,7 @@ package com.nexflow
 
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
+import com.nexflow.core.flowschema.V2Actions
 
 /**
  * What each flavor hides, kept where every flavor can see it: the flow catalog has to say which
@@ -29,6 +30,9 @@ object FlavorGates {
         TriggerType.INCOMING_CALL,
     )
 
+    /** Available through typed imports while the structured editors are being integrated. */
+    val TYPED_ACTIONS: Set<ActionType> = ActionType.entries.filterTo(mutableSetOf()) { V2Actions.contains(it.name) }
+
     val PLAY_HIDDEN_ACTIONS: Set<ActionType> = setOf(
         // Google Play restricts SMS/Call permissions to default handler apps.
         ActionType.SEND_SMS,
@@ -39,6 +43,5 @@ object FlavorGates {
         // accessibility-usage declaration beyond screenshots/app-detection — github only.
         ActionType.SIMULATE_TAP,
         ActionType.SIMULATE_SWIPE,
-        ActionType.UI_TAP,
-    )
+    ) + TYPED_ACTIONS
 }

@@ -15,7 +15,10 @@
  */
 package com.nexflow.core.automation.ui
 
+import com.nexflow.core.flowschema.GesturePoint
 import com.nexflow.core.flowschema.Locator
+import com.nexflow.core.flowschema.Region
+import com.nexflow.core.flowschema.SourceGeometry
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.TextMatch
 import com.nexflow.core.flowschema.TextMatchMode
@@ -73,6 +76,39 @@ class NodeSelectorTest {
         assertNull(NodeSelector.clickTarget(snapshot, text, false))
         assertEquals(parent, NodeSelector.clickTarget(snapshot, text, true))
         assertNull(NodeSelector.clickTarget(screen(parent.copy(enabled = false), text), text, true))
+    }
+
+    @Test
+    fun `relationships and region must all match within the guarded window`() {
+        val container = node(listOf(0), "list")
+        val inside = node(listOf(0, 0), "entry").copy(bounds = UiBounds(10, 10, 15, 15))
+        val marker = node(listOf(0, 0, 0), "marker")
+        val outside = node(listOf(0, 1), "entry").copy(bounds = UiBounds(2, 2, 8, 8))
+        val snapshot = screen(container, inside, marker, outside)
+        val inWindow = snapshot.copy(identity = snapshot.identity.copy(contentBounds = UiBounds(0, 0, 20, 20)))
+        val target = TargetSpec(Locator.Node(
+            packageName, resourceId = "entry",
+            ancestor = Locator.Node(packageName, resourceId = "list"),
+            descendant = Locator.Node(packageName, resourceId = "marker"),
+            within = Region(0.5, 0.5, 1.0, 1.0),
+        ))
+        assertEquals(UiResult.Available(NodeMatch(inside, 1, 0)), NodeSelector.resolve(inWindow, target))
+        assertEquals(UiResult.Failed(UiFailure.UNSUPPORTED_LOCATOR), NodeSelector.resolve(snapshot, target))
+    }
+
+    @Test
+    fun `coordinate mapping uses the provided content and rejects a changed recording orientation`() {
+        val viewport = UiBounds(100, 250, 500, 850)
+        val region = CoordinateMapper.contentRegion(Region(0.25, 0.25, 1.0, 1.0), viewport)
+        assertEquals(UiBounds(200, 400, 500, 850), region)
+        assertEquals(GesturePoint(499.0, 849.0), CoordinateMapper.contentPoint(GesturePoint(1.0, 1.0), viewport))
+        val source = SourceGeometry(200, 300, 90)
+        assertEquals(GesturePoint(300.0, 550.0), CoordinateMapper.capturedPoint(
+            GesturePoint(100.0, 150.0), source, 90, 0, viewport,
+        ))
+        assertNull(CoordinateMapper.capturedPoint(GesturePoint(10.0, 10.0), source, 0, 0, viewport))
+        assertNull(CoordinateMapper.capturedPoint(GesturePoint(10.0, 10.0), source, 90, 1, viewport))
+        assertNull(CoordinateMapper.capturedPoint(GesturePoint(10.0, 10.0), source, 90, 0, UiBounds(0, 0, 500, 600)))
     }
 
     private fun screen(vararg nodes: UiNode) =

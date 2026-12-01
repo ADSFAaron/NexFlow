@@ -19,6 +19,8 @@ import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -44,6 +46,9 @@ class UiDriverFixtureActivity : ComponentActivity() {
     @Inject lateinit var driver: AndroidUiNodeDriver
 
     var clicks: Int = 0
+        private set
+
+    var checkedChanges: Int = 0
         private set
 
     private val scheduler = FlowRunScheduler()
@@ -81,6 +86,19 @@ class UiDriverFixtureActivity : ComponentActivity() {
                 }
             })
         }
+
+        container.addView(EditText(this).apply {
+            id = R.id.fixture_text
+            contentDescription = getString(R.string.fixture_text_label)
+            setSingleLine()
+            showSoftInputOnFocus = false
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        })
+        container.addView(CheckBox(this).apply {
+            id = R.id.fixture_checked
+            setText(R.string.fixture_checked_label)
+            setOnCheckedChangeListener { _, _ -> checkedChanges++ }
+        })
 
         container.addView(button(R.id.fixture_enable_service, R.string.fixture_enable_service) {
             PermissionIntents.forSpecial(this, SpecialAccess.ACCESSIBILITY)?.let(::startActivity)

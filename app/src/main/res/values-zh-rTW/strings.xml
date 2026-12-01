@@ -1027,4 +1027,17 @@
     <string name="fd_tap_target_save_failed">無法儲存點擊目標。</string>
     <string name="fd_v2_edit_failed">無法儲存變更：%1$s</string>
     <string name="fd_tap_target_pending">目標待校正</string>
+    <string name="act_ui_query_label">查詢畫面</string>
+    <string name="act_ui_wait_label">等待畫面條件</string>
+    <string name="act_ui_assert_label">檢查畫面條件</string>
+    <string name="act_text_transform_label">轉換文字</string>
+    <string name="logmsg_ui_read_failed">畫面檢查失敗（%1$s）</string>
+    <string name="logmsg_text_transform_failed">文字轉換失敗（%1$s）</string>
+    <string name="logmsg_output_unavailable">輸出變數 %1$s 無法使用</string>
+    <string name="act_ui_set_text_label">設定欄位文字</string>
+    <string name="act_ui_set_checked_label">設定勾選狀態</string>
+    <string name="logmsg_ui_node_change_failed">無法變更畫面狀態（%1$s）</string>
+    <string name="logmsg_ui_node_outcome_unknown">步驟 %1$s 的結果未確定。重新執行前請檢查畫面。</string>
+    <string name="run_step_ui_node_state_already_set">目標已是指定狀態</string>
+    <string name="fd_typed_action_read_only">可以在匯出的流程檔中修改此步驟的設定。</string>
 </resources>

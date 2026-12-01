@@ -27,6 +27,8 @@ import android.provider.Settings
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.compose.material3.MaterialTheme
@@ -52,14 +54,32 @@ import com.nexflow.core.automation.execution.FlowRunScheduler
 import com.nexflow.core.automation.execution.ScheduledRun
 import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.executor.ActionExecutor
+import com.nexflow.core.automation.interpreter.FlowInterpreter
+import com.nexflow.core.automation.interpreter.InterpreterResult
+import com.nexflow.core.automation.interpreter.StepReport
+import com.nexflow.core.automation.model.Action
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.model.Variable
+import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.model.ExecutionStatus
+import com.nexflow.core.automation.ui.NodeMutationExecutor
 import com.nexflow.core.automation.ui.NodeSelector
 import com.nexflow.core.automation.ui.ScreenSnapshot
 import com.nexflow.core.automation.ui.TapDispatch
 import com.nexflow.core.automation.ui.UiFailure
 import com.nexflow.core.automation.ui.UiResult
 import com.nexflow.core.automation.ui.UiTapExecutor
+import com.nexflow.core.flowschema.ActionPolicy
 import com.nexflow.core.flowschema.BindingStatus
+import com.nexflow.core.flowschema.QueryProperty
+import com.nexflow.core.flowschema.QuerySource
+import com.nexflow.core.flowschema.TextOperation
+import com.nexflow.core.flowschema.TextTransformConfig
+import com.nexflow.core.flowschema.UiAssertConfig
+import com.nexflow.core.flowschema.UiQueryConfig
+import com.nexflow.core.flowschema.UiSetCheckedConfig
+import com.nexflow.core.flowschema.UiSetTextConfig
+import com.nexflow.core.flowschema.UiWaitConfig
 import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.FlowSource
@@ -68,6 +88,7 @@ import com.nexflow.core.flowschema.VariableJson
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
+import com.nexflow.data.toDomain
 import com.nexflow.data.toFlowJson
 import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.TargetSpec
@@ -315,6 +336,64 @@ class PhoneNodeTapTest {
             } finally {
                 db.close()
             }
+        }
+    }
+
+    @Test
+    fun nodeReadsAndEnsuredStateUseTheRealAndroidNode() = withFixtureActivity { scenario ->
+        runBlocking {
+            val app = context.packageName
+            observeFixture(app)
+            fun locator(id: Int) = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(id)))
+            val field = locator(R.id.fixture_text)
+            val checkbox = locator(R.id.fixture_checked)
+            val fixture = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+
+            val settle = ActionPolicy(timeoutMs = 8_000, stableMs = 100)
+            val actions = mutableListOf<Action>()
+            fun step(type: ActionType, config: kotlinx.serialization.json.JsonElement, policy: ActionPolicy? = null) {
+                actions += Action("fixture-${actions.size}", type, config.jsonObject, actions.size, true, policy)
+            }
+            step(ActionType.UI_ASSERT, Json.encodeToJsonElement(UiAssertConfig),
+                settle.copy(stableMs = 0, preconditions = listOf(UiPredicate.TargetPresent(field))))
+            step(ActionType.UI_WAIT, Json.encodeToJsonElement(UiWaitConfig()),
+                settle.copy(preconditions = listOf(UiPredicate.TargetPresent(checkbox))))
+            step(ActionType.TEXT_TRANSFORM, Json.encodeToJsonElement(TextTransformConfig("  NexFlow  ",
+                TextOperation.TRIM, "value")))
+            step(ActionType.UI_SET_TEXT, Json.encodeToJsonElement(UiSetTextConfig("{{value}}", field)), settle)
+            step(ActionType.UI_SET_CHECKED, Json.encodeToJsonElement(UiSetCheckedConfig(true, checkbox)), settle)
+            step(ActionType.UI_QUERY, Json.encodeToJsonElement(UiQueryConfig(
+                QueryProperty.CHECKED, QuerySource.NODE, "checked", target = checkbox,
+            )))
+            step(ActionType.UI_ASSERT, Json.encodeToJsonElement(UiAssertConfig),
+                settle.copy(stableMs = 0, preconditions = listOf(
+                    UiPredicate.CheckedEquals(checkbox, true), UiPredicate.TextEquals(field, "NexFlow"),
+                )))
+            val flow = FlowSerializer.decodeForVersion(fixture, 2).getOrThrow().toDomain().copy(
+                actions = actions,
+                variables = listOf(Variable("value", VariableType.STRING, ""), Variable("checked", VariableType.BOOLEAN, "false")),
+            )
+            val interpreter = FlowInterpreter(executors.associateBy { it.supportedType })
+            val steps = mutableListOf<StepReport>()
+            assertEquals(InterpreterResult.Success, interpreter.execute(flow, onStep = { steps += it }))
+            assertEquals(2, steps.count { it.note == NodeMutationExecutor.NOTE_NODE_STATE_VERIFIED })
+            scenario.onActivity {
+                assertEquals("NexFlow", it.findViewById<EditText>(R.id.fixture_text).text.toString())
+                assertTrue(it.findViewById<CheckBox>(R.id.fixture_checked).isChecked)
+                assertEquals(1, it.checkedChanges)
+            }
+            steps.clear()
+            assertEquals(InterpreterResult.Success, interpreter.execute(flow, onStep = { steps += it }))
+            assertEquals(2, steps.count { it.status == ExecutionStatus.SKIPPED &&
+                it.note == NodeMutationExecutor.NOTE_STATE_ALREADY_SET })
+            scenario.onActivity { assertEquals(1, it.checkedChanges) }
+
+            val clear = actions.single { it.type == ActionType.UI_SET_TEXT }.copy(
+                configJson = Json.encodeToJsonElement(UiSetTextConfig("", field)).jsonObject,
+            )
+            assertEquals(InterpreterResult.Success, interpreter.execute(flow.copy(actions = listOf(clear))))
+            scenario.onActivity { assertEquals("", it.findViewById<EditText>(R.id.fixture_text).text.toString()) }
         }
     }
 

@@ -25,6 +25,7 @@ data class ScreenIdentity(
     val displayId: Int,
     val rotation: Int,
     val bounds: UiBounds,
+    val contentBounds: UiBounds? = null,
 )
 
 data class UiBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
@@ -40,6 +41,9 @@ data class UiNode(
     val enabled: Boolean,
     val clickable: Boolean,
     val checked: Boolean?,
+    val selected: Boolean = false,
+    val editable: Boolean = false,
+    val focused: Boolean = false,
 )
 
 data class ScreenSnapshot(
@@ -60,6 +64,7 @@ enum class UiFailure {
     NOT_FOUND,
     AMBIGUOUS,
     TARGET_NOT_ACTIONABLE,
+    UNSUPPORTED_ACTION,
     PRECONDITION_FAILED,
     DISPATCH_REJECTED,
     OUTCOME_UNKNOWN,
@@ -72,6 +77,12 @@ sealed interface UiResult<out T> {
 
 data class TapDispatch(val candidateCount: Int, val occurrence: Int)
 
+sealed interface NodeCommand {
+    data object Focus : NodeCommand
+    data class SetText(val text: String) : NodeCommand
+    data object ToggleChecked : NodeCommand
+}
+
 /** Window snapshots hold value data only and are revalidated before any platform action. */
 interface UiNodeDriver {
     suspend fun observe(packageName: String): UiResult<ScreenSnapshot>
@@ -83,4 +94,12 @@ interface UiNodeDriver {
         acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean = { true },
         onDispatchStarted: () -> Unit = {},
     ): UiResult<TapDispatch>
+
+    suspend fun perform(
+        snapshot: ScreenSnapshot,
+        target: TargetSpec,
+        command: NodeCommand,
+        acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+        onDispatchStarted: () -> Unit,
+    ): UiResult<Unit> = UiResult.Failed(UiFailure.UNSUPPORTED_ACTION)
 }

@@ -1027,4 +1027,17 @@
     <string name="fd_tap_target_save_failed">タップ対象を保存できませんでした。</string>
     <string name="fd_v2_edit_failed">変更を保存できませんでした：%1$s</string>
     <string name="fd_tap_target_pending">対象の調整が必要です</string>
+    <string name="act_ui_query_label">画面を照会</string>
+    <string name="act_ui_wait_label">画面を待機</string>
+    <string name="act_ui_assert_label">画面の条件を確認</string>
+    <string name="act_text_transform_label">テキストを変換</string>
+    <string name="logmsg_ui_read_failed">画面の確認に失敗しました（%1$s）</string>
+    <string name="logmsg_text_transform_failed">テキストの変換に失敗しました（%1$s）</string>
+    <string name="logmsg_output_unavailable">出力変数 %1$s を使用できません</string>
+    <string name="act_ui_set_text_label">フィールドの文字を設定</string>
+    <string name="act_ui_set_checked_label">チェック状態を設定</string>
+    <string name="logmsg_ui_node_change_failed">画面の状態を変更できませんでした（%1$s）</string>
+    <string name="logmsg_ui_node_outcome_unknown">ステップ %1$s の結果は不明です。再実行の前に画面を確認してください。</string>
+    <string name="run_step_ui_node_state_already_set">対象はすでに指定の状態です</string>
+    <string name="fd_typed_action_read_only">このステップの設定はエクスポートしたフローファイルで編集できます。</string>
 </resources>

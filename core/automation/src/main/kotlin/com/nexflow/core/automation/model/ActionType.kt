@@ -51,4 +51,10 @@ enum class ActionType {
     END_MENU,
     SIMULATE_SWIPE,
     UI_TAP,
+    UI_SET_TEXT,
+    UI_SET_CHECKED,
+    UI_QUERY,
+    UI_WAIT,
+    UI_ASSERT,
+    TEXT_TRANSFORM,
 }

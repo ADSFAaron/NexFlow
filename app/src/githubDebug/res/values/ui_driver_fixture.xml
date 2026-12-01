@@ -20,4 +20,8 @@
     <string name="fixture_targets_found" translatable="false">Targets found: %1$d</string>
     <string name="fixture_dispatched" translatable="false">Click dispatched</string>
     <string name="fixture_failed" translatable="false">Trial stopped: %1$s</string>
+    <item name="fixture_text" type="id" />
+    <item name="fixture_checked" type="id" />
+    <string name="fixture_text_label" translatable="false">Fixture input</string>
+    <string name="fixture_checked_label" translatable="false">Fixture checkbox</string>
 </resources>

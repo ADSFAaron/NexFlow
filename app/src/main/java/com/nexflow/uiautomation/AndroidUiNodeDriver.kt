@@ -21,11 +21,15 @@ import android.content.Context
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import android.widget.EditText
+import com.nexflow.core.automation.ui.NodeCommand
+import com.nexflow.core.automation.ui.NodeMatch
 import com.nexflow.core.automation.ui.NodeSelector
 import com.nexflow.core.automation.ui.ScreenIdentity
 import com.nexflow.core.automation.ui.ScreenSnapshot
@@ -86,7 +90,51 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
         allowClickableAncestor: Boolean,
         acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
         onDispatchStarted: () -> Unit,
-    ): UiResult<TapDispatch> = withContext(Dispatchers.IO) {
+    ): UiResult<TapDispatch> = guardedDispatch(
+        snapshot, target, acceptsFreshSnapshot, onDispatchStarted,
+        select = { fresh, node -> NodeSelector.clickTarget(fresh, node, allowClickableAncestor) },
+        perform = { node, match, begin ->
+            node.request(AccessibilityNodeInfo.ACTION_CLICK, null, begin) {
+                TapDispatch(match.candidateCount, match.occurrence)
+            }
+        },
+    )
+
+    override suspend fun perform(
+        snapshot: ScreenSnapshot,
+        target: TargetSpec,
+        command: NodeCommand,
+        acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+        onDispatchStarted: () -> Unit,
+    ): UiResult<Unit> = guardedDispatch(
+        snapshot, target, acceptsFreshSnapshot, onDispatchStarted,
+        select = { _, node -> node.takeIf { it.visible && it.enabled } },
+        perform = { node, match, begin ->
+            when (command) {
+                NodeCommand.Focus -> if (match.node.editable && !match.node.focused) {
+                    node.request(AccessibilityNodeInfo.ACTION_FOCUS, null, begin) { }
+                } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+                is NodeCommand.SetText -> if (match.node.editable && match.node.focused) {
+                    val args = Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command.text)
+                    }
+                    node.request(AccessibilityNodeInfo.ACTION_SET_TEXT, args, begin) { }
+                } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+                NodeCommand.ToggleChecked -> if (match.node.checked != null && match.node.clickable) {
+                    node.request(AccessibilityNodeInfo.ACTION_CLICK, null, begin) { }
+                } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+            }
+        },
+    )
+
+    private suspend fun <T> guardedDispatch(
+        snapshot: ScreenSnapshot,
+        target: TargetSpec,
+        acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+        onDispatchStarted: () -> Unit,
+        select: (ScreenSnapshot, UiNode) -> UiNode?,
+        perform: (AccessibilityNodeInfo, NodeMatch, () -> Unit) -> UiResult<T>,
+    ): UiResult<T> = withContext(Dispatchers.IO) {
         val connection = active.get()
         if (connection?.epoch != snapshot.identity.serviceEpoch) {
             return@withContext UiResult.Failed(UiFailure.SERVICE_DISCONNECTED)
@@ -111,13 +159,12 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
         val resolved = (resolution as UiResult.Available).value
         if (before != resolved) return@withContext UiResult.Failed(UiFailure.STALE_SNAPSHOT)
 
-        val clickable = NodeSelector.clickTarget(fresh, resolved.node, allowClickableAncestor)
+        val actionNode = select(fresh, resolved.node)
             ?: return@withContext UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE, resolved.candidateCount)
         withContext(Dispatchers.Main.immediate) {
-            dispatch(connection, fresh, resolved.node, clickable, currentCoroutineContext(), TapDispatch(
-                resolved.candidateCount,
-                resolved.occurrence,
-            ), onDispatchStarted)
+            dispatch(connection, fresh, resolved.node, actionNode, currentCoroutineContext()) { node ->
+                perform(node, resolved, onDispatchStarted)
+            }
         }
     }
 
@@ -141,15 +188,14 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
         }
     }
 
-    private fun dispatch(
+    private fun <T> dispatch(
         connection: Connection,
         snapshot: ScreenSnapshot,
         selected: UiNode,
-        clickable: UiNode,
+        actionNode: UiNode,
         context: CoroutineContext,
-        result: TapDispatch,
-        onDispatchStarted: () -> Unit,
-    ): UiResult<TapDispatch> {
+        perform: (AccessibilityNodeInfo) -> UiResult<T>,
+    ): UiResult<T> {
         connectionFailure(connection)?.let { return it }
         if (snapshotExpired(snapshot)) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
         val root = connection.service.rootInActiveWindow ?: return UiResult.Failed(UiFailure.WINDOW_UNAVAILABLE)
@@ -166,9 +212,9 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
                 it.refresh() && it.belongsTo(snapshot.identity.packageName) && it.project(selected.path) == selected
             } == true
             if (!selectionStillMatches) return@useNode UiResult.Failed(UiFailure.STALE_SNAPSHOT)
-            withNodeAt(root, clickable.path, 0, context) { node ->
+            withNodeAt(root, actionNode.path, 0, context) { node ->
                 if (!node.refresh() || !node.belongsTo(snapshot.identity.packageName) ||
-                    node.project(clickable.path) != clickable
+                    node.project(actionNode.path) != actionNode
                 ) {
                     return@withNodeAt UiResult.Failed(UiFailure.STALE_SNAPSHOT)
                 }
@@ -177,13 +223,7 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
                 if (snapshotExpired(snapshot) || connection.revision.get() != snapshot.identity.revision) {
                     return@withNodeAt UiResult.Failed(UiFailure.STALE_SNAPSHOT)
                 }
-                onDispatchStarted()
-                try {
-                    if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) UiResult.Available(result)
-                    else UiResult.Failed(UiFailure.DISPATCH_REJECTED)
-                } catch (_: IllegalStateException) {
-                    UiResult.Failed(UiFailure.OUTCOME_UNKNOWN)
-                }
+                perform(node)
             } ?: UiResult.Failed(UiFailure.STALE_SNAPSHOT)
         }
     }
@@ -203,9 +243,11 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
             val rotation = displays?.getDisplay(window.displayId)?.rotation
                 ?: return UiResult.Failed(UiFailure.WINDOW_UNAVAILABLE)
             val bounds = Rect().also(window::getBoundsInScreen)
+            val content = Rect().also(root::getBoundsInScreen)
+            val contentBounds = content.takeIf { it.intersect(bounds) && !it.isEmpty }?.toUiBounds()
             return UiResult.Available(ScreenIdentity(
                 connection.epoch, connection.revision.get(), window.id, packageName,
-                window.displayId, rotation, bounds.toUiBounds(),
+                window.displayId, rotation * 90, bounds.toUiBounds(), contentBounds,
             ))
         } finally {
             @Suppress("DEPRECATION")
@@ -258,7 +300,11 @@ private fun AccessibilityNodeInfo.belongsTo(packageName: String): Boolean =
 private fun AccessibilityNodeInfo.project(path: List<Int>) = UiNode(
     path = path,
     resourceId = viewIdResourceName,
-    text = text?.toString(),
+    text = when {
+        isEditable && isShowingHintText -> ""
+        text == null && isEditable && className?.toString() == EditText::class.java.name -> ""
+        else -> text?.toString()
+    },
     contentDescription = contentDescription?.toString(),
     className = className?.toString(),
     bounds = Rect().also(::getBoundsInScreen).toUiBounds(),
@@ -266,10 +312,34 @@ private fun AccessibilityNodeInfo.project(path: List<Int>) = UiNode(
     enabled = isEnabled,
     clickable = isClickable && actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK },
     checked = if (isCheckable) {
-        if (Build.VERSION.SDK_INT >= 36) checked == AccessibilityNodeInfo.CHECKED_STATE_TRUE
-        else @Suppress("DEPRECATION") isChecked
+        if (Build.VERSION.SDK_INT >= 36) {
+            when (checked) {
+                AccessibilityNodeInfo.CHECKED_STATE_TRUE -> true
+                AccessibilityNodeInfo.CHECKED_STATE_FALSE -> false
+                else -> null
+            }
+        } else @Suppress("DEPRECATION") isChecked
     } else null,
+    selected = isSelected,
+    editable = isEditable,
+    focused = isFocused,
 )
+
+private inline fun <T> AccessibilityNodeInfo.request(
+    actionId: Int,
+    arguments: Bundle?,
+    onDispatchStarted: () -> Unit,
+    result: () -> T,
+): UiResult<T> {
+    if (actionList.none { it.id == actionId }) return UiResult.Failed(UiFailure.UNSUPPORTED_ACTION)
+    onDispatchStarted()
+    return try {
+        if (performAction(actionId, arguments)) UiResult.Available(result())
+        else UiResult.Failed(UiFailure.DISPATCH_REJECTED)
+    } catch (_: IllegalStateException) {
+        UiResult.Failed(UiFailure.OUTCOME_UNKNOWN)
+    }
+}
 
 private fun Rect.toUiBounds() = UiBounds(left, top, right, bottom)
 

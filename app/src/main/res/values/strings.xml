@@ -1056,4 +1056,17 @@
     <string name="fd_tap_target_save_failed">Could not save the tap target.</string>
     <string name="fd_v2_edit_failed">Could not save the changes: %1$s</string>
     <string name="fd_tap_target_pending">Target needs calibration</string>
+    <string name="act_ui_query_label">Query screen</string>
+    <string name="act_ui_wait_label">Wait for screen</string>
+    <string name="act_ui_assert_label">Assert screen</string>
+    <string name="act_text_transform_label">Transform text</string>
+    <string name="logmsg_ui_read_failed">Screen check failed (%1$s)</string>
+    <string name="logmsg_text_transform_failed">Text transformation failed (%1$s)</string>
+    <string name="logmsg_output_unavailable">Output variable %1$s is unavailable</string>
+    <string name="act_ui_set_text_label">Set field text</string>
+    <string name="act_ui_set_checked_label">Set checked state</string>
+    <string name="logmsg_ui_node_change_failed">Could not change screen state (%1$s)</string>
+    <string name="logmsg_ui_node_outcome_unknown">The outcome of step %1$s is unknown. Check the screen before running again.</string>
+    <string name="run_step_ui_node_state_already_set">The target already has the requested state</string>
+    <string name="fd_typed_action_read_only">This step uses settings that can be edited in the exported flow file.</string>
 </resources>

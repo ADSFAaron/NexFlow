@@ -1027,4 +1027,17 @@
     <string name="fd_tap_target_save_failed">无法保存点击目标。</string>
     <string name="fd_v2_edit_failed">无法保存更改：%1$s</string>
     <string name="fd_tap_target_pending">目标待校正</string>
+    <string name="act_ui_query_label">查询屏幕</string>
+    <string name="act_ui_wait_label">等待屏幕条件</string>
+    <string name="act_ui_assert_label">检查屏幕条件</string>
+    <string name="act_text_transform_label">转换文字</string>
+    <string name="logmsg_ui_read_failed">屏幕检查失败（%1$s）</string>
+    <string name="logmsg_text_transform_failed">文字转换失败（%1$s）</string>
+    <string name="logmsg_output_unavailable">输出变量 %1$s 不可用</string>
+    <string name="act_ui_set_text_label">设置输入框文字</string>
+    <string name="act_ui_set_checked_label">设置勾选状态</string>
+    <string name="logmsg_ui_node_change_failed">无法更改屏幕状态（%1$s）</string>
+    <string name="logmsg_ui_node_outcome_unknown">步骤 %1$s 的结果未确定。重新运行前请检查屏幕。</string>
+    <string name="run_step_ui_node_state_already_set">目标已处于指定状态</string>
+    <string name="fd_typed_action_read_only">可在导出的流程文件中编辑此步骤的设置。</string>
 </resources>

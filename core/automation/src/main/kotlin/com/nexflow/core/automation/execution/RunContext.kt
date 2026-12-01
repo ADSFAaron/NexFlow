@@ -15,8 +15,10 @@
  */
 package com.nexflow.core.automation.execution
 
-import com.nexflow.core.automation.model.Flow
+import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.model.Action
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.model.Flow
 import java.util.UUID
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -26,11 +28,17 @@ class RunContext(
     val flow: Flow,
     val id: String = UUID.randomUUID().toString(),
 ) : AbstractCoroutineContextElement(Key) {
-    data class UiDispatch(val action: Action, val depth: Int, val iteration: Int)
+    data class UiDispatch(val action: Action, val depth: Int, val iteration: Int) {
+        fun uncertaintyMessage(): String = uiOutcomeUnknown(action)
+    }
 
     @Volatile
     var pendingUiDispatch: UiDispatch? = null
         private set
+
+    val control: RunControl? = if (flow.schemaVersion == 2) RunControl() else null
+
+    internal lateinit var outputs: RunOutputs
 
     internal var currentDepth: Int = 0
     internal var currentIteration: Int = 0
@@ -44,5 +52,9 @@ class RunContext(
         pendingUiDispatch = null
     }
 
-    companion object Key : CoroutineContext.Key<RunContext>
+    companion object Key : CoroutineContext.Key<RunContext> {
+        fun uiOutcomeUnknown(action: Action): String =
+            if (action.type == ActionType.UI_TAP) LogText.of("ui_tap_outcome_unknown", action.id)
+            else LogText.of("ui_node_outcome_unknown", action.id)
+    }
 }
