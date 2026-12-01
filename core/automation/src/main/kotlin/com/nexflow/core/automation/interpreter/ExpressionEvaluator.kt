@@ -189,27 +189,20 @@ object ExpressionEvaluator {
             right = r.text.trim().removeSurrounding("\"")
         }
 
-        val leftNum = left.toDoubleOrNull()
-        val rightNum = right.toDoubleOrNull()
-        return if (leftNum != null && rightNum != null) {
-            when (split.op) {
-                "==" -> leftNum == rightNum
-                "!=" -> leftNum != rightNum
-                "<=" -> leftNum <= rightNum
-                ">=" -> leftNum >= rightNum
-                "<" -> leftNum < rightNum
-                else -> leftNum > rightNum
-            }
+        val leftNumber = left.toBigDecimalOrNull()
+        val rightNumber = right.toBigDecimalOrNull()
+        val comparison = if (leftNumber != null && rightNumber != null) {
+            leftNumber.compareTo(rightNumber)
         } else {
-            val cmp = left.compareTo(right, ignoreCase = true)
-            when (split.op) {
-                "==" -> cmp == 0
-                "!=" -> cmp != 0
-                "<=" -> cmp <= 0
-                ">=" -> cmp >= 0
-                "<" -> cmp < 0
-                else -> cmp > 0
-            }
+            left.compareTo(right, ignoreCase = true)
+        }
+        return when (split.op) {
+            "==" -> comparison == 0
+            "!=" -> comparison != 0
+            "<=" -> comparison <= 0
+            ">=" -> comparison >= 0
+            "<" -> comparison < 0
+            else -> comparison > 0
         }
     }
 

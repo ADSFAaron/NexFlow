@@ -56,6 +56,13 @@ class ExpressionEvaluatorTest {
     // ----- comparisons -----
 
     @Test
+    fun `decimal comparisons retain precision and ignore trailing zeroes`() {
+        assertTrue(eval("{{price}} > 9007199254740992", "price" to "9007199254740993"))
+        assertFalse(eval("9007199254740993 == 9007199254740992"))
+        assertTrue(eval("1.00 == 1"))
+    }
+
+    @Test
     fun `numeric and string comparisons still work`() {
         assertTrue(eval("{{battery}} < 20", "battery" to "15"))
         assertFalse(eval("{{battery}} > 20", "battery" to "15"))
