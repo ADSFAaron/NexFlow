@@ -15,15 +15,21 @@
  */
 package com.nexflow.event
 
+import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Bridges MainActivity share/view intents → FlowsScreen import without Hilt coupling. */
-object ImportEventSource {
-    private val _pendingContent = MutableStateFlow<String?>(null)
-    val pendingContent: StateFlow<String?> = _pendingContent.asStateFlow()
+sealed interface ImportPayload {
+    data class Document(val uri: Uri) : ImportPayload
+    data class Text(val content: String) : ImportPayload
+}
 
-    fun push(content: String) { _pendingContent.value = content }
-    fun clear() { _pendingContent.value = null }
+/** Delivers a share or file-open request to the confirmation dialog before it is read. */
+object ImportEventSource {
+    private val pending = MutableStateFlow<ImportPayload?>(null)
+    val pendingContent: StateFlow<ImportPayload?> = pending.asStateFlow()
+
+    fun push(payload: ImportPayload) { pending.value = payload }
+    fun clear() { pending.value = null }
 }

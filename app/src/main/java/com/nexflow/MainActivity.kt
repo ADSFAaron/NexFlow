@@ -15,12 +15,16 @@
  */
 package com.nexflow
 
+import android.content.ContentResolver
 import android.content.Intent
+import android.net.Uri
+import android.os.BadParcelableException
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.IntentCompat
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -38,6 +42,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.event.ImportEventSource
+import com.nexflow.event.ImportPayload
 import com.nexflow.event.NfcReaderMode
 import com.nexflow.nfc.NfcTagDispatcher
 import com.nexflow.prefs.OnboardingPrefs
@@ -178,32 +183,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleShareIntent(intent: Intent?) {
         intent ?: return
-        when (intent.action) {
-            Intent.ACTION_SEND -> {
-                if (intent.type == "application/json" || intent.type == "text/plain") {
-                    // File-based share (EXTRA_STREAM) takes priority over plain text
-                    @Suppress("DEPRECATION")
-                    val streamUri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
-                    if (streamUri != null) {
-                        val content = runCatching {
-                            contentResolver.openInputStream(streamUri)?.bufferedReader()?.use { it.readText() }
-                        }.getOrNull() ?: return
-                        ImportEventSource.push(content)
-                    } else {
-                        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-                        if (text.trimStart().startsWith("{")) ImportEventSource.push(text)
-                    }
+        val payload = try {
+            when (intent.action) {
+                Intent.ACTION_VIEW -> intent.data?.contentDocument()
+                Intent.ACTION_SEND -> {
+                    if (intent.type !in setOf("application/json", "text/plain")) return
+                    val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                    if (uri != null) uri.contentDocument()
+                    else intent.getStringExtra(Intent.EXTRA_TEXT)
+                        ?.takeIf { it.firstOrNull { ch -> !ch.isWhitespace() } == '{' }
+                        ?.let { ImportPayload.Text(it) }
                 }
+                else -> null
             }
-            Intent.ACTION_VIEW -> {
-                val uri = intent.data ?: return
-                val content = runCatching {
-                    contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                }.getOrNull() ?: return
-                ImportEventSource.push(content)
-            }
+        } catch (_: BadParcelableException) {
+            null
         }
+        payload?.let(ImportEventSource::push)
     }
+
+    private fun Uri.contentDocument(): ImportPayload.Document? =
+        takeIf { scheme == ContentResolver.SCHEME_CONTENT }?.let { ImportPayload.Document(it) }
 
     private fun dispatchNfcTag(tag: Tag) {
         val tagId = tag.id.joinToString("") { "%02X".format(it) }

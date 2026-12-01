@@ -100,6 +100,7 @@ fun ImportReviewDialog(
                     }
                 }
                 when {
+                    result.readError != null -> Text(stringResource(result.readError))
                     result.error != null -> Text(result.error)
 
                     result.rejected.isNotEmpty() -> {

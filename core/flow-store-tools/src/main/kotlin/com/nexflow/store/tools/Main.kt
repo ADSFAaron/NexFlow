@@ -161,7 +161,7 @@ class Cli(private val out: (String) -> Unit) {
     }
 
     private fun fromExport(o: Map<String, String>): Int {
-        val export = FlowSerializer.decode(File(o.require("export")).readText()).getOrThrow()
+        val export = File(o.require("export")).inputStream().use { FlowSerializer.decode(it).getOrThrow() }
         val slug = o.require("slug")
         val submission = StoreExport.fromExport(export, slug, o.require("lang"))
         val dir = File(o.require("repo"), "flows/$slug")

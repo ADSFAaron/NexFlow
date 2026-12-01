@@ -15,7 +15,11 @@
  */
 package com.nexflow.core.flowschema
 
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.longOrNull
 
 private val UUID_REGEX = Regex(
     "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -24,6 +28,7 @@ private val UUID_REGEX = Regex(
 private val VARIABLE_NAME_REGEX = Regex("^[a-zA-Z_][a-zA-Z0-9_]*$")
 private val VARIABLE_TYPES = setOf("STRING", "INTEGER", "BOOLEAN", "DECIMAL")
 private const val MAX_ACTIONS_NESTING = 20
+private val retiredGestureActions = setOf("SIMULATE_TAP", "SIMULATE_SWIPE")
 
 object FlowSchemaValidator {
     /**
@@ -39,16 +44,42 @@ object FlowSchemaValidator {
         flavor: String? = null,
         appVersion: String? = null,
     ): List<ValidationError> {
-        val errors = mutableListOf<ValidationError>()
-
         if (flow.schemaVersion != FlowSerializer.CURRENT_SCHEMA_VERSION) {
-            errors += ValidationError("schema_version", "Unsupported version: ${flow.schemaVersion}")
+            return listOf(ValidationError("schema_version", "Unsupported version: ${flow.schemaVersion}"))
         }
-        if (appVersion != null) {
-            val minimum = catalog.requirementsFor(flow).minAppVersion
-            if (appVersionOrder.compare(appVersion, minimum) < 0) {
-                errors += ValidationError("requirements.min_app_version", "Requires NexFlow $minimum or later")
+        return validateContract(flow, catalog, flavor, appVersion)
+    }
+
+    /** Same contract checks for a decoded file and for the format fixtures. */
+    internal fun validateContract(
+        flow: FlowJson,
+        catalog: FlowCatalog = FlowCatalog.bundled,
+        flavor: String? = null,
+        appVersion: String? = null,
+    ): List<ValidationError> {
+        val isV2 = flow.schemaVersion == 2
+        val contract = inspectFlowExecution(flow)
+        val errors = contract.errors.toMutableList()
+        val requirements = catalog.requirementsFor(flow, contract.capabilities)
+        if (isV2) {
+            flow.requirements?.let { declared ->
+                if (declared.minAppVersion != requirements.minAppVersion) {
+                    errors += ValidationError("requirements.min_app_version", "Expected ${requirements.minAppVersion}")
+                }
+                if (!requirements.flavors.containsAll(declared.flavors)) {
+                    errors += ValidationError("requirements.flavors", "Supported builds: ${requirements.flavors.joinToString()}")
+                }
+                if (declared.capabilities.toSet() != requirements.capabilities.toSet()) {
+                    errors += ValidationError("requirements.capabilities", "Expected ${requirements.capabilities.joinToString()}")
+                }
+                if (flavor != null && flavor !in declared.flavors) {
+                    errors += ValidationError("requirements.flavors", "Unavailable in this build")
+                }
             }
+        }
+        val minimum = requirements.minAppVersion
+        if (appVersion != null && appVersionOrder.compare(appVersion, minimum) < 0) {
+            errors += ValidationError("requirements.min_app_version", "Requires NexFlow $minimum or later")
         }
         if (!UUID_REGEX.matches(flow.id)) {
             // MacroDroid imports keep the macro's numeric guid; import picks a fresh id on a clash anyway.
@@ -72,7 +103,7 @@ object FlowSchemaValidator {
             if (flavor != null && flavor !in entry.flavors) {
                 errors += ValidationError("$path.type", "Unavailable in this build: $type")
             }
-            errors += entry.validateConfig(type, config, path, allowBlank = true)
+            errors += entry.validateConfig(type, config, path, allowBlank = true, strictTypes = isV2)
         }
 
         flow.triggers.forEachIndexed { i, t ->
@@ -86,7 +117,12 @@ object FlowSchemaValidator {
         }
 
         flow.actions.forEachIndexed { i, a ->
-            validateStep("action", i, a.type, a.config, catalog.actions[a.type])
+            when {
+                isV2 && V2Actions.contains(a.type) -> Unit // Checked by the structured action contract.
+                isV2 && a.type in retiredGestureActions ->
+                    errors += ValidationError("actions[$i].type", "Unsupported action: ${a.type}")
+                else -> validateStep("action", i, a.type, a.config, catalog.actions[a.type])
+            }
             if (!UUID_REGEX.matches(a.id)) errors += strict("actions[$i].id", "Invalid UUID")
             if (a.order < 0) errors += ValidationError("actions[$i].order", "Must be ≥ 0")
         }
@@ -99,6 +135,8 @@ object FlowSchemaValidator {
             }
             if (v.type !in VARIABLE_TYPES) {
                 errors += ValidationError("variables[$i].type", "Unknown type: ${v.type}")
+            } else if (isV2 && !validDefault(v.type, v.defaultValue)) {
+                errors += ValidationError("variables[$i].default_value", "Expected ${v.type}")
             }
         }
 
@@ -108,6 +146,18 @@ object FlowSchemaValidator {
             }
         }
         return errors
+    }
+
+    private fun validDefault(type: String, value: JsonElement): Boolean {
+        val primitive = value as? JsonPrimitive ?: return false
+        if (type == "STRING") return primitive.isString
+        if (primitive.isString) return false
+        return when (type) {
+            "INTEGER" -> primitive.longOrNull != null
+            "DECIMAL" -> primitive.content.toBigDecimalOrNull() != null
+            "BOOLEAN" -> primitive.booleanOrNull != null
+            else -> false
+        }
     }
 
     private fun validateControlFlow(actions: List<ActionJson>): List<ValidationError> {

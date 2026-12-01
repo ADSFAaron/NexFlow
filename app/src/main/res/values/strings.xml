@@ -300,6 +300,9 @@
     <string name="flows_import_flow_q">Import flow?</string>
     <string name="flows_import_external_warning">Another app sent a flow to NexFlow. Only import flows from sources you trust. The imported flow will be added disabled — review it before enabling.</string>
     <string name="flows_import_failed">Import failed</string>
+    <string name="flows_import_file_too_large">The file is larger than 2 MiB.</string>
+    <string name="flows_import_file_encoding">The file must be encoded as UTF-8.</string>
+    <string name="flows_import_file_unreadable">The file could not be opened. Select it again.</string>
     <string name="import_macros_rejected">Macros that could not be imported</string>
     <string name="flows_import_complete">Import complete</string>
     <string name="flows_bullet">• %1$s</string>

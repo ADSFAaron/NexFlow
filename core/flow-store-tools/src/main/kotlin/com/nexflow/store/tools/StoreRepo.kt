@@ -58,7 +58,7 @@ class StoreRepo(val root: File) {
         if (extra.isNotEmpty()) return Entry(dir.name, null, null, "only meta.json and flow.json belong here, not $extra")
         val meta = runCatching { StoreJson.json.decodeFromString(StoreMeta.serializer(), metaFile.readText()) }
             .getOrElse { return Entry(dir.name, null, null, "meta.json: ${it.message}") }
-        val flow = FlowSerializer.decode(flowFile.readText())
+        val flow = runCatching { flowFile.inputStream().use { FlowSerializer.decode(it).getOrThrow() } }
             .getOrElse { return Entry(dir.name, meta, null, "flow.json: ${it.message}") }
         return Entry(dir.name, meta, flow, null)
     }

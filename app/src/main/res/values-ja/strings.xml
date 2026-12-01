@@ -294,6 +294,9 @@
     <string name="flows_import_flow_q">フローをインポートしますか？</string>
     <string name="flows_import_external_warning">別のアプリが NexFlow にフローを送信しました。信頼できる提供元のフローのみインポートしてください。インポートされたフローは無効な状態で追加されます — 有効にする前に確認してください。</string>
     <string name="flows_import_failed">インポートに失敗しました</string>
+    <string name="flows_import_file_too_large">ファイルのサイズが 2 MiB を超えています。</string>
+    <string name="flows_import_file_encoding">文字コードが UTF-8 のファイルを選択してください。</string>
+    <string name="flows_import_file_unreadable">ファイルを開けませんでした。もう一度選択してください。</string>
     <string name="import_macros_rejected">インポートできなかったマクロ</string>
     <string name="flows_import_complete">インポート完了</string>
     <string name="flows_bullet">• %1$s</string>

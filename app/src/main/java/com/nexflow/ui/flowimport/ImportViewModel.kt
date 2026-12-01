@@ -15,10 +15,14 @@
  */
 package com.nexflow.ui.flowimport
 
+import android.content.ContentResolver
+import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.BuildConfig
+import com.nexflow.R
 import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.repository.FlowRepository
@@ -26,6 +30,8 @@ import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.FlowDocumentTooLarge
+import com.nexflow.core.flowschema.InvalidFlowDocumentEncoding
 import com.nexflow.core.flowschema.ImportItemKind
 import com.nexflow.core.flowschema.ImportWarning
 import com.nexflow.core.flowschema.ImportWarnings
@@ -34,11 +40,14 @@ import com.nexflow.core.macrodroid.MdrToFlowConverter
 import com.nexflow.core.macrodroid.parser.MdrParser
 import com.nexflow.data.toDomain
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 
@@ -55,8 +64,10 @@ data class ImportResult(
     /** `field: message` for each schema error that made the file unsafe to store; nothing was saved. */
     val rejected: List<String> = emptyList(),
     val rejectedMacros: List<RejectedMacro> = emptyList(),
+    @StringRes val readError: Int? = null,
 ) {
-    val failed: Boolean get() = error != null || rejected.isNotEmpty() || (imported == 0 && rejectedMacros.isNotEmpty())
+    val failed: Boolean get() = error != null || readError != null || rejected.isNotEmpty() ||
+        (imported == 0 && rejectedMacros.isNotEmpty())
 }
 
 @HiltViewModel
@@ -190,13 +201,59 @@ class ImportViewModel @Inject constructor(
         return names
     }
 
+    fun importDocument(resolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            val content = try {
+                withContext(Dispatchers.IO) {
+                    require(uri.scheme == ContentResolver.SCHEME_CONTENT)
+                    resolver.openInputStream(uri)?.use(FlowSerializer::readDocument)
+                        ?: throw IOException("No stream")
+                }
+            } catch (_: FlowDocumentTooLarge) {
+                readFailure(R.string.flows_import_file_too_large)
+                return@launch
+            } catch (_: InvalidFlowDocumentEncoding) {
+                readFailure(R.string.flows_import_file_encoding)
+                return@launch
+            } catch (_: IOException) {
+                readFailure(R.string.flows_import_file_unreadable)
+                return@launch
+            } catch (_: SecurityException) {
+                readFailure(R.string.flows_import_file_unreadable)
+                return@launch
+            } catch (_: IllegalArgumentException) {
+                readFailure(R.string.flows_import_file_unreadable)
+                return@launch
+            }
+            importAuto(content)
+        }
+    }
+
+    private fun readFailure(@StringRes reason: Int) {
+        _result.value = ImportResult(readError = reason)
+    }
+
     /**
      * Picks the reader by what the file actually is. A MacroDroid export is JSON too, so the
      * shape of the content decides — testing for a leading brace would send every .mdr to the
      * .flow reader, where it can only fail.
      */
     fun importAuto(content: String) {
-        if (MdrParser.looksLikeMacroDroid(content)) importMdr(content) else importFlowJson(content)
+        viewModelScope.launch {
+            val macroDroid = try {
+                withContext(Dispatchers.Default) {
+                    FlowSerializer.checkDocumentBounds(content)
+                    MdrParser.looksLikeMacroDroid(content)
+                }
+            } catch (_: FlowDocumentTooLarge) {
+                readFailure(R.string.flows_import_file_too_large)
+                return@launch
+            } catch (error: IllegalArgumentException) {
+                _result.value = ImportResult(error = error.message)
+                return@launch
+            }
+            if (macroDroid) importMdr(content) else importFlowJson(content)
+        }
     }
 
     fun clearResult() = _result.update { null }

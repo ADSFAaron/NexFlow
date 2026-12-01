@@ -15,7 +15,10 @@
  */
 package com.nexflow.ui.flowimport
 
+import android.content.ContentResolver
+import android.net.Uri
 import com.nexflow.BuildConfig
+import com.nexflow.R
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
@@ -27,9 +30,14 @@ import com.nexflow.core.flowschema.ImportWarnings
 import com.nexflow.core.flowschema.TriggerJson
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -41,6 +49,7 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
 
 /**
  * A file that fails the schema is refused outright; one with only warnings still imports. And
@@ -168,6 +177,21 @@ class ImportViewModelTest {
         val warnings = vm.result.value!!.warnings
         assertTrue(warnings.isNotEmpty())
         warnings.forEach { assertEquals(saved[1].id, it.flowId) }
+    }
+
+    @Test
+    fun `oversized documents surface a read error without storing anything`() = runBlocking {
+        val uri = mockk<Uri> { every { scheme } returns ContentResolver.SCHEME_CONTENT }
+        val resolver = mockk<ContentResolver> {
+            every { openInputStream(uri) } returns ByteArrayInputStream(ByteArray(2 * 1024 * 1024 + 1))
+        }
+        vm.importDocument(resolver, uri)
+
+        val result = withTimeout(5_000) { vm.result.filterNotNull().first() }
+        assertEquals(R.string.flows_import_file_too_large, result.readError)
+        assertTrue(result.failed)
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
     }
 
     private companion object {

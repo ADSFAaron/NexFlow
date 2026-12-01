@@ -190,9 +190,7 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
-        val content = context.contentResolver.openInputStream(uri)
-            ?.bufferedReader()?.use { it.readText() } ?: return@rememberLauncherForActivityResult
-        importVm.importAuto(content)
+        importVm.importDocument(context.contentResolver, uri)
     }
 
     importResult?.let { result ->

@@ -149,6 +149,7 @@ import androidx.window.core.layout.WindowSizeClass
 import com.nexflow.R
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.event.ImportEventSource
+import com.nexflow.event.ImportPayload
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.prefs.ServiceEnabledPrefs
 import com.nexflow.ui.common.FlowIcons
@@ -222,16 +223,14 @@ fun FlowsScreen(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
-        val content = context.contentResolver.openInputStream(uri)
-            ?.bufferedReader()?.use { it.readText() } ?: return@rememberLauncherForActivityResult
-        importVm.importAuto(content)
+        importVm.importDocument(context.contentResolver, uri)
     }
 
     // Content arriving from an external app (shared JSON / opened .flow file) must NOT be
     // imported silently — a malicious file could otherwise install a flow without the user's
     // knowledge. Hold it and require explicit confirmation. (Imported flows are also always
     // created disabled; see ImportViewModel.)
-    var pendingExternalImport by remember { mutableStateOf<String?>(null) }
+    var pendingExternalImport by remember { mutableStateOf<ImportPayload?>(null) }
     val pendingImport by ImportEventSource.pendingContent.collectAsState()
     LaunchedEffect(pendingImport) {
         val content = pendingImport ?: return@LaunchedEffect
@@ -239,7 +238,7 @@ fun FlowsScreen(
         ImportEventSource.clear()
     }
 
-    pendingExternalImport?.let { content ->
+    pendingExternalImport?.let { payload ->
         AlertDialog(
             onDismissRequest = { pendingExternalImport = null },
             title = { Text(stringResource(R.string.flows_import_flow_q)) },
@@ -248,7 +247,10 @@ fun FlowsScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    importVm.importAuto(content)
+                    when (payload) {
+                        is ImportPayload.Document -> importVm.importDocument(context.contentResolver, payload.uri)
+                        is ImportPayload.Text -> importVm.importAuto(payload.content)
+                    }
                     pendingExternalImport = null
                 }) { Text(stringResource(R.string.action_import)) }
             },

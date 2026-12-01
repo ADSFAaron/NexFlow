@@ -37,9 +37,15 @@ val appVersionOrder: Comparator<String> = Comparator { a, b ->
 
 /** Unknown steps and fields are reported by FlowSchemaValidator. */
 fun FlowCatalog.requirementsFor(flow: FlowJson): FlowRequirements {
+    val uiCapabilities = if (flow.schemaVersion == 2) inspectFlowExecution(flow).capabilities else emptySet()
+    return requirementsFor(flow, uiCapabilities)
+}
+
+internal fun FlowCatalog.requirementsFor(flow: FlowJson, uiCapabilities: Set<String>): FlowRequirements {
     var minimum = formatSince[flow.schemaVersion] ?: "0"
     val supported = mutableSetOf("github", "play")
-    val capabilities = sortedSetOf<String>()
+    if (uiCapabilities.isNotEmpty()) supported.remove("play")
+    val capabilities = uiCapabilities.toSortedSet()
     fun include(entry: FlowCatalog.StepEntry?, config: JsonObject) {
         if (entry == null) return
         minimum = maxOf(minimum, entry.since, appVersionOrder)

@@ -44,6 +44,10 @@ data class FlowJson(
      * files written before global variables existed simply omit it.
      */
     @SerialName("global_variables") val globalVariables: List<GlobalVariableJson> = emptyList(),
+    val requirements: FlowRequirements? = null,
+    val execution: FlowExecution? = null,
+    val assets: List<FlowAsset>? = null,
+    val source: FlowSource? = null,
 )
 
 /**
@@ -80,6 +84,8 @@ data class ActionJson(
     val config: JsonObject,
     val order: Int,
     val enabled: Boolean,
+    val policy: ActionPolicy? = null,
+    val origin: ActionOrigin? = null,
 )
 
 @Serializable
