@@ -7,7 +7,7 @@
 | Android | master，64bc894，App 1.7.3，minSdk 30，targetSdk 37，Room 5 |
 | 工作分支 | feature/recording-to-flow-v2 |
 | 原有工作樹修改 | .idea/gradle.xml、gradle/libs.versions.toml |
-| Store | ADSFAaron/nexflow-flow-store，master，7a211c82a35acc9e6b0fe6ebd420316eb70c23dc，公開 repo，有六個 flow 目錄 |
+| Store | ADSFAaron/nexflow-flow-store，master，7a211c82a35acc9e6b0fe6ebd420316eb70c23dc，公開 repo，有六個暫放的 AI 範例，尚未使用 |
 | 發布決策 | 首個 Flow v2 App 訂為 1.8.0（versionCode 16）。Store 切換前公告舊版 App 將無法讀取新版 Store。 |
 | 基線測試 | Gradle 離線執行四個 core 模組 test 成功，包含 Gradle 判定 up-to-date 的工作。 |
 
@@ -37,6 +37,21 @@
 | `bf7baaa` | Flow v2 執行設定、步驟 policy、locator、predicate、gesture、12 種新動作參數與能力推導。JVM fixture 涵蓋已綁定與待綁定 UI_TAP、嚴格 JSON 型別及 Play 相容性。App 檔案選擇、外部分享及 Store CLI 共用 2 MiB UTF-8 串流上限。四個 core 測試與 GitHub／Play debug 單元測試、lint 通過。 |
 | `8ca6fb6` | App 執行器、步驟回報和日誌共用 run ID。核心排程測試涵蓋 FIFO、20 筆等待上限、非 UI 工作並行、取消與逾時清理。四個 core 模組、GitHub／Play debug 單元測試與 APK 組裝通過。排程器仍待接入 Android driver。 |
 | `c446633` | [v2 JSON Schema](flow-schema-v2.json) 可由 Store CLI 依 Kotlin DTO 與 catalog 產生。JVM 測試核對版控內的 schema。已綁定和待綁定 fixture 通過 JSON Schema Draft 2020-12 驗證。見 [v2 開發契約](FLOW_SCHEMA_V2.md)。 |
+| `fdb6be5` | Android 節點 driver、節點選取、記憶體截圖擷取與隔離試跑頁。Xperia API 31 實機兩項 instrumentation 通過。四個 core 模組、GitHub／Play debug 單元測試、lint 與 APK 組裝通過。 |
+
+## 實機階段驗收
+
+- Xperia XQ-AT52，Android 12（API 31），Wi‑Fi ADB。安裝 `com.adsf.nexflow.uitest` 的隔離 debug 版及測試 APK。測試結束時移除由測試暫時加入的無障礙服務設定。
+- `guardedNodeTapClicksExactlyOnce` 驗證同名候選回報歧義、錯誤 package 被擋下、畫面更新後舊快照停止派送，以及重新選定節點後計數從 0 到 1。同一測試驗證記憶體截圖擷取和 Bitmap 釋放。首張擷取在冷卻時間內完成時，也驗證第二個請求會回報限流。
+- `pickerAndTrialButtonsReachTheRealService` 從試跑頁實際查詢兩個可選節點、選取第二個、派送一次點擊，並核對頁面計數。兩項測試均通過。
+- 手機上可開啟 **NexFlow UI Test → 設定 → 關於 → 無障礙試跑**。頁面提供啟用服務、找目標、選取及試跑。本階段採用 GitHub debug 專用測試畫面，正式 Flow 編輯器的 v2 匯入與校正往返仍待串接。
+
+以同一支已連線手機重現：
+
+```sh
+./gradlew :app:installGithubDebug :app:installGithubDebugAndroidTest -PphysicalUiTest
+adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest com.adsf.nexflow.uitest.test/com.nexflow.HiltTestRunner
+```
 
 ## 進度
 
@@ -44,15 +59,15 @@
 | --- | --- |
 | W00 基準 | 已記錄兩個 repo、既有工作樹修改及 JVM 基線。 |
 | W01 契約 | 進行中。v2 根物件、policy、locator、12 種動作參數、能力推導、機器可讀 schema 與 fixture 已有純 JVM 驗證。待完成 App／Room／CLI 往返、舊手勢別名移除與格式切換。Flow 檔案閘門仍為 1。 |
-| W02 排程 | 進行中。穩定 run ID 已接入 App 執行器與日誌。核心 FIFO、佇列上限、取消及逾時已驗證。待接入 Android driver、完整 run 狀態轉移、暫停與恢復。 |
-| W03 Accessibility | 待實作與 API 30／36 真實服務驗證。 |
-| W04 截圖 | 待實作。 |
-| W05 查詢 | 精確十進位 IF 比較已實作；等待、查詢與 invalid 輸出待實作。 |
+| W02 排程 | 進行中。核心排程器已串接 GitHub debug 試跑頁的實際節點點擊。主 FlowEngine 的整條流程排程、完整 run 狀態轉移、暫停與恢復待實作。 |
+| W03 Accessibility | 已實作服務連線世代。實機通過前景 App 節點快照、過期快照拒絕、唯一定位與實際點擊。視窗種類、多視窗與旋轉矩陣待完成。API 30／36 模擬器暫緩。 |
+| W04 截圖 | 已分離記憶體擷取與相簿保存，保留平台錯誤碼與截圖冷卻。實機驗證記憶體擷取和釋放。完整幾何映射與長跑資源測試待實作。 |
+| W05 查詢 | 精確十進位 IF 比較及基本 NODE 選取已實作。節點關係、範圍與容器定位、等待、查詢與 invalid 輸出待實作。 |
 | W06 動作 | 一般 executor 的 SKIPPED 已保留；新 UI actions 及 TEXT_TRANSFORM 待實作。 |
 | W07 OCR／圖片 | 待實作。 |
 | W08 Room／證據 | 待實作。 |
 | W09 檔案契約 | 已完成單一 JSON 檔串流上限、UTF-8 檢查及本地化讀檔錯誤。素材包、示範及診斷容器待實作。 |
-| W10 編輯器 | 待實作。 |
+| W10 編輯器 | GitHub debug 試跑頁已驗證選取節點與試跑。正式流程編輯器、v2 匯入與保存、診斷對回 actionId 待實作。 |
 | W11 除錯器 | 待實作。 |
 | W12 示範證據 | 待實作。 |
 | W13 Agent／CLI／Store | 待實作；須核對兩個 repo 的交付 commit。 |

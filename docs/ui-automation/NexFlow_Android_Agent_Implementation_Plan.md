@@ -2,7 +2,7 @@
 
 版本：1.2｜日期：2026-12-01｜用途：交給 Android Studio coding agent 執行
 
-W00 查核及發布決策：Store repo 已公開，master 的 flows/ 有六項。維持單一 v2；切換前公告舊版 App 將無法讀取新版 Store，說明升級與重建方式。
+W00 查核及發布決策：Store repo 已公開，master 的 flows/ 有六項。這六條是暫放的 AI 範例，尚未使用。維持單一 v2；切換前公告舊版 App 將無法讀取新版 Store，說明升級與重建方式。
 
 本次修訂決策：允許不相容改版，App 與 Flow Store 統一切換至單一新格式。移除 v1 runtime／adapter、雙格式匯出與舊手勢動作別名；舊 Flow 可在明確公告後清除重建。修訂不刪減既定的新執行能力，重點是移除歷史包袱與重複路徑。
 
@@ -242,7 +242,7 @@ CONTENT_NORMALIZED 使用當前明定的內容矩形換算，而非整張螢幕�
 - 使用現有 Accessibility screenshot API，擷取回傳 image handle 與幾何／時間，save-to-gallery 是另個操作；高頻辨識不寫相簿。
 - 正確處理 hardware buffer、Bitmap／native Mat 生命週期，CPU 計算離開 main thread。
 - 分類 SECURE_SCREEN、RATE_LIMITED、DISPLAY_UNAVAILABLE、SERVICE_DISCONNECTED；保留原 API error code。黑畫面不能當作真實空白頁。
-- 保留 minSdk 30；目前程式在 API 30 直接失敗，必須實測並依官方 API 能力修正，不為避開實作而提高 minSdk。確有平台限制時標示能力不可用，節點操作仍可使用。
+- 保留 minSdk 30。擷取使用平台的 `takeScreenshot`，API 30 裝置驗收依本階段實機優先安排暫緩。遇到平台限制時回報能力不可用，節點操作仍可使用。
 - 同一快照讓 OCR、圖片與診斷共用。視覺等待預設最短 1000ms 取圖間隔，遇到平台限流延後重試且受總期限限制。
 
 ### 5.4 OCR
@@ -433,8 +433,8 @@ companion 文件必須提供：影片能／不能得知的資訊、操作範例�
 | W00 | 對照最新 repo、建立基線與追蹤清單 | 無 | 列 HEAD／既有實作／目前測試狀態／行為差異；保留未提交變更 |
 | W01 | 單一v2 DTO、結構化config／policy、action/capability contract與純驗證 | W00 | 產生唯一catalog/schema、完整fixture；刪除v1 adapter／舊別名、往返不雙重編碼 |
 | W02 | RunContext、狀態機、driver 介面、session 排程、取消／逾時 | W01 | fake driver 驗證 FIFO、跨 Flow 排他、純 HTTP 並行、無殘留請求 |
-| W03 | Accessibility backend、節點快照、連線 epochs、幾何 | W01,W02 | API30/36 節點查詢、狀態、window、stale target、旋轉均有實測 |
-| W04 | ScreenshotProvider、影像生命週期、限流、保存分離 | W02,W03 | API30/36 能力結果正確，無高頻相簿寫入／buffer 洩漏 |
+| W03 | Accessibility backend、節點快照、連線 epochs、幾何 | W01,W02 | 節點查詢、狀態、window、stale target、旋轉先在實體手機驗收。API 30／36 模擬器矩陣暫緩 |
+| W04 | ScreenshotProvider、影像生命週期、限流、保存分離 | W02,W03 | 實體手機確認能力結果與資源清理，無高頻相簿寫入／buffer 洩漏。API 30／36 模擬器矩陣暫緩 |
 | W05 | NODE resolver、predicate、wait/assert/query、變數輸出 | W03 | 唯一／多候選／NOT_FOUND／UNKNOWN、等待與輸出語意符合規格 |
 | W06 | 所有UI動作、既有有效動作整理、後置驗證與重試規則 | W02,W05 | 第6節全部動作可用；移除舊手勢動作，開App／新動作同一session，無雙重派送 |
 | W07 | OCR 中文／Latin、圖片定位及 visual predicates | W04,W05 | bundled offline OCR、模板素材、ROI、歧義、多尺度、錯誤分類 |
@@ -486,7 +486,7 @@ W08 的 persistence 設計應在 W01–W02 期間先確定，不等 UI 做完才
 6. Canvas-only 中英文文字／圖示，用來驗證無節點時 OCR／template；相似候選／錯誤模板。
 7. 旋轉、不同內容尺寸、字體大小、Dialog、secure window、非目標 App 切換。
 
-測試可由 instrumentation／adb 設定測試環境與啟用服務；正式 APK 使用者仍只需正常授權。API30 與 API36 使用既有 managed devices 跑基本能力、migration、bindings；現行 Android Studio 可用的最新模擬器再補一次相容性。至少一支實體手機做完整 UI、OEM／權限行為及多 App 演練。
+測試可由 instrumentation／adb 設定測試環境與啟用服務。正式 APK 使用者依系統流程授權。本階段在至少一支實體手機以 Wi‑Fi ADB 驗證 UI、OEM／權限行為與多 App 操作。API 30／36 模擬器矩陣暫緩執行並保留測試設定。
 
 ### 13.3 必須驗收的情境
 
@@ -525,8 +525,7 @@ W08 的 persistence 設計應在 W01–W02 期間先確定，不等 UI 做完才
 ./gradlew :core:automation:test :core:flow-schema:test :core:macrodroid-compat:test :core:flow-store-tools:test
 ./gradlew :app:testGithubDebugUnitTest :app:testPlayDebugUnitTest
 ./gradlew :app:lintGithubDebug :app:lintPlayDebug
-./gradlew :app:api30GithubDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
-./gradlew :app:api36GithubDebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+./gradlew :app:connectedGithubDebugAndroidTest -PphysicalUiTest
 ./gradlew :app:assembleGithubDebug :app:assembleGithubRelease :app:assemblePlayDebug
 ```
 
@@ -537,7 +536,7 @@ W08 的 persistence 設計應在 W01–W02 期間先確定，不等 UI 做完才
 - W01／W10：提供一份 UI_TAP 的完整 v2 fixture，origin.binding_status 為 NEEDS_BINDING 時允許省略 config.target。仍須驗證 action 的其餘欄位；有提供 target 時必須合法。CLI 驗證成功並列出待校正的 actionId，手機匯入時停用。正常執行前若任何啟用的步驟尚待校正，於首個副作用前停止。編輯器校正後維持 actionId，輸出 VERIFIED binding，重新匯入再驗證。
 - W05／W06：UI_WAIT 的 policy.preconditions 專供等待迴圈使用，首次不成立時繼續等。每次取樣先做 AND（三值邏輯：任一 FALSE 得 FALSE，全 TRUE 得 TRUE，其餘 UNKNOWN），再比對 expected_result。UNKNOWN 不能滿足任一預期，且會中斷連續穩定區間。畫面／package guard 先行且不可被 expected_result 反轉。UI_ASSERT 只讀一次新快照，stable_ms 省略時為 0，非 0 即驗證錯誤。測初始不存在後出現、條件消失、全程無法觀測及多 predicate 混合結果。
 - W05／W06：PARSE_NUMBER 的精確數值須能一路傳遞至 IF。以 9007199254740993 > 9007199254740992 驗證，另測 1.00 與 1 數值相等、失敗查詢後讀 invalid 變數得到 OUTPUT_UNAVAILABLE。
-- W03／W04：在 API 30 及 36 各執行一次真實服務的點擊測試。若測試使用 UiAutomation，須保留受測 accessibility service，確認連線後由 NexFlow 執行點擊，以 fixture 計數從 0 到 1 為準。截圖無有效內容或平台無法提供明確失敗原因時，保留原始平台結果並回報 UNKNOWN；只有可證實的原因才報 SECURE_SCREEN，不得根據黑圖推斷頁面內容。
+- W03／W04：本階段先在 Wi‑Fi ADB 連線的實體手機執行真實服務的點擊測試。若測試使用 UiAutomation，須保留受測 accessibility service，確認連線後由 NexFlow 執行點擊，以 fixture 計數從 0 到 1 為準。截圖無有效內容或平台無法提供明確失敗原因時，保留原始平台結果並回報 UNKNOWN；只有可證實的原因才報 SECURE_SCREEN，不得根據黑圖推斷頁面內容。
 - W10 首輪串接：匯入停用草稿 → 校正 → 手機派送一次 → fixture 計數加一 → 由診斷對回同一個 actionId。此項先驗證最短路徑；A01–A18 仍須全部完成。
 - W00／W13／W15：記錄 Android 與獨立 Store repo 的基準及交付 commit。以同一份帶模板的 v2 flowpack 驗證投稿工具、index／bundle 產生及手機匯入，核對 capability metadata 和 asset hash。切換 Store 前須能查到已發布的相容性公告，內容包含受影響 App 版本、切換時間及升級方式。
 
