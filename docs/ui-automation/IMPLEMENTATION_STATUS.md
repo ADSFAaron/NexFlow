@@ -34,7 +34,6 @@
 | `6af14e6` | 首個 v2 讀取版本採 1.8.0，規格要求比對 APK、catalog 與 CLI。 |
 | `f9bc8cd` | App 1.8.0、versionCode 16。catalog 記錄 v2 的版本下限，App 與 CLI 共用版本、flavor 與能力推導。測試涵蓋 1.10.0 的欄位提高最低版本、背景 HTTP 與前景動作的區分，以及編輯器／MacroDroid 的 JSON 型別。 |
 | `c9b6e57` | Room 拒絕載入損壞或版本不符的流程，其餘訂閱繼續運作。匯入透過資料庫的 insert-on-conflict 保留同 ID 原始資料及執行歷史。四個 core 模組與 GitHub／Play debug 單元測試通過。兩種 flavor 的 lint 與 debug APK、GitHub release APK 均通過建置；API 30／36 的 GitHub APK 通過 ExecutionBindingsTest。 |
-
 | `bf7baaa` | Flow v2 執行設定、步驟 policy、locator、predicate、gesture、12 種新動作參數與能力推導。JVM fixture 涵蓋已綁定與待綁定 UI_TAP、嚴格 JSON 型別及 Play 相容性。App 檔案選擇、外部分享及 Store CLI 共用 2 MiB UTF-8 串流上限。四個 core 測試與 GitHub／Play debug 單元測試、lint 通過。 |
 | `8ca6fb6` | App 執行器、步驟回報和日誌共用 run ID。核心排程測試涵蓋 FIFO、20 筆等待上限、非 UI 工作並行、取消與逾時清理。四個 core 模組、GitHub／Play debug 單元測試與 APK 組裝通過。排程器仍待接入 Android driver。 |
 | `c446633` | [v2 JSON Schema](flow-schema-v2.json) 可由 Store CLI 依 Kotlin DTO 與 catalog 產生。JVM 測試核對版控內的 schema。已綁定和待綁定 fixture 通過 JSON Schema Draft 2020-12 驗證。見 [v2 開發契約](FLOW_SCHEMA_V2.md)。 |
