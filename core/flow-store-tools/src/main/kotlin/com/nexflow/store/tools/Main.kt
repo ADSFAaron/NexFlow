@@ -18,6 +18,10 @@ package com.nexflow.store.tools
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.FlowSchemaV2
+import com.nexflow.core.flowschema.FlowSchemaValidator
+import com.nexflow.core.flowschema.NexArchive
+import com.nexflow.core.flowschema.NexArchiveKind
+import com.nexflow.core.flowschema.NexArchiveSource
 import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -27,6 +31,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.io.File
 import java.time.Instant
+import java.nio.file.Files
 import kotlin.system.exitProcess
 
 private const val USAGE = """flow-store-tools <command> [options]
@@ -43,6 +48,10 @@ private const val USAGE = """flow-store-tools <command> [options]
                of slug to login; --source is where the pages link a flow's folder to.
   schema-v2    [--catalog FILE]
                Print the Flow v2 JSON Schema draft. App and Store still use their current format.
+  pack-v2     --flow FILE [--assets-root DIR] --out FILE
+               Package one Flow v2 document and the assets declared by it.
+  verify-pack  --pack FILE
+               Check the manifest, sizes, SHA-256, Flow v2 schema, and declared assets.
   from-export  --export FILE --slug SLUG --lang LANG --repo DIR [--json FILE]
                Turn a NexFlow .flow export into flows/SLUG/{flow.json,meta.json}, personal
                values moved to setup fields. --json lists those fields: each one had a value in
@@ -66,6 +75,8 @@ class Cli(private val out: (String) -> Unit) {
                 "dry-run" -> dryRun(options)
                 "build-index" -> buildIndex(options)
                 "schema-v2" -> printSchemaV2(options)
+                "pack-v2" -> packV2(options)
+                "verify-pack" -> verifyPack(options)
                 "from-export" -> fromExport(options)
                 else -> usage()
             }
@@ -73,6 +84,44 @@ class Cli(private val out: (String) -> Unit) {
             out("error: ${e.message}")
             2
         }
+    }
+
+    private fun packV2(options: Map<String, String>): Int {
+        val source = File(options.require("flow")).canonicalFile
+        val destination = File(options.require("out")).canonicalFile
+        val flow = FlowSerializer.decodeForVersion(
+            source.inputStream().use(FlowSerializer::readDocument), expectedVersion = 2,
+        ).getOrThrow()
+        val errors = FlowSchemaValidator.validate(flow, expectedVersion = 2).filter { it.isError }
+        require(errors.isEmpty()) { errors.joinToString("\n") { "${it.field}: ${it.message}" } }
+
+        val assetsRoot = (options["assets-root"]?.let(::File) ?: source.parentFile).canonicalFile
+        val inputs = buildMap {
+            put("flow.json", NexArchiveSource(source, "application/json"))
+            flow.assets.orEmpty().forEach { asset ->
+                val image = File(assetsRoot, asset.path).canonicalFile
+                require(image.toPath().startsWith(assetsRoot.toPath())) { "Asset path escapes --assets-root" }
+                put(asset.path, NexArchiveSource(image, asset.mimeType))
+            }
+        }
+        require(inputs.values.none { it.file == destination }) { "--out must be separate from the input files" }
+        NexArchive.write(destination, NexArchiveKind.FLOW_PACK, inputs)
+        out("ok ${flow.id} (${inputs.size - 1} assets)")
+        return 0
+    }
+
+    private fun verifyPack(options: Map<String, String>): Int {
+        val staging = Files.createTempDirectory("nexflow-verify-").toFile()
+        try {
+            NexArchive.verify(File(options.require("pack")), staging).use { verified ->
+                require(verified.manifest.kind == NexArchiveKind.FLOW_PACK) { "Expected a flowpack manifest" }
+                val flow = checkNotNull(verified.flow)
+                out("ok ${flow.id} (${flow.assets.orEmpty().size} assets)")
+            }
+        } finally {
+            staging.deleteRecursively()
+        }
+        return 0
     }
 
     private fun printSchemaV2(o: Map<String, String>): Int {

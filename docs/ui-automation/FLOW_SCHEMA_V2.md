@@ -25,6 +25,23 @@ Schema 使用 JSON Schema Draft 2020-12。結構檢查涵蓋根欄位、設定�
 - `execution.ui_session` 為 `AUTO`。佇列預設等候 30 秒，單次執行預設 300 秒，人工暫停預設 30 分鐘後到期。所有觸及的目標 package 都須列在 `allowed_packages`。
 - 純 `.flow` 的 `assets` 為空陣列。圖片素材使用 `.flowpack`，以 ID、相對路徑、MIME、SHA-256 和尺寸描述。
 
+## ZIP 容器
+
+每種容器都有一份 `manifest.json`。`format` 為 `nexflow`，`version` 為整數 `1`，`kind` 指定用途。`files` 列出其餘每個檔案的 `path`、位元組 `size`、小寫十六進位 `sha256` 與 `mime`。
+
+| kind | 必備檔案 | 可附加檔案 |
+| --- | --- | --- |
+| `flowpack` | `flow.json` | `assets/` 中所有由 Flow 宣告的靜態圖片 |
+| `nexdemo` | `session.json`、`events.jsonl` | `snapshots/` 靜態圖片 |
+| `nexdiag` | `flow.json`、`run.json`、`steps.jsonl` | `screenshots/` 圖片、`nodes/` JSON |
+
+含 Flow 的容器使用 `flow_path: "flow.json"`。JSONL 的 MIME 為 `application/x-ndjson`，每筆資料是 JSON object。ZIP 最多 200 個檔案且解壓總量最多 50 MiB。素材的檔案雜湊、MIME 和圖片尺寸須同時符合 manifest 及 Flow。獨立影片附件另有匯出流程。
+
+```sh
+./gradlew -q :core:flow-store-tools:run --args="pack-v2 --flow draft.flow --assets-root . --out draft.flowpack"
+./gradlew -q :core:flow-store-tools:run --args="verify-pack --pack draft.flowpack"
+```
+
 ## 步驟與定位
 
 - `config` 保存動作參數。Boolean、整數與陣列使用 JSON 原生型別。`policy` 保存前後條件、步驟逾時、穩定時間、重試及證據規則。省略 `UI_ASSERT` 的穩定時間時使用 0。
