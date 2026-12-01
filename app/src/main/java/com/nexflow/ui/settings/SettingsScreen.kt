@@ -79,6 +79,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.nexflow.BuildConfig
 import com.nexflow.R
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -616,6 +617,20 @@ fun SettingsScreen(
                             leading = { Icon(Icons.Outlined.Info, contentDescription = null) },
                             onClick = onAboutClick,
                         )
+                    }
+                    if (BuildConfig.DEBUG && BuildConfig.FLAVOR == "github" && BuildConfig.APPLICATION_ID.endsWith(".uitest")) {
+                        item { shapes ->
+                            SettingsItem(
+                                shapes = shapes,
+                                title = stringResource(R.string.settings_ui_driver_trial),
+                                leading = { Icon(Icons.Outlined.Troubleshoot, contentDescription = null) },
+                                onClick = {
+                                    context.startActivity(Intent().setClassName(
+                                        context, "com.nexflow.uiautomation.UiDriverFixtureActivity",
+                                    ))
+                                },
+                            )
+                        }
                     }
                 }
             }

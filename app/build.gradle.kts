@@ -10,6 +10,8 @@ plugins {
     alias(libs.plugins.compose.screenshot)
 }
 
+val physicalUiTest = providers.gradleProperty("physicalUiTest").isPresent
+
 // Release signing — values live in app/keystore.properties (git-ignored).
 // Absent on machines without the upload key (e.g. CI for debug builds); the
 // release signingConfig simply stays unconfigured in that case.
@@ -32,6 +34,7 @@ android {
         versionName = "1.8.0"
 
         testInstrumentationRunner = "com.nexflow.HiltTestRunner"
+        manifestPlaceholders["nexflowAppLabel"] = "@string/app_name"
     }
 
     flavorDimensions += "distribution"
@@ -59,6 +62,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (physicalUiTest) {
+                applicationIdSuffix = ".uitest"
+                manifestPlaceholders["nexflowAppLabel"] = "NexFlow UI Test"
+            }
+        }
         release {
             isMinifyEnabled = true
             // Drops resources nothing references once R8 has removed the code that used them.

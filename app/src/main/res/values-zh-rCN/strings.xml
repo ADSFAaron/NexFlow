@@ -225,6 +225,7 @@
     <string name="settings_section_import_export">导入／导出</string>
     <string name="settings_section_automation">自动化</string>
     <string name="settings_section_about">关于</string>
+    <string name="settings_ui_driver_trial">无障碍试跑</string>
     <string name="action_import">导入</string>
     <string name="settings_granted">已授予</string>
     <string name="settings_notifications">通知</string>
@@ -938,6 +939,7 @@
     <string name="logmsg_speaker_none">找不到可用于通话音频的内置扬声器</string>
     <string name="logmsg_speaker_rejected">系统拒绝切换到扬声器</string>
     <string name="logmsg_screenshot_os">截图需要 Android 12 以上</string>
+    <string name="logmsg_screenshot_capture_failed">无法截取屏幕（%1$s）</string>
     <string name="logmsg_needs_accessibility">「%1$s」需要 NexFlow 的无障碍服务，请到「设置 → 无障碍 → 已安装的应用 → NexFlow」开启</string>
     <string name="logmsg_screenshot_failed">无法截取屏幕</string>
     <string name="logmsg_menu_no_options">菜单没有任何选项</string>

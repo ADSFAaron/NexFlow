@@ -15,45 +15,75 @@
  */
 package com.nexflow.executor
 
+import android.content.ContentValues
 import android.content.Context
-import android.os.Build
-import android.provider.Settings
+import android.graphics.Bitmap
+import android.provider.MediaStore
+import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
+import com.nexflow.service.ScreenshotCapture
 import com.nexflow.service.ScreenshotCoordinator
+import com.nexflow.service.ScreenshotError
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
-import com.nexflow.core.automation.LogText
 
 class ScreenshotActionExecutor @Inject constructor(
     @ApplicationContext private val context: Context,
     private val coordinator: ScreenshotCoordinator,
 ) : ActionExecutor {
-
     override val supportedType = ActionType.SCREENSHOT
 
-    override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return ActionResult.Failure(LogText.of("screenshot_os"))
+    override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult =
+        when (val result = coordinator.withFrame { saveToGallery(it.bitmap) }) {
+            is ScreenshotCapture.Success ->
+                if (result.value) ActionResult.Success else ActionResult.Failure(LogText.of("screenshot_failed"))
+            is ScreenshotCapture.Failure -> {
+                if (result.reason == ScreenshotError.SERVICE_DISCONNECTED && result.platformCode == null) {
+                    ActionResult.Failure(LogText.of("needs_accessibility", ActionType.SCREENSHOT))
+                } else {
+                    val detail = result.platformCode?.let { "${result.reason.name} ($it)" } ?: result.reason.name
+                    ActionResult.Failure(LogText.of("screenshot_capture_failed", detail))
+                }
+            }
         }
-        if (!isAccessibilityEnabled()) {
-            return ActionResult.Failure(LogText.of("needs_accessibility", ActionType.SCREENSHOT))
-        }
-        val deferred = CompletableDeferred<Boolean>()
-        coordinator.channel.send(deferred)
-        return if (deferred.await()) ActionResult.Success
-        else ActionResult.Failure(LogText.of("screenshot_failed"))
-    }
 
-    private fun isAccessibilityEnabled(): Boolean {
-        val flat = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-        val target = "${context.packageName}/com.nexflow.service.NexFlowAccessibilityService"
-        return flat.split(':').any { it.equals(target, ignoreCase = true) }
+    private suspend fun saveToGallery(bitmap: Bitmap): Boolean = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "NexFlow_${System.currentTimeMillis()}.png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Screenshots")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+
+        val uri = try {
+            resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        } catch (_: SecurityException) {
+            null
+        } ?: return@withContext false
+        var committed = false
+        try {
+            val written = resolver.openOutputStream(uri)?.use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            } == true
+            if (!written) return@withContext false
+            ensureActive()
+            val publish = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+            committed = resolver.update(uri, publish, null, null) == 1
+            committed
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } finally {
+            if (!committed) runCatching { resolver.delete(uri, null, null) }
+        }
     }
 }

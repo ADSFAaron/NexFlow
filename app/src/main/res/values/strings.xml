@@ -231,6 +231,7 @@
     <string name="settings_section_import_export">Import / Export</string>
     <string name="settings_section_automation">Automation</string>
     <string name="settings_section_about">About</string>
+    <string name="settings_ui_driver_trial">Accessibility trial</string>
     <string name="action_import">Import</string>
     <string name="settings_granted">Granted</string>
     <string name="settings_notifications">Notifications</string>
@@ -967,6 +968,7 @@
     <string name="logmsg_speaker_none">No built-in speaker is available for call audio</string>
     <string name="logmsg_speaker_rejected">The system rejected switching to the speaker</string>
     <string name="logmsg_screenshot_os">Screenshots need Android 12 or later</string>
+    <string name="logmsg_screenshot_capture_failed">Could not capture the screen (%1$s)</string>
     <string name="logmsg_needs_accessibility">\"%1$s\" needs NexFlow\'s accessibility service — turn it on in Settings → Accessibility → Installed apps → NexFlow</string>
     <string name="logmsg_screenshot_failed">The screenshot could not be taken</string>
     <string name="logmsg_menu_no_options">The menu has no options</string>

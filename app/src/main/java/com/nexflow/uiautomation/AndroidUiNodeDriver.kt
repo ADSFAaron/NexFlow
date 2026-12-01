@@ -1,0 +1,287 @@
+/*
+ * Copyright 2026 NexFlow Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.nexflow.uiautomation
+
+import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.Context
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Display
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import com.nexflow.core.automation.ui.NodeSelector
+import com.nexflow.core.automation.ui.ScreenIdentity
+import com.nexflow.core.automation.ui.ScreenSnapshot
+import com.nexflow.core.automation.ui.TapDispatch
+import com.nexflow.core.automation.ui.UiBounds
+import com.nexflow.core.automation.ui.UiFailure
+import com.nexflow.core.automation.ui.UiNode
+import com.nexflow.core.automation.ui.UiNodeDriver
+import com.nexflow.core.automation.ui.UiResult
+import com.nexflow.core.flowschema.TargetSpec
+import com.nexflow.core.flowschema.WindowKind
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
+
+@Singleton
+class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Context) : UiNodeDriver {
+    private val keyguard = context.getSystemService(KeyguardManager::class.java)
+    private val power = context.getSystemService(PowerManager::class.java)
+    private val displays = context.getSystemService(DisplayManager::class.java)
+    private val epochs = AtomicLong()
+    private val active = AtomicReference<Connection>()
+
+    private class Connection(val service: AccessibilityService, val epoch: Long) {
+        val revision = AtomicLong()
+    }
+
+    internal fun connected(service: AccessibilityService) {
+        active.set(Connection(service, epochs.incrementAndGet()))
+    }
+
+    internal fun disconnected(service: AccessibilityService) {
+        active.get()?.takeIf { it.service === service }?.let { active.compareAndSet(it, null) }
+    }
+
+    internal fun invalidate(service: AccessibilityService) {
+        active.get()?.takeIf { it.service === service }?.revision?.incrementAndGet()
+    }
+
+    override suspend fun observe(packageName: String): UiResult<ScreenSnapshot> =
+        withContext(Dispatchers.IO) {
+            val connection = active.get() ?: return@withContext UiResult.Failed(UiFailure.SERVICE_DISCONNECTED)
+            capture(connection, packageName, currentCoroutineContext())
+        }
+
+    override suspend fun tap(
+        snapshot: ScreenSnapshot,
+        target: TargetSpec,
+        allowClickableAncestor: Boolean,
+    ): UiResult<TapDispatch> = withContext(Dispatchers.IO) {
+        val connection = active.get()
+        if (connection?.epoch != snapshot.identity.serviceEpoch) {
+            return@withContext UiResult.Failed(UiFailure.SERVICE_DISCONNECTED)
+        }
+        if (target.primary.window != WindowKind.APP) {
+            return@withContext UiResult.Failed(UiFailure.UNSUPPORTED_WINDOW)
+        }
+        if (snapshotExpired(snapshot) || connection.revision.get() != snapshot.identity.revision) {
+            return@withContext UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+        }
+        val observed = capture(connection, target.primary.packageName, currentCoroutineContext())
+        if (observed is UiResult.Failed) return@withContext observed
+        val fresh = (observed as UiResult.Available).value
+        if (fresh.identity != snapshot.identity) return@withContext UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+
+        val previous = NodeSelector.resolve(snapshot, target)
+        if (previous is UiResult.Failed) return@withContext previous
+        val before = (previous as UiResult.Available).value
+        val resolution = NodeSelector.resolve(fresh, target)
+        if (resolution is UiResult.Failed) return@withContext resolution
+        val resolved = (resolution as UiResult.Available).value
+        if (before != resolved) return@withContext UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+
+        val clickable = NodeSelector.clickTarget(fresh, resolved.node, allowClickableAncestor)
+            ?: return@withContext UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE, resolved.candidateCount)
+        withContext(Dispatchers.Main.immediate) {
+            dispatch(connection, fresh, resolved.node, clickable, currentCoroutineContext(), TapDispatch(
+                resolved.candidateCount,
+                resolved.occurrence,
+            ))
+        }
+    }
+
+    private fun capture(
+        connection: Connection,
+        packageName: String,
+        context: CoroutineContext,
+    ): UiResult<ScreenSnapshot> {
+        connectionFailure(connection)?.let { return it }
+        val startedAt = SystemClock.uptimeMillis()
+        val root = connection.service.rootInActiveWindow ?: return UiResult.Failed(UiFailure.WINDOW_UNAVAILABLE)
+        return root.useNode {
+            val identity = identify(connection, root, packageName)
+            if (identity is UiResult.Failed) return@useNode identity
+            val screen = (identity as UiResult.Available).value
+            val nodes = NodeRead(context, packageName, startedAt + SNAPSHOT_BUDGET_MS)
+            if (!nodes.read(root)) return@useNode UiResult.Failed(UiFailure.SNAPSHOT_INCOMPLETE)
+            connectionFailure(connection)?.let { return@useNode it }
+            if (connection.revision.get() != screen.revision) return@useNode UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+            UiResult.Available(ScreenSnapshot(screen, SystemClock.uptimeMillis(), nodes.nodes.toList()))
+        }
+    }
+
+    private fun dispatch(
+        connection: Connection,
+        snapshot: ScreenSnapshot,
+        selected: UiNode,
+        clickable: UiNode,
+        context: CoroutineContext,
+        result: TapDispatch,
+    ): UiResult<TapDispatch> {
+        connectionFailure(connection)?.let { return it }
+        if (snapshotExpired(snapshot)) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+        val root = connection.service.rootInActiveWindow ?: return UiResult.Failed(UiFailure.WINDOW_UNAVAILABLE)
+        return root.useNode {
+            val identity = identify(connection, root, snapshot.identity.packageName)
+            if (identity is UiResult.Failed) return@useNode identity
+            if ((identity as UiResult.Available).value != snapshot.identity) {
+                return@useNode UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+            }
+
+            // Reacquire both handles in the active window immediately before dispatch. A changed
+            // label, bounds, enabled state or tree path invalidates the observed click target.
+            val selectionStillMatches = withNodeAt(root, selected.path, 0, context) {
+                it.refresh() && it.belongsTo(snapshot.identity.packageName) && it.project(selected.path) == selected
+            } == true
+            if (!selectionStillMatches) return@useNode UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+            withNodeAt(root, clickable.path, 0, context) { node ->
+                if (!node.refresh() || !node.belongsTo(snapshot.identity.packageName) ||
+                    node.project(clickable.path) != clickable
+                ) {
+                    return@withNodeAt UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+                }
+                context.ensureActive()
+                connectionFailure(connection)?.let { return@withNodeAt it }
+                if (snapshotExpired(snapshot) || connection.revision.get() != snapshot.identity.revision) {
+                    return@withNodeAt UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+                }
+                try {
+                    if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) UiResult.Available(result)
+                    else UiResult.Failed(UiFailure.DISPATCH_REJECTED)
+                } catch (_: IllegalStateException) {
+                    UiResult.Failed(UiFailure.OUTCOME_UNKNOWN)
+                }
+            } ?: UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+        }
+    }
+
+    private fun identify(
+        connection: Connection,
+        root: AccessibilityNodeInfo,
+        packageName: String,
+    ): UiResult<ScreenIdentity> {
+        if (root.packageName?.toString() != packageName) return UiResult.Failed(UiFailure.WRONG_WINDOW)
+        val window = root.window ?: return UiResult.Failed(UiFailure.WINDOW_UNAVAILABLE)
+        try {
+            if (window.displayId != Display.DEFAULT_DISPLAY || window.type != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                return UiResult.Failed(UiFailure.UNSUPPORTED_WINDOW)
+            }
+            if (!window.isActive) return UiResult.Failed(UiFailure.WRONG_WINDOW)
+            val rotation = displays?.getDisplay(window.displayId)?.rotation
+                ?: return UiResult.Failed(UiFailure.WINDOW_UNAVAILABLE)
+            val bounds = Rect().also(window::getBoundsInScreen)
+            return UiResult.Available(ScreenIdentity(
+                connection.epoch, connection.revision.get(), window.id, packageName,
+                window.displayId, rotation, bounds.toUiBounds(),
+            ))
+        } finally {
+            @Suppress("DEPRECATION")
+            window.recycle()
+        }
+    }
+
+    private fun connectionFailure(connection: Connection): UiResult.Failed? = when {
+        active.get() !== connection -> UiResult.Failed(UiFailure.SERVICE_DISCONNECTED)
+        keyguard?.isKeyguardLocked != false || power?.isInteractive != true -> UiResult.Failed(UiFailure.SCREEN_LOCKED)
+        else -> null
+    }
+
+    private fun snapshotExpired(snapshot: ScreenSnapshot): Boolean =
+        SystemClock.uptimeMillis() - snapshot.capturedAtUptimeMs >= SNAPSHOT_LIFETIME_MS
+
+    private companion object {
+        const val SNAPSHOT_BUDGET_MS = 1_500L
+        const val SNAPSHOT_LIFETIME_MS = 3_000L
+    }
+}
+
+private class NodeRead(
+    private val context: CoroutineContext,
+    private val packageName: String,
+    private val deadlineMs: Long,
+) {
+    val nodes = mutableListOf<UiNode>()
+    private var visited = 0
+
+    fun read(node: AccessibilityNodeInfo, path: List<Int> = emptyList()): Boolean {
+        context.ensureActive()
+        if (path.size > 100 || ++visited > 10_000 || SystemClock.uptimeMillis() >= deadlineMs) return false
+        if (!node.belongsTo(packageName)) return true
+        nodes += node.project(path)
+        for (index in 0 until node.childCount) {
+            context.ensureActive()
+            if (SystemClock.uptimeMillis() >= deadlineMs) return false
+            val child = node.getChild(index) ?: return false
+            if (!child.useNode { read(it, path + index) }) return false
+        }
+        return true
+    }
+}
+
+private fun AccessibilityNodeInfo.belongsTo(packageName: String): Boolean =
+    this.packageName?.toString() == packageName && !isPassword &&
+        (Build.VERSION.SDK_INT < 34 || !isAccessibilityDataSensitive)
+
+private fun AccessibilityNodeInfo.project(path: List<Int>) = UiNode(
+    path = path,
+    resourceId = viewIdResourceName,
+    text = text?.toString(),
+    contentDescription = contentDescription?.toString(),
+    className = className?.toString(),
+    bounds = Rect().also(::getBoundsInScreen).toUiBounds(),
+    visible = isVisibleToUser,
+    enabled = isEnabled,
+    clickable = isClickable && actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK },
+    checked = if (isCheckable) {
+        if (Build.VERSION.SDK_INT >= 36) checked == AccessibilityNodeInfo.CHECKED_STATE_TRUE
+        else @Suppress("DEPRECATION") isChecked
+    } else null,
+)
+
+private fun Rect.toUiBounds() = UiBounds(left, top, right, bottom)
+
+private fun <T> withNodeAt(
+    node: AccessibilityNodeInfo,
+    path: List<Int>,
+    depth: Int,
+    context: CoroutineContext,
+    block: (AccessibilityNodeInfo) -> T,
+): T? {
+    context.ensureActive()
+    if (depth == path.size) return block(node)
+    return node.getChild(path[depth])?.useNode { withNodeAt(it, path, depth + 1, context, block) }
+}
+
+@Suppress("DEPRECATION")
+private inline fun <T> AccessibilityNodeInfo.useNode(block: (AccessibilityNodeInfo) -> T): T =
+    try {
+        block(this)
+    } finally {
+        recycle()
+    }

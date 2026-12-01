@@ -62,7 +62,7 @@ object LogMessages {
         "cond_no_evaluator" to Spec(R.string.logmsg_cond_no_evaluator, mapOf(0 to Arg.COND)),
         "speaker_none" to Spec(R.string.logmsg_speaker_none),
         "speaker_rejected" to Spec(R.string.logmsg_speaker_rejected),
-        "screenshot_os" to Spec(R.string.logmsg_screenshot_os),
+        "screenshot_capture_failed" to Spec(R.string.logmsg_screenshot_capture_failed),
         "needs_accessibility" to Spec(R.string.logmsg_needs_accessibility, mapOf(0 to Arg.ACTION)),
         "screenshot_failed" to Spec(R.string.logmsg_screenshot_failed),
         "menu_no_options" to Spec(R.string.logmsg_menu_no_options),
@@ -131,6 +131,7 @@ object LogMessages {
     fun render(context: Context, stored: String?): String? {
         stored ?: return null
         val parsed = LogText.parse(stored) ?: return stored
+        if (parsed.code == "screenshot_os") return context.getString(R.string.logmsg_screenshot_os)
         val spec = SPECS[parsed.code] ?: return LogText.debug(stored)
         val args = parsed.args.mapIndexed { index, value -> describe(context, spec.args[index], value) }
         // A message with fewer arguments than its wording expects (written by another version)

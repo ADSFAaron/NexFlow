@@ -225,6 +225,7 @@
     <string name="settings_section_import_export">インポート／エクスポート</string>
     <string name="settings_section_automation">自動化</string>
     <string name="settings_section_about">情報</string>
+    <string name="settings_ui_driver_trial">ユーザー補助の試行</string>
     <string name="action_import">インポート</string>
     <string name="settings_granted">許可済み</string>
     <string name="settings_notifications">通知</string>
@@ -938,6 +939,7 @@
     <string name="logmsg_speaker_none">通話音声に使える内蔵スピーカーがありません</string>
     <string name="logmsg_speaker_rejected">システムがスピーカーへの切り替えを拒否しました</string>
     <string name="logmsg_screenshot_os">スクリーンショットには Android 12 以上が必要です</string>
+    <string name="logmsg_screenshot_capture_failed">画面をキャプチャできませんでした（%1$s）</string>
     <string name="logmsg_needs_accessibility">「%1$s」には NexFlow のユーザー補助サービスが必要です。「設定 → ユーザー補助 → インストール済みアプリ → NexFlow」でオンにしてください</string>
     <string name="logmsg_screenshot_failed">スクリーンショットを撮れませんでした</string>
     <string name="logmsg_menu_no_options">メニューに選択肢がありません</string>
