@@ -55,6 +55,7 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
                 return@withTimeoutOrNull failure(UiFailure.PRECONDITION_FAILED)
             }
 
+            run.recordDispatchIntent(action)
             val tapped = driver.tap(
                 snapshot = snapshot,
                 target = target,

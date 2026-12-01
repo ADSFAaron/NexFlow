@@ -110,11 +110,14 @@ class NodeMutationExecutor(
         step: Prepared,
         screen: ScreenSnapshot,
         command: NodeCommand,
-    ) = driver.perform(
-        screen, step.target, command,
-        acceptsFreshSnapshot = { it.accepts(step.policy.preconditions, step.app) },
-        onDispatchStarted = { run.markUiDispatch(action) },
-    )
+    ): UiResult<Unit> {
+        run.recordDispatchIntent(action)
+        return driver.perform(
+            screen, step.target, command,
+            acceptsFreshSnapshot = { it.accepts(step.policy.preconditions, step.app) },
+            onDispatchStarted = { run.markUiDispatch(action) },
+        )
+    }
 
     private fun verify(step: Prepared, current: UiResult<ScreenSnapshot>): Truth {
         if (current !is UiResult.Available) return Truth.UNKNOWN

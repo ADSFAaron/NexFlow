@@ -85,6 +85,7 @@ class FlowEngine @Inject constructor(
     @param:ApplicationContext private val context: Context,
     // Nullable with a default so engine tests that build FlowEngine by hand need not supply it.
     private val rateLimitNotifier: RateLimitNotifier? = null,
+    private val executionJournal: ExecutionJournal? = null,
 ) {
     private companion object {
         const val TAG = "FlowEngine"
@@ -129,6 +130,7 @@ class FlowEngine @Inject constructor(
 
     fun start(scope: CoroutineScope) {
         engineJob = scope.launch {
+            executionJournal?.reconcile()
             // TIME triggers are driven by AlarmManager (see TimeTriggerScheduler), not the
             // in-process streams below, so they survive Doze and service death. Keep alarms in
             // sync with the current enabled set on every change.
@@ -294,17 +296,21 @@ class FlowEngine @Inject constructor(
     ): ExecutionStatus? {
         // Skip if this flow is already executing — rapid repeated triggers must not stack
         // overlapping runs of the same flow.
-        val run = RunContext(flow)
+        val run = RunContext(flow, events = executionJournal.takeIf { flow.schemaVersion == 2 })
         if (!beginRun(run, currentCoroutineContext().job)) return null
         try {
             val steps = StepCollector()
             val startMs = System.currentTimeMillis()
             val outcome = try {
+                if (run.control != null) {
+                    executionJournal?.begin(run, startMs, triggerVariables["trigger.type"] ?: "MANUAL")
+                }
                 scheduledExecution(run, triggerVariables, onActionStart, steps)
             } catch (e: CancellationException) {
                 val unknown = interruptedDispatch(run, steps)
-                val stopped = unknown ?: RunOutcome(ExecutionStatus.SKIPPED, context.getString(R.string.run_stopped_midway))
-                run.control?.finish(if (unknown == null) RunPhase.CANCELLED else RunPhase.OUTCOME_UNKNOWN, stopped.error)
+                val stopped = unknown ?: RunOutcome(ExecutionStatus.SKIPPED,
+                    context.getString(R.string.run_stopped_midway), phaseOverride = RunPhase.CANCELLED)
+                run.control?.finish(stopped.phase(), stopped.error)
                 saveOutcome(run, startMs, steps, stopped)
                 throw e
             } catch (e: Exception) {
@@ -373,20 +379,27 @@ class FlowEngine @Inject constructor(
                 ).show()
             }
         }
+        var journalSequence = 0
         val result = interpreter.execute(
             flow = flow,
             globalVariables = globals,
             triggerVariables = triggerValues,
-            onActionStart = onActionStart,
+            onActionStart = { actionId ->
+                if (run.control != null) executionJournal?.startStep(run.id, actionId)
+                onActionStart?.invoke(actionId)
+            },
             onGlobalVariableSet = globalVariableRepository::updateValue,
-            onStep = steps::add,
+            onStep = { report ->
+                steps.add(report)
+                if (run.control != null) executionJournal?.step(run.id, journalSequence++, report)
+            },
             recordResolvedConfig = DetailedLogPrefs.isEnabled(context),
             run = run,
             globalVariableTypes = typedGlobals.orEmpty().associate { it.name to it.type },
         )
         return when (result) {
             is InterpreterResult.Success -> RunOutcome(ExecutionStatus.SUCCESS)
-            is InterpreterResult.Cancelled -> RunOutcome(ExecutionStatus.SKIPPED)
+            is InterpreterResult.Cancelled -> RunOutcome(ExecutionStatus.SKIPPED, phaseOverride = RunPhase.CANCELLED)
             is InterpreterResult.Failure -> RunOutcome(ExecutionStatus.FAIL, result.message)
         }
     }
@@ -411,6 +424,7 @@ class FlowEngine @Inject constructor(
     private suspend fun saveOutcome(run: RunContext, startMs: Long, steps: StepCollector, outcome: RunOutcome) {
         // Cancellation must not erase a recorded dispatch or its observed result.
         withContext(NonCancellable) {
+            if (run.control != null) executionJournal?.finish(run.id, outcome.phase(), outcome.error)
             repository.saveExecutionLog(
                 ExecutionLog(
                     id = run.id,
@@ -425,9 +439,13 @@ class FlowEngine @Inject constructor(
         }
     }
 
-    private data class RunOutcome(val status: ExecutionStatus, val error: String? = null) {
-        fun phase(): RunPhase = when {
-            error?.let(LogText::parse)?.code in setOf("ui_tap_outcome_unknown", "ui_node_outcome_unknown") -> RunPhase.OUTCOME_UNKNOWN
+    private data class RunOutcome(
+        val status: ExecutionStatus,
+        val error: String? = null,
+        val phaseOverride: RunPhase? = null,
+    ) {
+        fun phase(): RunPhase = phaseOverride ?: when {
+            isUncertainUiResult(error) -> RunPhase.OUTCOME_UNKNOWN
             status == ExecutionStatus.FAIL -> RunPhase.FAILED
             else -> RunPhase.SUCCEEDED
         }
@@ -436,7 +454,7 @@ class FlowEngine @Inject constructor(
     private data class ActiveRun(val run: RunContext, val job: Job)
 
     /**
-     * Claim the run slot for [flow]. Compare-and-set under a lock rather than a plain
+     * Claim the run slot for the flow. Compare-and-set under a lock rather than a plain
      * [MutableStateFlow.update]: the caller needs to know whether *it* was the one that
      * claimed the slot, and two triggers firing in the same instant must not both decide
      * they did.

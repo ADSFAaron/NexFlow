@@ -22,6 +22,7 @@ import com.nexflow.data.local.dao.AiConversationDao
 import com.nexflow.data.local.dao.ExecutionLogDao
 import com.nexflow.data.local.dao.ExecutionStepDao
 import com.nexflow.data.local.dao.FlowDao
+import com.nexflow.data.local.dao.RunJournalDao
 import com.nexflow.data.local.dao.GlobalVariableDao
 import com.nexflow.data.local.dao.VariableDao
 import com.nexflow.data.local.entity.AiConversationEntity
@@ -29,6 +30,8 @@ import com.nexflow.data.local.entity.ExecutionLogEntity
 import com.nexflow.data.local.entity.ExecutionStepEntity
 import com.nexflow.data.local.entity.FlowEntity
 import com.nexflow.data.local.entity.GlobalVariableEntity
+import com.nexflow.data.local.entity.RunJournalEntity
+import com.nexflow.data.local.entity.RunJournalStepEntity
 import com.nexflow.data.local.entity.VariableEntity
 
 @Database(
@@ -39,8 +42,10 @@ import com.nexflow.data.local.entity.VariableEntity
         VariableEntity::class,
         GlobalVariableEntity::class,
         AiConversationEntity::class,
+        RunJournalEntity::class,
+        RunJournalStepEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -51,10 +56,12 @@ import com.nexflow.data.local.entity.VariableEntity
         // v5 adds execution_steps — a new table, foreign key included, so still auto-migratable.
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class NexFlowDatabase : RoomDatabase() {
     abstract fun flowDao(): FlowDao
+    abstract fun runJournalDao(): RunJournalDao
     abstract fun executionLogDao(): ExecutionLogDao
     abstract fun executionStepDao(): ExecutionStepDao
     abstract fun variableDao(): VariableDao

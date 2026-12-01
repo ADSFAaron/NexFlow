@@ -189,12 +189,29 @@ class NexFlowDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate6To7_addsJournalWithoutChangingFlows() {
+        helper.createDatabase(TEST_DB, 6).use { db ->
+            db.insertV1Flow(id = "flow-journal", name = "Saved before journal")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 7, true).use { db ->
+            db.query("SELECT name FROM flows WHERE id = 'flow-journal'").use { c ->
+                c.moveToFirst()
+                assertEquals("Saved before journal", c.getString(0))
+            }
+            db.query("SELECT count(*) FROM run_journal").use { c ->
+                c.moveToFirst()
+                assertEquals(0, c.getInt(0))
+            }
+        }
+    }
+
     /**
      * The upgrade path an actual user takes: 1.0 installed, every later release applied in one
      * go. Chained AutoMigrations can validate individually and still break in sequence.
      */
     @Test
-    fun migrateAllFrom1To6_preservesUserData() {
+    fun migrateAllFrom1To7_preservesUserData() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             db.insertV1Flow(id = "flow-e", name = "Work mode")
             db.execSQL(
@@ -277,6 +294,6 @@ class NexFlowDatabaseMigrationTest {
 
     private companion object {
         const val TEST_DB = "nexflow-migration-test.db"
-        const val LATEST_VERSION = 6
+        const val LATEST_VERSION = 7
     }
 }

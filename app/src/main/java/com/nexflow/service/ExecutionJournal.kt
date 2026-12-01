@@ -1,0 +1,113 @@
+/*
+ * Copyright 2026 NexFlow Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.nexflow.service
+
+import androidx.room.withTransaction
+import com.nexflow.core.automation.LogText
+import com.nexflow.core.automation.execution.RunContext
+import com.nexflow.core.automation.execution.RunEvents
+import com.nexflow.core.automation.execution.RunControlState
+import com.nexflow.core.automation.execution.RunPhase
+import com.nexflow.core.automation.interpreter.StepReport
+import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.data.local.NexFlowDatabase
+import com.nexflow.data.local.entity.RunJournalEntity
+import com.nexflow.data.local.entity.RunJournalStepEntity
+import com.nexflow.data.toFlowJson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Local execution history needed to distinguish interrupted runs from unresolved side effects. */
+@Singleton
+class ExecutionJournal @Inject constructor(private val db: NexFlowDatabase) : RunEvents {
+    private val dao = db.runJournalDao()
+    private val startup = Mutex()
+    private var reconciled = false
+
+    suspend fun reconcile() = startup.withLock {
+        if (!reconciled) {
+            val now = System.currentTimeMillis()
+            db.withTransaction {
+                dao.reconcile(now)
+                dao.prune(KEEP_RUNS, now - RETENTION_MS)
+            }
+            reconciled = true
+        }
+    }
+
+    internal suspend fun begin(run: RunContext, startedAt: Long, triggerReason: String) {
+        reconcile()
+        val frozen = withContext(Dispatchers.Default) {
+            val json = FlowSerializer.encode(run.flow.toFlowJson())
+            FlowSerializer.checkDocumentBounds(json)
+            val revision = MessageDigest.getInstance("SHA-256").digest(json.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            RunJournalEntity(
+                run.id, run.flow.id, revision, json, triggerReason,
+                startedAt, startedAt, RunPhase.QUEUED.name,
+            )
+        }
+        dao.insert(frozen)
+    }
+
+    override suspend fun update(id: String, state: RunControlState) =
+        dao.updatePhase(id, state.phase.name, state.reason?.take(StepCollector.MAX_TEXT), System.currentTimeMillis())
+
+    override suspend fun dispatchIntent(id: String, actionId: String) {
+        check(dao.markDispatchIntent(id, actionId, System.currentTimeMillis()) == 1) {
+            "Run is no longer available"
+        }
+    }
+
+    internal suspend fun startStep(id: String, actionId: String) {
+        check(dao.startStep(id, actionId, System.currentTimeMillis()) == 1) { "Run is no longer available" }
+    }
+
+    internal suspend fun step(id: String, seq: Int, report: StepReport) = db.withTransaction {
+        dao.appendStep(RunJournalStepEntity(
+            id, seq, report.actionId, report.actionType.name, report.depth, report.iteration, report.status.name,
+            report.note?.take(StepCollector.MAX_TEXT), report.errorMessage?.take(StepCollector.MAX_TEXT), report.durationMs,
+        ))
+        dao.endStep(id, report.actionId)
+        if (!isUncertainUiResult(report.errorMessage)) dao.clearDispatchIntent(id, report.actionId)
+        if (seq >= StepCollector.DEFAULT_LIMIT) {
+            val firstTail = StepCollector.DEFAULT_LIMIT / 2
+            dao.trimMiddle(id, firstTail, seq - (StepCollector.DEFAULT_LIMIT - firstTail))
+        }
+    }
+
+    internal suspend fun finish(id: String, phase: RunPhase, reason: String?) = db.withTransaction {
+        val now = System.currentTimeMillis()
+        dao.updatePhase(id, phase.name, reason?.take(StepCollector.MAX_TEXT), now)
+        if (phase != RunPhase.OUTCOME_UNKNOWN) dao.clearAnyDispatchIntent(id)
+        dao.prune(KEEP_RUNS, now - RETENTION_MS)
+    }
+
+    private companion object {
+        const val KEEP_RUNS = 32
+        const val RETENTION_MS = 7 * 24 * 60 * 60 * 1_000L
+    }
+}
+
+internal fun isUncertainUiResult(message: String?): Boolean = when (message?.let(LogText::parse)?.code) {
+    "ui_tap_outcome_unknown", "ui_node_outcome_unknown" -> true
+    else -> false
+}

@@ -23,10 +23,17 @@ import java.util.UUID
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
+/** Persisted before the first platform request associated with the step. */
+interface RunEvents {
+    suspend fun update(id: String, state: RunControlState)
+    suspend fun dispatchIntent(id: String, actionId: String)
+}
+
 /** Identifies one execution and the flow version captured when it began. */
 class RunContext(
     val flow: Flow,
     val id: String = UUID.randomUUID().toString(),
+    private val events: RunEvents? = null,
 ) : AbstractCoroutineContextElement(Key) {
     data class UiDispatch(val action: Action, val depth: Int, val iteration: Int) {
         fun uncertaintyMessage(): String = uiOutcomeUnknown(action)
@@ -36,7 +43,13 @@ class RunContext(
     var pendingUiDispatch: UiDispatch? = null
         private set
 
-    val control: RunControl? = if (flow.schemaVersion == 2) RunControl() else null
+    val control: RunControl? = if (flow.schemaVersion == 2) {
+        RunControl { state -> events?.update(id, state) }
+    } else null
+
+    internal suspend fun recordDispatchIntent(action: Action) {
+        events?.dispatchIntent(id, action.id)
+    }
 
     internal lateinit var outputs: RunOutputs
 

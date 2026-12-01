@@ -144,7 +144,10 @@ class FlowRepositoryImpl internal constructor(
     }
 
     override suspend fun deleteAllLogs() {
-        logDao.deleteAll()
+        db.withTransaction {
+            logDao.deleteAll()
+            db.runJournalDao().deleteFinished()
+        }
     }
 
     // --- Entity → Domain ---

@@ -34,7 +34,7 @@ enum class RunPhase {
 data class RunControlState(val phase: RunPhase, val reason: String? = null)
 
 /** Pause requests are cooperative. The interpreter checks them between whole platform steps. */
-class RunControl {
+class RunControl(private val recordState: suspend (RunControlState) -> Unit = {}) {
     private val lock = Any()
     private val mutableState = MutableStateFlow(RunControlState(RunPhase.QUEUED))
     val state: StateFlow<RunControlState> = mutableState.asStateFlow()
@@ -55,13 +55,16 @@ class RunControl {
         pending?.complete(Unit) == true
     }
 
-    internal fun running() {
-        mutableState.value = RunControlState(RunPhase.RUNNING)
+    internal suspend fun running() {
+        val state = RunControlState(RunPhase.RUNNING)
+        mutableState.value = state
+        recordState(state)
     }
 
     internal suspend fun checkpoint() {
         currentCoroutineContext().ensureActive()
         val gate = synchronized(lock) { pending } ?: return
+        recordState(RunControlState(RunPhase.PAUSING))
         park(gate, RunControlState(RunPhase.PAUSED))
     }
 
@@ -76,11 +79,14 @@ class RunControl {
         val lease = checkNotNull(currentCoroutineContext()[ScreenLease]) { "Run has no pausable scheduler" }
         lease.whileReleased {
             mutableState.value = state
+            recordState(state)
             if (withTimeoutOrNull(lease.pauseExpiryMs) { gate.await() } == null) throw PauseExpired()
+            val queued = RunControlState(RunPhase.QUEUED)
             synchronized(lock) {
                 pending = null
-                mutableState.value = RunControlState(RunPhase.QUEUED)
+                mutableState.value = queued
             }
+            recordState(queued)
         }
         running()
     }
