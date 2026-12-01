@@ -48,6 +48,17 @@ class CliTest {
     }
 
     @Test
+    fun `v2 commands validate compatibility and round trip a package`() {
+        val fixture = File("../flow-schema/src/test/resources/flows/v2-ui-tap-needs-binding.flow").canonicalFile
+        val destination = File(tmp, "sample.flowpack")
+        assertEquals(0, cli("validate-v2", "--flow", fixture.path, "--flavor", "github", "--app-version", "1.8.0"))
+        assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--flavor", "play"))
+        assertTrue(output.any { "/requirements/flavors" in it }, "$output")
+        assertEquals(0, cli("pack-v2", "--flow", fixture.path, "--out", destination.path), "$output")
+        assertEquals(0, cli("verify-pack", "--pack", destination.path), "$output")
+    }
+
+    @Test
     fun `from-export moves personal values into setup, and the result validates`() {
         val export = flow(
             triggers = listOf(trigger("WIFI", "event" to "CONNECTED", "ssid" to "MyHome")),

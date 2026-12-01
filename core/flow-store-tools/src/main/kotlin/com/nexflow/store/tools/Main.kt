@@ -48,7 +48,9 @@ private const val USAGE = """flow-store-tools <command> [options]
                of slug to login; --source is where the pages link a flow's folder to.
   schema-v2    [--catalog FILE]
                Print the Flow v2 JSON Schema draft. App and Store still use their current format.
-  pack-v2     --flow FILE [--assets-root DIR] --out FILE
+  validate-v2  --flow FILE [--flavor github|play] [--app-version VERSION]
+               Validate one v2 flow against the shared contract. Prints JSON Pointers.
+  pack-v2      --flow FILE [--assets-root DIR] --out FILE
                Package one Flow v2 document and the assets declared by it.
   verify-pack  --pack FILE
                Check the manifest, sizes, SHA-256, Flow v2 schema, and declared assets.
@@ -75,6 +77,7 @@ class Cli(private val out: (String) -> Unit) {
                 "dry-run" -> dryRun(options)
                 "build-index" -> buildIndex(options)
                 "schema-v2" -> printSchemaV2(options)
+                "validate-v2" -> validateV2(options)
                 "pack-v2" -> packV2(options)
                 "verify-pack" -> verifyPack(options)
                 "from-export" -> fromExport(options)
@@ -84,6 +87,30 @@ class Cli(private val out: (String) -> Unit) {
             out("error: ${e.message}")
             2
         }
+    }
+
+    private fun validateV2(options: Map<String, String>): Int {
+        val source = File(options.require("flow"))
+        val flavor = options["flavor"]
+        require(flavor == null || flavor in setOf("github", "play")) { "--flavor is github or play" }
+        val document = FlowSerializer.decodeForVersion(
+            source.inputStream().use(FlowSerializer::readDocument), expectedVersion = 2,
+        ).getOrElse { error ->
+            out("error ${oneLine(error.message.orEmpty())}")
+            return 1
+        }
+        val errors = FlowSchemaValidator.validate(
+            document, flavor = flavor, appVersion = options["app-version"], expectedVersion = 2,
+        ).filter { it.isError }
+        errors.forEach { out("FAIL ${jsonPointer(it.field)}: ${oneLine(it.message)}") }
+        if (errors.isEmpty()) out("ok ${document.id}")
+        return if (errors.isEmpty()) 0 else 1
+    }
+
+    private fun jsonPointer(field: String): String {
+        if (field.startsWith('/')) return oneLine(field)
+        return field.split('.', '[', ']', '/').filter { it.isNotEmpty() }
+            .joinToString("/", prefix = "/") { it.replace("~", "~0") }
     }
 
     private fun packV2(options: Map<String, String>): Int {
