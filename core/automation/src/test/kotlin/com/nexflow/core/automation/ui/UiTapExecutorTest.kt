@@ -24,6 +24,9 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.flowschema.ActionPolicy
+import com.nexflow.core.flowschema.CoordinateSpace
+import com.nexflow.core.flowschema.GesturePoint
+import com.nexflow.core.flowschema.SourceGeometry
 import com.nexflow.core.flowschema.EvidencePolicy
 import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowMetadata
@@ -114,6 +117,23 @@ class UiTapExecutorTest {
         assertEquals(0, driver.dispatches)
     }
 
+    @Test
+    fun `point tap maps the recorded geometry once and rejects the wrong orientation`() = runTest {
+        val driver = FakeDriver()
+        fun at(rotation: Int): Action {
+            val location = Locator.Point(app, CoordinateSpace.CONTENT_NORMALIZED, 0.5, 0.25,
+                SourceGeometry(100, 100, rotation), tap.primary)
+            val config = UiTapConfig(target = TargetSpec(location))
+            return action().copy(configJson = Json.encodeToJsonElement(config).jsonObject)
+        }
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_tap_failed", UiFailure.UNSUPPORTED_LOCATOR)),
+            execute(driver, listOf(at(rotation = 90))))
+        assertEquals(0, driver.dispatches)
+        assertEquals(InterpreterResult.Success, execute(driver, listOf(at(rotation = 0))))
+        assertEquals(listOf(DisplayStroke(listOf(GesturePoint(50.0, 25.0)), 0, 50)), driver.gestures)
+        assertEquals(1, driver.dispatches)
+    }
+
     private suspend fun execute(
         driver: FakeDriver,
         actions: List<Action>,
@@ -140,7 +160,7 @@ class UiTapExecutorTest {
     )
 
     private fun screen(value: String) = ScreenSnapshot(
-        ScreenIdentity(1, 1, 1, app, 0, 0, bounds),
+        ScreenIdentity(1, 1, 1, app, 0, 0, bounds, bounds, bounds),
         capturedAtUptimeMs = 0,
         nodes = listOf(
             UiNode(listOf(0), "button", null, null, null, bounds, visible = true, enabled = true, clickable = true, checked = null),
@@ -153,9 +173,25 @@ class UiTapExecutorTest {
         private val after: UiResult<ScreenSnapshot> = UiResult.Available(screen("1")),
     ) : UiNodeDriver {
         var dispatches = 0
+        var gestures = emptyList<DisplayStroke>()
 
         override suspend fun observe(packageName: String): UiResult<ScreenSnapshot> =
             if (dispatches == 0) UiResult.Available(screen("0")) else after
+
+        override suspend fun gesture(
+            snapshot: ScreenSnapshot,
+            guard: TargetSpec,
+            strokes: List<DisplayStroke>,
+            acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+            onDispatchStarted: () -> Unit,
+        ): UiResult<Unit> {
+            assertEquals(tap, guard)
+            if (!acceptsFreshSnapshot(fresh)) return UiResult.Failed(UiFailure.PRECONDITION_FAILED)
+            onDispatchStarted()
+            gestures = strokes
+            dispatches++
+            return UiResult.Available(Unit)
+        }
 
         override suspend fun tap(
             snapshot: ScreenSnapshot,

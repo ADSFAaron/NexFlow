@@ -18,6 +18,7 @@ package com.nexflow.service
 import android.graphics.PointF
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,19 +29,43 @@ import javax.inject.Singleton
  */
 @Singleton
 class GestureCoordinator @Inject constructor() {
-    /**
-     * One continuous stroke, dispatched as a single finger travelling through [points]
-     * over [durationMs].
-     *
-     * - tap: one point, short duration
-     * - long press: one point, long duration
-     * - swipe: two or more points
-     */
-    data class GestureRequest(
+    private val connection = AtomicReference<Connection>()
+
+    internal class Connection(val owner: Any)
+
+    internal data class GestureRequest(
         val points: List<PointF>,
         val durationMs: Long,
         val result: CompletableDeferred<Boolean>,
+        val connection: Connection,
     )
 
-    val channel = Channel<GestureRequest>(Channel.BUFFERED)
+    internal val channel = Channel<GestureRequest>(Channel.BUFFERED)
+
+    internal fun connected(owner: Any) {
+        connection.set(Connection(owner))
+    }
+
+    internal fun disconnected(owner: Any) {
+        val current = connection.get() ?: return
+        if (current.owner !== owner || !connection.compareAndSet(current, null)) return
+        while (true) {
+            val request = channel.tryReceive().getOrNull() ?: return
+            request.result.complete(false)
+        }
+    }
+
+    internal fun isCurrent(request: GestureRequest): Boolean =
+        request.connection === connection.get() && request.result.isActive
+
+    internal suspend fun dispatch(points: List<PointF>, durationMs: Long): Boolean {
+        val current = connection.get() ?: return false
+        val request = GestureRequest(points, durationMs, CompletableDeferred(), current)
+        return try {
+            channel.send(request)
+            if (isCurrent(request) || request.result.isCompleted) request.result.await() else false
+        } finally {
+            request.result.cancel()
+        }
+    }
 }

@@ -82,6 +82,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.R
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.ui.NodeMutationExecutor
+import com.nexflow.core.automation.ui.UiGestureExecutor
 import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.ExecutionStatus
@@ -563,7 +564,9 @@ private fun noteText(context: Context, step: ExecutionStep, repeatRounds: Int): 
     val note = step.note ?: return null
     return when {
         note == UiTapExecutor.NOTE_DISPATCHED -> context.getString(R.string.run_step_ui_tap_dispatched)
-        note == UiTapExecutor.NOTE_VERIFIED || note == NodeMutationExecutor.NOTE_NODE_STATE_VERIFIED ->
+        note == UiGestureExecutor.NOTE_GESTURE_DISPATCHED -> context.getString(R.string.run_step_ui_gesture_dispatched)
+    note == UiTapExecutor.NOTE_VERIFIED || note == NodeMutationExecutor.NOTE_NODE_STATE_VERIFIED ||
+        note == UiGestureExecutor.NOTE_GESTURE_VERIFIED ->
         context.getString(R.string.run_step_ui_tap_verified)
     note == NodeMutationExecutor.NOTE_STATE_ALREADY_SET -> context.getString(R.string.run_step_ui_node_state_already_set)
         note == FlowInterpreter.NOTE_DISABLED -> context.getString(R.string.run_step_disabled)

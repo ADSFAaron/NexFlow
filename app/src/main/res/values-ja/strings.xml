@@ -1044,4 +1044,8 @@
     <string name="flows_import_pack_invalid">フローパックをインポートできませんでした（%1$s）。</string>
     <string name="flows_import_pack_required">フローをインポートする場合はフローパックを選択してください。</string>
     <string name="fd_export_failed">このフローをエクスポートできませんでした。</string>
+    <string name="act_ui_scroll_to_label">対象までスクロール</string>
+    <string name="act_ui_long_press_label">対象を長押し</string>
+    <string name="act_ui_gesture_label">ジェスチャーを実行</string>
+    <string name="run_step_ui_gesture_dispatched">ジェスチャーが完了しました。画面の結果は未確認です。</string>
 </resources>

@@ -15,6 +15,7 @@
  */
 package com.nexflow.core.automation.ui
 
+import com.nexflow.core.flowschema.CoordinateSpace
 import com.nexflow.core.flowschema.GesturePoint
 import com.nexflow.core.flowschema.Region
 import com.nexflow.core.flowschema.SourceGeometry
@@ -74,9 +75,29 @@ object CoordinateMapper {
         )
     }
 
+    internal fun gesturePoint(
+        point: GesturePoint,
+        space: CoordinateSpace,
+        source: SourceGeometry,
+        screen: ScreenIdentity,
+    ): GesturePoint? {
+        val display = screen.displayBounds ?: return null
+        if (source.rotation != screen.rotation || source.displayId != 0 || screen.displayId != 0 ||
+            source.width <= 0 || source.height <= 0
+        ) return null
+        val mapped = when (space) {
+            CoordinateSpace.FULL_DISPLAY_PX -> capturedPoint(point, source, screen.rotation, screen.displayId, display)
+            CoordinateSpace.CONTENT_NORMALIZED -> screen.contentBounds?.let { contentPoint(point, it) }
+        }
+        return mapped?.takeIf { it.inBounds(display) && it.inBounds(screen.bounds) }
+    }
+
     private fun width(rect: UiBounds) = rect.right.toDouble() - rect.left
     private fun height(rect: UiBounds) = rect.bottom.toDouble() - rect.top
 }
+
+internal fun GesturePoint.inBounds(bounds: UiBounds): Boolean =
+    x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
 
 internal fun UiBounds.hasArea(): Boolean = left < right && top < bottom
 

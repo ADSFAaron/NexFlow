@@ -24,4 +24,5 @@
     <item name="fixture_checked" type="id" />
     <string name="fixture_text_label" translatable="false">Fixture input</string>
     <string name="fixture_checked_label" translatable="false">Fixture checkbox</string>
+    <item name="fixture_scroll" type="id" />
 </resources>

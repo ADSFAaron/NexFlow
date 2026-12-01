@@ -31,6 +31,7 @@ import com.nexflow.core.flowschema.UiSetCheckedConfig
 import com.nexflow.core.flowschema.UiSetTextConfig
 import com.nexflow.core.flowschema.V2Actions
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.TimeSource
 
@@ -60,25 +61,20 @@ class NodeMutationExecutor(
         }
         var latest: Truth? = null
         val result = withTimeoutOrNull(step.policy.timeoutMs ?: 10_000) {
-            var before = observe(step)
-            if (before is UiResult.Failed) return@withTimeoutOrNull failure(before.reason)
-            var resolved = (before as UiResult.Available).value
-            val value = step.matches(resolved.node)
-            if (value == Truth.TRUE) return@withTimeoutOrNull ActionResult.Skipped(NOTE_STATE_ALREADY_SET)
-            if (step.command == NodeCommand.ToggleChecked && value == Truth.UNKNOWN) {
-                return@withTimeoutOrNull failure(UiFailure.TARGET_NOT_ACTIONABLE)
+            var result = changeOnce(run, action, step)
+            // Churn before the platform call is safe to re-observe. No replay is allowed once
+            // Android received the state-changing request.
+            var remaining = 5
+            while (result is UiResult.Failed && result.reason == UiFailure.STALE_SNAPSHOT &&
+                run.pendingUiDispatch == null && remaining-- > 0
+            ) {
+                delay(80)
+                result = changeOnce(run, action, step)
             }
-            if (step.command is NodeCommand.SetText && !resolved.node.focused) {
-                if (!resolved.node.editable) return@withTimeoutOrNull failure(UiFailure.TARGET_NOT_ACTIONABLE)
-                val focused = send(run, action, step, resolved.screen, NodeCommand.Focus)
-                if (focused is UiResult.Failed) return@withTimeoutOrNull dispatchFailure(focused, action)
-                run.finishStep()
-                before = observe(step)
-                if (before is UiResult.Failed) return@withTimeoutOrNull failure(before.reason)
-                resolved = (before as UiResult.Available).value
+            if (result is UiResult.Failed) return@withTimeoutOrNull dispatchFailure(result, action)
+            if (!(result as UiResult.Available).value) {
+                return@withTimeoutOrNull ActionResult.Skipped(NOTE_STATE_ALREADY_SET)
             }
-            val sent = send(run, action, step, resolved.screen, step.command)
-            if (sent is UiResult.Failed) return@withTimeoutOrNull dispatchFailure(sent, action)
 
             awaitStableTruth(Truth.TRUE, step.policy.stabilityWindowMs(isAssertion = false), clock) {
                 verify(step, driver.observe(step.app)).also { latest = it }
@@ -89,6 +85,33 @@ class NodeMutationExecutor(
             run.pendingUiDispatch == null -> failure("TIMEOUT")
             latest == Truth.FALSE -> failure("POSTCONDITION_FAILED")
             else -> uncertain(action)
+        }
+    }
+
+    /** Returns false when the current node already has the requested state. */
+    private suspend fun changeOnce(run: RunContext, action: Action, step: Prepared): UiResult<Boolean> {
+        val before = observe(step)
+        if (before is UiResult.Failed) return before
+        var resolved = (before as UiResult.Available).value
+        val value = step.matches(resolved.node)
+        if (value == Truth.TRUE) return UiResult.Available(false)
+        if (step.command == NodeCommand.ToggleChecked && value == Truth.UNKNOWN) {
+            return UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+        }
+        if (step.command is NodeCommand.SetText && !resolved.node.focused) {
+            if (!resolved.node.editable) return UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+            val focused = send(run, action, step, resolved.screen, NodeCommand.Focus)
+            if (focused is UiResult.Failed) return focused
+            run.finishStep()
+            val fresh = observe(step)
+            if (fresh is UiResult.Failed) return fresh
+            resolved = (fresh as UiResult.Available).value
+            if (!resolved.node.focused) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+            if (step.matches(resolved.node) == Truth.TRUE) return UiResult.Available(false)
+        }
+        return when (val sent = send(run, action, step, resolved.screen, step.command)) {
+            is UiResult.Failed -> sent
+            is UiResult.Available -> UiResult.Available(true)
         }
     }
 
@@ -178,7 +201,7 @@ class NodeMutationExecutor(
             val equals = when (command) {
                 is NodeCommand.SetText -> node.text?.let { it == command.text }
                 NodeCommand.ToggleChecked -> node.checked?.let { it == checked }
-                NodeCommand.Focus -> null
+                NodeCommand.Focus, is NodeCommand.Scroll -> null
             }
             return when (equals) {
                 true -> Truth.TRUE

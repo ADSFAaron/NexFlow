@@ -24,7 +24,11 @@ import com.nexflow.core.flowschema.WindowKind
 data class NodeMatch(val node: UiNode, val candidateCount: Int, val occurrence: Int)
 
 object NodeSelector {
-    fun resolve(snapshot: ScreenSnapshot, target: TargetSpec): UiResult<NodeMatch> {
+    fun resolve(
+        snapshot: ScreenSnapshot,
+        target: TargetSpec,
+        include: (UiNode) -> Boolean = { true },
+    ): UiResult<NodeMatch> {
         val primary = target.primary
         val matcher = TreeMatcher(snapshot)
         var failure = UiResult.Failed(UiFailure.UNSUPPORTED_LOCATOR)
@@ -38,7 +42,7 @@ object NodeSelector {
             if (!node.supportsWindow(snapshot.identity.packageName)) return UiResult.Failed(UiFailure.WRONG_WINDOW)
             if (!matcher.canEvaluate(node)) return UiResult.Failed(UiFailure.UNSUPPORTED_LOCATOR)
 
-            val matches = snapshot.nodes.filter { matcher.matches(it, node) }
+            val matches = snapshot.nodes.filter { include(it) && matcher.matches(it, node) }
             if (matches.isEmpty()) {
                 failure = UiResult.Failed(UiFailure.NOT_FOUND, 0)
                 continue

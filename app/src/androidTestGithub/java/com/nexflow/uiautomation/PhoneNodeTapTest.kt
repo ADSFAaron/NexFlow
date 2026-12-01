@@ -24,11 +24,14 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.compose.material3.MaterialTheme
@@ -69,16 +72,27 @@ import com.nexflow.core.automation.ui.TapDispatch
 import com.nexflow.core.automation.ui.UiFailure
 import com.nexflow.core.automation.ui.UiResult
 import com.nexflow.core.automation.ui.UiTapExecutor
+import com.nexflow.core.automation.ui.UiGestureExecutor
 import com.nexflow.core.flowschema.ActionPolicy
 import com.nexflow.core.flowschema.BindingStatus
+import com.nexflow.core.flowschema.CoordinateSpace
+import com.nexflow.core.flowschema.GesturePoint
+import com.nexflow.core.flowschema.GestureSpec
+import com.nexflow.core.flowschema.GestureStroke
+import com.nexflow.core.flowschema.SourceGeometry
+import com.nexflow.core.flowschema.UiGestureConfig
+import com.nexflow.core.flowschema.UiLongPressConfig
 import com.nexflow.core.flowschema.QueryProperty
 import com.nexflow.core.flowschema.QuerySource
+import com.nexflow.core.flowschema.ScrollDirection
 import com.nexflow.core.flowschema.TextOperation
 import com.nexflow.core.flowschema.TextTransformConfig
 import com.nexflow.core.flowschema.UiAssertConfig
 import com.nexflow.core.flowschema.UiQueryConfig
+import com.nexflow.core.flowschema.UiScrollToConfig
 import com.nexflow.core.flowschema.UiSetCheckedConfig
 import com.nexflow.core.flowschema.UiSetTextConfig
+import com.nexflow.core.flowschema.UiTapConfig
 import com.nexflow.core.flowschema.UiWaitConfig
 import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowSerializer
@@ -95,7 +109,6 @@ import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.TextMatch
 import com.nexflow.core.flowschema.TextMatchMode
 import com.nexflow.core.flowschema.UiPredicate
-import com.nexflow.core.flowschema.UiTapConfig
 import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.nfc.NfcBackgroundDispatch
 import com.nexflow.permissions.FlowPermissionChecker
@@ -397,6 +410,100 @@ class PhoneNodeTapTest {
         }
     }
 
+    @Test
+    fun scrollsOnlyTheRequestedContainerUntilItsTargetIsVisible() = withFixtureActivity { scenario ->
+        val app = context.packageName
+        val containerId = context.resources.getResourceName(R.id.fixture_scroll)
+        val targetId = context.resources.getResourceName(R.id.fixture_duplicate)
+        scenario.onActivity { activity ->
+            val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            column.addView(TextView(activity).apply { id = R.id.fixture_duplicate; text = "Outside target" })
+            val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            repeat(8) { index ->
+                rows.addView(TextView(activity).apply {
+                    text = "Row $index"
+                    if (index == 7) id = R.id.fixture_duplicate
+                }, LinearLayout.LayoutParams(-1, 460))
+            }
+            column.addView(ScrollView(activity).apply {
+                id = R.id.fixture_scroll
+                addView(rows)
+            }, LinearLayout.LayoutParams(-1, 0, 1f))
+            activity.setContentView(column)
+        }
+        runBlocking {
+            withTimeout(6_000) {
+                while (true) {
+                    val observed = driver.observe(app)
+                    if (observed is UiResult.Available && observed.value.nodes.any { it.resourceId == containerId }) break
+                    delay(100)
+                }
+            }
+            val document = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+            val config = UiScrollToConfig(ScrollDirection.DOWN,
+                TargetSpec(Locator.Node(app, resourceId = targetId)),
+                TargetSpec(Locator.Node(app, resourceId = containerId)), maxScrolls = 10)
+            val scroll = Action("scroll", ActionType.UI_SCROLL_TO,
+                Json.encodeToJsonElement(config).jsonObject, 0, true)
+            val flow = FlowSerializer.decodeForVersion(document, 2).getOrThrow().toDomain().copy(actions = listOf(scroll))
+            val result = FlowInterpreter(executors.associateBy { it.supportedType }).execute(flow)
+            assertEquals(InterpreterResult.Success, result)
+            scenario.onActivity { assertTrue(it.findViewById<ScrollView>(R.id.fixture_scroll).scrollY > 0) }
+        }
+    }
+
+    @Test
+    fun longPressAndTwoStrokesUseTheGuardedPlatformQueue() = withFixtureActivity { scenario ->
+        runBlocking {
+            val app = context.packageName
+            val fixture = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+            val base = FlowSerializer.decodeForVersion(fixture, 2).getOrThrow().toDomain()
+            fun node(id: Int) = Locator.Node(app, resourceId = context.resources.getResourceName(id))
+            val interpreter = FlowInterpreter(executors.associateBy { it.supportedType })
+            val reports = mutableListOf<StepReport>()
+            val holdDuration = ViewConfiguration.getLongPressTimeout().toLong().coerceIn(500, 9_000) + 120
+            val hold = Action("hold", ActionType.UI_LONG_PRESS,
+                Json.encodeToJsonElement(UiLongPressConfig(TargetSpec(node(R.id.fixture_confirm)), holdDuration)).jsonObject,
+                0, true)
+            observeFixture(app)
+            assertEquals(InterpreterResult.Success, interpreter.execute(base.copy(actions = listOf(hold)), onStep = { reports += it }))
+            assertEquals(UiGestureExecutor.NOTE_GESTURE_DISPATCHED, reports.single().note)
+            scenario.onActivity {
+                assertEquals(1, it.longPresses)
+                assertEquals(0, it.clicks)
+            }
+
+            val screen = observeFixture(app)
+            val display = checkNotNull(screen.identity.displayBounds)
+            val source = SourceGeometry(display.right - display.left, display.bottom - display.top, screen.identity.rotation)
+            fun stroke(id: Int, start: Long): GestureStroke {
+                val observed = screen.nodes.single { it.resourceId == node(id).resourceId }
+                val rect = observed.bounds
+                val point = GesturePoint((rect.left + rect.right) / 2.0, (rect.top + rect.bottom) / 2.0)
+                return GestureStroke(listOf(point), start, 60, CoordinateSpace.FULL_DISPLAY_PX, source)
+            }
+            val config = UiGestureConfig(GestureSpec(app, node(R.id.fixture_confirm),
+                listOf(stroke(R.id.fixture_confirm, 0), stroke(R.id.fixture_duplicate, 200))))
+            val gesture = Action("two-strokes", ActionType.UI_GESTURE, Json.encodeToJsonElement(config).jsonObject, 0, true)
+            assertEquals(InterpreterResult.Success, interpreter.execute(base.copy(actions = listOf(gesture))))
+            scenario.onActivity {
+                assertEquals(1, it.longPresses)
+                assertEquals(2, it.clicks)
+            }
+
+            observeFixture(app)
+            val position = stroke(R.id.fixture_confirm, 0).path.single()
+            val point = Locator.Point(app, CoordinateSpace.FULL_DISPLAY_PX, position.x, position.y,
+                source, node(R.id.fixture_confirm))
+            val tap = Action("point", ActionType.UI_TAP,
+                Json.encodeToJsonElement(UiTapConfig(TargetSpec(point))).jsonObject, 0, true)
+            assertEquals(InterpreterResult.Success, interpreter.execute(base.copy(actions = listOf(tap))))
+            scenario.onActivity { assertEquals(3, it.clicks) }
+        }
+    }
+
     private fun calibrateWithEditor(
         scenario: ActivityScenario<UiDriverFixtureActivity>,
         result: ImportResult,
@@ -527,24 +634,30 @@ class PhoneNodeTapTest {
         }
 
         fun awaitConnection(): Boolean {
-            val deadline = SystemClock.uptimeMillis() + 3_000
+            val deadline = SystemClock.uptimeMillis() + 10_000
             while (!driver.hasConnection() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50)
             return driver.hasConnection()
         }
 
         try {
             // Instrumentation can restart the target process with a stale service binding.
-            if (originallyListed) reconnectFixtureService() else enableFixtureService()
+            // Keep a ready connection between tests. Rapidly toggling it can cause Android to
+            // delay rebinding even though its setting is enabled.
+            if (!originallyListed) enableFixtureService()
             if (!awaitConnection()) reconnectFixtureService()
             check(awaitConnection()) { "The isolated accessibility service did not reconnect" }
             test()
         } finally {
-            val currentOthers = Settings.Secure.getString(resolver, servicesKey).names().otherServices()
+            val currentServices = Settings.Secure.getString(resolver, servicesKey)
+            val currentEnabled = Settings.Secure.getString(resolver, enabledKey)
+            val currentOthers = currentServices.names().otherServices()
             if (currentOthers == originalOthers) {
-                writeSettings(originalServices, originallyEnabled, setGlobal = true)
+                if (currentServices != originalServices || currentEnabled != originallyEnabled) {
+                    writeSettings(originalServices, originallyEnabled, setGlobal = true)
+                }
             } else {
                 val restored = if (originallyListed) currentOthers + service.flattenToString() else currentOthers
-                writeSettings(restored.joinToString(":"))
+                if (currentServices.names() != restored) writeSettings(restored.joinToString(":"))
             }
         }
     }

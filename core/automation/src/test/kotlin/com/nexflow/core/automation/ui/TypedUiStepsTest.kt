@@ -34,6 +34,7 @@ import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.QueryProperty
 import com.nexflow.core.flowschema.QuerySource
+import com.nexflow.core.flowschema.ScrollDirection
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.TextOperation
 import com.nexflow.core.flowschema.TextTransformConfig
@@ -41,6 +42,8 @@ import com.nexflow.core.flowschema.UiAssertConfig
 import com.nexflow.core.flowschema.UiPredicate
 import com.nexflow.core.flowschema.UiQueryConfig
 import com.nexflow.core.flowschema.UiWaitConfig
+import com.nexflow.core.flowschema.UiScrollToConfig
+import com.nexflow.core.flowschema.UiSetCheckedConfig
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
@@ -173,6 +176,80 @@ class TypedUiStepsTest {
         assertEquals("Literal", values["result"])
     }
 
+    @Test
+    fun `scroll ignores matches outside the container and stops when a target becomes visible inside`() = runTest {
+        val driver = TestDriver(listOf(scrollScreen("old"), scrollScreen("price")), UiResult.Available(Unit))
+        val result = FlowInterpreter(mapOf(ActionType.UI_SCROLL_TO to NodeScrollExecutor(driver)))
+            .execute(flow(listOf(scrollStep()), emptyList()))
+        assertEquals(InterpreterResult.Success, result)
+        assertEquals(listOf(NodeCommand.Scroll(ScrollDirection.DOWN)), driver.commands)
+    }
+
+    @Test
+    fun `scroll stops at a known boundary or when the visible container does not change`() = runTest {
+        val boundary = TestDriver(listOf(scrollScreen("old")), UiResult.Failed(UiFailure.SCROLL_BOUNDARY))
+        val unchanged = TestDriver(listOf(scrollScreen("old")), UiResult.Available(Unit))
+        for ((driver, reason) in listOf(boundary to "SCROLL_BOUNDARY", unchanged to "SCROLL_NO_PROGRESS")) {
+            val result = FlowInterpreter(mapOf(ActionType.UI_SCROLL_TO to NodeScrollExecutor(driver)))
+                .execute(flow(listOf(scrollStep()), emptyList()))
+            assertEquals(InterpreterResult.Failure(LogText.of("ui_node_change_failed", reason)), result)
+            assertEquals(1, driver.commands.size)
+        }
+    }
+
+    @Test
+    fun `node write refreshes pre-dispatch stale evidence and performs only one accepted change`() = runTest {
+        var checked = false
+        var calls = 0
+        var dispatched = 0
+        val driver = object : UiNodeDriver {
+            override suspend fun observe(packageName: String): UiResult<ScreenSnapshot> {
+                val original = (screen(1) as UiResult.Available).value
+                return UiResult.Available(original.copy(nodes = original.nodes.map { it.copy(checked = checked) }))
+            }
+
+            override suspend fun perform(
+                snapshot: ScreenSnapshot, target: TargetSpec, command: NodeCommand,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<Unit> {
+                if (++calls == 1) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+                assertEquals(NodeCommand.ToggleChecked, command)
+                onDispatchStarted()
+                dispatched++
+                checked = true
+                return UiResult.Available(Unit)
+            }
+
+            override suspend fun tap(
+                snapshot: ScreenSnapshot, target: TargetSpec, allowClickableAncestor: Boolean,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<TapDispatch> = error("Only the typed state change should dispatch")
+        }
+        val set = action(ActionType.UI_SET_CHECKED,
+            Json.encodeToJsonElement(UiSetCheckedConfig(true, target)), ActionPolicy(stableMs = 0))
+        val step = NodeMutationExecutor(ActionType.UI_SET_CHECKED, driver, testScheduler.timeSource)
+        val result = FlowInterpreter(mapOf(ActionType.UI_SET_CHECKED to step)).execute(flow(listOf(set), emptyList()))
+        assertEquals(InterpreterResult.Success, result)
+        assertEquals(2, calls)
+        assertEquals(1, dispatched)
+    }
+
+    private fun scrollStep() = action(
+        ActionType.UI_SCROLL_TO,
+        Json.encodeToJsonElement(UiScrollToConfig(
+            ScrollDirection.DOWN, target, TargetSpec(Locator.Node(app, resourceId = "container")),
+        )),
+    )
+
+    private fun scrollScreen(childId: String): UiResult<ScreenSnapshot> {
+        val bounds = UiBounds(0, 0, 100, 100)
+        fun node(path: List<Int>, id: String) = UiNode(path, id, id, null, null, bounds, true, true, false, null)
+        return UiResult.Available(ScreenSnapshot(
+            ScreenIdentity(1, 0, 1, app, 0, 0, bounds), 0,
+            listOf(node(listOf(0), "container"), node(listOf(0, 0), childId), node(listOf(1), "price")),
+        ))
+    }
+
     private fun observe() = Action("observe", ActionType.TOAST, emptyMap(), 1, true)
 
     private fun collectInto(output: MutableMap<String, String>) = object : ActionExecutor {
@@ -203,7 +280,11 @@ class TypedUiStepsTest {
         return UiResult.Available(ScreenSnapshot(ScreenIdentity(1, 0, 1, app, 0, 0, bounds), 0, nodes))
     }
 
-    private class TestDriver(private val results: List<UiResult<ScreenSnapshot>>) : UiNodeDriver {
+    private class TestDriver(
+        private val results: List<UiResult<ScreenSnapshot>>,
+        private val commandResult: UiResult<Unit>? = null,
+    ) : UiNodeDriver {
+        val commands = mutableListOf<NodeCommand>()
         var observations = 0
             private set
 
@@ -215,6 +296,20 @@ class TypedUiStepsTest {
             allowClickableAncestor: Boolean,
             acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
             onDispatchStarted: () -> Unit,
-        ): UiResult<TapDispatch> = error("Read-only steps cannot dispatch a click")
+        ): UiResult<TapDispatch> = error("These steps cannot dispatch a click")
+
+        override suspend fun perform(
+            snapshot: ScreenSnapshot,
+            target: TargetSpec,
+            command: NodeCommand,
+            acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+            onDispatchStarted: () -> Unit,
+        ): UiResult<Unit> {
+            check(acceptsFreshSnapshot(snapshot))
+            assertEquals("container", (target.primary as Locator.Node).resourceId)
+            commands += command
+            onDispatchStarted()
+            return checkNotNull(commandResult)
+        }
     }
 }

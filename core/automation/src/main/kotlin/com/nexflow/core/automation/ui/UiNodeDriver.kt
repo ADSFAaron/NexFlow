@@ -15,6 +15,8 @@
  */
 package com.nexflow.core.automation.ui
 
+import com.nexflow.core.flowschema.GesturePoint
+import com.nexflow.core.flowschema.ScrollDirection
 import com.nexflow.core.flowschema.TargetSpec
 
 data class ScreenIdentity(
@@ -26,6 +28,7 @@ data class ScreenIdentity(
     val rotation: Int,
     val bounds: UiBounds,
     val contentBounds: UiBounds? = null,
+    val displayBounds: UiBounds? = null,
 )
 
 data class UiBounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
@@ -65,6 +68,8 @@ enum class UiFailure {
     AMBIGUOUS,
     TARGET_NOT_ACTIONABLE,
     UNSUPPORTED_ACTION,
+    SCROLL_BOUNDARY,
+    GESTURES_BLOCKED,
     PRECONDITION_FAILED,
     DISPATCH_REJECTED,
     OUTCOME_UNKNOWN,
@@ -81,7 +86,10 @@ sealed interface NodeCommand {
     data object Focus : NodeCommand
     data class SetText(val text: String) : NodeCommand
     data object ToggleChecked : NodeCommand
+    data class Scroll(val direction: ScrollDirection) : NodeCommand
 }
+
+data class DisplayStroke(val points: List<GesturePoint>, val startMs: Long, val durationMs: Long)
 
 /** Window snapshots hold value data only and are revalidated before any platform action. */
 interface UiNodeDriver {
@@ -94,6 +102,14 @@ interface UiNodeDriver {
         acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean = { true },
         onDispatchStarted: () -> Unit = {},
     ): UiResult<TapDispatch>
+
+    suspend fun gesture(
+        snapshot: ScreenSnapshot,
+        guard: TargetSpec,
+        strokes: List<DisplayStroke>,
+        acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+        onDispatchStarted: () -> Unit,
+    ): UiResult<Unit> = UiResult.Failed(UiFailure.UNSUPPORTED_ACTION)
 
     suspend fun perform(
         snapshot: ScreenSnapshot,

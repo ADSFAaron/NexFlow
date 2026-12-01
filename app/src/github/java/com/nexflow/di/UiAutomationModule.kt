@@ -19,6 +19,8 @@ import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.ui.NodeMutationExecutor
 import com.nexflow.core.automation.ui.NodeReadExecutor
+import com.nexflow.core.automation.ui.NodeScrollExecutor
+import com.nexflow.core.automation.ui.UiGestureExecutor
 import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.uiautomation.AndroidUiNodeDriver
 import dagger.Module
@@ -48,4 +50,13 @@ object UiAutomationModule {
 
     @Provides @IntoSet
     fun provideUiSetChecked(driver: AndroidUiNodeDriver): ActionExecutor = NodeMutationExecutor(ActionType.UI_SET_CHECKED, driver)
+
+    @Provides @IntoSet
+    fun provideUiScrollTo(driver: AndroidUiNodeDriver): ActionExecutor = NodeScrollExecutor(driver)
+
+    @Provides @IntoSet
+    fun provideUiLongPress(driver: AndroidUiNodeDriver): ActionExecutor = UiGestureExecutor(ActionType.UI_LONG_PRESS, driver)
+
+    @Provides @IntoSet
+    fun provideUiGesture(driver: AndroidUiNodeDriver): ActionExecutor = UiGestureExecutor(ActionType.UI_GESTURE, driver)
 }

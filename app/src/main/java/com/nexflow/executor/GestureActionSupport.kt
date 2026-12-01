@@ -21,7 +21,6 @@ import android.provider.Settings
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
 import com.nexflow.service.GestureCoordinator
-import kotlinx.coroutines.CompletableDeferred
 import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.model.ActionType
 
@@ -59,9 +58,5 @@ internal object GestureActionSupport {
         coordinator: GestureCoordinator,
         points: List<PointF>,
         durationMs: Long,
-    ): Boolean {
-        val deferred = CompletableDeferred<Boolean>()
-        coordinator.channel.send(GestureCoordinator.GestureRequest(points, durationMs, deferred))
-        return deferred.await()
-    }
+    ): Boolean = coordinator.dispatch(points, durationMs)
 }

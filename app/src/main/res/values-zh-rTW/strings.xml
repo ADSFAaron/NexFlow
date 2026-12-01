@@ -1044,4 +1044,8 @@
     <string name="flows_import_pack_invalid">無法匯入流程包（%1$s）。</string>
     <string name="flows_import_pack_required">請選擇流程包以匯入流程。</string>
     <string name="fd_export_failed">無法匯出此流程。</string>
+    <string name="act_ui_scroll_to_label">捲動至目標</string>
+    <string name="act_ui_long_press_label">長按目標</string>
+    <string name="act_ui_gesture_label">執行手勢</string>
+    <string name="run_step_ui_gesture_dispatched">手勢已完成。畫面結果尚待驗證。</string>
 </resources>

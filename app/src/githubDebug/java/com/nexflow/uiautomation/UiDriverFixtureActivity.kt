@@ -48,6 +48,9 @@ class UiDriverFixtureActivity : ComponentActivity() {
     var clicks: Int = 0
         private set
 
+    var longPresses: Int = 0
+        private set
+
     var checkedChanges: Int = 0
         private set
 
@@ -80,6 +83,10 @@ class UiDriverFixtureActivity : ComponentActivity() {
                 id = buttonId
                 setAllCaps(false)
                 setText(R.string.fixture_confirm)
+                setOnLongClickListener {
+                    longPresses++
+                    true
+                }
                 setOnClickListener {
                     clicks++
                     count.text = getString(R.string.fixture_count, clicks)

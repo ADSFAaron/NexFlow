@@ -1073,4 +1073,8 @@
     <string name="flows_import_pack_invalid">The flowpack could not be imported (%1$s).</string>
     <string name="flows_import_pack_required">Choose a flowpack to import a flow.</string>
     <string name="fd_export_failed">Could not export this flow.</string>
+    <string name="act_ui_scroll_to_label">Scroll to target</string>
+    <string name="act_ui_long_press_label">Long press target</string>
+    <string name="act_ui_gesture_label">Perform gesture</string>
+    <string name="run_step_ui_gesture_dispatched">Gesture completed. Screen result unverified.</string>
 </resources>

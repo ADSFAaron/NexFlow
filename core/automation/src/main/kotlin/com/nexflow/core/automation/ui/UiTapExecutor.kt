@@ -25,6 +25,9 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.flowschema.ActionPolicy
 import com.nexflow.core.flowschema.EvidencePolicy
 import com.nexflow.core.flowschema.FailurePolicy
+import com.nexflow.core.flowschema.GesturePoint
+import com.nexflow.core.flowschema.Locator
+import com.nexflow.core.flowschema.WindowKind
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.UiTapConfig
 import com.nexflow.core.flowschema.V2Actions
@@ -32,7 +35,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.TimeSource
 
-/** Dispatches a single guarded NODE tap and optionally verifies its resulting screen. */
+/** Dispatches one guarded node action or coordinate tap with optional screen verification. */
 class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
     override val supportedType = ActionType.UI_TAP
 
@@ -55,14 +58,7 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
                 return@withTimeoutOrNull failure(UiFailure.PRECONDITION_FAILED)
             }
 
-            run.recordDispatchIntent(action)
-            val tapped = driver.tap(
-                snapshot = snapshot,
-                target = target,
-                allowClickableAncestor = config.allowClickableAncestor,
-                acceptsFreshSnapshot = { it.accepts(policy.preconditions, app) },
-                onDispatchStarted = { run.markUiDispatch(action) },
-            )
+            val tapped = dispatch(run, action, snapshot, config, target, policy)
             if (tapped is UiResult.Failed) {
                 return@withTimeoutOrNull if (tapped.reason == UiFailure.OUTCOME_UNKNOWN) uncertain(action)
                 else failure(tapped.reason)
@@ -77,6 +73,49 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
             lastVerification == Truth.FALSE -> failure("POSTCONDITION_FAILED")
             else -> uncertain(action)
         }
+    }
+
+    private suspend fun dispatch(
+        run: RunContext,
+        action: Action,
+        snapshot: ScreenSnapshot,
+        config: UiTapConfig,
+        target: TargetSpec,
+        policy: ActionPolicy,
+    ): UiResult<*> {
+        val app = target.primary.packageName
+        val accepts: (ScreenSnapshot) -> Boolean = { it.accepts(policy.preconditions, app) }
+        val mark: () -> Unit = { run.markUiDispatch(action) }
+        val coordinate = target.primary as? Locator.Point
+        if (coordinate != null) {
+            val point = CoordinateMapper.gesturePoint(
+                GesturePoint(coordinate.x, coordinate.y), coordinate.coordinateSpace, coordinate.sourceGeometry, snapshot.identity,
+            ) ?: return UiResult.Failed(UiFailure.UNSUPPORTED_LOCATOR)
+            run.recordDispatchIntent(action)
+            return driver.gesture(
+                snapshot, TargetSpec(coordinate.screenGuard), listOf(DisplayStroke(listOf(point), 0, 50)), accepts, mark,
+            )
+        }
+        if (config.allowCenterTap) {
+            when (val matched = NodeSelector.resolve(snapshot, target)) {
+                is UiResult.Failed -> return matched
+                is UiResult.Available -> {
+                    val node = matched.value.node
+                    if (NodeSelector.clickTarget(snapshot, node, config.allowClickableAncestor) == null) {
+                        val point = CoordinateMapper.contentPoint(GesturePoint(0.5, 0.5), node.bounds)
+                        val display = snapshot.identity.displayBounds
+                        if (!node.enabled || !node.visible || point == null || display == null ||
+                            !point.inBounds(display) || !point.inBounds(snapshot.identity.bounds)
+                        ) return UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+
+                        run.recordDispatchIntent(action)
+                        return driver.gesture(snapshot, target, listOf(DisplayStroke(listOf(point), 0, 50)), accepts, mark)
+                    }
+                }
+            }
+        }
+        run.recordDispatchIntent(action)
+        return driver.tap(snapshot, target, config.allowClickableAncestor, accepts, mark)
     }
 
     private suspend fun verify(app: String, policy: ActionPolicy, onSample: (Truth) -> Unit) {
@@ -96,7 +135,16 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
         val target = config.target ?: return rejected("TARGET_REQUIRED")
         val app = target.primary.packageName
         if (app !in flow.metadata.execution.allowedPackages) return rejected("PACKAGE_NOT_ALLOWED")
-        if (!target.supportsNodes(app) || config.allowCenterTap) return rejected("LOCATOR")
+        val point = target.primary as? Locator.Point
+        if (point == null) {
+            if (!target.supportsNodes(app)) return rejected("LOCATOR")
+        } else {
+            val guard = point.screenGuard as? Locator.Node ?: return rejected("LOCATOR")
+            if (target.alternatives.isNotEmpty() || target.occurrence != null || point.window != WindowKind.APP ||
+                !TargetSpec(guard).supportsNodes(app) ||
+                (guard.resourceId.isNullOrBlank() && guard.text == null && guard.contentDescription == null)
+            ) return rejected("LOCATOR")
+        }
         val policy = action.policy ?: ActionPolicy()
         if (policy.retry.maxAttempts != 1 || policy.onFailure != FailurePolicy.STOP ||
             policy.evidence != EvidencePolicy.NONE || policy.resumePreconditions.isNotEmpty() ||

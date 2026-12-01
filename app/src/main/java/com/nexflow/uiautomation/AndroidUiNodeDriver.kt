@@ -18,6 +18,7 @@ package com.nexflow.uiautomation
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.Context
+import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -26,8 +27,10 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.EditText
+import com.nexflow.core.automation.ui.DisplayStroke
 import com.nexflow.core.automation.ui.NodeCommand
 import com.nexflow.core.automation.ui.NodeMatch
 import com.nexflow.core.automation.ui.NodeSelector
@@ -39,6 +42,7 @@ import com.nexflow.core.automation.ui.UiFailure
 import com.nexflow.core.automation.ui.UiNode
 import com.nexflow.core.automation.ui.UiNodeDriver
 import com.nexflow.core.automation.ui.UiResult
+import com.nexflow.core.flowschema.ScrollDirection
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.WindowKind
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -53,7 +57,10 @@ import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
 
 @Singleton
-class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Context) : UiNodeDriver {
+class AndroidUiNodeDriver @Inject constructor(
+    @ApplicationContext context: Context,
+    private val gestureDispatcher: AndroidGestureDispatcher,
+) : UiNodeDriver {
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
     private val displays = context.getSystemService(DisplayManager::class.java)
@@ -90,15 +97,39 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
         allowClickableAncestor: Boolean,
         acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
         onDispatchStarted: () -> Unit,
-    ): UiResult<TapDispatch> = guardedDispatch(
-        snapshot, target, acceptsFreshSnapshot, onDispatchStarted,
-        select = { fresh, node -> NodeSelector.clickTarget(fresh, node, allowClickableAncestor) },
-        perform = { node, match, begin ->
-            node.request(AccessibilityNodeInfo.ACTION_CLICK, null, begin) {
-                TapDispatch(match.candidateCount, match.occurrence)
-            }
-        },
-    )
+    ): UiResult<TapDispatch> = gestureDispatcher.withIdle {
+        guardedDispatch(
+            snapshot, target, acceptsFreshSnapshot, onDispatchStarted,
+            select = { fresh, node -> NodeSelector.clickTarget(fresh, node, allowClickableAncestor) },
+            perform = { node, match, begin ->
+                node.request(AccessibilityNodeInfo.ACTION_CLICK, null, begin) {
+                    TapDispatch(match.candidateCount, match.occurrence)
+                }
+            },
+        )
+    }
+
+    override suspend fun gesture(
+        snapshot: ScreenSnapshot,
+        guard: TargetSpec,
+        strokes: List<DisplayStroke>,
+        acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+        onDispatchStarted: () -> Unit,
+    ): UiResult<Unit> {
+        val description = buildPlatformGesture(strokes, snapshot.identity.displayId)
+            ?: return UiResult.Failed(UiFailure.UNSUPPORTED_ACTION)
+        return gestureDispatcher.execute { permit ->
+            val service = active.get()?.service
+                ?: return@execute UiResult.Failed(UiFailure.SERVICE_DISCONNECTED)
+            guardedDispatch(
+                snapshot, guard, acceptsFreshSnapshot, onDispatchStarted,
+                select = { _, node -> node.takeIf { it.visible && it.enabled } },
+                perform = { _, _, begin ->
+                    permit.send(service, description, strokes.maxOf { it.startMs + it.durationMs }, begin)
+                },
+            )
+        }
+    }
 
     override suspend fun perform(
         snapshot: ScreenSnapshot,
@@ -106,26 +137,29 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
         command: NodeCommand,
         acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
         onDispatchStarted: () -> Unit,
-    ): UiResult<Unit> = guardedDispatch(
-        snapshot, target, acceptsFreshSnapshot, onDispatchStarted,
-        select = { _, node -> node.takeIf { it.visible && it.enabled } },
-        perform = { node, match, begin ->
-            when (command) {
-                NodeCommand.Focus -> if (match.node.editable && !match.node.focused) {
-                    node.request(AccessibilityNodeInfo.ACTION_FOCUS, null, begin) { }
-                } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
-                is NodeCommand.SetText -> if (match.node.editable && match.node.focused) {
-                    val args = Bundle().apply {
-                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command.text)
-                    }
-                    node.request(AccessibilityNodeInfo.ACTION_SET_TEXT, args, begin) { }
-                } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
-                NodeCommand.ToggleChecked -> if (match.node.checked != null && match.node.clickable) {
-                    node.request(AccessibilityNodeInfo.ACTION_CLICK, null, begin) { }
-                } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
-            }
-        },
-    )
+    ): UiResult<Unit> = gestureDispatcher.withIdle {
+        guardedDispatch(
+            snapshot, target, acceptsFreshSnapshot, onDispatchStarted,
+            select = { _, node -> node.takeIf { it.visible && it.enabled } },
+            perform = { node, match, begin ->
+                when (command) {
+                    NodeCommand.Focus -> if (match.node.editable && !match.node.focused) {
+                        node.request(AccessibilityNodeInfo.ACTION_FOCUS, null, begin) { }
+                    } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+                    is NodeCommand.SetText -> if (match.node.editable && match.node.focused) {
+                        val args = Bundle().apply {
+                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command.text)
+                        }
+                        node.request(AccessibilityNodeInfo.ACTION_SET_TEXT, args, begin) { }
+                    } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+                    NodeCommand.ToggleChecked -> if (match.node.checked != null && match.node.clickable) {
+                        node.request(AccessibilityNodeInfo.ACTION_CLICK, null, begin) { }
+                    } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+                    is NodeCommand.Scroll -> node.scroll(command.direction, begin)
+                }
+            },
+        )
+    }
 
     private suspend fun <T> guardedDispatch(
         snapshot: ScreenSnapshot,
@@ -240,14 +274,17 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
                 return UiResult.Failed(UiFailure.UNSUPPORTED_WINDOW)
             }
             if (!window.isActive) return UiResult.Failed(UiFailure.WRONG_WINDOW)
-            val rotation = displays?.getDisplay(window.displayId)?.rotation
-                ?: return UiResult.Failed(UiFailure.WINDOW_UNAVAILABLE)
+            val display = displays?.getDisplay(window.displayId) ?: return UiResult.Failed(UiFailure.WINDOW_UNAVAILABLE)
+            val rotation = display.rotation
+            @Suppress("DEPRECATION") // We need the physical display bounds, including the system bars.
+            val displaySize = Point().also(display::getRealSize)
             val bounds = Rect().also(window::getBoundsInScreen)
             val content = Rect().also(root::getBoundsInScreen)
             val contentBounds = content.takeIf { it.intersect(bounds) && !it.isEmpty }?.toUiBounds()
             return UiResult.Available(ScreenIdentity(
                 connection.epoch, connection.revision.get(), window.id, packageName,
                 window.displayId, rotation * 90, bounds.toUiBounds(), contentBounds,
+                UiBounds(0, 0, displaySize.x, displaySize.y),
             ))
         } finally {
             @Suppress("DEPRECATION")
@@ -324,6 +361,20 @@ private fun AccessibilityNodeInfo.project(path: List<Int>) = UiNode(
     editable = isEditable,
     focused = isFocused,
 )
+
+private fun AccessibilityNodeInfo.scroll(direction: ScrollDirection, begin: () -> Unit): UiResult<Unit> {
+    if (!isScrollable) return UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+    val (requested, opposite) = when (direction) {
+        ScrollDirection.DOWN -> AccessibilityAction.ACTION_SCROLL_DOWN to AccessibilityAction.ACTION_SCROLL_UP
+        ScrollDirection.UP -> AccessibilityAction.ACTION_SCROLL_UP to AccessibilityAction.ACTION_SCROLL_DOWN
+        ScrollDirection.RIGHT -> AccessibilityAction.ACTION_SCROLL_RIGHT to AccessibilityAction.ACTION_SCROLL_LEFT
+        ScrollDirection.LEFT -> AccessibilityAction.ACTION_SCROLL_LEFT to AccessibilityAction.ACTION_SCROLL_RIGHT
+    }
+    if (actionList.none { it.id == requested.id } && actionList.any { it.id == opposite.id }) {
+        return UiResult.Failed(UiFailure.SCROLL_BOUNDARY)
+    }
+    return request(requested.id, null, begin) { }
+}
 
 private inline fun <T> AccessibilityNodeInfo.request(
     actionId: Int,
