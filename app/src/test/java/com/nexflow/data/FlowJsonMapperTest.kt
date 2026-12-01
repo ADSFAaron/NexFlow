@@ -139,6 +139,26 @@ class FlowJsonMapperTest {
         assertEquals("""["A","B"]""", domain.actions.single().config["options"])
     }
 
+    @Test
+    fun `new editor values use catalog types and survive export and import`() {
+        val action = com.nexflow.core.automation.model.Action(
+            "a", ActionType.BRIGHTNESS_ADJUST, mapOf("level" to "42", "extra_dim" to "false"), 0, true,
+        )
+        val trigger = com.nexflow.core.automation.model.Trigger(
+            "t", TriggerType.TIME, mapOf("days" to "MON,WED", "time" to "08:00"),
+        )
+        val saved = flowJson().toDomain().copy(actions = listOf(action), triggers = listOf(trigger)).toFlowJson()
+        assertEquals(JsonPrimitive(42), saved.actions.single().config["level"])
+        assertEquals(JsonPrimitive(false), saved.actions.single().config["extra_dim"])
+        val days = buildJsonObject { putJsonArray("days") { add("MON"); add("WED") } }
+        assertEquals(days["days"], saved.triggers.single().config["days"])
+        val restored = FlowSerializer.decode(FlowSerializer.encode(saved)).getOrThrow().toDomain()
+        assertEquals("MON,WED", restored.triggers.single().config["days"])
+        val edited = restored.actions.single().withTextFields(mapOf("level" to "43", "extra_dim" to "true"))
+        assertEquals(JsonPrimitive(43), edited.configJson["level"])
+        assertEquals(JsonPrimitive(true), edited.configJson["extra_dim"])
+    }
+
     // ----- global_variables (optional field, added after the first releases) -----
 
     @Test

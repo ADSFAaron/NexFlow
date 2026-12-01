@@ -80,11 +80,14 @@ class FlowCatalogTest {
             name to FlowCatalog.StepEntry(
                 since = oldStep?.since ?: version,
                 flavors = if (playHidden(name)) listOf("github") else listOf("github", "play"),
+                // Capabilities describe executor behavior and are maintained in the catalog.
+                capabilities = oldStep?.capabilities.orEmpty(),
                 keys = keys(fields, oldStep?.keys, version),
             )
         }.toSortedMap()
 
         return FlowCatalog(
+            formatSince = mapOf(2 to (previous?.formatSince?.get(2) ?: version)),
             triggers = steps(
                 previous?.triggers,
                 TriggerType.entries.map { it.name to it.info(context).fields },
@@ -129,6 +132,14 @@ class FlowCatalogTest {
                     field is ConfigField.ShortcutPicker && key == field.packageKey -> "ShortcutPackage"
                     field is ConfigField.UnitSlider && key == field.unitKey -> "Unit"
                     else -> field::class.simpleName.orEmpty()
+                },
+                valueType = when {
+                    field is ConfigField.Toggle -> FlowCatalog.ValueType.BOOLEAN
+                    field is ConfigField.Slider || field is ConfigField.UnitSlider && key == field.key ->
+                        FlowCatalog.ValueType.INTEGER
+                    field is ConfigField.MenuOptionList || field is ConfigField.DayPicker ->
+                        FlowCatalog.ValueType.STRING_ARRAY
+                    else -> FlowCatalog.ValueType.STRING
                 },
                 values = AiCatalog.allowedValues(fields, key)?.toList(),
                 min = range?.first,

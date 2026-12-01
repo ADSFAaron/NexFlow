@@ -22,6 +22,7 @@ import com.nexflow.core.flowschema.FieldPolicy
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
+import com.nexflow.core.flowschema.requirementsFor
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -94,15 +95,11 @@ class StoreValidator(
         checkTaint(flow, steps, problems)
         checkGlobals(flow, steps, problems)
 
-        val used = steps.mapNotNull { step -> entries.getValue(step)?.let { step to it } }
+        val requirements = catalog.requirementsFor(flow)
         return Report(
             problems = problems,
-            minAppVersion = used.flatMap { (step, entry) ->
-                listOf(entry.since) + step.config.keys.mapNotNull { entry.keys[it]?.since }
-            }.maxWithOrNull(VERSION_ORDER) ?: "0",
-            flavors = used.map { it.second.flavors.toSet() }
-                .fold(setOf("github", "play")) { acc, f -> acc intersect f }
-                .sorted(),
+            minAppVersion = requirements.minAppVersion,
+            flavors = requirements.flavors,
             risks = flow.actions.map { it.type }.filter { it in HIGH_RISK }.distinct().sorted(),
         )
     }
@@ -276,15 +273,6 @@ class StoreValidator(
             "SEND_SMS", "CALL_PHONE", "HTTP_REQUEST", "LAUNCH_SHORTCUT",
             "SIMULATE_TAP", "SIMULATE_SWIPE", "WRITE_FILE", "SET_WALLPAPER",
         )
-
-        /** "1.10.0" after "1.9.2". */
-        val VERSION_ORDER: Comparator<String> = Comparator { a, b ->
-            val x = a.split('.').map { it.toIntOrNull() ?: 0 }
-            val y = b.split('.').map { it.toIntOrNull() ?: 0 }
-            (0 until maxOf(x.size, y.size)).asSequence()
-                .map { (x.getOrElse(it) { 0 }).compareTo(y.getOrElse(it) { 0 }) }
-                .firstOrNull { it != 0 } ?: 0
-        }
 
         /** Not loopback, private, link-local, carrier-grade NAT, or a bare IPv6 literal. */
         fun isPublicHost(host: String): Boolean {

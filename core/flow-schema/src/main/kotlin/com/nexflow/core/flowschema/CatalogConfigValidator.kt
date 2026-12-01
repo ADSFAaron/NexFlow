@@ -15,6 +15,7 @@
  */
 package com.nexflow.core.flowschema
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -33,6 +34,12 @@ fun FlowCatalog.StepEntry.validateConfig(
             continue
         }
 
+        if (field.valueType == FlowCatalog.ValueType.STRING_ARRAY && value !is JsonPrimitive &&
+            (value !is JsonArray || value.any { it !is JsonPrimitive || !it.isString })
+        ) {
+            add(ValidationError("$prefix.config.$key", "expected an array of strings"))
+            continue
+        }
         val text = (value as? JsonPrimitive)?.content ?: value.toString()
         if (allowBlank && text.isBlank()) continue
         val values = field.values

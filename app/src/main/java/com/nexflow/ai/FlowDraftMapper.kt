@@ -15,6 +15,7 @@
  */
 package com.nexflow.ai
 
+import com.nexflow.BuildConfig
 import com.nexflow.FlavorFeatures
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.ActionType
@@ -22,6 +23,7 @@ import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
+import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.validation.FlowConfigValidator
 import java.time.Instant
@@ -82,7 +84,7 @@ object FlowDraftMapper {
 
         val now = Instant.now().toString()
         val flow = FlowJson(
-            schemaVersion = 1,
+            schemaVersion = FlowSerializer.CURRENT_SCHEMA_VERSION,
             id = UUID.randomUUID().toString(),
             name = name.take(100),
             description = description.take(2000),
@@ -100,7 +102,7 @@ object FlowDraftMapper {
             variables = emptyList(),
         )
 
-        val schemaErrors = FlowSchemaValidator.validate(flow).map { "${it.field}: ${it.message}" }
+        val schemaErrors = FlowSchemaValidator.validate(flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME).map { "${it.field}: ${it.message}" }
         return DraftResult(flow = flow.takeIf { schemaErrors.isEmpty() }, errors = schemaErrors)
     }
 

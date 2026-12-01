@@ -37,11 +37,18 @@ object FlowSchemaValidator {
         flow: FlowJson,
         catalog: FlowCatalog = FlowCatalog.bundled,
         flavor: String? = null,
+        appVersion: String? = null,
     ): List<ValidationError> {
         val errors = mutableListOf<ValidationError>()
 
         if (flow.schemaVersion != FlowSerializer.CURRENT_SCHEMA_VERSION) {
             errors += ValidationError("schema_version", "Unsupported version: ${flow.schemaVersion}")
+        }
+        if (appVersion != null) {
+            val minimum = catalog.requirementsFor(flow).minAppVersion
+            if (appVersionOrder.compare(appVersion, minimum) < 0) {
+                errors += ValidationError("requirements.min_app_version", "Requires NexFlow $minimum or later")
+            }
         }
         if (!UUID_REGEX.matches(flow.id)) {
             // MacroDroid imports keep the macro's numeric guid; import picks a fresh id on a clash anyway.

@@ -17,6 +17,9 @@ package com.nexflow.core.macrodroid
 
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ConditionJson
+import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.encodeTextConfig
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.ImportItemKind
 import com.nexflow.core.flowschema.ImportWarning
@@ -64,7 +67,7 @@ object MdrToFlowConverter {
         macro.actionList.forEach { actions += convertAction(it, actions.size, warnings) }
 
         val flowJson = FlowJson(
-            schemaVersion = 1,
+            schemaVersion = FlowSerializer.CURRENT_SCHEMA_VERSION,
             id = flowId,
             name = flowName,
             description = macro.description,
@@ -106,7 +109,7 @@ object MdrToFlowConverter {
         return TriggerJson(
             id = id,
             type = mappedType ?: "MANUAL",
-            config = mapOptions(trigger, mappedType, warn),
+            config = mapOptions(trigger, FlowCatalog.bundled.triggers[mappedType], warn),
         )
     }
 
@@ -120,7 +123,7 @@ object MdrToFlowConverter {
         return ConditionJson(
             id = id,
             type = mappedType ?: "UNKNOWN",
-            config = mapOptions(constraint, mappedType, warn),
+            config = mapOptions(constraint, FlowCatalog.bundled.conditions[mappedType], warn),
             negate = false,
         )
     }
@@ -139,7 +142,7 @@ object MdrToFlowConverter {
             warn(ImportWarnings.TAP_SWIPE_GITHUB_ONLY)
         }
 
-        val config = mapOptions(action, mappedType, warn)
+        val config = mapOptions(action, FlowCatalog.bundled.actions[mappedType], warn)
 
         return listOf(
             ActionJson(
@@ -235,16 +238,16 @@ object MdrToFlowConverter {
      * item is imported blank — said out loud, because the alternative is a flow that looks
      * complete and silently does nothing.
      */
-    private fun mapOptions(item: MdrItem, mappedType: String?, warn: Warn): JsonObject {
+    private fun mapOptions(item: MdrItem, definition: FlowCatalog.StepEntry?, warn: Warn): JsonObject {
         val mapper = MdrOptionMappers.forClass(item.classType)
         if (mapper == null) {
-            if (mappedType != null && item.options.isNotEmpty()) warn(ImportWarnings.SETTINGS_NOT_MAPPED)
+            if (definition != null && item.options.isNotEmpty()) warn(ImportWarnings.SETTINGS_NOT_MAPPED)
             return JsonObject(emptyMap())
         }
         val options = MdrOptions(item.options)
         val config = mapper.map(options, warn)
         reportLeftovers(options, warn)
-        return JsonObject(config.mapValues { (_, v) -> JsonPrimitive(v) })
+        return encodeTextConfig(config, definition)
     }
 
     private fun reportLeftovers(options: MdrOptions, warn: Warn) {

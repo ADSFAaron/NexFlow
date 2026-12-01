@@ -15,13 +15,10 @@
  */
 package com.nexflow.core.automation.model
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
+import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.encodeTextConfig
+import com.nexflow.core.flowschema.fieldText
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 
 enum class VariableType { STRING, INTEGER, BOOLEAN, DECIMAL }
 
@@ -53,40 +50,26 @@ data class Flow(
 /** The persisted configuration is JSON. Scalar executors and text fields read a view of it. */
 interface ConfiguredStep {
     val configJson: JsonObject
-    val config: Map<String, String> get() = ConfigText(configJson)
+    val config: Map<String, String> get() = ConfigText(configJson, definition())
 }
 
-private class ConfigText(private val json: JsonObject) : AbstractMap<String, String>() {
+private fun ConfiguredStep.definition(): FlowCatalog.StepEntry? = when (this) {
+    is Action -> FlowCatalog.bundled.actions[type.name]
+    is Trigger -> FlowCatalog.bundled.triggers[type.name]
+    is Condition -> FlowCatalog.bundled.conditions[type.trim().uppercase()]
+    else -> null
+}
+
+private class ConfigText(
+    private val json: JsonObject,
+    private val definition: FlowCatalog.StepEntry?,
+) : AbstractMap<String, String>() {
     override val size: Int get() = json.size
     override fun containsKey(key: String): Boolean = json.containsKey(key)
-    override fun get(key: String): String? = json[key]?.fieldText()
+    override fun get(key: String): String? = json[key]?.fieldText(definition?.keys?.get(key))
     override val entries: Set<Map.Entry<String, String>>
-        get() = json.mapValues { it.value.fieldText() }.entries
+        get() = json.mapValues { (key, value) -> value.fieldText(definition?.keys?.get(key)) }.entries
 }
-
-private fun JsonElement.fieldText(): String = if (this is JsonPrimitive) content else toString()
-
-/** Keep untouched values in their original JSON types when a text editor updates one field. */
-private fun textFields(
-    fields: Map<String, String>,
-    previous: JsonObject? = null,
-    actionType: ActionType? = null,
-): JsonObject = JsonObject(fields.mapValues { (key, text) ->
-    val original = previous?.get(key)
-    when {
-        original != null && text == original.fieldText() -> original
-        actionType == ActionType.SHOW_MENU && key == "options" -> {
-            // The menu editor uses a JSON array of labels even though its inputs are text.
-            val labels = runCatching { Json.decodeFromString<List<String>>(text) }.getOrNull()
-            if (labels != null) JsonArray(labels.map(::JsonPrimitive)) else JsonPrimitive(text)
-        }
-        original is JsonPrimitive && !original.isString && original.booleanOrNull != null ->
-            text.toBooleanStrictOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(text)
-        original is JsonPrimitive && !original.isString && original != JsonNull ->
-            text.toBigDecimalOrNull()?.let(::JsonPrimitive) ?: JsonPrimitive(text)
-        else -> JsonPrimitive(text)
-    }
-})
 
 data class Trigger(
     val id: String,
@@ -94,9 +77,9 @@ data class Trigger(
     override val configJson: JsonObject,
 ) : ConfiguredStep {
     constructor(id: String, type: TriggerType, config: Map<String, String>) :
-        this(id, type, textFields(config))
+        this(id, type, encodeTextConfig(config, FlowCatalog.bundled.triggers[type.name]))
 
-    fun withTextFields(fields: Map<String, String>) = copy(configJson = textFields(fields, configJson))
+    fun withTextFields(fields: Map<String, String>) = copy(configJson = encodeTextConfig(fields, definition(), configJson))
 }
 
 data class Action(
@@ -107,9 +90,9 @@ data class Action(
     val enabled: Boolean,
 ) : ConfiguredStep {
     constructor(id: String, type: ActionType, config: Map<String, String>, order: Int, enabled: Boolean) :
-        this(id, type, textFields(config, actionType = type), order, enabled)
+        this(id, type, encodeTextConfig(config, FlowCatalog.bundled.actions[type.name]), order, enabled)
 
-    fun withTextFields(fields: Map<String, String>) = copy(configJson = textFields(fields, configJson, type))
+    fun withTextFields(fields: Map<String, String>) = copy(configJson = encodeTextConfig(fields, definition(), configJson))
 }
 
 data class Condition(
@@ -119,10 +102,10 @@ data class Condition(
     val negate: Boolean,
 ) : ConfiguredStep {
     constructor(id: String, type: String, config: Map<String, String>, negate: Boolean) :
-        this(id, type, textFields(config), negate)
+        this(id, type, encodeTextConfig(config, FlowCatalog.bundled.conditions[type.trim().uppercase()]), negate)
 
     fun withTextFields(fields: Map<String, String>, negate: Boolean) =
-        copy(configJson = textFields(fields, configJson), negate = negate)
+        copy(configJson = encodeTextConfig(fields, definition(), configJson), negate = negate)
 }
 
 data class Variable(

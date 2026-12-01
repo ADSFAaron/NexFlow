@@ -55,6 +55,21 @@ class StoreValidatorTest {
     }
 
     @Test
+    fun `minimum reader version includes both file format and features`() {
+        val catalog = Fixtures.catalog
+        val formatVersion = catalog.formatSince.getValue(2)
+        val flow = flow(actions = listOf(action("TOAST", "message" to "hi"))).copy(schemaVersion = 2)
+        assertEquals("1.8.0", formatVersion)
+        assertEquals(formatVersion, check(flow).minAppVersion)
+
+        val toast = catalog.actions.getValue("TOAST")
+        val newer = toast.copy(keys = toast.keys + ("message" to toast.keys.getValue("message").copy(since = "1.10.0")))
+        val report = StoreValidator(catalog.copy(actions = catalog.actions + ("TOAST" to newer)))
+            .check("morning", meta(), flow)
+        assertEquals("1.10.0", report.minAppVersion)
+    }
+
+    @Test
     fun `flavors narrow to where every step runs, and risky actions are listed`() {
         val report = check(
             flow(actions = listOf(action("SEND_SMS", "message" to "hi"))),

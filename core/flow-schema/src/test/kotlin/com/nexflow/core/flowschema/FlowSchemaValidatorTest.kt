@@ -55,6 +55,26 @@ class FlowSchemaValidatorTest {
         assertTrue("0..3600" in problem.message)
     }
 
+    @Test
+    fun `required capabilities include foreground changes and exclude background HTTP`() {
+        val flow = valid()
+        fun needs(type: String) = FlowCatalog.bundled.requirementsFor(flow.copy(
+            actions = listOf(flow.actions.single().copy(type = type)),
+        ))
+        assertEquals(listOf("ui.foreground"), needs("OPEN_APP").capabilities)
+        assertEquals(listOf("ui.gestures"), needs("SIMULATE_TAP").capabilities)
+        assertTrue(needs("HTTP_REQUEST").capabilities.isEmpty())
+        assertEquals(listOf("github"), needs("CALL_PHONE").flavors)
+    }
+
+    @Test
+    fun `client version is checked against the same requirements used by the index`() {
+        val catalog = FlowCatalog.bundled.copy(formatSince = mapOf(1 to "1.8.0"))
+        val problems = FlowSchemaValidator.validate(valid(), catalog, appVersion = "1.7.3")
+        assertEquals("requirements.min_app_version", problems.single().field)
+        assertTrue(FlowSchemaValidator.validate(valid(), catalog, appVersion = "1.10.0").isEmpty())
+    }
+
     private fun blocks(vararg types: String): List<ValidationError> = valid().copy(
         actions = types.mapIndexed { index, type ->
             ActionJson(uuid(), type, JsonObject(emptyMap()), index, true)

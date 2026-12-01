@@ -37,6 +37,8 @@ data class FlowCatalog(
     @EncodeDefault
     @SerialName("catalog_version")
     val catalogVersion: Int = CURRENT_VERSION,
+    /** First App release for each declared file format, independent of individual steps. */
+    @SerialName("format_since") val formatSince: Map<Int, String>,
     val triggers: Map<String, StepEntry>,
     val conditions: Map<String, StepEntry>,
     val actions: Map<String, StepEntry>,
@@ -46,14 +48,19 @@ data class FlowCatalog(
         val since: String,
         /** Flavors that can run it: `github`, `play`. */
         val flavors: List<String>,
+        val capabilities: List<String> = emptyList(),
         val keys: Map<String, KeyEntry>,
     )
+
+    @Serializable
+    enum class ValueType { STRING, INTEGER, BOOLEAN, STRING_ARRAY }
 
     @Serializable
     data class KeyEntry(
         val since: String,
         /** The editor control that writes it, e.g. `Dropdown`, `Slider`, `AppPicker`. */
         val input: String,
+        @SerialName("value_type") val valueType: ValueType = ValueType.STRING,
         /** The only values allowed, for dropdowns, toggles and unit pickers. */
         val values: List<String>? = null,
         val min: Int? = null,
@@ -67,7 +74,7 @@ data class FlowCatalog(
     fun encode(): String = JSON.encodeToString(serializer(), this) + "\n"
 
     companion object {
-        const val CURRENT_VERSION = 1
+        const val CURRENT_VERSION = 2
 
         /** Shared contract shipped in the app and JVM distribution. */
         val bundled: FlowCatalog by lazy {

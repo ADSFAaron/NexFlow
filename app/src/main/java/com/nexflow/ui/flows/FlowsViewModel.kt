@@ -23,6 +23,7 @@ import com.nexflow.core.automation.model.Trigger
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.permissions.FlowPermissionChecker
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.permissions.PermissionSetup
@@ -188,7 +189,7 @@ class FlowsViewModel @Inject constructor(
             repository.save(
                 Flow(
                     id = id,
-                    schemaVersion = 1,
+                    schemaVersion = FlowSerializer.CURRENT_SCHEMA_VERSION,
                     name = name,
                     description = description,
                     author = null,

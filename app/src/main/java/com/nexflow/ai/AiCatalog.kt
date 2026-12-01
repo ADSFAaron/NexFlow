@@ -105,7 +105,7 @@ object AiCatalog {
             "${field.key}:intent-uri (resolve via search_app_shortcuts; copy the returned intent_uri " +
                 "verbatim) + ${field.labelKey}:text (the returned label) + " +
                 "${field.packageKey}:package (the app it belongs to)"
-        is ConfigField.DayPicker -> "${field.key}:days\"MON,TUE,WED,THU,FRI,SAT,SUN\" comma-separated"
+        is ConfigField.DayPicker -> "${field.key}:JSON array of day IDs (MON,TUE,WED,THU,FRI,SAT,SUN)"
         is ConfigField.WifiSsidInput -> "${field.key}:text"
         is ConfigField.NfcTagScan -> "${field.key}: leave empty (user scans the tag in the editor)"
         is ConfigField.MenuOptionList -> "${field.key}:json array of option strings e.g. [\"A\",\"B\"]"

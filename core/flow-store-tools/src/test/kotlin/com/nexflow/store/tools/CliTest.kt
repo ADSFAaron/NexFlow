@@ -127,7 +127,7 @@ class CliTest {
     fun `a catalog newer than the tool is refused, not misread`() {
         val repo = repo()
         val newer = File(tmp, "catalog.json").apply {
-            writeText(File(catalog).readText().replaceFirst("\"catalog_version\": 1", "\"catalog_version\": 99"))
+            writeText(File(catalog).readText().replaceFirst("\"catalog_version\": ${com.nexflow.core.flowschema.FlowCatalog.CURRENT_VERSION}", "\"catalog_version\": 99"))
         }
         assertEquals(2, cli("validate", "--repo", repo.path, "--catalog", newer.path))
         assertTrue(output.any { "newer than this tool" in it }, "$output")

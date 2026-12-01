@@ -140,7 +140,7 @@ class MdrToFlowConverterTest {
         ).flow.triggers[0]
 
         assertEquals("CUSTOM", trigger.config["repeat"]?.jsonPrimitive?.content)
-        assertEquals("MON,WED,SUN", trigger.config["days"]?.jsonPrimitive?.content)
+        assertEquals("""["MON","WED","SUN"]""", trigger.config["days"].toString())
     }
 
     @Test
