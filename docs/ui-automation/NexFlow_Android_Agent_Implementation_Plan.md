@@ -91,7 +91,7 @@ W00 查核及發布決策：Store repo 已公開，master 的 flows/ 有六項�
 - UI 動作的 target/container/gesture 放在 config，timeout／retry／前後條件放在 policy。非 UI 動作也可使用適用的 policy；不為每一種動作另做一套重試／日誌／期限處理。
 - 重構 repository/entity mapper、編輯器、AI tools／diff、分享匯出、Store 及 CLI 的所有路徑；必須往返同一份當前模型。AI 對話文字可保留，內嵌舊 Flow proposal 標記失效或清除，不另寫舊 proposal 的長期解析器。
 - UI target、predicate、gesture 不參與任意整段字串替換；只替換契約標示可插值的文字葉節點，例如 text、package、輸入內容。插值完成後重新驗證型別與邊界；變數不能注入 selector AST、JSON 結構或 asset 路徑。
-- 以功能判定最低 App 版本，不能猜測尚未發布的版本號；build metadata／catalog 產生時注入實際版本。
+- 首個支援 Flow v2 的 App 版本定為 `1.8.0`。切換時由 build metadata 將版本注入 catalog。所有 v2 Flow 的最低版本至少為 `1.8.0`；若使用較晚加入的能力，取所需版本的最大值。發布驗收核對 APK 的 versionName、catalog 及 CLI 推導結果。
 - 匯入先檢查根schema_version，再解碼動作；不支援的schema直接提示重新建立，無需解碼舊動作。當前格式匯入一律停用。遇到舊 schema、未知動作／欄位／能力、缺素材或版本不符，直接拒絕並列出原因；不新增相容草稿庫、舊檔瀏覽器或雙版編輯器。NEEDS_BINDING 是當前格式的合法待設定步驟，與不支援的格式不同。
 - SIMULATE_TAP／SIMULATE_SWIPE 由 UI_TAP（POINT target）／UI_GESTURE 取代。刪除舊 enum、executor、編輯器、AI 描述及 catalog 項目，不保留 alias。OPEN_APP 等有用動作保留用途，參數依當前契約統一，不為舊參數名保留別名。
 - MacroDroid 是獨立外部格式的入口，若保留既有功能，converter 直接產生當前 v2 模型及新動作，不經 v1 Flow。不要為這次重構新增新的 MacroDroid 支援範圍。以單一 macro 為拒絕單位。遇到無法轉換的動作、觸發器、條件、會遺失的設定或此 flavor 不可用的能力，列出該 macro 名稱及原因，跳過整個 macro，繼續匯入同檔其他合法項目。以混合備份驗證實際保存數量、停用狀態與拒絕原因。
