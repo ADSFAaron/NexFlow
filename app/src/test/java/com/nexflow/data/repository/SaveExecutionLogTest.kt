@@ -82,6 +82,23 @@ class SaveExecutionLogTest {
     )
 
     @Test
+    fun invalidStoredRowsCannotRunOrPreventOtherSubscriptions() = runBlocking {
+        repository.save(flow("good"))
+        val dao = db.flowDao()
+        val row = requireNotNull(dao.getById("good"))
+        dao.upsert(row.copy(id = "unknown-action", actions =
+            """[{"id":"a","type":"MISSING","config":{},"order":0,"enabled":true}]"""))
+        dao.upsert(row.copy(id = "invalid-conditions", conditions = "{}"))
+        dao.upsert(row.copy(id = "wrong-version", schemaVersion = 99))
+
+        assertEquals(listOf("good"), repository.observeEnabled().first().map { it.id })
+        assertEquals(listOf("good"), repository.observeAll().first().map { it.id })
+        assertEquals(null, repository.getById("unknown-action"))
+        assertEquals(false, repository.insertIfAbsent(flow("unknown-action")))
+        assertTrue(dao.getById("unknown-action")!!.actions.contains("MISSING"))
+    }
+
+    @Test
     fun aRunsLogAndStepsAreStoredTogether() = runBlocking {
         repository.save(flow("f"))
 

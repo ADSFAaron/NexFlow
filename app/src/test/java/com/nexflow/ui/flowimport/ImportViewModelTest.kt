@@ -52,8 +52,12 @@ class ImportViewModelTest {
 
     private val saved = mutableListOf<Flow>()
     private val flows = mockk<FlowRepository> {
-        coEvery { save(any()) } coAnswers { saved += firstArg<Flow>() }
-        coEvery { getById(any()) } coAnswers { saved.find { it.id == firstArg<String>() } }
+        coEvery { insertIfAbsent(any()) } coAnswers {
+            val incoming = firstArg<Flow>()
+            val available = saved.none { it.id == incoming.id }
+            if (available) saved += incoming
+            available
+        }
     }
     private val globals = mockk<GlobalVariableRepository>(relaxed = true) {
         coEvery { currentValues() } returns emptyMap()

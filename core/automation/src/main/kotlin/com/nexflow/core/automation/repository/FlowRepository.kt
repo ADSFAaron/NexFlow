@@ -26,6 +26,8 @@ interface FlowRepository {
     fun observeEnabled(): KFlow<List<Flow>>
     suspend fun getById(id: String): Flow?
     suspend fun save(flow: Flow)
+    /** Inserts a new flow. Returns false when another row already owns its id. */
+    suspend fun insertIfAbsent(flow: Flow): Boolean
     suspend fun delete(id: String)
     suspend fun setEnabled(id: String, enabled: Boolean)
 

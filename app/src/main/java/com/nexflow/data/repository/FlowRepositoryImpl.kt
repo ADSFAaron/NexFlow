@@ -18,6 +18,7 @@ package com.nexflow.data.repository
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Condition
+import com.nexflow.core.automation.model.ConditionType
 import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.ExecutionStep
@@ -32,6 +33,7 @@ import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ConditionJson
 import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.core.flowschema.VariableJson
+import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.data.local.dao.ExecutionLogDao
 import com.nexflow.data.local.dao.ExecutionStepDao
 import com.nexflow.data.local.dao.FlowDao
@@ -58,20 +60,23 @@ class FlowRepositoryImpl @Inject constructor(
     private val stepDao: ExecutionStepDao,
 ) : FlowRepository {
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json
 
     override fun observeAll(): Flow<List<AutomationFlow>> =
-        flowDao.observeAll().map { list -> list.map { it.toDomain() } }
+        flowDao.observeAll().map { list -> list.mapNotNull { it.readFlow() } }
 
     override fun observeEnabled(): Flow<List<AutomationFlow>> =
-        flowDao.observeEnabled().map { list -> list.map { it.toDomain() } }
+        flowDao.observeEnabled().map { list -> list.mapNotNull { it.readFlow() } }
 
     override suspend fun getById(id: String): AutomationFlow? =
-        flowDao.getById(id)?.toDomain()
+        flowDao.getById(id)?.readFlow()
 
     override suspend fun save(flow: AutomationFlow) {
         flowDao.upsert(flow.toEntity())
     }
+
+    override suspend fun insertIfAbsent(flow: AutomationFlow): Boolean =
+        flowDao.insertIfAbsent(flow.toEntity()) != -1L
 
     override suspend fun delete(id: String) {
         flowDao.deleteById(id)
@@ -125,6 +130,16 @@ class FlowRepositoryImpl @Inject constructor(
 
     // --- Entity → Domain ---
 
+    private fun FlowEntity.readFlow(): AutomationFlow? = try {
+        require(schemaVersion == FlowSerializer.CURRENT_SCHEMA_VERSION) { "Unsupported Flow schema" }
+        toDomain()
+    } catch (error: IllegalArgumentException) {
+        // A malformed row must never subscribe a trigger or lose a condition while decoding.
+        // Keep the row intact. Omitting this one flow leaves the other subscriptions running.
+        Log.w(TAG, "Cannot load Flow $id (${error.javaClass.simpleName})")
+        null
+    }
+
     private fun FlowEntity.toDomain(): AutomationFlow = AutomationFlow(
         id = id,
         schemaVersion = schemaVersion,
@@ -137,37 +152,29 @@ class FlowRepositoryImpl @Inject constructor(
         enabled = enabled,
         createdAt = createdAt,
         updatedAt = updatedAt,
-        triggers = runCatching {
-            json.decodeFromString<List<TriggerJson>>(triggers).map { it.toDomain() }
-        }.getOrDefault(emptyList()),
-        triggerLogic = runCatching { TriggerLogic.valueOf(triggerLogic) }.getOrDefault(TriggerLogic.ANY),
-        conditions = runCatching {
-            json.decodeFromString<List<ConditionJson>>(conditions).map { it.toDomain() }
-        }.getOrDefault(emptyList()),
-        actions = runCatching {
-            json.decodeFromString<List<ActionJson>>(actions).map { it.toDomain() }
-        }.getOrDefault(emptyList()),
-        variables = runCatching {
-            json.decodeFromString<List<VariableJson>>(variables).map { it.toDomain() }
-        }.getOrDefault(emptyList()),
+        triggers = json.decodeFromString<List<TriggerJson>>(triggers).map { it.toDomain() },
+        triggerLogic = TriggerLogic.valueOf(triggerLogic),
+        conditions = json.decodeFromString<List<ConditionJson>>(conditions).map { it.toDomain() },
+        actions = json.decodeFromString<List<ActionJson>>(actions).map { it.toDomain() },
+        variables = json.decodeFromString<List<VariableJson>>(variables).map { it.toDomain() },
     )
 
     private fun TriggerJson.toDomain() = Trigger(
         id = id,
-        type = runCatching { TriggerType.valueOf(type) }.getOrDefault(TriggerType.MANUAL),
+        type = TriggerType.valueOf(type),
         configJson = config,
     )
 
     private fun ConditionJson.toDomain() = Condition(
         id = id,
-        type = type,
+        type = type.also { requireNotNull(ConditionType.fromId(it)) { "Unknown condition" } },
         configJson = config,
         negate = negate,
     )
 
     private fun ActionJson.toDomain() = Action(
         id = id,
-        type = runCatching { ActionType.valueOf(type) }.getOrDefault(ActionType.TOAST),
+        type = ActionType.valueOf(type),
         configJson = config,
         order = order,
         enabled = enabled,
@@ -175,7 +182,7 @@ class FlowRepositoryImpl @Inject constructor(
 
     private fun VariableJson.toDomain() = Variable(
         name = name,
-        type = runCatching { VariableType.valueOf(type) }.getOrDefault(VariableType.STRING),
+        type = VariableType.valueOf(type),
         defaultValue = defaultValue.jsonPrimitive.contentOrNull ?: defaultValue.toString(),
     )
 

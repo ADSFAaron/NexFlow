@@ -17,7 +17,8 @@ package com.nexflow.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Query
-import androidx.room.Update
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Upsert
 import com.nexflow.data.local.entity.FlowEntity
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +42,9 @@ interface FlowDao {
      */
     @Upsert
     suspend fun upsert(entity: FlowEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(entity: FlowEntity): Long
 
     @Query("DELETE FROM flows WHERE id = :id")
     suspend fun deleteById(id: String)

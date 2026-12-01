@@ -82,7 +82,6 @@ class ImportViewModel @Inject constructor(
 
             var imported = 0
             val allWarnings = mutableListOf<ImportWarning>()
-            val taken = mutableSetOf<String>()
             val rejected = root.rejected.mapTo(mutableListOf()) {
                 RejectedMacro(it.name, emptyList(), listOf(it.message))
             }
@@ -91,15 +90,14 @@ class ImportViewModel @Inject constructor(
                 val conversion = MdrToFlowConverter.convert(macro)
                 val flow = conversion.flow
                 val conversionIssues = conversion.warnings.filterNot { it.code == ImportWarnings.TAP_SWIPE_GITHUB_ONLY }
-                val validationErrors = FlowSchemaValidator.validate(flow, flavor = BuildConfig.FLAVOR)
+                val validationErrors = FlowSchemaValidator.validate(flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME)
                     .filter { it.isError }
                 if (conversionIssues.isNotEmpty() || validationErrors.isNotEmpty()) {
                     rejected += RejectedMacro(flow.name, conversionIssues, validationErrors.map { "${it.field}: ${it.message}" })
                     return@forEach
                 }
 
-                val id = freeFlowId(flow.id, taken)
-                repository.save(flow.copy(id = id).toDomain())
+                val id = insertImported(flow)
                 allWarnings += conversion.warnings.map { it.copy(flowId = id) }
                 imported++
             }
@@ -114,12 +112,12 @@ class ImportViewModel @Inject constructor(
                 _result.update { ImportResult(error = "Parse failed: ${e.message}") }
                 return@launch
             }
-            val flowJson = decoded.copy(id = freeFlowId(decoded.id))
+            val flowJson = decoded
 
             fun warning(code: String, vararg args: String, itemKind: ImportItemKind? = null, itemId: String? = null) =
                 ImportWarning(code, args.toList(), flowJson.id, flowJson.name, itemKind, itemId)
 
-            val problems = FlowSchemaValidator.validate(flowJson, flavor = BuildConfig.FLAVOR)
+            val problems = FlowSchemaValidator.validate(flowJson, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME)
                 .filter { it.severity != ValidationError.Severity.STRICT }
             val (errors, schemaWarnings) = problems.partition { it.isError }
             // Refuse before touching anything: not even the globals it declares are created.
@@ -132,21 +130,18 @@ class ImportViewModel @Inject constructor(
                 .map { warning(ImportWarnings.SCHEMA_ERROR, it.field, it.message) }
                 .toMutableList()
             warnings += reconcileGlobals(flowJson).map { (code, name) -> warning(code, name) }
-            repository.save(flowJson.toDomain())
-            _result.update { ImportResult(imported = 1, warnings = warnings) }
+            val id = insertImported(flowJson)
+            _result.update { ImportResult(imported = 1, warnings = warnings.map { it.copy(flowId = id) }) }
         }
     }
 
-    /**
-     * [id] unless a flow already has it (or an earlier flow of this same import took it), in which
-     * case a fresh one. Saving is an upsert, so keeping a clashing id would silently replace the
-     * user's flow (and whatever they changed in it since) with the file's copy. The clash is the
-     * ordinary case, not an attack: re-importing your own export, a friend's flow shared twice, the
-     * same MacroDroid file read again. Item ids stay as they are: they are scoped to their flow.
-     */
-    private suspend fun freeFlowId(id: String, taken: MutableSet<String> = mutableSetOf()): String {
-        val free = id !in taken && repository.getById(id) == null
-        return (if (free) id else UUID.randomUUID().toString()).also { taken += it }
+    /** A concurrent import or an unreadable stored row can also own the requested id. */
+    private suspend fun insertImported(file: FlowJson): String {
+        var flow = file.toDomain()
+        while (!repository.insertIfAbsent(flow)) {
+            flow = flow.copy(id = UUID.randomUUID().toString())
+        }
+        return flow.id
     }
 
     /**
