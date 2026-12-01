@@ -88,7 +88,7 @@ val ActionType.category: ActionCategory
 
         ActionType.VOLUME_ADJUST, ActionType.BRIGHTNESS_ADJUST,
         ActionType.DND_TOGGLE, ActionType.SCREENSHOT, ActionType.SET_WALLPAPER,
-        ActionType.SIMULATE_TAP, ActionType.SIMULATE_SWIPE, ActionType.SPEAKERPHONE,
+        ActionType.SIMULATE_TAP, ActionType.SIMULATE_SWIPE, ActionType.SPEAKERPHONE, ActionType.UI_TAP,
         -> ActionCategory.DEVICE
 
         ActionType.SEND_SMS, ActionType.CALL_PHONE,
@@ -401,6 +401,10 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
             ),
         ),
     )
+    ActionType.UI_TAP -> ActionInfo(
+        context.getString(R.string.act_ui_tap_label), Icons.Outlined.TouchApp,
+        context.getString(R.string.act_ui_tap_desc), emptyList(),
+    )
     ActionType.SIMULATE_SWIPE -> ActionInfo(
         context.getString(R.string.act_swipe_label), Icons.Outlined.Swipe,
         context.getString(R.string.act_swipe_desc),
@@ -566,6 +570,7 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
     ActionType.SHARE -> config["text"]?.take(40) ?: context.getString(R.string.sum_no_text)
     ActionType.SCREENSHOT -> context.getString(R.string.sum_take_screenshot)
     ActionType.SIMULATE_TAP -> "(${config["x"] ?: "?"}, ${config["y"] ?: "?"})"
+    ActionType.UI_TAP -> context.getString(R.string.act_ui_tap_label)
     ActionType.SIMULATE_SWIPE ->
         "(${config["x1"] ?: "?"}, ${config["y1"] ?: "?"}) → (${config["x2"] ?: "?"}, ${config["y2"] ?: "?"})"
     ActionType.SPEAKERPHONE -> context.getString(

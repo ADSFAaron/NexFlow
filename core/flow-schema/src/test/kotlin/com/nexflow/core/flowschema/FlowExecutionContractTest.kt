@@ -175,6 +175,14 @@ class FlowExecutionContractTest {
     }
 
     @Test
+    fun `export keeps the exact decimal token from a parsed flow`() {
+        val exact = Json.parseToJsonElement("9007199254740993.0100")
+        val flow = decode(fixture).copy(variables = listOf(VariableJson("price", "DECIMAL", exact)))
+        val restored = decode(FlowSerializer.encode(flow))
+        assertEquals(exact, restored.variables.single().defaultValue)
+    }
+
+    @Test
     fun `document reading stops at the first excess byte and validates UTF-8`() {
         val input = ByteArrayInputStream(ByteArray(2 * 1024 * 1024 + 500))
         assertThrows(FlowDocumentTooLarge::class.java) { FlowSerializer.readDocument(input) }

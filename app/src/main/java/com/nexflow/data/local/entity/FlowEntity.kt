@@ -51,4 +51,5 @@ data class FlowEntity(
     val actions: String,
     /** JSON array of VariableJson objects */
     val variables: String,
+    @ColumnInfo(name = "metadata_json", defaultValue = "NULL") val metadataJson: String? = null,
 )

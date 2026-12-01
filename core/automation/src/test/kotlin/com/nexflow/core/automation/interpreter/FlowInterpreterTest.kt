@@ -15,6 +15,7 @@
  */
 package com.nexflow.core.automation.interpreter
 
+import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.execution.RunContext
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
@@ -24,6 +25,8 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.flowschema.ActionOrigin
+import com.nexflow.core.flowschema.BindingStatus
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -87,6 +90,19 @@ class FlowInterpreterTest {
             run = run,
         )
         assertEquals(List(4) { run.id }, ids)
+    }
+
+    @Test
+    fun `an enabled unbound action blocks earlier effects`() = runTest {
+        val executor = RecordingExecutor()
+        val toast = action(ActionType.TOAST, 0, mapOf("message" to "must not run"))
+        val pending = action(ActionType.UI_TAP, 1).copy(
+            origin = ActionOrigin(bindingStatus = BindingStatus.NEEDS_BINDING),
+        )
+        val result = interpreter(executor).execute(flow(listOf(toast, pending)).copy(schemaVersion = 2))
+
+        assertEquals(LogText.of("target_needs_binding", pending.id), (result as InterpreterResult.Failure).message)
+        assertTrue(executor.messages.isEmpty())
     }
 
     @Test

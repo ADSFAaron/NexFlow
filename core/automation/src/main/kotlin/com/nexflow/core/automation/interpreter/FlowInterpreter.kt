@@ -32,6 +32,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import com.nexflow.core.automation.LogText
+import com.nexflow.core.flowschema.BindingStatus
 
 /**
  * One action's outcome as the interpreter sees it, before a run has an id to file it under.
@@ -96,6 +97,9 @@ class FlowInterpreter(
         run: RunContext = RunContext(flow),
     ): InterpreterResult = withContext(run) {
         require(run.flow == flow) { "Run context belongs to a different flow" }
+        val unbound = flow.actions.firstOrNull { it.enabled && it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }
+        if (unbound != null) return@withContext InterpreterResult.Failure(LogText.of("target_needs_binding", unbound.id))
+
         val variables = buildVariableMap(flow.variables)
         globalVariables.forEach { (name, value) -> variables["$GLOBAL_PREFIX$name"] = value }
         triggerVariables.forEach { (name, value) -> variables["$TRIGGER_PREFIX$name"] = value }

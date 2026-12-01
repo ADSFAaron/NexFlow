@@ -39,5 +39,6 @@ object FlavorGates {
         // accessibility-usage declaration beyond screenshots/app-detection — github only.
         ActionType.SIMULATE_TAP,
         ActionType.SIMULATE_SWIPE,
+        ActionType.UI_TAP,
     )
 }

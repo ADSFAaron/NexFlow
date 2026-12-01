@@ -40,7 +40,7 @@ import com.nexflow.data.local.entity.VariableEntity
         GlobalVariableEntity::class,
         AiConversationEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -50,6 +50,7 @@ import com.nexflow.data.local.entity.VariableEntity
         AutoMigration(from = 3, to = 4),
         // v5 adds execution_steps — a new table, foreign key included, so still auto-migratable.
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class NexFlowDatabase : RoomDatabase() {

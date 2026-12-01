@@ -26,6 +26,7 @@ import com.nexflow.core.automation.model.ConditionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.FieldPolicy
 import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.info
 import org.junit.Assert.assertEquals
@@ -98,7 +99,7 @@ class FlowCatalogTest {
             ) { false },
             actions = steps(
                 previous?.actions,
-                ActionType.entries.map { it.name to it.info(context).fields },
+                ActionType.entries.filterNot { V2Actions.contains(it.name) }.map { it.name to it.info(context).fields },
             ) { name -> FlavorGates.PLAY_HIDDEN_ACTIONS.any { it.name == name } },
         )
     }

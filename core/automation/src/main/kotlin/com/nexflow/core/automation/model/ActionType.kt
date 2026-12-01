@@ -50,4 +50,5 @@ enum class ActionType {
     MENU_CASE,
     END_MENU,
     SIMULATE_SWIPE,
+    UI_TAP,
 }

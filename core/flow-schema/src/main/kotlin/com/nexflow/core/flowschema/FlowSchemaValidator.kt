@@ -43,8 +43,9 @@ object FlowSchemaValidator {
         catalog: FlowCatalog = FlowCatalog.bundled,
         flavor: String? = null,
         appVersion: String? = null,
+        expectedVersion: Int = FlowSerializer.CURRENT_SCHEMA_VERSION,
     ): List<ValidationError> {
-        if (flow.schemaVersion != FlowSerializer.CURRENT_SCHEMA_VERSION) {
+        if (flow.schemaVersion != expectedVersion || expectedVersion !in 1..2) {
             return listOf(ValidationError("schema_version", "Unsupported version: ${flow.schemaVersion}"))
         }
         return validateContract(flow, catalog, flavor, appVersion)

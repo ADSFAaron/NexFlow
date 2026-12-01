@@ -15,9 +15,15 @@
  */
 package com.nexflow.core.flowschema
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonUnquotedLiteral
 
 /** Serializable mirror of the .flow JSON format. See docs/FLOW_SCHEMA.md for field semantics. */
 @Serializable
@@ -92,5 +98,20 @@ data class ActionJson(
 data class VariableJson(
     val name: String,
     val type: String,
-    @SerialName("default_value") val defaultValue: kotlinx.serialization.json.JsonElement,
+    @SerialName("default_value")
+    @Serializable(with = ExactVariableValueSerializer::class)
+    val defaultValue: JsonElement,
 )
+
+/** Preserve a numeric token without converting it to a floating-point value on export. */
+private object ExactVariableValueSerializer : KSerializer<JsonElement> by JsonElement.serializer() {
+    private val jsonNumber = Regex("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+
+    @OptIn(ExperimentalSerializationApi::class)
+    override fun serialize(encoder: Encoder, value: JsonElement) {
+        val exact = if (value is JsonPrimitive && !value.isString && jsonNumber.matches(value.content)) {
+            JsonUnquotedLiteral(value.content)
+        } else value
+        encoder.encodeSerializableValue(JsonElement.serializer(), exact)
+    }
+}

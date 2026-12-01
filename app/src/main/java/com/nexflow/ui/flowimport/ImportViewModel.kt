@@ -23,10 +23,12 @@ import androidx.lifecycle.viewModelScope
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.BuildConfig
 import com.nexflow.R
+import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
+import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.FlowSerializer
@@ -71,10 +73,15 @@ data class ImportResult(
 }
 
 @HiltViewModel
-class ImportViewModel @Inject constructor(
+class ImportViewModel internal constructor(
     private val repository: FlowRepository,
     private val globalVariableRepository: GlobalVariableRepository,
+    private val formatVersion: Int,
 ) : ViewModel() {
+    @Inject constructor(
+        repository: FlowRepository,
+        globalVariableRepository: GlobalVariableRepository,
+    ) : this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION)
 
     private val _result = MutableStateFlow<ImportResult?>(null)
     val result: StateFlow<ImportResult?> = _result.asStateFlow()
@@ -101,14 +108,16 @@ class ImportViewModel @Inject constructor(
                 val conversion = MdrToFlowConverter.convert(macro)
                 val flow = conversion.flow
                 val conversionIssues = conversion.warnings.filterNot { it.code == ImportWarnings.TAP_SWIPE_GITHUB_ONLY }
-                val validationErrors = FlowSchemaValidator.validate(flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME)
+                val validationErrors = FlowSchemaValidator.validate(
+                    flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME, expectedVersion = formatVersion,
+                )
                     .filter { it.isError }
                 if (conversionIssues.isNotEmpty() || validationErrors.isNotEmpty()) {
                     rejected += RejectedMacro(flow.name, conversionIssues, validationErrors.map { "${it.field}: ${it.message}" })
                     return@forEach
                 }
 
-                val id = insertImported(flow)
+                val id = insertImported(flow.toDomain())
                 allWarnings += conversion.warnings.map { it.copy(flowId = id) }
                 imported++
             }
@@ -119,7 +128,7 @@ class ImportViewModel @Inject constructor(
 
     fun importFlowJson(content: String) {
         viewModelScope.launch {
-            val decoded = FlowSerializer.decode(content).getOrElse { e ->
+            val decoded = FlowSerializer.decodeForVersion(content, formatVersion).getOrElse { e ->
                 _result.update { ImportResult(error = "Parse failed: ${e.message}") }
                 return@launch
             }
@@ -128,8 +137,9 @@ class ImportViewModel @Inject constructor(
             fun warning(code: String, vararg args: String, itemKind: ImportItemKind? = null, itemId: String? = null) =
                 ImportWarning(code, args.toList(), flowJson.id, flowJson.name, itemKind, itemId)
 
-            val problems = FlowSchemaValidator.validate(flowJson, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME)
-                .filter { it.severity != ValidationError.Severity.STRICT }
+            val problems = FlowSchemaValidator.validate(
+                flowJson, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME, expectedVersion = formatVersion,
+            ).filter { it.severity != ValidationError.Severity.STRICT }
             val (errors, schemaWarnings) = problems.partition { it.isError }
             // Refuse before touching anything: not even the globals it declares are created.
             if (errors.isNotEmpty()) {
@@ -137,18 +147,27 @@ class ImportViewModel @Inject constructor(
                 return@launch
             }
 
+            val domain = try {
+                flowJson.toDomain()
+            } catch (error: IllegalArgumentException) {
+                _result.update { ImportResult(rejected = listOf(error.message ?: "Unsupported flow data")) }
+                return@launch
+            }
             val warnings = schemaWarnings
                 .map { warning(ImportWarnings.SCHEMA_ERROR, it.field, it.message) }
                 .toMutableList()
+            flowJson.actions.filter { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }.forEach { action ->
+                warnings += warning(ImportWarnings.NEEDS_BINDING, itemKind = ImportItemKind.ACTION, itemId = action.id)
+            }
             warnings += reconcileGlobals(flowJson).map { (code, name) -> warning(code, name) }
-            val id = insertImported(flowJson)
+            val id = insertImported(domain)
             _result.update { ImportResult(imported = 1, warnings = warnings.map { it.copy(flowId = id) }) }
         }
     }
 
     /** A concurrent import or an unreadable stored row can also own the requested id. */
-    private suspend fun insertImported(file: FlowJson): String {
-        var flow = file.toDomain()
+    private suspend fun insertImported(imported: Flow): String {
+        var flow = imported
         while (!repository.insertIfAbsent(flow)) {
             flow = flow.copy(id = UUID.randomUUID().toString())
         }

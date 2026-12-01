@@ -379,6 +379,8 @@
     <string name="iw_unknown_action_body">這個流程用到動作「%1$s」，目前版本的 NexFlow 不認得。它先以只會顯示訊息的「快顯訊息」保留。請更新 NexFlow，或換成其他動作。</string>
     <string name="iw_not_in_this_build">這個版本的 NexFlow 沒有這項功能</string>
     <string name="iw_not_in_this_build_body">「%1$s」只有 GitHub 版的 NexFlow 才有。它已經保留，但在這裡不會作用：觸發器永遠不會觸發，動作則會執行失敗並在執行記錄寫明原因。</string>
+    <string name="iw_needs_binding">目標需要校正</string>
+    <string name="iw_needs_binding_body">執行此步驟前，請先在這支裝置上選取目標。</string>
     <string name="iw_schema_error">檔案格式與流程格式不符</string>
     <string name="iw_schema_error_body">%1$s：%2$s</string>
     <string name="flows_permissions_needed">需要權限</string>
@@ -598,6 +600,8 @@
     <string name="cnd_expression_desc">只在變數比較結果成立時執行</string>
     <string name="cnd_unsupported">不支援的限制條件 — 移除它之前，這個流程不會執行</string>
     <string name="act_tap_label">模擬點擊</string>
+    <string name="act_ui_tap_label">點擊目標</string>
+    <string name="act_ui_tap_desc">點擊選定的畫面目標</string>
     <string name="act_tap_desc">點擊螢幕指定座標</string>
     <string name="cfg_tap_x">X 座標(px)</string>
     <string name="cfg_tap_y">Y 座標(px)</string>
@@ -928,6 +932,7 @@
     <string name="logmsg_set_var_no_name">設定變數：沒有填變數名稱</string>
     <string name="logmsg_set_var_eval">設定變數「%1$s」：無法計算「%2$s」（%3$s）</string>
     <string name="logmsg_set_var_too_long">設定變數「%1$s」：值有 %2$s 個字元，超過變數上限 %3$s</string>
+    <string name="logmsg_target_needs_binding">步驟 %1$s 需要先校正目標才能執行此流程</string>
     <string name="logmsg_no_executor">這個版本無法執行「%1$s」動作</string>
     <string name="logmsg_action_threw">「%1$s」執行時發生錯誤：%2$s</string>
     <string name="logmsg_unknown_global">找不到全域變數「%1$s」，請先到「設定 → 全域變數」建立</string>

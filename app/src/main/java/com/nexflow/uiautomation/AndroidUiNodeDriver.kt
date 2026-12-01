@@ -60,6 +60,8 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
         val revision = AtomicLong()
     }
 
+    internal fun hasConnection(): Boolean = active.get() != null
+
     internal fun connected(service: AccessibilityService) {
         active.set(Connection(service, epochs.incrementAndGet()))
     }

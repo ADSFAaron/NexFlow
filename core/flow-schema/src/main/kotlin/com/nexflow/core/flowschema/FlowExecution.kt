@@ -18,6 +18,15 @@ package com.nexflow.core.flowschema
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** Root fields that travel together when a v2 flow is stored on the device. */
+@Serializable
+data class FlowMetadata(
+    val requirements: FlowRequirements,
+    val execution: FlowExecution,
+    val assets: List<FlowAsset>,
+    val source: FlowSource? = null,
+)
+
 @Serializable
 data class FlowExecution(
     @SerialName("ui_session") val uiSession: UiSession = UiSession.AUTO,

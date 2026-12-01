@@ -379,6 +379,8 @@
     <string name="iw_unknown_action_body">このフローはアクション「%1$s」を使っていますが、このバージョンの NexFlow では扱えません。メッセージを表示するだけの「トースト」として残しました。NexFlow を更新するか、別のアクションに置き換えてください。</string>
     <string name="iw_not_in_this_build">このバージョンの NexFlow にはない機能です</string>
     <string name="iw_not_in_this_build_body">「%1$s」は GitHub 版の NexFlow にしかありません。残してありますが、ここでは動作しません。トリガーは発火せず、アクションは失敗してその理由が実行ログに記録されます。</string>
+    <string name="iw_needs_binding">対象の設定が必要です</string>
+    <string name="iw_needs_binding_body">このステップを実行する前に、この端末で対象を選択してください。</string>
     <string name="iw_schema_error">ファイルがフロー形式と一致しません</string>
     <string name="iw_schema_error_body">%1$s：%2$s</string>
     <string name="flows_permissions_needed">権限が必要です</string>
@@ -598,6 +600,8 @@
     <string name="cnd_expression_desc">変数の比較が成立するときだけ実行</string>
     <string name="cnd_unsupported">未対応の条件です — 削除するまでこのフローは実行されません</string>
     <string name="act_tap_label">タップをシミュレート</string>
+    <string name="act_ui_tap_label">対象をタップ</string>
+    <string name="act_ui_tap_desc">選択した画面上の対象をタップ</string>
     <string name="act_tap_desc">指定座標をタップ</string>
     <string name="cfg_tap_x">X 座標(px)</string>
     <string name="cfg_tap_y">Y 座標(px)</string>
@@ -928,6 +932,7 @@
     <string name="logmsg_set_var_no_name">変数を設定：変数名がありません</string>
     <string name="logmsg_set_var_eval">変数「%1$s」を設定：「%2$s」を計算できません（%3$s）</string>
     <string name="logmsg_set_var_too_long">変数「%1$s」を設定：値が %2$s 文字あり、上限の %3$s を超えています</string>
+    <string name="logmsg_target_needs_binding">フローの実行前にステップ %1$s の対象を設定してください</string>
     <string name="logmsg_no_executor">このバージョンでは「%1$s」アクションを実行できません</string>
     <string name="logmsg_action_threw">「%1$s」の実行中にエラーが発生しました：%2$s</string>
     <string name="logmsg_unknown_global">グローバル変数「%1$s」がありません。先に「設定 → グローバル変数」で作成してください</string>

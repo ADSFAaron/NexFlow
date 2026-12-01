@@ -59,7 +59,11 @@ object FlowSerializer {
         decode(readDocument(input)).getOrThrow()
     }
 
-    fun decode(json: String): Result<FlowJson> = runCatching {
+    fun decode(json: String): Result<FlowJson> = decodeForVersion(json, CURRENT_SCHEMA_VERSION)
+
+    /** Decodes a document under a single explicitly selected format. */
+    fun decodeForVersion(json: String, expectedVersion: Int): Result<FlowJson> = runCatching {
+        require(expectedVersion == 1 || expectedVersion == 2) { "Unsupported Flow format selection" }
         checkDocumentBounds(json)
         val root = Json.parseToJsonElement(json) as? JsonObject
             ?: throw IllegalArgumentException("Expected a Flow JSON object")
@@ -67,10 +71,10 @@ object FlowSerializer {
         require(version != null && !version.isString && version.intOrNull != null) {
             "/schema_version: expected an integer"
         }
-        require(version.intOrNull == CURRENT_SCHEMA_VERSION) {
-            "/schema_version: unsupported version ${version.content}, expected $CURRENT_SCHEMA_VERSION"
+        require(version.intOrNull == expectedVersion) {
+            "/schema_version: unsupported version ${version.content}, expected $expectedVersion"
         }
-        decodeFlowObject(root, CURRENT_SCHEMA_VERSION)
+        decodeFlowObject(root, expectedVersion)
     }
 
     fun encode(flow: FlowJson): String = Json.encodeToString(FlowJson.serializer(), flow)

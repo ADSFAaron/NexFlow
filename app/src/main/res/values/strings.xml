@@ -385,6 +385,8 @@
     <string name="iw_unknown_action_body">This flow uses the action “%1$s”, which this version of NexFlow does not know. It was kept as a Toast that only shows a message. Update NexFlow, or replace the action.</string>
     <string name="iw_not_in_this_build">Not available in this version of NexFlow</string>
     <string name="iw_not_in_this_build_body">“%1$s” is only in the GitHub version of NexFlow. It was kept, but it will not work here: a trigger never fires, and an action fails with that reason in the run log.</string>
+    <string name="iw_needs_binding">Target needs calibration</string>
+    <string name="iw_needs_binding_body">Select the target on this device before running this step.</string>
     <string name="iw_schema_error">The file does not match the flow format</string>
     <string name="iw_schema_error_body">%1$s: %2$s</string>
     <string name="flows_permissions_needed">Permissions needed</string>
@@ -611,6 +613,8 @@
     <string name="cnd_expression_desc">Only when a comparison over variables holds</string>
     <string name="cnd_unsupported">Unsupported condition — this flow will not run until you remove it</string>
     <string name="act_tap_label">Simulate tap</string>
+    <string name="act_ui_tap_label">Tap target</string>
+    <string name="act_ui_tap_desc">Tap the selected on-screen target</string>
     <string name="act_tap_desc">Tap the screen at a coordinate</string>
     <string name="cfg_tap_x">X coordinate (px)</string>
     <string name="cfg_tap_y">Y coordinate (px)</string>
@@ -957,6 +961,7 @@
     <string name="logmsg_set_var_no_name">Set variable: no variable name</string>
     <string name="logmsg_set_var_eval">Set variable \"%1$s\": cannot calculate \"%2$s\" (%3$s)</string>
     <string name="logmsg_set_var_too_long">Set variable \"%1$s\": the value is %2$s characters, more than the %3$s a variable can hold</string>
+    <string name="logmsg_target_needs_binding">Step %1$s needs a target before this flow can run</string>
     <string name="logmsg_no_executor">This version cannot run the \"%1$s\" action</string>
     <string name="logmsg_action_threw">\"%1$s\" stopped with an error: %2$s</string>
     <string name="logmsg_unknown_global">Unknown global variable \"%1$s\" — create it in Settings → Global variables first</string>

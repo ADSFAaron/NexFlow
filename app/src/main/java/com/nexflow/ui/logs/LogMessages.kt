@@ -53,6 +53,7 @@ object LogMessages {
         "set_var_eval" to Spec(R.string.logmsg_set_var_eval),
         "set_var_too_long" to Spec(R.string.logmsg_set_var_too_long),
         "no_executor" to Spec(R.string.logmsg_no_executor, mapOf(0 to Arg.ACTION)),
+        "target_needs_binding" to Spec(R.string.logmsg_target_needs_binding),
         "action_threw" to Spec(R.string.logmsg_action_threw, mapOf(0 to Arg.ACTION)),
         "unknown_global" to Spec(R.string.logmsg_unknown_global),
         "unexpected" to Spec(R.string.logmsg_unexpected),

@@ -15,7 +15,6 @@
  */
 package com.nexflow.data.repository
 
-import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Condition
 import com.nexflow.core.automation.model.ConditionType
@@ -33,7 +32,12 @@ import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ConditionJson
 import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.core.flowschema.VariableJson
+import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.V2Actions
+import com.nexflow.data.toActionJson
+import com.nexflow.data.toDomainAction
+import com.nexflow.data.toVariableJson
 import com.nexflow.data.local.dao.ExecutionLogDao
 import com.nexflow.data.local.dao.ExecutionStepDao
 import com.nexflow.data.local.dao.FlowDao
@@ -44,7 +48,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
@@ -53,12 +56,19 @@ import android.util.Log
 import androidx.room.withTransaction
 import com.nexflow.data.local.NexFlowDatabase
 
-class FlowRepositoryImpl @Inject constructor(
+class FlowRepositoryImpl internal constructor(
     private val db: NexFlowDatabase,
     private val flowDao: FlowDao,
     private val logDao: ExecutionLogDao,
     private val stepDao: ExecutionStepDao,
+    private val formatVersion: Int,
 ) : FlowRepository {
+    @Inject constructor(
+        db: NexFlowDatabase,
+        flowDao: FlowDao,
+        logDao: ExecutionLogDao,
+        stepDao: ExecutionStepDao,
+    ) : this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION)
 
     private val json = Json
 
@@ -131,8 +141,8 @@ class FlowRepositoryImpl @Inject constructor(
     // --- Entity → Domain ---
 
     private fun FlowEntity.readFlow(): AutomationFlow? = try {
-        require(schemaVersion == FlowSerializer.CURRENT_SCHEMA_VERSION) { "Unsupported Flow schema" }
-        toDomain()
+        require(schemaVersion == formatVersion) { "Unsupported Flow schema" }
+        toDomain().also { it.requireFormat() }
     } catch (error: IllegalArgumentException) {
         // A malformed row must never subscribe a trigger or lose a condition while decoding.
         // Keep the row intact. Omitting this one flow leaves the other subscriptions running.
@@ -155,8 +165,9 @@ class FlowRepositoryImpl @Inject constructor(
         triggers = json.decodeFromString<List<TriggerJson>>(triggers).map { it.toDomain() },
         triggerLogic = TriggerLogic.valueOf(triggerLogic),
         conditions = json.decodeFromString<List<ConditionJson>>(conditions).map { it.toDomain() },
-        actions = json.decodeFromString<List<ActionJson>>(actions).map { it.toDomain() },
+        actions = json.decodeFromString<List<ActionJson>>(actions).map(ActionJson::toDomainAction),
         variables = json.decodeFromString<List<VariableJson>>(variables).map { it.toDomain() },
+        metadata = metadataJson?.let { json.decodeFromString<FlowMetadata>(it) },
     )
 
     private fun TriggerJson.toDomain() = Trigger(
@@ -170,14 +181,6 @@ class FlowRepositoryImpl @Inject constructor(
         type = type.also { requireNotNull(ConditionType.fromId(it)) { "Unknown condition" } },
         configJson = config,
         negate = negate,
-    )
-
-    private fun ActionJson.toDomain() = Action(
-        id = id,
-        type = ActionType.valueOf(type),
-        configJson = config,
-        order = order,
-        enabled = enabled,
     )
 
     private fun VariableJson.toDomain() = Variable(
@@ -227,24 +230,38 @@ class FlowRepositoryImpl @Inject constructor(
         durationMs = durationMs,
     )
 
-    private fun AutomationFlow.toEntity() = FlowEntity(
-        id = id,
-        schemaVersion = schemaVersion,
-        name = name,
-        description = description,
-        author = author,
-        icon = icon,
-        iconColor = iconColor,
-        tags = json.encodeToString(tags),
-        enabled = enabled,
-        createdAt = createdAt,
-        updatedAt = updatedAt,
-        triggers = json.encodeToString(triggers.map { it.toJson() }),
-        triggerLogic = triggerLogic.name,
-        conditions = json.encodeToString(conditions.map { it.toJson() }),
-        actions = json.encodeToString(actions.map { it.toJson() }),
-        variables = json.encodeToString(variables.map { it.toJson() }),
-    )
+    private fun AutomationFlow.requireFormat() {
+        require(schemaVersion == formatVersion) { "Unsupported Flow schema" }
+        require((metadata != null) == (schemaVersion == 2)) { "Flow metadata does not match its schema" }
+        if (schemaVersion == 1) {
+            require(actions.none { it.policy != null || it.origin != null || V2Actions.contains(it.type.name) }) {
+                "Flow actions do not match schema 1"
+            }
+        }
+    }
+
+    private fun AutomationFlow.toEntity(): FlowEntity {
+        requireFormat()
+        return FlowEntity(
+            id = id,
+            schemaVersion = schemaVersion,
+            name = name,
+            description = description,
+            author = author,
+            icon = icon,
+            iconColor = iconColor,
+            tags = json.encodeToString(tags),
+            enabled = enabled,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+            triggers = json.encodeToString(triggers.map { it.toJson() }),
+            triggerLogic = triggerLogic.name,
+            conditions = json.encodeToString(conditions.map { it.toJson() }),
+            actions = json.encodeToString(actions.map { it.toActionJson() }),
+            variables = json.encodeToString(variables.map { it.toVariableJson(schemaVersion) }),
+            metadataJson = metadata?.let { json.encodeToString(it) },
+        )
+    }
 
     private fun Trigger.toJson() = TriggerJson(
         id = id,
@@ -257,20 +274,6 @@ class FlowRepositoryImpl @Inject constructor(
         type = type,
         config = configJson,
         negate = negate,
-    )
-
-    private fun Action.toJson() = ActionJson(
-        id = id,
-        type = type.name,
-        config = configJson,
-        order = order,
-        enabled = enabled,
-    )
-
-    private fun Variable.toJson() = VariableJson(
-        name = name,
-        type = type.name,
-        defaultValue = JsonPrimitive(defaultValue),
     )
 
     private fun ExecutionLog.toEntity() = ExecutionLogEntity(

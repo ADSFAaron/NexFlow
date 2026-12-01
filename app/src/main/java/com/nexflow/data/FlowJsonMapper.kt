@@ -28,9 +28,12 @@ import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ConditionJson
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.core.flowschema.VariableJson
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
@@ -75,15 +78,13 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
                 negate = cj.negate,
             )
         },
-        actions = actions.map { aj ->
-            Action(
-                id = aj.id,
-                type = ActionType.valueOf(aj.type),
-                configJson = aj.config,
-                order = aj.order,
-                enabled = aj.enabled,
-            )
-        },
+        actions = actions.map(ActionJson::toDomainAction),
+        metadata = if (schemaVersion == 2) FlowMetadata(
+            requirements = requireNotNull(requirements),
+            execution = requireNotNull(execution),
+            assets = requireNotNull(assets),
+            source = source,
+        ) else null,
         variables = variables.map { vj ->
             Variable(
                 name = vj.name,
@@ -125,8 +126,43 @@ fun AutomationFlow.toFlowJson(): FlowJson = FlowJson(
     conditions = conditions.map {
         ConditionJson(it.id, it.type, it.configJson, it.negate)
     },
-    actions = actions.map {
-        ActionJson(it.id, it.type.name, it.configJson, it.order, it.enabled)
-    },
-    variables = variables.map { VariableJson(it.name, it.type.name, JsonPrimitive(it.defaultValue)) },
+    actions = actions.map(Action::toActionJson),
+    variables = variables.map { it.toVariableJson(schemaVersion) },
+    requirements = metadata?.requirements,
+    execution = metadata?.execution,
+    assets = metadata?.assets,
+    source = metadata?.source,
 )
+
+internal fun ActionJson.toDomainAction(): Action = Action(
+    id = id,
+    type = ActionType.valueOf(type),
+    configJson = config,
+    order = order,
+    enabled = enabled,
+    policy = policy,
+    origin = origin,
+)
+
+internal fun Action.toActionJson(): ActionJson = ActionJson(
+    id = id,
+    type = type.name,
+    config = configJson,
+    order = order,
+    enabled = enabled,
+    policy = policy,
+    origin = origin,
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+internal fun Variable.toVariableJson(schemaVersion: Int): VariableJson {
+    val value = if (schemaVersion == 2) {
+        when (type) {
+            VariableType.STRING -> JsonPrimitive(defaultValue)
+            VariableType.INTEGER -> JsonPrimitive(defaultValue.toLong())
+            VariableType.BOOLEAN -> JsonPrimitive(defaultValue.toBooleanStrict())
+            VariableType.DECIMAL -> JsonUnquotedLiteral(defaultValue.toBigDecimal().toString())
+        }
+    } else JsonPrimitive(defaultValue)
+    return VariableJson(name, type.name, value)
+}

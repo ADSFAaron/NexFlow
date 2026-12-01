@@ -15,7 +15,10 @@
  */
 package com.nexflow.core.automation.model
 
+import com.nexflow.core.flowschema.ActionOrigin
+import com.nexflow.core.flowschema.ActionPolicy
 import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.encodeTextConfig
 import com.nexflow.core.flowschema.fieldText
 import kotlinx.serialization.json.JsonObject
@@ -45,6 +48,7 @@ data class Flow(
     val conditions: List<Condition>,
     val actions: List<Action>,
     val variables: List<Variable>,
+    val metadata: FlowMetadata? = null,
 )
 
 /** The persisted configuration is JSON. Scalar executors and text fields read a view of it. */
@@ -88,6 +92,8 @@ data class Action(
     override val configJson: JsonObject,
     val order: Int,
     val enabled: Boolean,
+    val policy: ActionPolicy? = null,
+    val origin: ActionOrigin? = null,
 ) : ConfiguredStep {
     constructor(id: String, type: ActionType, config: Map<String, String>, order: Int, enabled: Boolean) :
         this(id, type, encodeTextConfig(config, FlowCatalog.bundled.actions[type.name]), order, enabled)

@@ -19,10 +19,10 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
 
 /**
- * Per-flavor feature gating. github flavor exposes every trigger/action, including the
- * SMS and phone-call ones whose code is bundled in this flavor.
+ * GitHub includes the SMS and phone-call features. Actions under development stay hidden
+ * from the regular editor until their execution path is available.
  */
 object FlavorFeatures {
     val hiddenTriggerTypes: Set<TriggerType> = emptySet()
-    val hiddenActionTypes: Set<ActionType> = emptySet()
+    val hiddenActionTypes: Set<ActionType> = setOf(ActionType.UI_TAP)
 }

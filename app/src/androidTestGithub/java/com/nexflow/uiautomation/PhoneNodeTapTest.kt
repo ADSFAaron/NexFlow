@@ -16,6 +16,7 @@
 package com.nexflow.uiautomation
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
 import android.content.ComponentName
 import android.content.Context
@@ -23,20 +24,35 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nexflow.R
 import com.nexflow.core.automation.execution.FlowRunScheduler
 import com.nexflow.core.automation.execution.ScheduledRun
+import com.nexflow.core.automation.LogText
+import com.nexflow.core.automation.interpreter.FlowInterpreter
+import com.nexflow.core.automation.interpreter.InterpreterResult
 import com.nexflow.core.automation.ui.NodeSelector
 import com.nexflow.core.automation.ui.ScreenSnapshot
 import com.nexflow.core.automation.ui.TapDispatch
 import com.nexflow.core.automation.ui.UiFailure
 import com.nexflow.core.automation.ui.UiResult
+import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.FlowSource
+import com.nexflow.core.flowschema.ImportWarnings
+import com.nexflow.core.flowschema.VariableJson
+import com.nexflow.data.bindUiTap
+import com.nexflow.data.local.NexFlowDatabase
+import com.nexflow.data.repository.FlowRepositoryImpl
+import com.nexflow.data.repository.GlobalVariableRepositoryImpl
+import com.nexflow.data.toFlowJson
 import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.TextMatch
@@ -47,14 +63,20 @@ import com.nexflow.service.NexFlowAccessibilityService
 import com.nexflow.service.ScreenshotCapture
 import com.nexflow.service.ScreenshotCoordinator
 import com.nexflow.service.ScreenshotError
+import com.nexflow.ui.flowimport.ImportViewModel
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -151,6 +173,64 @@ class PhoneNodeTapTest {
         scenario.onActivity { assertEquals(1, it.clicks) }
     }
 
+    @Test
+    fun v2DraftBindsToARealNodeAndRoundTripsThroughRoom() = withFixtureActivity { scenario ->
+        runBlocking {
+            val packageName = context.packageName
+            val fixture = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", packageName)
+            val price = Json.parseToJsonElement("9007199254740993.0100")
+            val file = FlowSerializer.decodeForVersion(fixture, 2).getOrThrow().copy(
+                enabled = true,
+                source = FlowSource(demonstrationId = "phone-fixture"),
+                variables = listOf(VariableJson("price", "DECIMAL", price)),
+            )
+            val action = file.actions.single()
+
+            val db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).build()
+            try {
+                val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), formatVersion = 2)
+                val currentRepo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
+                val importer = ImportViewModel(repo, GlobalVariableRepositoryImpl(db.globalVariableDao()), formatVersion = 2)
+                importer.importFlowJson(FlowSerializer.encode(file))
+                val result = withTimeout(10_000) { importer.result.filterNotNull().first() }
+                assertEquals("$result", 1, result.imported)
+                assertEquals(action.id, result.warnings.single { it.code == ImportWarnings.NEEDS_BINDING }.itemId)
+
+                val draft = checkNotNull(repo.getById(file.id))
+                assertNull(currentRepo.getById(file.id))
+                assertFalse(draft.enabled)
+                assertEquals(BindingStatus.NEEDS_BINDING, draft.actions.single().origin?.bindingStatus)
+                val blocked = FlowInterpreter(emptyMap()).execute(draft) as InterpreterResult.Failure
+                assertEquals(LogText.of("target_needs_binding", action.id), blocked.message)
+                scenario.onActivity { assertEquals(0, it.clicks) }
+
+                val resourceId = context.resources.getResourceName(R.id.fixture_confirm)
+                val node = observeFixture(packageName).nodes.single { it.resourceId == resourceId }
+                val target = TargetSpec(Locator.Node(packageName, resourceId = node.resourceId, visible = true, enabled = true))
+                val bound = draft.bindUiTap(action.id, target)
+                repo.save(bound)
+
+                val reloaded = checkNotNull(repo.getById(file.id))
+                val exported = FlowSerializer.decodeForVersion(FlowSerializer.encode(reloaded.toFlowJson()), 2).getOrThrow()
+                val calibrated = exported.actions.single()
+                assertFalse(exported.enabled)
+                assertEquals(action.id, calibrated.id)
+                assertEquals(action.policy, calibrated.policy)
+                assertEquals(BindingStatus.VERIFIED, calibrated.origin?.bindingStatus)
+                val config = V2Actions.decode(calibrated.type, calibrated.config, "/actions/0/config") as UiTapConfig
+                assertEquals(target, config.target)
+                assertEquals(file.execution, exported.execution)
+                assertEquals(file.requirements, exported.requirements)
+                assertEquals(file.source, exported.source)
+                assertEquals(file.assets, exported.assets)
+                assertEquals(price, exported.variables.single().defaultValue)
+            } finally {
+                db.close()
+            }
+        }
+    }
+
     private fun waitForFixture(
         scenario: ActivityScenario<UiDriverFixtureActivity>,
         predicate: (UiDriverFixtureActivity) -> Boolean,
@@ -165,10 +245,10 @@ class PhoneNodeTapTest {
         return false
     }
 
-    private fun withFixtureActivity(test: (ActivityScenario<UiDriverFixtureActivity>) -> Unit) = withFixtureAccessibility {
+    private fun withFixtureActivity(test: (ActivityScenario<UiDriverFixtureActivity>) -> Unit) {
         ActivityScenario.launch<UiDriverFixtureActivity>(
             Intent(context, UiDriverFixtureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        ).use(test)
+        ).use { scenario -> withFixtureAccessibility { test(scenario) } }
     }
 
     private suspend fun observeFixture(packageName: String): ScreenSnapshot {
@@ -189,40 +269,66 @@ class PhoneNodeTapTest {
     private fun withFixtureAccessibility(test: () -> Unit) {
         val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         val resolver = context.contentResolver
-        val service = ComponentName(context, NexFlowAccessibilityService::class.java).flattenToString()
+        val service = ComponentName(context, NexFlowAccessibilityService::class.java)
         val servicesKey = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         val enabledKey = Settings.Secure.ACCESSIBILITY_ENABLED
         val originalServices = Settings.Secure.getString(resolver, servicesKey)
         val originallyEnabled = Settings.Secure.getString(resolver, enabledKey)
-        val names = originalServices.orEmpty().split(':').filter(String::isNotBlank)
-        val addedForTest = names.none { ComponentName.unflattenFromString(it) == ComponentName.unflattenFromString(service) }
-        try {
-            if (addedForTest) {
-                automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_SECURE_SETTINGS)
-                try {
-                    assertTrue(Settings.Secure.putString(resolver, servicesKey, (names + service).joinToString(":")))
-                    assertTrue(Settings.Secure.putInt(resolver, enabledKey, 1))
-                } finally {
-                    automation.dropShellPermissionIdentity()
-                }
+        fun String?.names() = orEmpty().split(':').filter(String::isNotBlank)
+        fun List<String>.otherServices() = filterNot { ComponentName.unflattenFromString(it) == service }
+
+        val originalNames = originalServices.names()
+        val originalOthers = originalNames.otherServices()
+        val originallyListed = originalNames.size != originalOthers.size
+
+        fun writeSettings(names: String?, enabled: String? = null, setGlobal: Boolean = enabled != null) {
+            automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_SECURE_SETTINGS)
+            try {
+                assertTrue(Settings.Secure.putString(resolver, servicesKey, names))
+                if (setGlobal) assertTrue(Settings.Secure.putString(resolver, enabledKey, enabled))
+            } finally {
+                automation.dropShellPermissionIdentity()
             }
+        }
+
+        fun enableFixtureService() {
+            val others = Settings.Secure.getString(resolver, servicesKey).names().otherServices()
+            writeSettings((others + service.flattenToString()).joinToString(":"), "1")
+        }
+
+        fun reconnectFixtureService() {
+            val others = Settings.Secure.getString(resolver, servicesKey).names().otherServices()
+            writeSettings(others.joinToString(":"))
+            val manager = checkNotNull(context.getSystemService(AccessibilityManager::class.java))
+            val deadline = SystemClock.uptimeMillis() + 3_000
+            fun stillEnabled() = manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { ComponentName.unflattenFromString(it.id) == service }
+            while ((stillEnabled() || driver.hasConnection()) && SystemClock.uptimeMillis() < deadline) {
+                SystemClock.sleep(50)
+            }
+            check(!stillEnabled() && !driver.hasConnection()) { "The isolated test service did not unbind" }
+            enableFixtureService()
+        }
+
+        fun awaitConnection(): Boolean {
+            val deadline = SystemClock.uptimeMillis() + 3_000
+            while (!driver.hasConnection() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50)
+            return driver.hasConnection()
+        }
+
+        try {
+            // Instrumentation can restart the target process with a stale service binding.
+            if (originallyListed) reconnectFixtureService() else enableFixtureService()
+            if (!awaitConnection()) reconnectFixtureService()
+            check(awaitConnection()) { "The isolated accessibility service did not reconnect" }
             test()
         } finally {
-            if (addedForTest) {
-                automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_SECURE_SETTINGS)
-                try {
-                    val current = Settings.Secure.getString(resolver, servicesKey).orEmpty()
-                        .split(':').filter(String::isNotBlank)
-                        .filterNot { ComponentName.unflattenFromString(it) == ComponentName.unflattenFromString(service) }
-                    if (current == names) {
-                        Settings.Secure.putString(resolver, servicesKey, originalServices)
-                        Settings.Secure.putString(resolver, enabledKey, originallyEnabled)
-                    } else {
-                        Settings.Secure.putString(resolver, servicesKey, current.joinToString(":"))
-                    }
-                } finally {
-                    automation.dropShellPermissionIdentity()
-                }
+            val currentOthers = Settings.Secure.getString(resolver, servicesKey).names().otherServices()
+            if (currentOthers == originalOthers) {
+                writeSettings(originalServices, originallyEnabled, setGlobal = true)
+            } else {
+                val restored = if (originallyListed) currentOthers + service.flattenToString() else currentOthers
+                writeSettings(restored.joinToString(":"))
             }
         }
     }

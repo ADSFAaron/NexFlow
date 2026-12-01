@@ -160,6 +160,8 @@ android {
     }
 }
 
+android.sourceSets.getByName("androidTest").assets.directories.add("../core/flow-schema/src/test/resources")
+
 room {
     schemaDirectory("$projectDir/schemas")
 }

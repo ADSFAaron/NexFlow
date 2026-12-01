@@ -66,6 +66,7 @@ private val TEXTS: Map<String, WarningText> = mapOf(
     ImportWarnings.GLOBAL_UNDECLARED to WarningText(R.string.iw_global_undeclared, R.string.iw_global_undeclared_body),
     ImportWarnings.UNKNOWN_CONDITION_TYPES to WarningText(R.string.iw_unknown_condition, R.string.iw_unknown_condition_body),
     ImportWarnings.SCHEMA_ERROR to WarningText(R.string.iw_schema_error, R.string.iw_schema_error_body),
+    ImportWarnings.NEEDS_BINDING to WarningText(R.string.iw_needs_binding, R.string.iw_needs_binding_body),
     ImportWarnings.UNKNOWN_TRIGGER_TYPE to WarningText(R.string.iw_unknown_trigger, R.string.iw_unknown_trigger_body),
     ImportWarnings.UNKNOWN_ACTION_TYPE to WarningText(R.string.iw_unknown_action, R.string.iw_unknown_action_body),
     ImportWarnings.NOT_IN_THIS_BUILD to WarningText(R.string.iw_not_in_this_build, R.string.iw_not_in_this_build_body),
