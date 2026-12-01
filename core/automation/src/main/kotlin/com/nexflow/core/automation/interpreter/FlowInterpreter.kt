@@ -17,6 +17,7 @@ package com.nexflow.core.automation.interpreter
 
 import com.nexflow.core.automation.execution.RunContext
 import com.nexflow.core.automation.executor.ActionExecutor
+import com.nexflow.core.automation.executor.ActionPreflight
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
@@ -33,6 +34,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import com.nexflow.core.automation.LogText
 import com.nexflow.core.flowschema.BindingStatus
+import com.nexflow.core.automation.ui.UiTapExecutor
 
 /**
  * One action's outcome as the interpreter sees it, before a run has an id to file it under.
@@ -97,8 +99,17 @@ class FlowInterpreter(
         run: RunContext = RunContext(flow),
     ): InterpreterResult = withContext(run) {
         require(run.flow == flow) { "Run context belongs to a different flow" }
-        val unbound = flow.actions.firstOrNull { it.enabled && it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }
-        if (unbound != null) return@withContext InterpreterResult.Failure(LogText.of("target_needs_binding", unbound.id))
+        firstRejectedAction(flow)?.let { (action, message) ->
+            onStep?.invoke(StepReport(
+                actionId = action.id,
+                actionType = action.type,
+                depth = 0,
+                iteration = 0,
+                status = ExecutionStatus.FAIL,
+                errorMessage = message,
+            ))
+            return@withContext InterpreterResult.Failure(message)
+        }
 
         val variables = buildVariableMap(flow.variables)
         globalVariables.forEach { (name, value) -> variables["$GLOBAL_PREFIX$name"] = value }
@@ -115,6 +126,24 @@ class FlowInterpreter(
             sink = onStep?.let { StepSink(recordResolvedConfig, it) },
             run = run,
         )
+    }
+
+    private fun firstRejectedAction(flow: Flow): Pair<Action, String>? {
+        val enabled = flow.actions.filter { it.enabled }.sortedBy { it.order }
+        val unbound = enabled.firstOrNull { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }
+        if (unbound != null) return unbound to LogText.of("target_needs_binding", unbound.id)
+        if (flow.schemaVersion != 2) return null
+        for (action in enabled) {
+            val executor = executors[action.type]
+            val reason = when {
+                executor is ActionPreflight -> executor.rejection(flow, action)
+                action.type == ActionType.UI_TAP -> LogText.of("no_executor", action.type)
+                action.policy != null -> LogText.of("action_policy_unsupported", action.type)
+                else -> null
+            }
+            if (reason != null) return action to reason
+        }
+        return null
     }
 
     /**
@@ -416,18 +445,24 @@ class FlowInterpreter(
                     val interpolatedAction = interpolateAction(action, variables)
                     val executor = executors[action.type]
                         ?: return reportFailure(sink, action, depth, iteration, startedAt, LogText.of("no_executor", action.type))
+                    run.currentDepth = depth
+                    run.currentIteration = iteration
                     val result = try {
                         executor.execute(interpolatedAction, variables)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        ActionResult.Failure(LogText.of("action_threw", action.type, e.message), e)
+                        val message = if (run.pendingUiDispatch != null) LogText.of(UiTapExecutor.UNKNOWN_RESULT, action.id)
+                        else LogText.of("action_threw", action.type, e.message)
+                        ActionResult.Failure(message, e)
                     }
                     if (result is ActionResult.Failure) {
-                        return reportFailure(
+                        val failure = reportFailure(
                             sink, action, depth, iteration, startedAt, result.message, result.cause,
                             resolvedConfig = sink?.configOf(interpolatedAction),
                         )
+                        run.finishStep()
+                        return failure
                     }
                     sink?.emit(
                         StepReport(
@@ -436,11 +471,16 @@ class FlowInterpreter(
                             depth = depth,
                             iteration = iteration,
                             status = if (result is ActionResult.Skipped) ExecutionStatus.SKIPPED else ExecutionStatus.SUCCESS,
-                            note = (result as? ActionResult.Skipped)?.note,
+                            note = when (result) {
+                                is ActionResult.Completed -> result.note
+                                is ActionResult.Skipped -> result.note
+                                else -> null
+                            },
                             resolvedConfig = sink.configOf(interpolatedAction),
                             durationMs = startedAt.elapsedNow().inWholeMilliseconds,
                         ),
                     )
+                    run.finishStep()
                     i++
                 }
             }

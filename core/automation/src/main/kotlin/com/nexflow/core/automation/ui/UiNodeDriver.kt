@@ -60,6 +60,7 @@ enum class UiFailure {
     NOT_FOUND,
     AMBIGUOUS,
     TARGET_NOT_ACTIONABLE,
+    PRECONDITION_FAILED,
     DISPATCH_REJECTED,
     OUTCOME_UNKNOWN,
 }
@@ -79,5 +80,7 @@ interface UiNodeDriver {
         snapshot: ScreenSnapshot,
         target: TargetSpec,
         allowClickableAncestor: Boolean = false,
+        acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean = { true },
+        onDispatchStarted: () -> Unit = {},
     ): UiResult<TapDispatch>
 }

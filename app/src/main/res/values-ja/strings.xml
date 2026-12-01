@@ -880,6 +880,8 @@
     <string name="run_detail_gone">この実行はすでに保存されていません。</string>
     <string name="run_detail_steps">ステップ</string>
     <string name="run_no_steps">この実行は手順の記録が導入される前のもので、結果だけが残っています。</string>
+    <string name="run_step_ui_tap_dispatched">タップを送信しました。画面結果は確認待ちです</string>
+    <string name="run_step_ui_tap_verified">画面の結果を確認しました</string>
     <string name="run_step_disabled">オフのためスキップ</string>
     <plurals name="run_step_rate_limited">
         <item quantity="other">1 分あたり %1$d 回の上限を超えたためスキップ</item>
@@ -932,6 +934,11 @@
     <string name="logmsg_set_var_no_name">変数を設定：変数名がありません</string>
     <string name="logmsg_set_var_eval">変数「%1$s」を設定：「%2$s」を計算できません（%3$s）</string>
     <string name="logmsg_set_var_too_long">変数「%1$s」を設定：値が %2$s 文字あり、上限の %3$s を超えています</string>
+    <string name="logmsg_action_policy_unsupported">このバージョンでは「%1$s」の実行ルールを適用できません</string>
+    <string name="logmsg_ui_tap_unsupported">タップ設定で利用できない機能が指定されました（%1$s）</string>
+    <string name="logmsg_ui_tap_failed">タップを停止しました（%1$s）</string>
+    <string name="logmsg_ui_tap_outcome_unknown">ステップ %1$s のタップ結果は不明です。再実行の前に画面を確認してください。</string>
+    <string name="logmsg_flow_schedule_failed">フローを実行できませんでした（%1$s）</string>
     <string name="logmsg_target_needs_binding">フローの実行前にステップ %1$s の対象を設定してください</string>
     <string name="logmsg_no_executor">このバージョンでは「%1$s」アクションを実行できません</string>
     <string name="logmsg_action_threw">「%1$s」の実行中にエラーが発生しました：%2$s</string>

@@ -880,6 +880,8 @@
     <string name="run_detail_gone">這次執行已經不在紀錄裡了。</string>
     <string name="run_detail_steps">步驟</string>
     <string name="run_no_steps">這次執行早於逐步驟紀錄功能，因此只留下結果。</string>
+    <string name="run_step_ui_tap_dispatched">點擊已派送，畫面結果待確認</string>
+    <string name="run_step_ui_tap_verified">畫面結果已驗證</string>
     <string name="run_step_disabled">已關閉，略過</string>
     <plurals name="run_step_rate_limited">
         <item quantity="other">超過每分鐘 %1$d 次的上限，已略過</item>
@@ -932,6 +934,11 @@
     <string name="logmsg_set_var_no_name">設定變數：沒有填變數名稱</string>
     <string name="logmsg_set_var_eval">設定變數「%1$s」：無法計算「%2$s」（%3$s）</string>
     <string name="logmsg_set_var_too_long">設定變數「%1$s」：值有 %2$s 個字元，超過變數上限 %3$s</string>
+    <string name="logmsg_action_policy_unsupported">這個版本尚無法套用「%1$s」的執行規則</string>
+    <string name="logmsg_ui_tap_unsupported">點擊設定需要目前未提供的功能（%1$s）</string>
+    <string name="logmsg_ui_tap_failed">點擊已停止（%1$s）</string>
+    <string name="logmsg_ui_tap_outcome_unknown">步驟 %1$s 的點擊結果未確定。請先確認畫面再執行。</string>
+    <string name="logmsg_flow_schedule_failed">流程無法執行（%1$s）</string>
     <string name="logmsg_target_needs_binding">步驟 %1$s 需要先校正目標才能執行此流程</string>
     <string name="logmsg_no_executor">這個版本無法執行「%1$s」動作</string>
     <string name="logmsg_action_threw">「%1$s」執行時發生錯誤：%2$s</string>

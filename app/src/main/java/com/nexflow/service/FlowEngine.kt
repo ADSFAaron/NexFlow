@@ -23,10 +23,16 @@ import com.nexflow.core.automation.condition.ConditionEvaluator
 import com.nexflow.core.automation.condition.ConditionGate
 import com.nexflow.core.automation.condition.ConditionResult
 import com.nexflow.core.automation.executor.ActionExecutor
+import com.nexflow.core.automation.execution.FlowRunScheduler
 import com.nexflow.core.automation.execution.RunContext
+import com.nexflow.core.automation.execution.ScheduledRun
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.interpreter.InterpreterResult
 import com.nexflow.core.automation.interpreter.SlidingWindowRateLimiter
+import com.nexflow.core.automation.interpreter.StepReport
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.ui.UiTapExecutor
+import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.Flow as AutomationFlow
@@ -89,6 +95,7 @@ class FlowEngine @Inject constructor(
     }
     private val conditionGate by lazy { ConditionGate(conditionEvaluatorSet.associateBy { it.supportedType }) }
     private val allTriggersGate = AllTriggersGate()
+    private val scheduler = FlowRunScheduler()
 
     private var engineJob: Job? = null
 
@@ -273,110 +280,127 @@ class FlowEngine @Inject constructor(
         if (!beginRun(flow)) return null
         try {
             val run = RunContext(flow)
-            val startMs = System.currentTimeMillis()
-            val globals = globalVariableRepository.currentValues()
-            val triggerValues = defaultTriggerVariables() + triggerVariables
-
-            // The trigger says when, the conditions say whether. Checked before the toast and
-            // before any action runs, so a flow held back by a constraint is silent — but it
-            // still lands in the log as SKIPPED with the reason, otherwise "nothing happened"
-            // is indistinguishable from a broken trigger.
-            val gate = conditionGate.evaluate(
-                conditions = flow.conditions,
-                variables = conditionVariables(flow, globals, triggerValues),
-            )
-            if (gate is ConditionResult.Unsatisfied) {
-                Log.d(TAG, "Flow '${flow.name}' skipped: ${LogText.debug(gate.reason)}")
-                repository.saveExecutionLog(
-                    ExecutionLog(
-                        id = run.id,
-                        flowId = flow.id,
-                        triggeredAt = startMs,
-                        status = ExecutionStatus.SKIPPED,
-                        errorMessage = gate.reason,
-                        executionDurationMs = System.currentTimeMillis() - startMs,
-                    ),
-                )
-                return ExecutionStatus.SKIPPED
-            }
-
-            // Background triggers firing silently confused users — announce every run
-            // (opt-out in Settings).
-            if (ExecutionFeedbackPrefs.isToastEnabled(context)) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.toast_flow_running, flow.name),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
-            // Collected for every run, not just failing ones: a run that "did nothing" is the
-            // hardest kind to diagnose, and it looks identical to a healthy one from the summary.
             val steps = StepCollector()
-            val result = try {
-                interpreter.execute(
-                    flow = flow,
-                    globalVariables = globals,
-                    triggerVariables = triggerValues,
-                    onActionStart = onActionStart,
-                    // Only declared globals reach this callback — the interpreter fails the run on a
-                    // write to an unknown g: name, so a typo lands in the execution log instead of
-                    // silently creating a global nobody declared.
-                    onGlobalVariableSet = globalVariableRepository::updateValue,
-                    onStep = steps::add,
-                    recordResolvedConfig = DetailedLogPrefs.isEnabled(context),
-                    run = run,
-                )
+            val startMs = System.currentTimeMillis()
+            val outcome = try {
+                scheduledExecution(run, triggerVariables, onActionStart, steps)
             } catch (e: CancellationException) {
-                // Stopped part-way: the Stop button, leaving the screen that started it, or the
-                // engine shutting down. Without a record the run would simply be missing from the
-                // log, indistinguishable from a trigger that never fired. NonCancellable, because
-                // the coroutine doing the writing is the one being cancelled.
-                withContext(NonCancellable) {
-                    val logId = run.id
-                    repository.saveExecutionLog(
-                        ExecutionLog(
-                            id = logId,
-                            flowId = flow.id,
-                            triggeredAt = startMs,
-                            status = ExecutionStatus.SKIPPED,
-                            errorMessage = context.getString(R.string.run_stopped_midway),
-                            executionDurationMs = System.currentTimeMillis() - startMs,
-                        ),
-                        steps = steps.toSteps(logId),
-                    )
-                }
+                val stopped = interruptedDispatch(run, steps)
+                    ?: RunOutcome(ExecutionStatus.SKIPPED, context.getString(R.string.run_stopped_midway))
+                saveOutcome(run, startMs, steps, stopped)
                 throw e
             } catch (e: Exception) {
-                InterpreterResult.Failure(LogText.of("unexpected", e.message), e)
+                interruptedDispatch(run, steps)
+                    ?: RunOutcome(ExecutionStatus.FAIL, LogText.of("unexpected", e.message))
             }
-            val durationMs = System.currentTimeMillis() - startMs
-            val status = when (result) {
-                is InterpreterResult.Success -> ExecutionStatus.SUCCESS
-                // The user closed a menu without picking. Nothing failed, and the steps up to
-                // the menu did run, so it is neither SUCCESS nor FAIL.
-                is InterpreterResult.Cancelled -> ExecutionStatus.SKIPPED
-                is InterpreterResult.Failure -> ExecutionStatus.FAIL
-            }
-
-            val logId = run.id
-            repository.saveExecutionLog(
-                ExecutionLog(
-                    id = logId,
-                    flowId = flow.id,
-                    triggeredAt = startMs,
-                    status = status,
-                    errorMessage = (result as? InterpreterResult.Failure)?.message,
-                    executionDurationMs = durationMs,
-                ),
-                steps = steps.toSteps(logId),
-            )
-            return status
+            saveOutcome(run, startMs, steps, outcome)
+            return outcome.status
         } finally {
             endRun(flow.id)
         }
     }
+
+    private suspend fun scheduledExecution(
+        run: RunContext,
+        triggerVariables: Map<String, String>,
+        onActionStart: (suspend (actionId: String) -> Unit)?,
+        steps: StepCollector,
+    ): RunOutcome {
+        val flow = run.flow
+        if (flow.schemaVersion != 2) return executeFlow(run, triggerVariables, onActionStart, steps)
+        val execution = flow.metadata?.execution ?: return scheduleFailure("EXECUTION_REQUIRED")
+        val needsScreen = flow.actions.any { action ->
+            action.enabled && (action.type == ActionType.UI_TAP ||
+                FlowCatalog.bundled.actions[action.type.name]?.capabilities.orEmpty().any { it.startsWith("ui.") })
+        }
+        return when (val scheduled = scheduler.run(execution, needsScreen) {
+            executeFlow(run, triggerVariables, onActionStart, steps)
+        }) {
+            is ScheduledRun.Finished -> scheduled.result
+            ScheduledRun.UiBusy -> scheduleFailure("UI_BUSY")
+            ScheduledRun.UiQueueFull -> scheduleFailure("UI_QUEUE_FULL")
+            ScheduledRun.UiQueueTimedOut -> scheduleFailure("UI_QUEUE_TIMEOUT")
+            ScheduledRun.RunTimedOut -> interruptedDispatch(run, steps) ?: scheduleFailure("RUN_TIMEOUT")
+        }
+    }
+
+    private suspend fun executeFlow(
+        run: RunContext,
+        suppliedTriggerValues: Map<String, String>,
+        onActionStart: (suspend (actionId: String) -> Unit)?,
+        steps: StepCollector,
+    ): RunOutcome {
+        val flow = run.flow
+        val globals = globalVariableRepository.currentValues()
+        val triggerValues = defaultTriggerVariables() + suppliedTriggerValues
+        // Evaluate after queue admission, against the values the actions will see.
+        val gate = conditionGate.evaluate(flow.conditions, conditionVariables(flow, globals, triggerValues))
+        if (gate is ConditionResult.Unsatisfied) {
+            Log.d(TAG, "Flow '${flow.name}' skipped: ${LogText.debug(gate.reason)}")
+            return RunOutcome(ExecutionStatus.SKIPPED, gate.reason)
+        }
+
+        if (ExecutionFeedbackPrefs.isToastEnabled(context)) {
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.toast_flow_running, flow.name),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+        val result = interpreter.execute(
+            flow = flow,
+            globalVariables = globals,
+            triggerVariables = triggerValues,
+            onActionStart = onActionStart,
+            onGlobalVariableSet = globalVariableRepository::updateValue,
+            onStep = steps::add,
+            recordResolvedConfig = DetailedLogPrefs.isEnabled(context),
+            run = run,
+        )
+        return when (result) {
+            is InterpreterResult.Success -> RunOutcome(ExecutionStatus.SUCCESS)
+            is InterpreterResult.Cancelled -> RunOutcome(ExecutionStatus.SKIPPED)
+            is InterpreterResult.Failure -> RunOutcome(ExecutionStatus.FAIL, result.message)
+        }
+    }
+
+    private fun interruptedDispatch(run: RunContext, steps: StepCollector): RunOutcome? {
+        val pending = run.pendingUiDispatch ?: return null
+        val message = LogText.of(UiTapExecutor.UNKNOWN_RESULT, pending.action.id)
+        steps.add(StepReport(
+            actionId = pending.action.id,
+            actionType = pending.action.type,
+            depth = pending.depth,
+            iteration = pending.iteration,
+            status = ExecutionStatus.FAIL,
+            errorMessage = message,
+        ))
+        return RunOutcome(ExecutionStatus.FAIL, message)
+    }
+
+    private fun scheduleFailure(reason: String) =
+        RunOutcome(ExecutionStatus.FAIL, LogText.of("flow_schedule_failed", reason))
+
+    private suspend fun saveOutcome(run: RunContext, startMs: Long, steps: StepCollector, outcome: RunOutcome) {
+        // Cancellation must not erase a recorded dispatch or its observed result.
+        withContext(NonCancellable) {
+            repository.saveExecutionLog(
+                ExecutionLog(
+                    id = run.id,
+                    flowId = run.flow.id,
+                    triggeredAt = startMs,
+                    status = outcome.status,
+                    errorMessage = outcome.error,
+                    executionDurationMs = System.currentTimeMillis() - startMs,
+                ),
+                steps = steps.toSteps(run.id),
+            )
+        }
+    }
+
+    private data class RunOutcome(val status: ExecutionStatus, val error: String? = null)
 
     /**
      * Claim the run slot for [flow]. Compare-and-set under a lock rather than a plain

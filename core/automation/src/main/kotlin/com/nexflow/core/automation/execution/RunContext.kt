@@ -16,6 +16,7 @@
 package com.nexflow.core.automation.execution
 
 import com.nexflow.core.automation.model.Flow
+import com.nexflow.core.automation.model.Action
 import java.util.UUID
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -25,5 +26,23 @@ class RunContext(
     val flow: Flow,
     val id: String = UUID.randomUUID().toString(),
 ) : AbstractCoroutineContextElement(Key) {
+    data class UiDispatch(val action: Action, val depth: Int, val iteration: Int)
+
+    @Volatile
+    var pendingUiDispatch: UiDispatch? = null
+        private set
+
+    internal var currentDepth: Int = 0
+    internal var currentIteration: Int = 0
+
+    /** Called at the boundary where Android may have received a side effect. */
+    internal fun markUiDispatch(action: Action) {
+        pendingUiDispatch = UiDispatch(action, currentDepth, currentIteration)
+    }
+
+    internal fun finishStep() {
+        pendingUiDispatch = null
+    }
+
     companion object Key : CoroutineContext.Key<RunContext>
 }

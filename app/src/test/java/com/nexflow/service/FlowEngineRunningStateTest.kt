@@ -16,25 +16,49 @@
 package com.nexflow.service
 
 import android.util.Log
+import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
+import com.nexflow.core.automation.ui.ScreenIdentity
+import com.nexflow.core.automation.ui.ScreenSnapshot
+import com.nexflow.core.automation.ui.TapDispatch
+import com.nexflow.core.automation.ui.UiBounds
+import com.nexflow.core.automation.ui.UiNodeDriver
+import com.nexflow.core.automation.ui.UiResult
+import com.nexflow.core.automation.ui.UiTapExecutor
+import com.nexflow.core.flowschema.ActionPolicy
+import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.FlowMetadata
+import com.nexflow.core.flowschema.FlowRequirements
+import com.nexflow.core.flowschema.Locator
+import com.nexflow.core.flowschema.TargetSpec
+import com.nexflow.core.flowschema.UiPredicate
+import com.nexflow.core.flowschema.UiTapConfig
 import com.nexflow.nfc.NfcBackgroundDispatch
 import com.nexflow.trigger.TimeTriggerScheduler
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -154,6 +178,61 @@ class FlowEngineRunningStateTest {
 
         // A stuck entry would leave the card spinning and the notification lying forever, with
         // no way back short of restarting the service.
+        assertTrue(engine.runningFlows.value.isEmpty())
+    }
+
+    @Test
+    fun `stopping after a dispatched tap preserves uncertainty and the action id in the log`() = runTest {
+        val app = "com.nexflow.fixture"
+        val snapshot = ScreenSnapshot(ScreenIdentity(1, 0, 1, app, 0, 0, UiBounds(0, 0, 10, 10)), 0, emptyList())
+        val sent = CompletableDeferred<Unit>()
+        var dispatches = 0
+        val driver = object : UiNodeDriver {
+            override suspend fun observe(packageName: String): UiResult<ScreenSnapshot> =
+                if (sent.isCompleted) awaitCancellation() else UiResult.Available(snapshot)
+
+            override suspend fun tap(
+                snapshot: ScreenSnapshot,
+                target: TargetSpec,
+                allowClickableAncestor: Boolean,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+                onDispatchStarted: () -> Unit,
+            ): UiResult<TapDispatch> {
+                onDispatchStarted()
+                dispatches++
+                sent.complete(Unit)
+                return UiResult.Available(TapDispatch(1, 0))
+            }
+        }
+        val config = UiTapConfig(TargetSpec(Locator.Node(app, resourceId = "confirm")))
+        val tap = Action(
+            "ui-action", ActionType.UI_TAP, Json.encodeToJsonElement(config).jsonObject, order = 0, enabled = true,
+            policy = ActionPolicy(postconditions = listOf(UiPredicate.AppForeground(app))),
+        )
+        val flow = testFlow().copy(
+            schemaVersion = 2,
+            actions = listOf(tap),
+            metadata = FlowMetadata(
+                FlowRequirements("1.8.0", listOf("github"), listOf("ui.nodes")),
+                FlowExecution(allowedPackages = listOf(app)),
+                emptyList(),
+            ),
+        )
+        val repository = mockk<FlowRepository>(relaxed = true)
+        val engine = engineFor(flow, repository, UiTapExecutor(driver))
+
+        val run = launch { engine.runNow(flow.id) }
+        withTimeout(5_000) { sent.await() }
+        run.cancelAndJoin()
+
+        val unknown = LogText.of(UiTapExecutor.UNKNOWN_RESULT, tap.id)
+        coVerify(exactly = 1) {
+            repository.saveExecutionLog(
+                match { it.status == ExecutionStatus.FAIL && it.errorMessage == unknown },
+                match { steps -> steps.singleOrNull()?.let { it.actionId == tap.id && it.errorMessage == unknown } == true },
+            )
+        }
+        assertEquals(1, dispatches)
         assertTrue(engine.runningFlows.value.isEmpty())
     }
 

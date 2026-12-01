@@ -17,14 +17,21 @@ package com.nexflow.core.automation.executor
 
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.model.Flow
 
 interface ActionExecutor {
     val supportedType: ActionType
     suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult
 }
 
+/** Validates a typed action before the interpreter permits the flow's first side effect. */
+interface ActionPreflight : ActionExecutor {
+    fun rejection(flow: Flow, action: Action): String?
+}
+
 sealed class ActionResult {
     data object Success : ActionResult()
+    data class Completed(val note: String) : ActionResult()
     data class Failure(val message: String, val cause: Throwable? = null) : ActionResult()
     /**
      * Did not run, without that being an error. [note] is a log token saying why (see the NOTE_

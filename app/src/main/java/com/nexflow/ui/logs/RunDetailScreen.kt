@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.R
 import com.nexflow.core.automation.interpreter.FlowInterpreter
+import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.ExecutionStep
@@ -560,6 +561,8 @@ private fun statusMark(status: ExecutionStatus): String = when (status) {
 private fun noteText(context: Context, step: ExecutionStep, repeatRounds: Int): String? {
     val note = step.note ?: return null
     return when {
+        note == UiTapExecutor.NOTE_DISPATCHED -> context.getString(R.string.run_step_ui_tap_dispatched)
+        note == UiTapExecutor.NOTE_VERIFIED -> context.getString(R.string.run_step_ui_tap_verified)
         note == FlowInterpreter.NOTE_DISABLED -> context.getString(R.string.run_step_disabled)
         note == FlowInterpreter.NOTE_IF_TRUE -> context.getString(R.string.run_step_if_true)
         note == FlowInterpreter.NOTE_IF_FALSE -> context.getString(R.string.run_step_if_false)

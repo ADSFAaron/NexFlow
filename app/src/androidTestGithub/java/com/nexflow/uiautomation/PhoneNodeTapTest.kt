@@ -35,13 +35,14 @@ import com.nexflow.R
 import com.nexflow.core.automation.execution.FlowRunScheduler
 import com.nexflow.core.automation.execution.ScheduledRun
 import com.nexflow.core.automation.LogText
-import com.nexflow.core.automation.interpreter.FlowInterpreter
-import com.nexflow.core.automation.interpreter.InterpreterResult
+import com.nexflow.core.automation.executor.ActionExecutor
+import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.ui.NodeSelector
 import com.nexflow.core.automation.ui.ScreenSnapshot
 import com.nexflow.core.automation.ui.TapDispatch
 import com.nexflow.core.automation.ui.UiFailure
 import com.nexflow.core.automation.ui.UiResult
+import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowSerializer
@@ -57,12 +58,17 @@ import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.TextMatch
 import com.nexflow.core.flowschema.TextMatchMode
+import com.nexflow.core.flowschema.UiPredicate
 import com.nexflow.core.flowschema.UiTapConfig
 import com.nexflow.core.flowschema.V2Actions
+import com.nexflow.nfc.NfcBackgroundDispatch
+import com.nexflow.prefs.ExecutionFeedbackPrefs
+import com.nexflow.service.FlowEngine
 import com.nexflow.service.NexFlowAccessibilityService
 import com.nexflow.service.ScreenshotCapture
 import com.nexflow.service.ScreenshotCoordinator
 import com.nexflow.service.ScreenshotError
+import com.nexflow.trigger.TimeTriggerScheduler
 import com.nexflow.ui.flowimport.ImportViewModel
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -90,6 +96,9 @@ class PhoneNodeTapTest {
 
     @Inject lateinit var driver: AndroidUiNodeDriver
     @Inject lateinit var screenshot: ScreenshotCoordinator
+    @Inject lateinit var executors: Set<@JvmSuppressWildcards ActionExecutor>
+    @Inject lateinit var timeScheduler: TimeTriggerScheduler
+    @Inject lateinit var nfcDispatch: NfcBackgroundDispatch
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context get() = instrumentation.targetContext
@@ -180,8 +189,16 @@ class PhoneNodeTapTest {
             val fixture = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
                 .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", packageName)
             val price = Json.parseToJsonElement("9007199254740993.0100")
-            val file = FlowSerializer.decodeForVersion(fixture, 2).getOrThrow().copy(
+            val decoded = FlowSerializer.decodeForVersion(fixture, 2).getOrThrow()
+            val counter = TargetSpec(Locator.Node(packageName, resourceId = context.resources.getResourceName(R.id.fixture_count)))
+            val pending = decoded.actions.single()
+            val policy = checkNotNull(pending.policy)
+            val file = decoded.copy(
                 enabled = true,
+                actions = listOf(pending.copy(policy = policy.copy(
+                    preconditions = policy.preconditions + UiPredicate.TextEquals(counter, context.getString(R.string.fixture_count, 0)),
+                    postconditions = listOf(UiPredicate.TextEquals(counter, context.getString(R.string.fixture_count, 1))),
+                ))),
                 source = FlowSource(demonstrationId = "phone-fixture"),
                 variables = listOf(VariableJson("price", "DECIMAL", price)),
             )
@@ -191,7 +208,18 @@ class PhoneNodeTapTest {
             try {
                 val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), formatVersion = 2)
                 val currentRepo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
-                val importer = ImportViewModel(repo, GlobalVariableRepositoryImpl(db.globalVariableDao()), formatVersion = 2)
+                val globals = GlobalVariableRepositoryImpl(db.globalVariableDao())
+                val importer = ImportViewModel(repo, globals, formatVersion = 2)
+                val engine = FlowEngine(
+                    repository = repo,
+                    globalVariableRepository = globals,
+                    triggerHandlerSet = emptySet(),
+                    actionExecutorSet = executors,
+                    conditionEvaluatorSet = emptySet(),
+                    timeTriggerScheduler = timeScheduler,
+                    nfcBackgroundDispatch = nfcDispatch,
+                    context = context,
+                )
                 importer.importFlowJson(FlowSerializer.encode(file))
                 val result = withTimeout(10_000) { importer.result.filterNotNull().first() }
                 assertEquals("$result", 1, result.imported)
@@ -201,8 +229,16 @@ class PhoneNodeTapTest {
                 assertNull(currentRepo.getById(file.id))
                 assertFalse(draft.enabled)
                 assertEquals(BindingStatus.NEEDS_BINDING, draft.actions.single().origin?.bindingStatus)
-                val blocked = FlowInterpreter(emptyMap()).execute(draft) as InterpreterResult.Failure
-                assertEquals(LogText.of("target_needs_binding", action.id), blocked.message)
+                val toastEnabled = ExecutionFeedbackPrefs.isToastEnabled(context)
+                ExecutionFeedbackPrefs.setToastEnabled(context, false)
+                try {
+                    assertEquals(ExecutionStatus.FAIL, engine.runNow(file.id))
+                } finally {
+                    ExecutionFeedbackPrefs.setToastEnabled(context, toastEnabled)
+                }
+                val blocked = repo.observeLogsForFlow(file.id).first().single()
+                assertEquals(LogText.of("target_needs_binding", action.id), blocked.errorMessage)
+                assertEquals(action.id, repo.observeStepsForLog(blocked.id).first().single().actionId)
                 scenario.onActivity { assertEquals(0, it.clicks) }
 
                 val resourceId = context.resources.getResourceName(R.id.fixture_confirm)
@@ -225,6 +261,25 @@ class PhoneNodeTapTest {
                 assertEquals(file.source, exported.source)
                 assertEquals(file.assets, exported.assets)
                 assertEquals(price, exported.variables.single().defaultValue)
+
+                ExecutionFeedbackPrefs.setToastEnabled(context, false)
+                try {
+                    assertEquals(ExecutionStatus.SUCCESS, engine.runNow(file.id))
+                    scenario.onActivity { assertEquals(1, it.clicks) }
+                    val run = repo.observeLogsForFlow(file.id).first().single { it.status == ExecutionStatus.SUCCESS }
+                    val step = repo.observeStepsForLog(run.id).first().single()
+                    assertEquals(action.id, step.actionId)
+                    assertEquals(UiTapExecutor.NOTE_VERIFIED, step.note)
+
+                    // Repeating the same flow would now violate the declared counter guard.
+                    assertEquals(ExecutionStatus.FAIL, engine.runNow(file.id))
+                    scenario.onActivity { assertEquals(1, it.clicks) }
+                    val failure = repo.observeLogsForFlow(file.id).first()
+                        .single { it.status == ExecutionStatus.FAIL && it.id != blocked.id }
+                    assertEquals(LogText.of("ui_tap_failed", UiFailure.PRECONDITION_FAILED), failure.errorMessage)
+                } finally {
+                    ExecutionFeedbackPrefs.setToastEnabled(context, toastEnabled)
+                }
             } finally {
                 db.close()
             }

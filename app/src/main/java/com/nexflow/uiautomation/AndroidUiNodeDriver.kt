@@ -84,6 +84,8 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
         snapshot: ScreenSnapshot,
         target: TargetSpec,
         allowClickableAncestor: Boolean,
+        acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+        onDispatchStarted: () -> Unit,
     ): UiResult<TapDispatch> = withContext(Dispatchers.IO) {
         val connection = active.get()
         if (connection?.epoch != snapshot.identity.serviceEpoch) {
@@ -99,6 +101,7 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
         if (observed is UiResult.Failed) return@withContext observed
         val fresh = (observed as UiResult.Available).value
         if (fresh.identity != snapshot.identity) return@withContext UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+        if (!acceptsFreshSnapshot(fresh)) return@withContext UiResult.Failed(UiFailure.PRECONDITION_FAILED)
 
         val previous = NodeSelector.resolve(snapshot, target)
         if (previous is UiResult.Failed) return@withContext previous
@@ -114,7 +117,7 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
             dispatch(connection, fresh, resolved.node, clickable, currentCoroutineContext(), TapDispatch(
                 resolved.candidateCount,
                 resolved.occurrence,
-            ))
+            ), onDispatchStarted)
         }
     }
 
@@ -145,6 +148,7 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
         clickable: UiNode,
         context: CoroutineContext,
         result: TapDispatch,
+        onDispatchStarted: () -> Unit,
     ): UiResult<TapDispatch> {
         connectionFailure(connection)?.let { return it }
         if (snapshotExpired(snapshot)) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
@@ -173,6 +177,7 @@ class AndroidUiNodeDriver @Inject constructor(@ApplicationContext context: Conte
                 if (snapshotExpired(snapshot) || connection.revision.get() != snapshot.identity.revision) {
                     return@withNodeAt UiResult.Failed(UiFailure.STALE_SNAPSHOT)
                 }
+                onDispatchStarted()
                 try {
                     if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) UiResult.Available(result)
                     else UiResult.Failed(UiFailure.DISPATCH_REJECTED)

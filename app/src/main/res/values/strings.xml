@@ -900,6 +900,8 @@
     <string name="run_detail_gone">This run is no longer stored.</string>
     <string name="run_detail_steps">Steps</string>
     <string name="run_no_steps">This run was recorded before step logging existed, so only its result was saved.</string>
+    <string name="run_step_ui_tap_dispatched">Tap dispatched. Screen result pending</string>
+    <string name="run_step_ui_tap_verified">Screen result verified</string>
     <string name="run_step_disabled">Turned off — skipped</string>
     <plurals name="run_step_rate_limited">
         <item quantity="one">Skipped — over the limit of %1$d per minute</item>
@@ -961,6 +963,11 @@
     <string name="logmsg_set_var_no_name">Set variable: no variable name</string>
     <string name="logmsg_set_var_eval">Set variable \"%1$s\": cannot calculate \"%2$s\" (%3$s)</string>
     <string name="logmsg_set_var_too_long">Set variable \"%1$s\": the value is %2$s characters, more than the %3$s a variable can hold</string>
+    <string name="logmsg_action_policy_unsupported">This build cannot apply the policy for %1$s</string>
+    <string name="logmsg_ui_tap_unsupported">The tap configuration requires an unavailable option (%1$s)</string>
+    <string name="logmsg_ui_tap_failed">Tap stopped (%1$s)</string>
+    <string name="logmsg_ui_tap_outcome_unknown">The result of the tap at step %1$s is uncertain. Check the screen before running again.</string>
+    <string name="logmsg_flow_schedule_failed">The flow could not run (%1$s)</string>
     <string name="logmsg_target_needs_binding">Step %1$s needs a target before this flow can run</string>
     <string name="logmsg_no_executor">This version cannot run the \"%1$s\" action</string>
     <string name="logmsg_action_threw">\"%1$s\" stopped with an error: %2$s</string>
