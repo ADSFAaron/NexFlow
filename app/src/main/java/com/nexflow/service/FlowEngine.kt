@@ -23,6 +23,7 @@ import com.nexflow.core.automation.condition.ConditionEvaluator
 import com.nexflow.core.automation.condition.ConditionGate
 import com.nexflow.core.automation.condition.ConditionResult
 import com.nexflow.core.automation.executor.ActionExecutor
+import com.nexflow.core.automation.execution.RunContext
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.interpreter.InterpreterResult
 import com.nexflow.core.automation.interpreter.SlidingWindowRateLimiter
@@ -58,7 +59,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.nexflow.core.automation.LogText
@@ -272,6 +272,7 @@ class FlowEngine @Inject constructor(
         // overlapping runs of the same flow.
         if (!beginRun(flow)) return null
         try {
+            val run = RunContext(flow)
             val startMs = System.currentTimeMillis()
             val globals = globalVariableRepository.currentValues()
             val triggerValues = defaultTriggerVariables() + triggerVariables
@@ -288,7 +289,7 @@ class FlowEngine @Inject constructor(
                 Log.d(TAG, "Flow '${flow.name}' skipped: ${LogText.debug(gate.reason)}")
                 repository.saveExecutionLog(
                     ExecutionLog(
-                        id = UUID.randomUUID().toString(),
+                        id = run.id,
                         flowId = flow.id,
                         triggeredAt = startMs,
                         status = ExecutionStatus.SKIPPED,
@@ -325,6 +326,7 @@ class FlowEngine @Inject constructor(
                     onGlobalVariableSet = globalVariableRepository::updateValue,
                     onStep = steps::add,
                     recordResolvedConfig = DetailedLogPrefs.isEnabled(context),
+                    run = run,
                 )
             } catch (e: CancellationException) {
                 // Stopped part-way: the Stop button, leaving the screen that started it, or the
@@ -332,7 +334,7 @@ class FlowEngine @Inject constructor(
                 // log, indistinguishable from a trigger that never fired. NonCancellable, because
                 // the coroutine doing the writing is the one being cancelled.
                 withContext(NonCancellable) {
-                    val logId = UUID.randomUUID().toString()
+                    val logId = run.id
                     repository.saveExecutionLog(
                         ExecutionLog(
                             id = logId,
@@ -358,7 +360,7 @@ class FlowEngine @Inject constructor(
                 is InterpreterResult.Failure -> ExecutionStatus.FAIL
             }
 
-            val logId = UUID.randomUUID().toString()
+            val logId = run.id
             repository.saveExecutionLog(
                 ExecutionLog(
                     id = logId,

@@ -15,6 +15,7 @@
  */
 package com.nexflow.core.automation.interpreter
 
+import com.nexflow.core.automation.execution.RunContext
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
@@ -24,6 +25,7 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.Variable
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -60,9 +62,6 @@ class FlowInterpreter(
     private val executors: Map<com.nexflow.core.automation.model.ActionType, ActionExecutor>,
     private val rateLimiter: ActionRateLimiter = ActionRateLimiter.UNLIMITED,
 ) {
-    /** State that lives for one run and has to follow the recursion into IF/REPEAT/MENU bodies. */
-    private class RunState(val flow: Flow)
-
     /**
      * @param globalVariables cross-flow variables (name -> current value). They are merged into
      *   the run's variable map under the [GLOBAL_PREFIX] namespace, so a flow references them as
@@ -94,13 +93,14 @@ class FlowInterpreter(
         onGlobalVariableSet: (suspend (name: String, value: String) -> Unit)? = null,
         onStep: (suspend (StepReport) -> Unit)? = null,
         recordResolvedConfig: Boolean = false,
-    ): InterpreterResult {
+        run: RunContext = RunContext(flow),
+    ): InterpreterResult = withContext(run) {
+        require(run.flow == flow) { "Run context belongs to a different flow" }
         val variables = buildVariableMap(flow.variables)
         globalVariables.forEach { (name, value) -> variables["$GLOBAL_PREFIX$name"] = value }
         triggerVariables.forEach { (name, value) -> variables["$TRIGGER_PREFIX$name"] = value }
         val actions = flow.actions.sortedBy { it.order }
-        val run = RunState(flow)
-        return executeBlock(
+        executeBlock(
             actions = actions,
             variables = variables,
             startIndex = 0,
@@ -176,7 +176,7 @@ class FlowInterpreter(
         sink: StepSink? = null,
         depth: Int = 0,
         iteration: Int = 0,
-        run: RunState,
+        run: RunContext,
     ): InterpreterResult {
         var i = startIndex
         while (i < endIndex) {

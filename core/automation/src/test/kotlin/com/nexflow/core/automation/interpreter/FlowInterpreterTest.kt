@@ -15,6 +15,7 @@
  */
 package com.nexflow.core.automation.interpreter
 
+import com.nexflow.core.automation.execution.RunContext
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
@@ -23,6 +24,7 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -66,6 +68,26 @@ class FlowInterpreterTest {
 
     private fun action(type: ActionType, order: Int, config: Map<String, String> = emptyMap()) =
         Action(id = "a$order", type = type, config = config, order = order, enabled = true)
+
+    @Test
+    fun `executor and step observer share the submitted run identity`() = runTest {
+        val ids = mutableListOf<String?>()
+        val executor = object : ActionExecutor {
+            override val supportedType = ActionType.TOAST
+            override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
+                ids += currentCoroutineContext()[RunContext]?.id
+                return ActionResult.Success
+            }
+        }
+        val flow = flow(listOf(action(ActionType.TOAST, 0), action(ActionType.TOAST, 1)))
+        val run = RunContext(flow, id = "fixture-run")
+        FlowInterpreter(mapOf(executor.supportedType to executor)).execute(
+            flow,
+            onStep = { ids += currentCoroutineContext()[RunContext]?.id },
+            run = run,
+        )
+        assertEquals(List(4) { run.id }, ids)
+    }
 
     @Test
     fun `menu interpolation keeps each label in one array element`() = runTest {
