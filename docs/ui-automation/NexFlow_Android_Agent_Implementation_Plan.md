@@ -152,6 +152,14 @@ TargetSpec 為 `{ primary, alternatives }`。primary／alternatives 每個都是
 
 Predicate 支援：APP_FOREGROUND、TARGET_PRESENT、TARGET_ABSENT、TARGET_ENABLED、TEXT_EQUALS、CHECKED_EQUALS、SCREEN_UNLOCKED、REGION_STABLE；每個 predicate 都是帶 kind 的強型別資料。PRESENT 不等於可操作，REGION_STABLE 不等於業務操作完成。UNKNOWN／截圖受限／查詢截斷都不能當成 ABSENT。
 
+#### 4.4.1 定位欄位的 JSON 表示
+
+- 每個 locator 都帶 `package_name`。省略 `window` 時使用 `APP`。對話框、輸入法和系統視窗分別寫成 `DIALOG`、`IME`、`SYSTEM`。備援、節點關係與 anchor 必須在同一個 package 和 window 查詢。
+- `POINT` 與手勢的 `screen_guard` 使用同一視窗內的 NODE、OCR 或 IMAGE 定位器。座標的 `source_geometry` 記錄 `width`、`height`、`rotation` 及 `display_id`。旋轉用順時針角度，僅接受 0、90、180、270。省略 display_id 時使用 0。
+- ROI 使用 `left`、`top`、`right`、`bottom` 表示內容矩形內的 0–1 座標。矩形須有正的寬度和高度。
+- `origin` 的錄影區間用 `start_ms` 和 `end_ms` 表示。若提供其中一欄，另一欄也必須提供。兩者皆為非負整數，起點不得晚於終點。
+- W01 的 JVM fixture 各保存一條已設定目標及一條待綁定的 UI_TAP。待綁定 fixture 保留相同 actionId。實機校正、重新匯入與派送仍依第 13.6 節驗收。
+
 ### 4.5 具體動作範例
 
 以下是 v2 的 Action 片段，非完整 Flow；完整 fixture 必須由 agent 實作並經 CLI、手機往返驗證。
