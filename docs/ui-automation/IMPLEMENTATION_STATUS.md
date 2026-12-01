@@ -39,6 +39,7 @@
 | `c446633` | [v2 JSON Schema](flow-schema-v2.json) 可由 Store CLI 依 Kotlin DTO 與 catalog 產生。JVM 測試核對版控內的 schema。已綁定和待綁定 fixture 通過 JSON Schema Draft 2020-12 驗證。見 [v2 開發契約](FLOW_SCHEMA_V2.md)。 |
 | `fdb6be5` | Android 節點 driver、節點選取、記憶體截圖擷取與隔離試跑頁。Xperia API 31 實機兩項 instrumentation 通過。四個 core 模組、GitHub／Play debug 單元測試、lint 與 APK 組裝通過。 |
 | `b02c63e` | v2 草稿匯入、待綁定阻擋、實機校正及 Room 往返。Room 6 為保留資料的欄位升級。Xperia Wi‑Fi ADB 實機 10 項通過。四個 core 模組、GitHub／Play debug 單元測試、lint 與 APK 組裝通過。 |
+| `2f9685a` | v2 節點點擊由共用 FlowEngine 排程與派送。Xperia Wi‑Fi ADB 實機 10 項通過，含前後條件、一次點擊及 actionId 日誌。JVM 驗證取消後保留結果未確定。四個 core 模組、GitHub／Play debug 單元測試、lint 與 APK 組裝通過。 |
 
 ## 實機階段驗收
 
@@ -68,21 +69,28 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest,com.nexflow.data.local.NexFlowDatabaseMigrationTest com.adsf.nexflow.uitest.test/com.nexflow.HiltTestRunner
 ```
 
+## v2 節點點擊執行階段
+
+- Xperia XQ-AT52（API 31）透過 Wi‑Fi ADB 通過 10 項 instrumentation。實機流程測試從已匯入的待綁定草稿開始，使用共用 `FlowEngine.runNow` 執行與保存日誌。
+- 待校正的草稿在點擊前回報錯誤，失敗步驟保留原 actionId。綁定真實節點後，前置條件包含計數為 0，後置條件要求計數為 1。實機派送一次，日誌在同一個 actionId 記錄畫面結果已驗證。立即重跑會因前置條件失敗停止，計數仍為 1。
+- v2 流程由共用 engine 取得螢幕使用權及執行期限。平台派送後若停止或無法取得可靠結果，日誌保存結果未確定及對應 actionId。
+- 這個階段支援前景 App 的基本 NODE 定位、單次點擊與同 App 的節點前後條件。其他定位器、視窗類型、暫停、證據保存與完整發行驗收仍在後續工作包。一般檔案入口仍使用 v1，本階段暫緩 API 30／36 模擬器。
+
 ## 進度
 
 | 工作包 | 狀態與驗證 |
 | --- | --- |
 | W00 基準 | 已記錄兩個 repo、既有工作樹修改及 JVM 基線。 |
 | W01 契約 | 已在隔離實機驗證 v2 草稿從共用匯入器、Room 到匯出的資料往返。舊手勢別名移除、CLI 投稿／商店往返及格式切換待完成。一般 Flow 檔案閘門仍為 1。 |
-| W02 排程 | 進行中。核心排程器已串接 GitHub debug 試跑頁的實際節點點擊。主 FlowEngine 的整條流程排程、完整 run 狀態轉移、暫停與恢復待實作。 |
+| W02 排程 | 共用 FlowEngine 已對 v2 使用整條流程的螢幕排程，取得使用權後才評估條件。已串接停止與執行期限的日誌，完整 run 狀態轉移、持久化、暫停與恢復待實作。 |
 | W03 Accessibility | 已實作服務連線世代。實機通過前景 App 節點快照、過期快照拒絕、唯一定位與實際點擊。視窗種類、多視窗與旋轉矩陣待完成。API 30／36 模擬器暫緩。 |
 | W04 截圖 | 已分離記憶體擷取與相簿保存，保留平台錯誤碼與截圖冷卻。實機驗證記憶體擷取和釋放。完整幾何映射與長跑資源測試待實作。 |
 | W05 查詢 | 精確十進位 IF 比較及基本 NODE 選取已實作。節點關係、範圍與容器定位、等待、查詢與 invalid 輸出待實作。 |
-| W06 動作 | 已保留 executor 的 SKIPPED，並在 Flow 的任何動作前阻擋啟用中且待校正的步驟。新 UI actions 的正式派送、policy 及 TEXT_TRANSFORM 待實作。 |
+| W06 動作 | GitHub 的 v2 基本 NODE UI_TAP 已由 FlowEngine 真實派送。實機驗證前後條件、單次點擊、重跑阻擋與日誌 actionId。其他 UI 動作、完整 policy 與 TEXT_TRANSFORM 待實作。 |
 | W07 OCR／圖片 | 待實作。 |
 | W08 Room／證據 | Room 6 已保存 v2 metadata、動作 policy 與 origin。實機通過 5→6 及 1→6 的保留資料升級。v2 切換時的一次性清理、增量日誌與素材／證據儲存待實作。 |
 | W09 檔案契約 | 已完成單一 JSON 檔串流上限、UTF-8 檢查及本地化讀檔錯誤。素材包、示範及診斷容器待實作。 |
-| W10 編輯器 | GitHub debug 試跑及實機 v2 草稿綁定與保存已驗證。正式流程編輯器畫面、啟用 v2 匯入入口及診斷對回 actionId 待實作。 |
+| W10 編輯器 | GitHub debug 試跑及實機 v2 草稿綁定、保存、執行後的 Room 日誌 actionId 已驗證。正式流程編輯器畫面、啟用 v2 匯入入口及診斷匯出待實作。 |
 | W11 除錯器 | 待實作。 |
 | W12 示範證據 | 待實作。 |
 | W13 Agent／CLI／Store | 待實作；須核對兩個 repo 的交付 commit。 |
