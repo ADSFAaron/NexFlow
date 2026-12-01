@@ -35,6 +35,7 @@ import com.nexflow.core.flowschema.VariableJson
 import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.V2Actions
+import com.nexflow.data.acceptsV2Drafts
 import com.nexflow.data.toActionJson
 import com.nexflow.data.toDomainAction
 import com.nexflow.data.toVariableJson
@@ -62,13 +63,14 @@ class FlowRepositoryImpl internal constructor(
     private val logDao: ExecutionLogDao,
     private val stepDao: ExecutionStepDao,
     private val formatVersion: Int,
+    private val includeV2Drafts: Boolean = false,
 ) : FlowRepository {
     @Inject constructor(
         db: NexFlowDatabase,
         flowDao: FlowDao,
         logDao: ExecutionLogDao,
         stepDao: ExecutionStepDao,
-    ) : this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION)
+    ) : this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts)
 
     private val json = Json
 
@@ -84,6 +86,13 @@ class FlowRepositoryImpl internal constructor(
     override suspend fun save(flow: AutomationFlow) {
         flowDao.upsert(flow.toEntity())
     }
+
+    override suspend fun updateExisting(id: String, transform: (AutomationFlow) -> AutomationFlow): Boolean =
+        db.withTransaction {
+            val current = getById(id) ?: return@withTransaction false
+            save(transform(current))
+            true
+        }
 
     override suspend fun insertIfAbsent(flow: AutomationFlow): Boolean =
         flowDao.insertIfAbsent(flow.toEntity()) != -1L
@@ -141,7 +150,7 @@ class FlowRepositoryImpl internal constructor(
     // --- Entity → Domain ---
 
     private fun FlowEntity.readFlow(): AutomationFlow? = try {
-        require(schemaVersion == formatVersion) { "Unsupported Flow schema" }
+        require(supportsFormat(schemaVersion)) { "Unsupported Flow schema" }
         toDomain().also { it.requireFormat() }
     } catch (error: IllegalArgumentException) {
         // A malformed row must never subscribe a trigger or lose a condition while decoding.
@@ -230,8 +239,11 @@ class FlowRepositoryImpl internal constructor(
         durationMs = durationMs,
     )
 
+    private fun supportsFormat(version: Int): Boolean =
+        version == formatVersion || (includeV2Drafts && version == 2)
+
     private fun AutomationFlow.requireFormat() {
-        require(schemaVersion == formatVersion) { "Unsupported Flow schema" }
+        require(supportsFormat(schemaVersion)) { "Unsupported Flow schema" }
         require((metadata != null) == (schemaVersion == 2)) { "Flow metadata does not match its schema" }
         if (schemaVersion == 1) {
             require(actions.none { it.policy != null || it.origin != null || V2Actions.contains(it.type.name) }) {

@@ -1017,4 +1017,14 @@
     <string name="logmsg_sms_failed">傳送簡訊失敗：%1$s</string>
     <string name="logmsg_json_root">回應</string>
     <string name="logmsg_json_where">「%1$s」</string>
+    <string name="flows_import_assets_required">此流程需要包含素材的流程包。</string>
+    <string name="fd_tap_target_title">設定點擊目標</string>
+    <string name="fd_tap_target_app">目標 App</string>
+    <string name="fd_tap_target_id">資源 ID</string>
+    <string name="fd_tap_target_text">畫面上的完整文字</string>
+    <string name="fd_tap_target_hint">請輸入資源 ID 或目標顯示的完整文字。</string>
+    <string name="fd_tap_target_unsupported">這個定位條件需要目前編輯器尚未提供的控制項。</string>
+    <string name="fd_tap_target_save_failed">無法儲存點擊目標。</string>
+    <string name="fd_v2_edit_failed">無法儲存變更：%1$s</string>
+    <string name="fd_tap_target_pending">目標待校正</string>
 </resources>

@@ -211,6 +211,9 @@ import com.nexflow.core.automation.model.Trigger
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.trigger.TriggerVariables
+import com.nexflow.core.flowschema.BindingStatus
+import com.nexflow.core.flowschema.Locator
+import com.nexflow.data.uiTapConfig
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.service.AllTriggersGate
 import com.nexflow.ui.common.AppPickerDialog
@@ -323,6 +326,11 @@ private fun FlowDetailContent(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
+    LaunchedEffect(vm, resources) {
+        vm.editRejected.collect { detail ->
+            snackbarHostState.showSnackbar(resources.getString(R.string.fd_v2_edit_failed, detail))
+        }
+    }
 
     val pinUnsupportedMessage = stringResource(R.string.fd_pin_shortcut_unsupported)
     val onPinShortcut: () -> Unit = {
@@ -530,7 +538,7 @@ private fun FlowDetailContent(
                 isRunning = isRunning,
                 onToggle = { vm.setEnabled(it) },
                 onShare = onShare,
-                onEditWithAi = onEditWithAi,
+                onEditWithAi = onEditWithAi.takeIf { f.schemaVersion == 1 },
                 onRun = {
                     vm.runNow()
                     scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.fd_flow_started)) }
@@ -703,7 +711,17 @@ private fun FlowDetailContent(
                                 }
                             },
                             headline = ai.label,
-                            supporting = action.type.configSummary(context, action.config),
+                            supporting = if (action.type == ActionType.UI_TAP) {
+                                if (action.origin?.bindingStatus == BindingStatus.NEEDS_BINDING) {
+                                    stringResource(R.string.fd_tap_target_pending)
+                                } else {
+                                    val locator = action.uiTapConfig().target?.primary
+                                    val node = locator as? Locator.Node
+                                    node?.resourceId ?: node?.text?.value ?: locator?.packageName.orEmpty()
+                                }
+                            } else {
+                                action.type.configSummary(context, action.config)
+                            },
                             isExecuting = isExecuting,
                             // Branch markers get a "+" that inserts the new action INSIDE the
                             // branch — plain "Add Action" would land it after the End marker.
@@ -822,9 +840,12 @@ private fun FlowDetailContent(
 
     if (showActionPicker) {
         SearchPickerSheet(
-            entries = remember {
+            entries = remember(f.schemaVersion) {
                 ActionType.entries
                     .filter { it !in FlavorFeatures.hiddenActionTypes }
+                    .filterNot {
+                        f.schemaVersion == 2 && (it == ActionType.SIMULATE_TAP || it == ActionType.SIMULATE_SWIPE)
+                    }
                     .map {
                         val ai = it.info(context)
                         PickerEntry(it, ai.label, ai.icon, ai.description, resources.getString(it.category.labelRes), it.category.ordinal)
@@ -991,6 +1012,14 @@ private fun FlowDetailContent(
                 }
                 when {
                     action == null -> {}
+                    action.type == ActionType.UI_TAP -> TapTargetDialog(
+                        actionId = action.id,
+                        target = action.uiTapConfig().target,
+                        allowedPackages = f.metadata?.execution?.allowedPackages.orEmpty(),
+                        onSave = { vm.bindTapTarget(action.id, it) },
+                        onDismiss = { pendingConfig = null },
+                        onDelete = deleteAction,
+                    )
                     action.type == ActionType.SHOW_MENU -> {
                         val currentOptions = runCatching {
                             Json.decodeFromString<List<String>>(action.config["options"] ?: "[]")
@@ -1076,7 +1105,7 @@ private fun FlowControlsBar(
     isRunning: Boolean,
     onToggle: (Boolean) -> Unit,
     onShare: () -> Unit,
-    onEditWithAi: () -> Unit,
+    onEditWithAi: (() -> Unit)?,
     onRun: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -1112,13 +1141,15 @@ private fun FlowControlsBar(
                 }
                 // Hands this flow to the AI chat as context so the user can ask for changes
                 // in words. Same gradient-tinted mark as the Flows list' AI entry point.
-                IconButton(onClick = onEditWithAi) {
-                    Icon(
-                        Icons.Outlined.AutoAwesome,
-                        contentDescription = stringResource(R.string.fd_edit_with_ai),
-                        tint = Color.White,
-                        modifier = Modifier.geminiGradientTint(),
-                    )
+                if (onEditWithAi != null) {
+                    IconButton(onClick = onEditWithAi) {
+                        Icon(
+                            Icons.Outlined.AutoAwesome,
+                            contentDescription = stringResource(R.string.fd_edit_with_ai),
+                            tint = Color.White,
+                            modifier = Modifier.geminiGradientTint(),
+                        )
+                    }
                 }
                 Spacer(Modifier.width(4.dp))
                 // The icon already crossfades; animate the container/content colors on the

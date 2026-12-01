@@ -23,7 +23,10 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.core.flowschema.ActionJson
+import com.nexflow.core.flowschema.FlowAsset
+import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.GlobalVariableJson
 import com.nexflow.core.flowschema.ImportWarnings
@@ -98,6 +101,31 @@ class ImportViewModelTest {
             globalVariables = listOf(GlobalVariableJson("count", "INTEGER", "0")),
         ),
     )
+
+    @Test
+    fun `the regular import rejects v2 before decoding its actions`() {
+        vm.importFlowJson("""{"schema_version":2,"actions":false}""")
+
+        assertTrue(vm.result.value!!.error.orEmpty().contains("unsupported version 2, expected 1"))
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
+    }
+
+    @Test
+    fun `a standalone v2 file declaring assets is not saved and creates no globals`() {
+        val v2 = FlowSerializer.decode(file()).getOrThrow().copy(
+            schemaVersion = 2,
+            requirements = FlowRequirements("1.8.0", listOf(BuildConfig.FLAVOR), emptyList()),
+            execution = FlowExecution(),
+            assets = listOf(FlowAsset("icon", "assets/icon.png", "image/png", "0".repeat(64), 1, 1)),
+        )
+        val draftImporter = ImportViewModel(flows, globals, formatVersion = 1, includeV2Drafts = true)
+        draftImporter.importFlowJson(FlowSerializer.encode(v2))
+
+        assertEquals(R.string.flows_import_assets_required, draftImporter.result.value!!.readError)
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
+    }
 
     @Test
     fun `a file with a schema error is not saved, and creates no globals`() {

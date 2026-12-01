@@ -1017,4 +1017,14 @@
     <string name="logmsg_sms_failed">SMS の送信に失敗しました：%1$s</string>
     <string name="logmsg_json_root">応答</string>
     <string name="logmsg_json_where">「%1$s」</string>
+    <string name="flows_import_assets_required">このフローには素材を含むフローパックが必要です。</string>
+    <string name="fd_tap_target_title">タップ対象を設定</string>
+    <string name="fd_tap_target_app">対象アプリ</string>
+    <string name="fd_tap_target_id">リソース ID</string>
+    <string name="fd_tap_target_text">画面上の正確なテキスト</string>
+    <string name="fd_tap_target_hint">リソース ID または対象の正確なテキストを入力してください。</string>
+    <string name="fd_tap_target_unsupported">このセレクターには現在のエディターで使えない設定が含まれています。</string>
+    <string name="fd_tap_target_save_failed">タップ対象を保存できませんでした。</string>
+    <string name="fd_v2_edit_failed">変更を保存できませんでした：%1$s</string>
+    <string name="fd_tap_target_pending">対象の調整が必要です</string>
 </resources>

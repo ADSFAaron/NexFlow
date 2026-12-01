@@ -24,10 +24,26 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,7 +65,6 @@ import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.FlowSource
 import com.nexflow.core.flowschema.ImportWarnings
 import com.nexflow.core.flowschema.VariableJson
-import com.nexflow.data.bindUiTap
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
@@ -62,14 +77,20 @@ import com.nexflow.core.flowschema.UiPredicate
 import com.nexflow.core.flowschema.UiTapConfig
 import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.nfc.NfcBackgroundDispatch
+import com.nexflow.permissions.FlowPermissionChecker
 import com.nexflow.prefs.ExecutionFeedbackPrefs
 import com.nexflow.service.FlowEngine
 import com.nexflow.service.NexFlowAccessibilityService
 import com.nexflow.service.ScreenshotCapture
 import com.nexflow.service.ScreenshotCoordinator
 import com.nexflow.service.ScreenshotError
+import com.nexflow.shortcut.ShortcutSyncManager
 import com.nexflow.trigger.TimeTriggerScheduler
+import com.nexflow.ui.flowimport.ImportResult
+import com.nexflow.ui.flowimport.ImportReviewDialog
 import com.nexflow.ui.flowimport.ImportViewModel
+import com.nexflow.ui.flows.detail.FlowDetailScreen
+import com.nexflow.ui.flows.detail.FlowDetailViewModel
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.delay
@@ -92,7 +113,11 @@ import javax.inject.Inject
 
 @HiltAndroidTest
 class PhoneNodeTapTest {
-    @get:Rule val hilt = HiltAndroidRule(this)
+    @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
+    @get:Rule(order = 1) val compose = createEmptyComposeRule()
+
+    @Inject lateinit var permissionChecker: FlowPermissionChecker
+    @Inject lateinit var shortcutSyncManager: ShortcutSyncManager
 
     @Inject lateinit var driver: AndroidUiNodeDriver
     @Inject lateinit var screenshot: ScreenshotCoordinator
@@ -206,10 +231,10 @@ class PhoneNodeTapTest {
 
             val db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).build()
             try {
-                val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), formatVersion = 2)
-                val currentRepo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
+                val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
+                val currentRepo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), formatVersion = 1)
                 val globals = GlobalVariableRepositoryImpl(db.globalVariableDao())
-                val importer = ImportViewModel(repo, globals, formatVersion = 2)
+                val importer = ImportViewModel(repo, globals)
                 val engine = FlowEngine(
                     repository = repo,
                     globalVariableRepository = globals,
@@ -220,7 +245,7 @@ class PhoneNodeTapTest {
                     nfcBackgroundDispatch = nfcDispatch,
                     context = context,
                 )
-                importer.importFlowJson(FlowSerializer.encode(file))
+                importer.importAuto(FlowSerializer.encode(file))
                 val result = withTimeout(10_000) { importer.result.filterNotNull().first() }
                 assertEquals("$result", 1, result.imported)
                 assertEquals(action.id, result.warnings.single { it.code == ImportWarnings.NEEDS_BINDING }.itemId)
@@ -243,9 +268,16 @@ class PhoneNodeTapTest {
 
                 val resourceId = context.resources.getResourceName(R.id.fixture_confirm)
                 val node = observeFixture(packageName).nodes.single { it.resourceId == resourceId }
-                val target = TargetSpec(Locator.Node(packageName, resourceId = node.resourceId, visible = true, enabled = true))
-                val bound = draft.bindUiTap(action.id, target)
-                repo.save(bound)
+                val target = TargetSpec(Locator.Node(packageName, resourceId = node.resourceId))
+                calibrateWithEditor(scenario, result, resourceId) { flowId, actionId ->
+                    assertEquals(file.id, flowId)
+                    assertEquals(action.id, actionId)
+                    FlowDetailViewModel(
+                        SavedStateHandle(mapOf("flowId" to flowId, "focus" to actionId)),
+                        repo, globals, engine, permissionChecker, shortcutSyncManager,
+                    )
+                }
+                observeFixture(packageName)
 
                 val reloaded = checkNotNull(repo.getById(file.id))
                 val exported = FlowSerializer.decodeForVersion(FlowSerializer.encode(reloaded.toFlowJson()), 2).getOrThrow()
@@ -282,6 +314,56 @@ class PhoneNodeTapTest {
                 }
             } finally {
                 db.close()
+            }
+        }
+    }
+
+    private fun calibrateWithEditor(
+        scenario: ActivityScenario<UiDriverFixtureActivity>,
+        result: ImportResult,
+        resourceId: String,
+        createEditor: (String, String) -> FlowDetailViewModel,
+    ) {
+        lateinit var overlay: ComposeView
+        scenario.onActivity { activity ->
+            overlay = ComposeView(activity).apply {
+                setContent {
+                    var editor by remember { mutableStateOf<FlowDetailViewModel?>(null) }
+                    MaterialTheme {
+                        val current = editor
+                        if (current == null) {
+                            ImportReviewDialog(
+                                result = result,
+                                onDismiss = {},
+                                onOpenItem = { flowId, actionId -> editor = createEditor(flowId, actionId) },
+                            )
+                        } else {
+                            FlowDetailScreen(vm = current, onBack = {})
+                        }
+                    }
+                }
+            }
+            activity.addContentView(overlay, ViewGroup.LayoutParams(-1, -1))
+        }
+        try {
+            compose.onNodeWithText(context.getString(R.string.import_review_fix)).performClick()
+            val title = context.getString(R.string.fd_tap_target_title)
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText(title).assertIsDisplayed()
+            val save = compose.onNodeWithText(context.getString(R.string.action_save))
+            save.assertIsNotEnabled()
+            compose.onNode(hasSetTextAction() and hasText(context.getString(R.string.fd_tap_target_id)))
+                .performTextInput(resourceId)
+            save.performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty()
+            }
+        } finally {
+            scenario.onActivity {
+                overlay.disposeComposition()
+                (overlay.parent as? ViewGroup)?.removeView(overlay)
             }
         }
     }

@@ -36,8 +36,11 @@ import com.nexflow.permissions.PermissionReminder
 import com.nexflow.permissions.PermissionSetup
 import com.nexflow.permissions.PermissionSetupManager
 import com.nexflow.permissions.PermissionSetupResult
+import com.nexflow.data.bindUiTap
 import com.nexflow.data.toFlowJson
+import com.nexflow.data.validateV2Edit
 import com.nexflow.core.flowschema.GlobalVariableJson
+import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.service.FlowEngine
 import com.nexflow.shortcut.ShortcutSyncManager
 import com.nexflow.trigger.OnceTrigger
@@ -315,6 +318,14 @@ class FlowDetailViewModel @Inject constructor(
         }
     }
 
+    private val _editRejected = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val editRejected: SharedFlow<String> = _editRejected.asSharedFlow()
+
+    suspend fun bindTapTarget(actionId: String, target: TargetSpec): Boolean =
+        repository.updateExisting(flowId) { current ->
+            current.bindUiTap(actionId, target).copy(updatedAt = System.currentTimeMillis())
+        }
+
     private val _isRunning = MutableStateFlow(false)
     val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
@@ -399,8 +410,20 @@ class FlowDetailViewModel @Inject constructor(
 
     private fun edit(transform: Flow.() -> Flow) {
         val current = flow.value ?: return
-        val updated = current.transform().copy(updatedAt = System.currentTimeMillis())
-        viewModelScope.launch { repository.save(updated) }
+        if (current.schemaVersion == 2) {
+            viewModelScope.launch {
+                try {
+                    repository.updateExisting(flowId) {
+                        it.transform().validateV2Edit().copy(updatedAt = System.currentTimeMillis())
+                    }
+                } catch (error: IllegalArgumentException) {
+                    _editRejected.emit(error.message.orEmpty())
+                }
+            }
+        } else {
+            val updated = current.transform().copy(updatedAt = System.currentTimeMillis())
+            viewModelScope.launch { repository.save(updated) }
+        }
     }
 
     /**

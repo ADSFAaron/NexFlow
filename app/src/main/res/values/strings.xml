@@ -1046,4 +1046,14 @@
     <string name="logmsg_sms_failed">SMS failed: %1$s</string>
     <string name="logmsg_json_root">the response</string>
     <string name="logmsg_json_where">\"%1$s\"</string>
+    <string name="flows_import_assets_required">This flow requires a pack with its assets.</string>
+    <string name="fd_tap_target_title">Set tap target</string>
+    <string name="fd_tap_target_app">Target app</string>
+    <string name="fd_tap_target_id">Resource ID</string>
+    <string name="fd_tap_target_text">Exact on-screen text</string>
+    <string name="fd_tap_target_hint">Enter a resource ID or the exact text of the target.</string>
+    <string name="fd_tap_target_unsupported">This selector needs controls that are unavailable in this editor.</string>
+    <string name="fd_tap_target_save_failed">Could not save the tap target.</string>
+    <string name="fd_v2_edit_failed">Could not save the changes: %1$s</string>
+    <string name="fd_tap_target_pending">Target needs calibration</string>
 </resources>

@@ -26,6 +26,14 @@ interface FlowRepository {
     fun observeEnabled(): KFlow<List<Flow>>
     suspend fun getById(id: String): Flow?
     suspend fun save(flow: Flow)
+
+    /** Edits an existing flow using its latest state. A missing flow is never recreated. */
+    suspend fun updateExisting(id: String, transform: (Flow) -> Flow): Boolean {
+        val current = getById(id) ?: return false
+        save(transform(current))
+        return true
+    }
+
     /** Inserts a new flow. Returns false when another row already owns its id. */
     suspend fun insertIfAbsent(flow: Flow): Boolean
     suspend fun delete(id: String)

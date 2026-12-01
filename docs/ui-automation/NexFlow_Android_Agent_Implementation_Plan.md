@@ -537,7 +537,7 @@ W08 的 persistence 設計應在 W01–W02 期間先確定，不等 UI 做完才
 - W05／W06：UI_WAIT 的 policy.preconditions 專供等待迴圈使用，首次不成立時繼續等。每次取樣先做 AND（三值邏輯：任一 FALSE 得 FALSE，全 TRUE 得 TRUE，其餘 UNKNOWN），再比對 expected_result。UNKNOWN 不能滿足任一預期，且會中斷連續穩定區間。畫面／package guard 先行且不可被 expected_result 反轉。UI_ASSERT 只讀一次新快照，stable_ms 省略時為 0，非 0 即驗證錯誤。測初始不存在後出現、條件消失、全程無法觀測及多 predicate 混合結果。
 - W05／W06：PARSE_NUMBER 的精確數值須能一路傳遞至 IF。以 9007199254740993 > 9007199254740992 驗證，另測 1.00 與 1 數值相等、失敗查詢後讀 invalid 變數得到 OUTPUT_UNAVAILABLE。
 - W03／W04：本階段先在 Wi‑Fi ADB 連線的實體手機執行真實服務的點擊測試。若測試使用 UiAutomation，須保留受測 accessibility service，確認連線後由 NexFlow 執行點擊，以 fixture 計數從 0 到 1 為準。截圖無有效內容或平台無法提供明確失敗原因時，保留原始平台結果並回報 UNKNOWN；只有可證實的原因才報 SECURE_SCREEN，不得根據黑圖推斷頁面內容。
-- W10 首輪串接：匯入停用草稿 → 校正 → 手機派送一次 → fixture 計數加一 → 由診斷對回同一個 actionId。此項先驗證最短路徑；A01–A18 仍須全部完成。
+- W10 首輪串接：由一般檔案入口匯入停用的 v2 草稿。「前往修正」開啟指定 actionId；校正時只可從檔案允許的 App 選擇，並可用資源 ID 或完整文字設定 NODE。儲存後保留步驟 ID、執行條件與停用狀態。實機在目標畫面派送一次，fixture 計數加一，日誌以同一個 actionId 記錄畫面結果，重跑受原條件阻擋。此項先驗證最短路徑；A01–A18 仍須全部完成。
 - W00／W13／W15：記錄 Android 與獨立 Store repo 的基準及交付 commit。以同一份帶模板的 v2 flowpack 驗證投稿工具、index／bundle 產生及手機匯入，核對 capability metadata 和 asset hash。切換 Store 前須能查到已發布的相容性公告，內容包含受影響 App 版本、切換時間及升級方式。
 
 ## 14. 文件、交付與 Definition of Done

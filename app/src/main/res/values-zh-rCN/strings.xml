@@ -1017,4 +1017,14 @@
     <string name="logmsg_sms_failed">发送短信失败：%1$s</string>
     <string name="logmsg_json_root">响应</string>
     <string name="logmsg_json_where">「%1$s」</string>
+    <string name="flows_import_assets_required">此流程需要包含素材的流程包。</string>
+    <string name="fd_tap_target_title">设置点击目标</string>
+    <string name="fd_tap_target_app">目标应用</string>
+    <string name="fd_tap_target_id">资源 ID</string>
+    <string name="fd_tap_target_text">屏幕上的完整文字</string>
+    <string name="fd_tap_target_hint">请输入资源 ID 或目标显示的完整文字。</string>
+    <string name="fd_tap_target_unsupported">这个定位条件需要当前编辑器尚未提供的控件。</string>
+    <string name="fd_tap_target_save_failed">无法保存点击目标。</string>
+    <string name="fd_v2_edit_failed">无法保存更改：%1$s</string>
+    <string name="fd_tap_target_pending">目标待校正</string>
 </resources>

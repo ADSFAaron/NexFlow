@@ -15,12 +15,14 @@
  */
 package com.nexflow.data
 
+import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.flowschema.ActionOrigin
 import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowSchemaValidator
+import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.UiTapConfig
 import com.nexflow.core.flowschema.V2Actions
@@ -29,22 +31,31 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 
+internal fun Action.uiTapConfig(): UiTapConfig =
+    V2Actions.decode(type.name, configJson, "/actions/$id/config") as UiTapConfig
+
 /** Calibrates one UI_TAP without changing its identity or policy. */
 internal fun Flow.bindUiTap(actionId: String, target: TargetSpec): Flow {
     val currentMetadata = requireNotNull(metadata) { "Flow has no v2 execution settings" }
     require(schemaVersion == 2) { "Expected a v2 Flow" }
+    val node = target.primary as? Locator.Node
+    require(node?.packageName in currentMetadata.execution.allowedPackages) { "Target package is not allowed" }
     val action = actions.singleOrNull { it.id == actionId && it.type == ActionType.UI_TAP }
         ?: throw IllegalArgumentException("Expected one UI_TAP with id $actionId")
-    val config = V2Actions.decode(action.type.name, action.configJson, "/actions/$actionId/config") as UiTapConfig
+    val config = action.uiTapConfig()
     val bound = action.copy(
         configJson = Json.encodeToJsonElement(config.copy(target = target)).jsonObject,
         origin = action.origin?.copy(bindingStatus = BindingStatus.VERIFIED)
             ?: ActionOrigin(bindingStatus = BindingStatus.VERIFIED),
     )
-    val edited = copy(actions = actions.map { if (it === action) bound else it })
-    val requirements = FlowCatalog.bundled.requirementsFor(edited.toFlowJson())
+    return copy(actions = actions.map { if (it === action) bound else it }).validateV2Edit()
+}
+
+internal fun Flow.validateV2Edit(): Flow {
+    val currentMetadata = requireNotNull(metadata) { "Flow has no v2 execution settings" }
+    val requirements = FlowCatalog.bundled.requirementsFor(toFlowJson())
     val permitted = currentMetadata.requirements.flavors.filter { it in requirements.flavors }
-    val candidate = edited.copy(metadata = currentMetadata.copy(requirements = requirements.copy(flavors = permitted)))
+    val candidate = copy(metadata = currentMetadata.copy(requirements = requirements.copy(flavors = permitted)))
     val issues = FlowSchemaValidator.validate(candidate.toFlowJson(), expectedVersion = 2)
         .filter { it.isError }
     require(issues.isEmpty()) { issues.joinToString("\n") { "${it.field}: ${it.message}" } }

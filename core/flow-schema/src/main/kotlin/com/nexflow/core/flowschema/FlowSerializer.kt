@@ -71,14 +71,16 @@ object FlowSerializer {
         require(version != null && !version.isString && version.intOrNull != null) {
             "/schema_version: expected an integer"
         }
-        require(version.intOrNull == expectedVersion) {
-            "/schema_version: unsupported version ${version.content}, expected $expectedVersion"
-        }
+        val actualVersion = checkNotNull(version.intOrNull)
+        if (actualVersion != expectedVersion) throw UnsupportedFlowSchemaVersion(actualVersion, expectedVersion)
         decodeFlowObject(root, expectedVersion)
     }
 
     fun encode(flow: FlowJson): String = Json.encodeToString(FlowJson.serializer(), flow)
 }
+
+class UnsupportedFlowSchemaVersion(val actualVersion: Int, expectedVersion: Int) :
+    IllegalArgumentException("/schema_version: unsupported version $actualVersion, expected $expectedVersion")
 
 class FlowDocumentTooLarge : IllegalArgumentException("Flow JSON exceeds 2 MiB")
 

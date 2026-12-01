@@ -37,9 +37,11 @@ import com.nexflow.core.flowschema.InvalidFlowDocumentEncoding
 import com.nexflow.core.flowschema.ImportItemKind
 import com.nexflow.core.flowschema.ImportWarning
 import com.nexflow.core.flowschema.ImportWarnings
+import com.nexflow.core.flowschema.UnsupportedFlowSchemaVersion
 import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.core.macrodroid.MdrToFlowConverter
 import com.nexflow.core.macrodroid.parser.MdrParser
+import com.nexflow.data.acceptsV2Drafts
 import com.nexflow.data.toDomain
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -77,11 +79,12 @@ class ImportViewModel internal constructor(
     private val repository: FlowRepository,
     private val globalVariableRepository: GlobalVariableRepository,
     private val formatVersion: Int,
+    private val includeV2Drafts: Boolean = false,
 ) : ViewModel() {
     @Inject constructor(
         repository: FlowRepository,
         globalVariableRepository: GlobalVariableRepository,
-    ) : this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION)
+    ) : this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts)
 
     private val _result = MutableStateFlow<ImportResult?>(null)
     val result: StateFlow<ImportResult?> = _result.asStateFlow()
@@ -128,17 +131,24 @@ class ImportViewModel internal constructor(
 
     fun importFlowJson(content: String) {
         viewModelScope.launch {
-            val decoded = FlowSerializer.decodeForVersion(content, formatVersion).getOrElse { e ->
+            val flowJson = FlowSerializer.decodeForVersion(content, formatVersion).recoverCatching { error ->
+                if (!includeV2Drafts || error !is UnsupportedFlowSchemaVersion || error.actualVersion != 2) throw error
+                FlowSerializer.decodeForVersion(content, expectedVersion = 2).getOrThrow()
+            }.getOrElse { e ->
                 _result.update { ImportResult(error = "Parse failed: ${e.message}") }
                 return@launch
             }
-            val flowJson = decoded
+            if (flowJson.assets.orEmpty().isNotEmpty()) {
+                readFailure(R.string.flows_import_assets_required)
+                return@launch
+            }
 
             fun warning(code: String, vararg args: String, itemKind: ImportItemKind? = null, itemId: String? = null) =
                 ImportWarning(code, args.toList(), flowJson.id, flowJson.name, itemKind, itemId)
 
             val problems = FlowSchemaValidator.validate(
-                flowJson, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME, expectedVersion = formatVersion,
+                flowJson, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME,
+                expectedVersion = flowJson.schemaVersion,
             ).filter { it.severity != ValidationError.Severity.STRICT }
             val (errors, schemaWarnings) = problems.partition { it.isError }
             // Refuse before touching anything: not even the globals it declares are created.
