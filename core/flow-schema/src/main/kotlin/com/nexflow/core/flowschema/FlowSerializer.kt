@@ -16,18 +16,31 @@
 package com.nexflow.core.flowschema
 
 import kotlinx.serialization.json.Json
-
-val FlowJson_Json = Json {
-    ignoreUnknownKeys = true
-    prettyPrint = false
-    coerceInputValues = true
-}
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.intOrNull
 
 object FlowSerializer {
+    const val CURRENT_SCHEMA_VERSION = 1
+
+    private const val MAX_JSON_BYTES = 2 * 1024 * 1024
+
     fun decode(json: String): Result<FlowJson> = runCatching {
-        FlowJson_Json.decodeFromString<FlowJson>(json)
+        require(json.length <= MAX_JSON_BYTES && json.toByteArray(Charsets.UTF_8).size <= MAX_JSON_BYTES) {
+            "Flow JSON exceeds 2 MiB"
+        }
+        val root = Json.parseToJsonElement(json) as? JsonObject
+            ?: throw IllegalArgumentException("Expected a Flow JSON object")
+        val version = root["schema_version"] as? JsonPrimitive
+        require(version != null && !version.isString && version.intOrNull != null) {
+            "/schema_version: expected an integer"
+        }
+        require(version.intOrNull == CURRENT_SCHEMA_VERSION) {
+            "/schema_version: unsupported version ${version.content}, expected $CURRENT_SCHEMA_VERSION"
+        }
+        Json.decodeFromJsonElement<FlowJson>(root)
     }
 
-    fun encode(flow: FlowJson): String =
-        FlowJson_Json.encodeToString(FlowJson.serializer(), flow)
+    fun encode(flow: FlowJson): String = Json.encodeToString(FlowJson.serializer(), flow)
 }

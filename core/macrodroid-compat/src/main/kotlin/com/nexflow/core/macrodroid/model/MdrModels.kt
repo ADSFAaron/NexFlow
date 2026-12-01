@@ -18,9 +18,11 @@ package com.nexflow.core.macrodroid.model
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -45,10 +47,13 @@ import kotlinx.serialization.json.jsonPrimitive
 data class MdrRoot(
     @SerialName("macroList") val macroList: List<MdrMacro> = emptyList(),
     @SerialName("macro") val singleMacro: MdrMacro? = null,
+    @Transient val rejected: List<MdrParseIssue> = emptyList(),
 ) {
     /** Every macro in the file, whichever of the two export shapes it used. */
     val macros: List<MdrMacro> get() = macroList.ifEmpty { listOfNotNull(singleMacro) }
 }
+
+data class MdrParseIssue(val name: String, val message: String)
 
 @Serializable
 data class MdrMacro(
@@ -88,6 +93,13 @@ internal object MdrItemSerializer : KSerializer<MdrItem> {
 
     override fun deserialize(decoder: Decoder): MdrItem {
         val raw = (decoder as JsonDecoder).decodeJsonElement().jsonObject
+        val constraints = raw["m_constraintList"]
+        require(constraints == null || (constraints is JsonArray && constraints.isEmpty())) {
+            "Per-item constraints cannot be converted: ${raw["m_classType"]}"
+        }
+        require(raw["m_isOrCondition"]?.jsonPrimitive?.booleanOrNull != true) {
+            "Per-item OR conditions cannot be converted: ${raw["m_classType"]}"
+        }
         return MdrItem(
             classType = raw["m_classType"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             guid = raw["m_SIGUID"]?.jsonPrimitive?.contentOrNull.orEmpty(),

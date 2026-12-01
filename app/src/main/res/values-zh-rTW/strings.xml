@@ -294,6 +294,7 @@
     <string name="flows_import_flow_q">要匯入流程嗎？</string>
     <string name="flows_import_external_warning">其他應用程式傳送了流程給 NexFlow。請只匯入您信任來源的流程。匯入的流程會以停用狀態加入 — 啟用前請先檢視。</string>
     <string name="flows_import_failed">匯入失敗</string>
+    <string name="import_macros_rejected">無法匯入的巨集</string>
     <string name="flows_import_complete">匯入完成</string>
     <string name="flows_bullet">• %1$s</string>
 

@@ -294,6 +294,7 @@
     <string name="flows_import_flow_q">要导入流程吗？</string>
     <string name="flows_import_external_warning">其他应用向 NexFlow 发送了流程。请只导入您信任来源的流程。导入的流程会以禁用状态添加 — 启用前请先查看。</string>
     <string name="flows_import_failed">导入失败</string>
+    <string name="import_macros_rejected">无法导入的宏</string>
     <string name="flows_import_complete">导入完成</string>
     <string name="flows_bullet">• %1$s</string>
 

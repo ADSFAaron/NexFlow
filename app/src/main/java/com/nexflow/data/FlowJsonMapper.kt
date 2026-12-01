@@ -34,13 +34,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/**
- * FlowJson → domain mapper shared by JSON import and the AI assistant.
- *
- * Unknown trigger/action types fall back to MANUAL/TOAST — lenient on purpose so files from
- * newer app versions still import. Callers that need strict types (the AI repair loop) must
- * reject unknown types before calling this.
- */
+/** Maps a validated export or AI proposal to the domain model. */
 fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
     val now = System.currentTimeMillis()
     fun String.toEpochMs() = runCatching {
@@ -66,13 +60,13 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
         triggers = triggers.map { tj ->
             Trigger(
                 id = tj.id,
-                type = runCatching { TriggerType.valueOf(tj.type) }.getOrDefault(TriggerType.MANUAL),
+                type = TriggerType.valueOf(tj.type),
                 // A "once" moment from elsewhere is another device's or another day's — already
                 // spent. Dropped, so the trigger is armed afresh when the flow is enabled here.
                 config = tj.config.toStringMap() - OnceTrigger.KEY_AT,
             )
         },
-        triggerLogic = runCatching { TriggerLogic.valueOf(triggerLogic) }.getOrDefault(TriggerLogic.ANY),
+        triggerLogic = TriggerLogic.valueOf(triggerLogic),
         conditions = conditions.map { cj ->
             Condition(
                 id = cj.id,
@@ -84,7 +78,7 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
         actions = actions.map { aj ->
             Action(
                 id = aj.id,
-                type = runCatching { ActionType.valueOf(aj.type) }.getOrDefault(ActionType.TOAST),
+                type = ActionType.valueOf(aj.type),
                 config = aj.config.toStringMap(),
                 order = aj.order,
                 enabled = aj.enabled,
@@ -93,7 +87,7 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
         variables = variables.map { vj ->
             Variable(
                 name = vj.name,
-                type = runCatching { VariableType.valueOf(vj.type) }.getOrDefault(VariableType.STRING),
+                type = VariableType.valueOf(vj.type),
                 // default_value is typed in the file (5, "5", true), but a flow variable holds
                 // text, so unwrap a primitive to its content rather than its JSON spelling —
                 // otherwise a string default arrives still wrapped in its quotes.

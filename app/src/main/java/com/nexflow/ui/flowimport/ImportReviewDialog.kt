@@ -15,6 +15,8 @@
  */
 package com.nexflow.ui.flowimport
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,7 +87,18 @@ fun ImportReviewDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (result.rejectedMacros.isNotEmpty()) {
+                    Text(stringResource(R.string.import_macros_rejected))
+                    for (macro in result.rejectedMacros) {
+                        Text(macro.name, style = MaterialTheme.typography.titleSmall)
+                        for (issue in macro.conversionIssues) {
+                            val detail = issue.args.joinToString()
+                            Text(if (detail.isEmpty()) issue.title(context) else "${issue.title(context)} ($detail)")
+                        }
+                        for (error in macro.validationErrors) Text(error)
+                    }
+                }
                 when {
                     result.error != null -> Text(result.error)
 

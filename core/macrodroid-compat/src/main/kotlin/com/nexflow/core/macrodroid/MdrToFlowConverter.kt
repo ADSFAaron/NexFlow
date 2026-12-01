@@ -139,18 +139,7 @@ object MdrToFlowConverter {
             warn(ImportWarnings.TAP_SWIPE_GITHUB_ONLY)
         }
 
-        val config = if (mappedType == null) {
-            // The type falls back to a toast on import, so give that toast something to say —
-            // an empty one would leave the user guessing what used to be here.
-            JsonObject(
-                mapOptions(action, null, warn) + mapOf(
-                    "_mdr_class" to JsonPrimitive(action.classType),
-                    "message" to JsonPrimitive("Unsupported MacroDroid action: ${action.classType}"),
-                ),
-            )
-        } else {
-            mapOptions(action, mappedType, warn)
-        }
+        val config = mapOptions(action, mappedType, warn)
 
         return listOf(
             ActionJson(

@@ -13,6 +13,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:automation"))
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit5.api)

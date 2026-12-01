@@ -19,10 +19,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.FlavorFeatures
-import com.nexflow.core.automation.model.ActionType
-import com.nexflow.core.automation.model.ConditionType
 import com.nexflow.core.automation.model.GlobalVariable
-import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
@@ -45,14 +42,21 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
+data class RejectedMacro(
+    val name: String,
+    val conversionIssues: List<ImportWarning>,
+    val validationErrors: List<String>,
+)
+
 data class ImportResult(
     val imported: Int = 0,
     val warnings: List<ImportWarning> = emptyList(),
     val error: String? = null,
     /** `field: message` for each schema error that made the file unsafe to store; nothing was saved. */
     val rejected: List<String> = emptyList(),
+    val rejectedMacros: List<RejectedMacro> = emptyList(),
 ) {
-    val failed: Boolean get() = error != null || rejected.isNotEmpty()
+    val failed: Boolean get() = error != null || rejected.isNotEmpty() || (imported == 0 && rejectedMacros.isNotEmpty())
 }
 
 @HiltViewModel
@@ -71,7 +75,7 @@ class ImportViewModel @Inject constructor(
                 return@launch
             }
 
-            if (root.macros.isEmpty()) {
+            if (root.macros.isEmpty() && root.rejected.isEmpty()) {
                 _result.update { ImportResult(error = "No macros found in this MacroDroid file") }
                 return@launch
             }
@@ -79,25 +83,28 @@ class ImportViewModel @Inject constructor(
             var imported = 0
             val allWarnings = mutableListOf<ImportWarning>()
             val taken = mutableSetOf<String>()
+            val rejected = root.rejected.mapTo(mutableListOf()) {
+                RejectedMacro(it.name, emptyList(), listOf(it.message))
+            }
 
             root.macros.forEach { macro ->
                 val conversion = MdrToFlowConverter.convert(macro)
-                // The flow id comes from the macro's guid, so the same .mdr imported twice asks for
-                // the same id again.
-                val id = freeFlowId(conversion.flow.id, taken)
-                // The converter already tagged each warning with the flow and item it belongs to,
-                // and toDomain() keeps those ids, so the review UI can open the exact row.
-                val converted = conversion.warnings.map { if (it.flowId == conversion.flow.id) it.copy(flowId = id) else it }
-                allWarnings += converted
-                val flow = conversion.flow.copy(id = id)
-                // The converter has its own warning for tap/swipe, worded for MacroDroid users.
-                val explained = converted.filter { it.code == ImportWarnings.TAP_SWIPE_GITHUB_ONLY }.mapNotNull { it.itemId }.toSet()
-                allWarnings += typeWarnings(flow).filterNot { it.itemId in explained }
-                repository.save(flow.toDomain())
+                val flow = conversion.flow
+                val conversionIssues = conversion.warnings.filterNot { it.code == ImportWarnings.TAP_SWIPE_GITHUB_ONLY }
+                val validationErrors = (FlowSchemaValidator.validate(flow) + unavailableTypes(flow))
+                    .filter { it.isError }
+                if (conversionIssues.isNotEmpty() || validationErrors.isNotEmpty()) {
+                    rejected += RejectedMacro(flow.name, conversionIssues, validationErrors.map { "${it.field}: ${it.message}" })
+                    return@forEach
+                }
+
+                val id = freeFlowId(flow.id, taken)
+                repository.save(flow.copy(id = id).toDomain())
+                allWarnings += conversion.warnings.map { it.copy(flowId = id) }
                 imported++
             }
 
-            _result.update { ImportResult(imported = imported, warnings = allWarnings) }
+            _result.update { ImportResult(imported = imported, warnings = allWarnings, rejectedMacros = rejected) }
         }
     }
 
@@ -113,7 +120,8 @@ class ImportViewModel @Inject constructor(
                 ImportWarning(code, args.toList(), flowJson.id, flowJson.name, itemKind, itemId)
 
             val problems = FlowSchemaValidator.validate(flowJson)
-                .filter { it.severity != ValidationError.Severity.STRICT }
+                .filter { it.severity != ValidationError.Severity.STRICT } +
+                unavailableTypes(flowJson)
             val (errors, schemaWarnings) = problems.partition { it.isError }
             // Refuse before touching anything: not even the globals it declares are created.
             if (errors.isNotEmpty()) {
@@ -125,49 +133,22 @@ class ImportViewModel @Inject constructor(
                 .map { warning(ImportWarnings.SCHEMA_ERROR, it.field, it.message) }
                 .toMutableList()
             warnings += reconcileGlobals(flowJson).map { (code, name) -> warning(code, name) }
-            warnings += typeWarnings(flowJson)
-            // Conditions are enforced now, so an unrecognised one is not a harmless leftover:
-            // the engine refuses to run a flow whose constraint it cannot check.
-            flowJson.conditions
-                .filter { ConditionType.fromId(it.type) == null }
-                .forEach {
-                    warnings += warning(
-                        ImportWarnings.UNKNOWN_CONDITION_TYPES, it.type,
-                        itemKind = ImportItemKind.CONDITION, itemId = it.id,
-                    )
-                }
-
             repository.save(flowJson.toDomain())
             _result.update { ImportResult(imported = 1, warnings = warnings) }
         }
     }
 
-    /**
-     * Triggers and actions this build cannot run. An unknown type (a file from a newer NexFlow) is
-     * kept as MANUAL / TOAST by the mapper, and a type this flavor hides (SMS on the Play build) is
-     * kept as is; either way the flow would quietly not do what its author meant.
-     */
-    private fun typeWarnings(flow: FlowJson): List<ImportWarning> {
-        fun warning(code: String, type: String, kind: ImportItemKind, itemId: String) =
-            ImportWarning(code, listOf(type), flow.id, flow.name, kind, itemId)
-        val out = mutableListOf<ImportWarning>()
-        flow.triggers.forEach { t ->
-            val type = TriggerType.entries.find { it.name == t.type }
-            when {
-                type == null -> out += warning(ImportWarnings.UNKNOWN_TRIGGER_TYPE, t.type, ImportItemKind.TRIGGER, t.id)
-                type in FlavorFeatures.hiddenTriggerTypes ->
-                    out += warning(ImportWarnings.NOT_IN_THIS_BUILD, t.type, ImportItemKind.TRIGGER, t.id)
+    private fun unavailableTypes(flow: FlowJson): List<ValidationError> = buildList {
+        flow.triggers.forEachIndexed { index, trigger ->
+            if (FlavorFeatures.hiddenTriggerTypes.any { it.name == trigger.type }) {
+                add(ValidationError("triggers[$index].type", "Unavailable in this build: ${trigger.type}"))
             }
         }
-        flow.actions.forEach { a ->
-            val type = ActionType.entries.find { it.name == a.type }
-            when {
-                type == null -> out += warning(ImportWarnings.UNKNOWN_ACTION_TYPE, a.type, ImportItemKind.ACTION, a.id)
-                type in FlavorFeatures.hiddenActionTypes ->
-                    out += warning(ImportWarnings.NOT_IN_THIS_BUILD, a.type, ImportItemKind.ACTION, a.id)
+        flow.actions.forEachIndexed { index, action ->
+            if (FlavorFeatures.hiddenActionTypes.any { it.name == action.type }) {
+                add(ValidationError("actions[$index].type", "Unavailable in this build: ${action.type}"))
             }
         }
-        return out
     }
 
     /**
@@ -196,7 +177,7 @@ class ImportViewModel @Inject constructor(
             globalVariableRepository.save(
                 GlobalVariable(
                     name = g.name,
-                    type = runCatching { VariableType.valueOf(g.type) }.getOrDefault(VariableType.STRING),
+                    type = VariableType.valueOf(g.type),
                     defaultValue = g.defaultValue,
                     // Live values are device state and don't travel: start at the default.
                     currentValue = g.defaultValue,

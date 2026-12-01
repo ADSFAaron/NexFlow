@@ -113,21 +113,25 @@ class ImportViewModelTest {
         vm.importFlowJson(file(triggerType = "FUTURE_TRIGGER", actionType = "FUTURE_ACTION"))
 
         val result = vm.result.value!!
-        assertEquals(1, result.imported)
-        val byCode = result.warnings.associateBy { it.code }
-        assertEquals(listOf("FUTURE_TRIGGER"), byCode.getValue(ImportWarnings.UNKNOWN_TRIGGER_TYPE).args)
-        assertEquals(listOf("FUTURE_ACTION"), byCode.getValue(ImportWarnings.UNKNOWN_ACTION_TYPE).args)
-        assertTrue(listOf(ImportWarnings.UNKNOWN_TRIGGER_TYPE, ImportWarnings.UNKNOWN_ACTION_TYPE).all { byCode.getValue(it).isFixable })
+        assertEquals(0, result.imported)
+        assertTrue(result.rejected.any { "FUTURE_TRIGGER" in it })
+        assertTrue(result.rejected.any { "FUTURE_ACTION" in it })
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
     }
 
     @Test
-    fun `a type this flavor hides is reported only where it is hidden`() {
+    fun `flavor restricted types are rejected before saving`() {
         vm.importFlowJson(file(triggerType = "SMS_RECEIVED", actionType = "SEND_SMS"))
-
-        val hidden = vm.result.value!!.warnings.filter { it.code == ImportWarnings.NOT_IN_THIS_BUILD }
-        // Runs in both flavors: the Play build hides SMS, the GitHub build has it.
-        val expected = if (BuildConfig.FLAVOR == "play") listOf("SMS_RECEIVED", "SEND_SMS") else emptyList()
-        assertEquals(expected, hidden.map { it.args.single() })
+        val result = vm.result.value!!
+        if (BuildConfig.FLAVOR == "play") {
+            assertTrue(result.rejected.any { "SMS_RECEIVED" in it })
+            assertTrue(result.rejected.any { "SEND_SMS" in it })
+            assertTrue(saved.isEmpty())
+            coVerify(exactly = 0) { globals.save(any(), any()) }
+        } else {
+            assertEquals(1, result.imported)
+        }
     }
 
     @Test

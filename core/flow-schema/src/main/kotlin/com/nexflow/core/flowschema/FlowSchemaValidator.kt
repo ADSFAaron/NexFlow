@@ -15,12 +15,16 @@
  */
 package com.nexflow.core.flowschema
 
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.model.ConditionType
+import com.nexflow.core.automation.model.TriggerType
+import com.nexflow.core.automation.model.VariableType
+
 private val UUID_REGEX = Regex(
     "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
     RegexOption.IGNORE_CASE,
 )
 private val VARIABLE_NAME_REGEX = Regex("^[a-zA-Z_][a-zA-Z0-9_]*$")
-private val SUPPORTED_SCHEMA_VERSIONS = setOf(1)
 private const val MAX_ACTIONS_NESTING = 20
 
 object FlowSchemaValidator {
@@ -34,7 +38,7 @@ object FlowSchemaValidator {
     fun validate(flow: FlowJson): List<ValidationError> {
         val errors = mutableListOf<ValidationError>()
 
-        if (flow.schemaVersion !in SUPPORTED_SCHEMA_VERSIONS) {
+        if (flow.schemaVersion != FlowSerializer.CURRENT_SCHEMA_VERSION) {
             errors += ValidationError("schema_version", "Unsupported version: ${flow.schemaVersion}")
         }
         if (!UUID_REGEX.matches(flow.id)) {
@@ -51,11 +55,23 @@ object FlowSchemaValidator {
         }
 
         flow.triggers.forEachIndexed { i, t ->
+            if (TriggerType.entries.none { it.name == t.type }) {
+                errors += ValidationError("triggers[$i].type", "Unknown trigger: ${t.type}")
+            }
             // Item ids live inside their flow's row, so any unique string works; MacroDroid's are numbers.
             if (!UUID_REGEX.matches(t.id)) errors += strict("triggers[$i].id", "Invalid UUID")
         }
 
+        flow.conditions.forEachIndexed { i, condition ->
+            if (ConditionType.fromId(condition.type) == null) {
+                errors += ValidationError("conditions[$i].type", "Unknown condition: ${condition.type}")
+            }
+        }
+
         flow.actions.forEachIndexed { i, a ->
+            if (ActionType.entries.none { it.name == a.type }) {
+                errors += ValidationError("actions[$i].type", "Unknown action: ${a.type}")
+            }
             if (!UUID_REGEX.matches(a.id)) errors += strict("actions[$i].id", "Invalid UUID")
             if (a.order < 0) errors += ValidationError("actions[$i].order", "Must be ≥ 0")
         }
@@ -71,24 +87,51 @@ object FlowSchemaValidator {
             }
         }
 
+        flow.globalVariables.forEachIndexed { i, variable ->
+            if (VariableType.entries.none { it.name == variable.type }) {
+                errors += ValidationError("global_variables[$i].type", "Unknown type: ${variable.type}")
+            }
+        }
         return errors
     }
 
     private fun validateControlFlow(actions: List<ActionJson>): List<ValidationError> {
         val errors = mutableListOf<ValidationError>()
-        var ifDepth = 0
-        var repeatDepth = 0
-
-        actions.sortedBy { it.order }.forEach { action ->
-            when (action.type) {
-                "IF_BLOCK" -> { ifDepth++; if (ifDepth > MAX_ACTIONS_NESTING) errors += ValidationError("actions", "IF nesting exceeds limit") }
-                "END_IF" -> { ifDepth--; if (ifDepth < 0) errors += ValidationError("actions", "Unexpected END_IF") }
-                "REPEAT_BLOCK" -> { repeatDepth++; if (repeatDepth > MAX_ACTIONS_NESTING) errors += ValidationError("actions", "REPEAT nesting exceeds limit") }
-                "END_REPEAT" -> { repeatDepth--; if (repeatDepth < 0) errors += ValidationError("actions", "Unexpected END_REPEAT") }
+        val stack = ArrayDeque<String>()
+        for ((index, action) in actions.withIndex().sortedBy { it.value.order }) {
+            val field = "actions[$index].type"
+            val type = action.type
+            when (type) {
+                "IF_BLOCK", "REPEAT_BLOCK", "SHOW_MENU" -> {
+                    if (stack.size >= MAX_ACTIONS_NESTING) {
+                        errors += ValidationError(field, "Control-flow nesting exceeds $MAX_ACTIONS_NESTING")
+                        return errors
+                    }
+                    stack.addLast(type)
+                }
+                "ELSE_BLOCK" -> {
+                    if (stack.lastOrNull() == "IF_BLOCK") {
+                        stack.removeLast()
+                        stack.addLast(type)
+                    } else {
+                        errors += ValidationError(field, "ELSE_BLOCK requires an IF_BLOCK without an ELSE")
+                    }
+                }
+                "MENU_CASE" -> if (stack.lastOrNull() != "SHOW_MENU") {
+                    errors += ValidationError(field, "MENU_CASE requires an enclosing SHOW_MENU")
+                }
+                "END_IF", "END_REPEAT", "END_MENU" -> {
+                    val matches = when (type) {
+                        "END_IF" -> stack.lastOrNull() in setOf("IF_BLOCK", "ELSE_BLOCK")
+                        "END_REPEAT" -> stack.lastOrNull() == "REPEAT_BLOCK"
+                        else -> stack.lastOrNull() == "SHOW_MENU"
+                    }
+                    if (matches) stack.removeLast()
+                    else errors += ValidationError(field, "Unexpected $type inside ${stack.lastOrNull() ?: "top level"}")
+                }
             }
         }
-        if (ifDepth != 0) errors += ValidationError("actions", "Unclosed IF_BLOCK (depth=$ifDepth)")
-        if (repeatDepth != 0) errors += ValidationError("actions", "Unclosed REPEAT_BLOCK (depth=$repeatDepth)")
+        if (stack.isNotEmpty()) errors += ValidationError("actions", "Unclosed control flow: ${stack.joinToString()}")
         return errors
     }
 }

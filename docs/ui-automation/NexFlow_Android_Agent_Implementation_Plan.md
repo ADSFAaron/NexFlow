@@ -94,7 +94,7 @@ W00 查核及發布決策：Store repo 已公開，master 的 flows/ 有六項�
 - 以功能判定最低 App 版本，不能猜測尚未發布的版本號；build metadata／catalog 產生時注入實際版本。
 - 匯入先檢查根schema_version，再解碼動作；不支援的schema直接提示重新建立，無需解碼舊動作。當前格式匯入一律停用。遇到舊 schema、未知動作／欄位／能力、缺素材或版本不符，直接拒絕並列出原因；不新增相容草稿庫、舊檔瀏覽器或雙版編輯器。NEEDS_BINDING 是當前格式的合法待設定步驟，與不支援的格式不同。
 - SIMULATE_TAP／SIMULATE_SWIPE 由 UI_TAP（POINT target）／UI_GESTURE 取代。刪除舊 enum、executor、編輯器、AI 描述及 catalog 項目，不保留 alias。OPEN_APP 等有用動作保留用途，參數依當前契約統一，不為舊參數名保留別名。
-- MacroDroid 是獨立外部格式的入口，若保留既有功能，converter 直接產生當前 v2 模型及新動作，不經 v1 Flow。不要為這次重構新增新的 MacroDroid 支援範圍。
+- MacroDroid 是獨立外部格式的入口，若保留既有功能，converter 直接產生當前 v2 模型及新動作，不經 v1 Flow。不要為這次重構新增新的 MacroDroid 支援範圍。以單一 macro 為拒絕單位。遇到無法轉換的動作、觸發器、條件、會遺失的設定或此 flavor 不可用的能力，列出該 macro 名稱及原因，跳過整個 macro，繼續匯入同檔其他合法項目。以混合備份驗證實際保存數量、停用狀態與拒絕原因。
 
 ### 4.1.1 舊 Flow 處理、公告與維護界線
 

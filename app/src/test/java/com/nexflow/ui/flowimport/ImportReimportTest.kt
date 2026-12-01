@@ -40,6 +40,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
@@ -124,7 +125,7 @@ class ImportReimportTest {
     fun `importing the same MacroDroid file twice adds a second flow`() {
         // The flow id comes from m_GUID, so both imports ask for "4242".
         val mdr = """
-            {"macro":{"m_name":"Kiwi launch","m_GUID":4242,"m_actionList":[{"m_classType":"KeepAwakeAction"}],
+            {"macro":{"m_name":"Kiwi launch","m_GUID":4242,"m_actionList":[{"m_classType":"ToastAction","m_messageText":"Ready"}],
             "m_triggerList":[{"m_packageNameList":["com.kiwibrowser.browser"],"m_launched":true,
             "m_classType":"ApplicationLaunchedTrigger"}]},"macroExportVersion":1}
         """.trimIndent()
@@ -144,11 +145,32 @@ class ImportReimportTest {
     }
 
     @Test
+    fun `a mixed backup rejects only macros with incomplete conversions`() {
+        val result = import(
+            """{"macroList":[
+              {"m_name":"Unsupported","m_GUID":42,"m_actionList":[{"m_classType":"KeepAwakeAction"}]},
+              {"m_name":"Guarded","m_GUID":44,"m_actionList":[{"m_classType":"ToastAction","m_constraintList":[{}]}]},
+              {"m_name":"Supported","m_GUID":43,"m_actionList":[{"m_classType":"ToastAction","m_messageText":"Ready"}]}
+            ]}""",
+        )
+        assertEquals(false, result.failed)
+        assertEquals(1, result.imported)
+        assertEquals(setOf("Guarded", "Unsupported"), result.rejectedMacros.map { it.name }.toSet())
+        assertTrue(result.rejectedMacros.single { it.name == "Guarded" }.validationErrors.any { "constraints" in it })
+        val rejected = result.rejectedMacros.single { it.name == "Unsupported" }
+        assertTrue(rejected.conversionIssues.any { "KeepAwakeAction" in it.args })
+        val saved = allFlows().single()
+        assertEquals("43", saved.id)
+        assertEquals(false, saved.enabled)
+        assertEquals("Ready", saved.actions.single().config["message"])
+    }
+
+    @Test
     fun `a flow exported from a MacroDroid import imports back`() {
         // Numeric ids everywhere: the flow store rejects these, a device does not.
         import(
             """
-            {"macro":{"m_name":"Kiwi launch","m_GUID":4242,"m_actionList":[{"m_classType":"KeepAwakeAction"}],
+            {"macro":{"m_name":"Kiwi launch","m_GUID":4242,"m_actionList":[{"m_classType":"ToastAction","m_messageText":"Ready"}],
             "m_triggerList":[{"m_packageNameList":["com.kiwibrowser.browser"],"m_launched":true,
             "m_classType":"ApplicationLaunchedTrigger"}]},"macroExportVersion":1}
             """.trimIndent(),

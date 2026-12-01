@@ -33,6 +33,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.add
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -110,16 +111,10 @@ class FlowJsonMapperTest {
     }
 
     @Test
-    fun `unknown types fall back leniently for import compatibility`() {
-        val domain = flowJson(triggerType = "FUTURE_TRIGGER", actionType = "FUTURE_ACTION")
-            .toDomain()
-        assertEquals(TriggerType.MANUAL, domain.triggers.single().type)
-        assertEquals(ActionType.TOAST, domain.actions.single().type)
-    }
-
-    @Test
-    fun `invalid trigger logic falls back to ANY`() {
-        assertEquals(TriggerLogic.ANY, flowJson(triggerLogic = "SOMETIMES").toDomain().triggerLogic)
+    fun `unknown types cannot be mapped into executable actions or triggers`() {
+        assertThrows(IllegalArgumentException::class.java) { flowJson(triggerType = "FUTURE_TRIGGER").toDomain() }
+        assertThrows(IllegalArgumentException::class.java) { flowJson(actionType = "FUTURE_ACTION").toDomain() }
+        assertThrows(IllegalArgumentException::class.java) { flowJson(triggerLogic = "SOMETIMES").toDomain() }
     }
 
     @Test
@@ -192,12 +187,9 @@ class FlowJsonMapperTest {
     }
 
     @Test
-    fun `an unknown variable type falls back to STRING like the other enums do`() {
-        val flow = flowJson(
-            variables = listOf(VariableJson("v", "NUMBER", JsonPrimitive("1"))),
-        ).toDomain()
-
-        assertEquals(VariableType.STRING, flow.variables.single().type)
+    fun `unknown variable type is rejected`() {
+        val file = flowJson(variables = listOf(VariableJson("v", "NUMBER", JsonPrimitive("1"))))
+        assertThrows(IllegalArgumentException::class.java) { file.toDomain() }
     }
 
     @Test

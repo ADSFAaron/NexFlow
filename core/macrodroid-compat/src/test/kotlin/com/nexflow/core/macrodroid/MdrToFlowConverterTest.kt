@@ -70,11 +70,7 @@ class MdrToFlowConverterTest {
         val result = convertAction("SomeFutureAction")
 
         assertEquals("UNSUPPORTED", result.flow.actions[0].type)
-        // Unknown types degrade to a toast on import, so the toast has to say what it replaced.
-        assertEquals(
-            "Unsupported MacroDroid action: SomeFutureAction",
-            result.flow.actions[0].value("message"),
-        )
+        assertTrue(result.flow.actions.single().config.isEmpty())
         assertTrue(
             result.warnings.any { it.code == ImportWarnings.UNSUPPORTED_ACTION && it.args == listOf("SomeFutureAction") },
             "got ${result.warnings}",

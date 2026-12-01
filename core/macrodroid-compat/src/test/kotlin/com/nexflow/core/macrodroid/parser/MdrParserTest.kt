@@ -64,6 +64,9 @@ class MdrParserTest {
     @Test
     fun `a MacroDroid file is told apart from a NexFlow flow`() {
         assertTrue(MdrParser.looksLikeMacroDroid(sample))
+        assertTrue(MdrParser.looksLikeMacroDroid("""{"macro":{"m_name":"Empty"}}"""))
+        assertFalse(MdrParser.looksLikeMacroDroid("""{"schema_version":99,"macroList":[]}"""))
+        assertFalse(MdrParser.looksLikeMacroDroid("""{"description":"macroList","config":{"m_classType":"x"}}"""))
         assertFalse(MdrParser.looksLikeMacroDroid("""{"schema_version":1,"id":"x","name":"flow"}"""))
     }
 
