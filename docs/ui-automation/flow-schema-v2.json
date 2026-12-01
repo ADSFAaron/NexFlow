@@ -1,0 +1,3237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NexFlow Flow v2",
+  "description": "Wire shape. Also validate packages, bindings, assets, execution policies and capabilities using the Flow contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "author": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "icon": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "icon_color": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "AMBIENT_LIGHT",
+              "APP_LAUNCH",
+              "BATTERY",
+              "BLUETOOTH",
+              "DEVICE_BOOT",
+              "GEOFENCE",
+              "HEADSET_PLUG",
+              "INCOMING_CALL",
+              "MANUAL",
+              "NFC_TAG",
+              "NOTIFICATION_RECEIVED",
+              "SCREEN",
+              "SHAKE",
+              "SMS_RECEIVED",
+              "TIME",
+              "WIFI"
+            ]
+          },
+          "config": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "config"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "AMBIENT_LIGHT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "type": "string"
+                    },
+                    "threshold_lux": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "APP_LAUNCH"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "package_name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "BATTERY"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "charging": {
+                      "type": "string"
+                    },
+                    "direction": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "BLUETOOTH"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "device_name": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "DEVICE_BOOT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "GEOFENCE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "event": {
+                      "type": "string"
+                    },
+                    "lat": {
+                      "type": "string"
+                    },
+                    "lng": {
+                      "type": "string"
+                    },
+                    "radius_m": {
+                      "type": "integer",
+                      "minimum": 50,
+                      "maximum": 5000
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "HEADSET_PLUG"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "event": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "INCOMING_CALL"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "contact": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "MANUAL"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "NFC_TAG"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "tag_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "NOTIFICATION_RECEIVED"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "keyword": {
+                      "type": "string"
+                    },
+                    "match_field": {
+                      "type": "string"
+                    },
+                    "match_mode": {
+                      "type": "string"
+                    },
+                    "package_name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SCREEN"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "event": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SHAKE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "sensitivity": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SMS_RECEIVED"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "body_keyword": {
+                      "type": "string"
+                    },
+                    "match_mode": {
+                      "type": "string"
+                    },
+                    "sender": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "TIME"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "repeat": {
+                      "type": "string"
+                    },
+                    "time": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "WIFI"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "event": {
+                      "type": "string"
+                    },
+                    "ssid": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "trigger_logic": {
+      "type": "string"
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "BATTERY_LEVEL",
+              "BLUETOOTH_CONNECTED",
+              "CHARGING",
+              "DAY_OF_WEEK",
+              "EXPRESSION",
+              "SCREEN_STATE",
+              "TIME_RANGE",
+              "WIFI_CONNECTED"
+            ]
+          },
+          "config": {
+            "type": "object"
+          },
+          "negate": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "config",
+          "negate"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "BATTERY_LEVEL"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "_negate": {
+                      "type": "boolean"
+                    },
+                    "direction": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "BLUETOOTH_CONNECTED"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "_negate": {
+                      "type": "boolean"
+                    },
+                    "device_name": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "CHARGING"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "_negate": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "DAY_OF_WEEK"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "_negate": {
+                      "type": "boolean"
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "EXPRESSION"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "_negate": {
+                      "type": "boolean"
+                    },
+                    "expression": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SCREEN_STATE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "_negate": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "TIME_RANGE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "_negate": {
+                      "type": "boolean"
+                    },
+                    "end": {
+                      "type": "string"
+                    },
+                    "start": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "WIFI_CONNECTED"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "_negate": {
+                      "type": "boolean"
+                    },
+                    "ssid": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "AIRPLANE_TOGGLE",
+              "BLUETOOTH_TOGGLE",
+              "BRIGHTNESS_ADJUST",
+              "CALL_PHONE",
+              "CLIPBOARD_COPY",
+              "DELAY",
+              "DND_TOGGLE",
+              "ELSE_BLOCK",
+              "END_IF",
+              "END_MENU",
+              "END_REPEAT",
+              "HTTP_REQUEST",
+              "IF_BLOCK",
+              "LAUNCH_SHORTCUT",
+              "MEDIA_PLAY_PAUSE",
+              "MENU_CASE",
+              "NOTIFICATION",
+              "OPEN_APP",
+              "OPEN_URL",
+              "REPEAT_BLOCK",
+              "SCREENSHOT",
+              "SEND_SMS",
+              "SET_VARIABLE",
+              "SET_WALLPAPER",
+              "SHARE",
+              "SHOW_MENU",
+              "SPEAKERPHONE",
+              "TEXT_TRANSFORM",
+              "TOAST",
+              "TTS",
+              "UI_ASSERT",
+              "UI_GESTURE",
+              "UI_GLOBAL_ACTION",
+              "UI_LONG_PRESS",
+              "UI_QUERY",
+              "UI_SCROLL_TO",
+              "UI_SET_CHECKED",
+              "UI_SET_TEXT",
+              "UI_TAP",
+              "UI_WAIT",
+              "UI_WAIT_FOR_USER",
+              "VOLUME_ADJUST",
+              "WIFI_TOGGLE",
+              "WRITE_FILE"
+            ]
+          },
+          "config": {
+            "type": "object"
+          },
+          "order": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/com.nexflow.core.flowschema.ActionPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/com.nexflow.core.flowschema.ActionOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "config",
+          "order",
+          "enabled"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "AIRPLANE_TOGGLE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "BLUETOOTH_TOGGLE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "BRIGHTNESS_ADJUST"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "brightness_unit": {
+                      "type": "string"
+                    },
+                    "extra_dim": {
+                      "type": "boolean"
+                    },
+                    "level": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "CALL_PHONE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "CLIPBOARD_COPY"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "DELAY"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "duration_unit": {
+                      "type": "string"
+                    },
+                    "duration_value": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "DND_TOGGLE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "ELSE_BLOCK"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "END_IF"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "END_MENU"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "END_REPEAT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "HTTP_REQUEST"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "body": {
+                      "type": "string"
+                    },
+                    "headers": {
+                      "type": "string"
+                    },
+                    "json_path": {
+                      "type": "string"
+                    },
+                    "method": {
+                      "type": "string"
+                    },
+                    "response_var": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "IF_BLOCK"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "expression": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "LAUNCH_SHORTCUT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "intent_uri": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "package_name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "MEDIA_PLAY_PAUSE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "MENU_CASE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "option": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "NOTIFICATION"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "tap_action": {
+                      "type": "string"
+                    },
+                    "tap_package": {
+                      "type": "string"
+                    },
+                    "tap_shortcut_label": {
+                      "type": "string"
+                    },
+                    "tap_shortcut_package": {
+                      "type": "string"
+                    },
+                    "tap_shortcut_uri": {
+                      "type": "string"
+                    },
+                    "tap_url": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "OPEN_APP"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "package_name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "OPEN_URL"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "REPEAT_BLOCK"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SCREENSHOT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SEND_SMS"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SET_VARIABLE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "variable_name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SET_WALLPAPER"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "image": {
+                      "type": "string"
+                    },
+                    "target": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SHARE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SHOW_MENU"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SPEAKERPHONE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "TEXT_TRANSFORM"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.TextTransformConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "TOAST"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "TTS"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_ASSERT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiAssertConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_GESTURE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiGestureConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_GLOBAL_ACTION"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiGlobalActionConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_LONG_PRESS"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiLongPressConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_QUERY"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiQueryConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_SCROLL_TO"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiScrollToConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_SET_CHECKED"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiSetCheckedConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_SET_TEXT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiSetTextConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_TAP"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiTapConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_WAIT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiWaitConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "UI_WAIT_FOR_USER"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.UiWaitForUserConfig"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "VOLUME_ADJUST"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "stream": {
+                      "type": "string"
+                    },
+                    "volume_percent": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "WIFI_TOGGLE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "WRITE_FILE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/com.nexflow.core.flowschema.VariableJson"
+      }
+    },
+    "global_variables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/com.nexflow.core.flowschema.GlobalVariableJson"
+      }
+    },
+    "requirements": {
+      "$ref": "#/$defs/com.nexflow.core.flowschema.FlowRequirements"
+    },
+    "execution": {
+      "$ref": "#/$defs/com.nexflow.core.flowschema.FlowExecution"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/com.nexflow.core.flowschema.FlowAsset"
+      }
+    },
+    "source": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/com.nexflow.core.flowschema.FlowSource"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "description",
+    "tags",
+    "enabled",
+    "created_at",
+    "updated_at",
+    "triggers",
+    "trigger_logic",
+    "conditions",
+    "actions",
+    "variables",
+    "requirements",
+    "execution",
+    "assets"
+  ],
+  "$defs": {
+    "NODE": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "package_name": {
+          "type": "string"
+        },
+        "window": {
+          "enum": [
+            "APP",
+            "DIALOG",
+            "IME",
+            "SYSTEM"
+          ]
+        },
+        "resource_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TextMatch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "content_description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TextMatch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "class_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "visible": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clickable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ancestor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NODE"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "descendant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NODE"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "within": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.Region"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "package_name"
+      ]
+    },
+    "com.nexflow.core.flowschema.ActionOrigin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "binding_status": {
+          "enum": [
+            "VERIFIED",
+            "NEEDS_BINDING"
+          ]
+        },
+        "evidence_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "binding_status"
+      ]
+    },
+    "com.nexflow.core.flowschema.ActionPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/com.nexflow.core.flowschema.UiPredicate"
+          }
+        },
+        "postconditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/com.nexflow.core.flowschema.UiPredicate"
+          }
+        },
+        "timeout_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stable_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retry": {
+          "$ref": "#/$defs/com.nexflow.core.flowschema.RetryPolicy"
+        },
+        "on_failure": {
+          "enum": [
+            "STOP",
+            "PAUSE_FOR_USER"
+          ]
+        },
+        "resume_preconditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/com.nexflow.core.flowschema.UiPredicate"
+          }
+        },
+        "evidence": {
+          "enum": [
+            "NONE",
+            "ON_FAILURE",
+            "ALL_STEPS"
+          ]
+        }
+      }
+    },
+    "com.nexflow.core.flowschema.FlowAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "mime_type",
+        "sha256",
+        "width",
+        "height"
+      ]
+    },
+    "com.nexflow.core.flowschema.FlowExecution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ui_session": {
+          "enum": [
+            "AUTO"
+          ]
+        },
+        "queue_timeout_ms": {
+          "type": "integer"
+        },
+        "run_timeout_ms": {
+          "type": "integer"
+        },
+        "pause_expiry_ms": {
+          "type": "integer"
+        },
+        "allowed_packages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "com.nexflow.core.flowschema.FlowRequirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_app_version": {
+          "type": "string"
+        },
+        "flavors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "min_app_version",
+        "flavors",
+        "capabilities"
+      ]
+    },
+    "com.nexflow.core.flowschema.FlowSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "demonstration_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "video_summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "video_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "geometry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.SourceGeometry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "generator_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "com.nexflow.core.flowschema.GesturePoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "com.nexflow.core.flowschema.GestureSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "package_name": {
+          "type": "string"
+        },
+        "screen_guard": {
+          "$ref": "#/$defs/com.nexflow.core.flowschema.Locator"
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/com.nexflow.core.flowschema.GestureStroke"
+          }
+        },
+        "window": {
+          "enum": [
+            "APP",
+            "DIALOG",
+            "IME",
+            "SYSTEM"
+          ]
+        }
+      },
+      "required": [
+        "package_name",
+        "screen_guard",
+        "strokes"
+      ]
+    },
+    "com.nexflow.core.flowschema.GestureStroke": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/com.nexflow.core.flowschema.GesturePoint"
+          }
+        },
+        "start_ms": {
+          "type": "integer"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "coordinate_space": {
+          "enum": [
+            "FULL_DISPLAY_PX",
+            "CONTENT_NORMALIZED"
+          ]
+        },
+        "source_geometry": {
+          "$ref": "#/$defs/com.nexflow.core.flowschema.SourceGeometry"
+        }
+      },
+      "required": [
+        "path",
+        "start_ms",
+        "duration_ms",
+        "coordinate_space",
+        "source_geometry"
+      ]
+    },
+    "com.nexflow.core.flowschema.GlobalVariableJson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "default_value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "default_value"
+      ]
+    },
+    "com.nexflow.core.flowschema.Locator": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "IMAGE"
+            },
+            "package_name": {
+              "type": "string"
+            },
+            "asset_id": {
+              "type": "string"
+            },
+            "scales": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "window": {
+              "enum": [
+                "APP",
+                "DIALOG",
+                "IME",
+                "SYSTEM"
+              ]
+            },
+            "roi": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.Region"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "threshold": {
+              "type": "number"
+            },
+            "min_score_gap": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "package_name",
+            "asset_id",
+            "scales"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "NODE"
+            },
+            "package_name": {
+              "type": "string"
+            },
+            "window": {
+              "enum": [
+                "APP",
+                "DIALOG",
+                "IME",
+                "SYSTEM"
+              ]
+            },
+            "resource_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.TextMatch"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "content_description": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.TextMatch"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "class_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "visible": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "enabled": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "clickable": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "checked": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ancestor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NODE"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "descendant": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NODE"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "within": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.Region"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "package_name"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "OCR"
+            },
+            "package_name": {
+              "type": "string"
+            },
+            "text": {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TextMatch"
+            },
+            "language": {
+              "enum": [
+                "zh",
+                "latin"
+              ]
+            },
+            "window": {
+              "enum": [
+                "APP",
+                "DIALOG",
+                "IME",
+                "SYSTEM"
+              ]
+            },
+            "roi": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/com.nexflow.core.flowschema.Region"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NODE"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "package_name",
+            "text",
+            "language"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "POINT"
+            },
+            "package_name": {
+              "type": "string"
+            },
+            "coordinate_space": {
+              "enum": [
+                "FULL_DISPLAY_PX",
+                "CONTENT_NORMALIZED"
+              ]
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "source_geometry": {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.SourceGeometry"
+            },
+            "screen_guard": {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.Locator"
+            },
+            "window": {
+              "enum": [
+                "APP",
+                "DIALOG",
+                "IME",
+                "SYSTEM"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "package_name",
+            "coordinate_space",
+            "x",
+            "y",
+            "source_geometry",
+            "screen_guard"
+          ]
+        }
+      ]
+    },
+    "com.nexflow.core.flowschema.Region": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "right": {
+          "type": "number"
+        },
+        "bottom": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ]
+    },
+    "com.nexflow.core.flowschema.RetryPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": {
+          "type": "integer"
+        },
+        "backoff_ms": {
+          "type": "integer"
+        }
+      }
+    },
+    "com.nexflow.core.flowschema.SourceGeometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "rotation": {
+          "type": "integer"
+        },
+        "display_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "rotation"
+      ]
+    },
+    "com.nexflow.core.flowschema.TargetSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "primary": {
+          "$ref": "#/$defs/com.nexflow.core.flowschema.Locator"
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/com.nexflow.core.flowschema.Locator"
+          }
+        },
+        "occurrence": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "primary"
+      ]
+    },
+    "com.nexflow.core.flowschema.TextMatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "EXACT",
+            "CONTAINS",
+            "STARTS_WITH"
+          ]
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "value"
+      ]
+    },
+    "com.nexflow.core.flowschema.TextTransformConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "TRIM",
+            "REPLACE_LITERAL",
+            "PARSE_NUMBER"
+          ]
+        },
+        "output_variable": {
+          "type": "string"
+        },
+        "find": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "replacement": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decimal_separator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "grouping_separator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prefix": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "suffix": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "input",
+        "operation",
+        "output_variable"
+      ]
+    },
+    "com.nexflow.core.flowschema.UiAssertConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "com.nexflow.core.flowschema.UiGestureConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gesture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.GestureSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "com.nexflow.core.flowschema.UiGlobalActionConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "BACK",
+            "HOME",
+            "RECENTS",
+            "DISMISS_NOTIFICATION_SHADE",
+            "IME_ENTER"
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
+    "com.nexflow.core.flowschema.UiLongPressConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_ms": {
+          "type": "integer"
+        }
+      }
+    },
+    "com.nexflow.core.flowschema.UiPredicate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "APP_FOREGROUND"
+            },
+            "package_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "package_name"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "CHECKED_EQUALS"
+            },
+            "target": {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "target",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "TARGET_ABSENT"
+            },
+            "target": {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            }
+          },
+          "required": [
+            "kind",
+            "target"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "TARGET_ENABLED"
+            },
+            "target": {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            }
+          },
+          "required": [
+            "kind",
+            "target"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "TARGET_PRESENT"
+            },
+            "target": {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            }
+          },
+          "required": [
+            "kind",
+            "target"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "TEXT_EQUALS"
+            },
+            "target": {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "target",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "REGION_STABLE"
+            },
+            "package_name": {
+              "type": "string"
+            },
+            "roi": {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.Region"
+            },
+            "window": {
+              "enum": [
+                "APP",
+                "DIALOG",
+                "IME",
+                "SYSTEM"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "package_name",
+            "roi"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "SCREEN_UNLOCKED"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "com.nexflow.core.flowschema.UiQueryConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "enum": [
+            "exists",
+            "text",
+            "checked",
+            "enabled",
+            "selected"
+          ]
+        },
+        "source": {
+          "enum": [
+            "NODE",
+            "OCR"
+          ]
+        },
+        "output_variable": {
+          "type": "string"
+        },
+        "status_variable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "property",
+        "source",
+        "output_variable"
+      ]
+    },
+    "com.nexflow.core.flowschema.UiScrollToConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "enum": [
+            "UP",
+            "DOWN",
+            "LEFT",
+            "RIGHT"
+          ]
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "container": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_scrolls": {
+          "type": "integer"
+        },
+        "allow_gesture_fallback": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "direction"
+      ]
+    },
+    "com.nexflow.core.flowschema.UiSetCheckedConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "checked": {
+          "type": "boolean"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "checked"
+      ]
+    },
+    "com.nexflow.core.flowschema.UiSetTextConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "com.nexflow.core.flowschema.UiTapConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/com.nexflow.core.flowschema.TargetSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allow_clickable_ancestor": {
+          "type": "boolean"
+        },
+        "allow_center_tap": {
+          "type": "boolean"
+        }
+      }
+    },
+    "com.nexflow.core.flowschema.UiWaitConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expected_result": {
+          "type": "boolean"
+        }
+      }
+    },
+    "com.nexflow.core.flowschema.UiWaitForUserConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ]
+    },
+    "com.nexflow.core.flowschema.VariableJson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "default_value": {}
+      },
+      "required": [
+        "name",
+        "type",
+        "default_value"
+      ]
+    }
+  }
+}

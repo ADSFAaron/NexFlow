@@ -10,6 +10,8 @@
 
 A `.flow` file is a UTF-8 encoded JSON document describing a single automation flow. The root object contains metadata, trigger definitions, optional conditions, and an ordered action list.
 
+The next format has a [Flow v2 development contract](ui-automation/FLOW_SCHEMA_V2.md) and a generated [JSON Schema](ui-automation/flow-schema-v2.json).
+
 ---
 
 ## Root Object

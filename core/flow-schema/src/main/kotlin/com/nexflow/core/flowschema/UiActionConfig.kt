@@ -18,6 +18,7 @@ package com.nexflow.core.flowschema
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -129,6 +130,9 @@ object V2Actions {
         "UI_WAIT_FOR_USER" to UiWaitForUserConfig.serializer(),
         "TEXT_TRANSFORM" to TextTransformConfig.serializer(),
     )
+
+    internal fun configDescriptors(): Map<String, SerialDescriptor> =
+        configurations.mapValues { it.value.descriptor }
 
     fun contains(type: String): Boolean = type in configurations
 

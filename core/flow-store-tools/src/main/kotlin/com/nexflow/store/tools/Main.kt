@@ -17,6 +17,7 @@ package com.nexflow.store.tools
 
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.FlowSchemaV2
 import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -40,6 +41,8 @@ private const val USAGE = """flow-store-tools <command> [options]
   build-index  --repo DIR --catalog FILE --out DIR [--authors FILE] [--now ISO-8601] [--source URL]
                Write index.json, the bundles, and the store's web pages. --authors is a JSON object
                of slug to login; --source is where the pages link a flow's folder to.
+  schema-v2    [--catalog FILE]
+               Print the Flow v2 JSON Schema draft. App and Store still use their current format.
   from-export  --export FILE --slug SLUG --lang LANG --repo DIR [--json FILE]
                Turn a NexFlow .flow export into flows/SLUG/{flow.json,meta.json}, personal
                values moved to setup fields. --json lists those fields: each one had a value in
@@ -62,6 +65,7 @@ class Cli(private val out: (String) -> Unit) {
                 "validate" -> validate(options)
                 "dry-run" -> dryRun(options)
                 "build-index" -> buildIndex(options)
+                "schema-v2" -> printSchemaV2(options)
                 "from-export" -> fromExport(options)
                 else -> usage()
             }
@@ -69,6 +73,12 @@ class Cli(private val out: (String) -> Unit) {
             out("error: ${e.message}")
             2
         }
+    }
+
+    private fun printSchemaV2(o: Map<String, String>): Int {
+        val catalog = o["catalog"]?.let(::loadCatalog) ?: FlowCatalog.bundled
+        out(StoreJson.json.encodeToString(FlowSchemaV2.generate(catalog)))
+        return 0
     }
 
     private fun validate(o: Map<String, String>): Int {
@@ -178,13 +188,15 @@ class Cli(private val out: (String) -> Unit) {
     }
 
     private fun validator(repo: StoreRepo, o: Map<String, String>) = StoreValidator(
-        FlowCatalog.decode(File(o.require("catalog")).readText()).also {
-            require(it.catalogVersion <= FlowCatalog.CURRENT_VERSION) {
-                "catalog version ${it.catalogVersion} is newer than this tool understands; update the tool"
-            }
-        },
+        loadCatalog(o.require("catalog")),
         repo.revoked.revoked.map { it.slug }.toSet(),
     )
+
+    private fun loadCatalog(path: String): FlowCatalog = FlowCatalog.decode(File(path).readText()).also {
+        require(it.catalogVersion <= FlowCatalog.CURRENT_VERSION) {
+            "catalog version ${it.catalogVersion} is newer than this tool understands; update the tool"
+        }
+    }
 
     private fun parse(args: List<String>): Map<String, String>? {
         if (args.size % 2 != 0) return null

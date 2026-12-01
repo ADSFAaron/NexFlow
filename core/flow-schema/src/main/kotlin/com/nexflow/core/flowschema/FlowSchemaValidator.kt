@@ -113,7 +113,8 @@ object FlowSchemaValidator {
         }
 
         flow.conditions.forEachIndexed { i, condition ->
-            validateStep("condition", i, condition.type, condition.config, catalog.conditions[condition.type.trim().uppercase()])
+            val type = if (isV2) condition.type else condition.type.trim().uppercase()
+            validateStep("condition", i, condition.type, condition.config, catalog.conditions[type])
         }
 
         flow.actions.forEachIndexed { i, a ->
