@@ -33,6 +33,7 @@ import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.interpreter.InterpreterResult
 import com.nexflow.core.automation.interpreter.SlidingWindowRateLimiter
 import com.nexflow.core.automation.interpreter.StepReport
+import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.V2Actions
@@ -93,6 +94,9 @@ class FlowEngine @Inject constructor(
     }
 
     private val triggerHandlers = triggerHandlerSet.associateBy { it.supportedType }
+    internal fun actionRejection(flow: AutomationFlow, action: Action): String? =
+        interpreter.actionRejection(flow, action)
+
     private val interpreter by lazy {
         FlowInterpreter(
             actionExecutorSet.associateBy { it.supportedType },

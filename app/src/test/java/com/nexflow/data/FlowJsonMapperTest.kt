@@ -20,6 +20,10 @@ import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.flowschema.ActionJson
+import com.nexflow.core.flowschema.ActionOrigin
+import com.nexflow.core.flowschema.BindingStatus
+import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.GlobalVariableJson
@@ -40,6 +44,44 @@ import org.junit.jupiter.api.Test
 
 /** Shared FlowJson→domain mapper used by both JSON import and the AI assistant. */
 class FlowJsonMapperTest {
+
+    @Test
+    fun `typed editor validates policy and preserves action identity while resolving binding`() {
+        val initial = flowJson(enabled = false, actionType = "UI_LONG_PRESS",
+            actionConfig = buildJsonObject { put("duration_ms", 500) })
+        val flow = initial.copy(
+            schemaVersion = 2,
+            actions = initial.actions.map { it.copy(origin = ActionOrigin(bindingStatus = BindingStatus.NEEDS_BINDING)) },
+            requirements = FlowRequirements("1.8.0", listOf("github"), listOf("ui.foreground", "ui.gestures")),
+            execution = FlowExecution(allowedPackages = listOf("com.example.target")),
+            assets = emptyList(),
+        ).toDomain()
+        val original = flow.actions.single()
+        val config = """{"duration_ms":750,"target":{"primary":{"kind":"NODE","package_name":"com.example.target","resource_id":"com.example.target:id/submit"}}}"""
+        val draft = flow.applyTypedActionEdit(original, config, "", false) { _, _ -> error("Draft preflight") }
+        assertEquals(BindingStatus.NEEDS_BINDING, draft.actions.single().origin?.bindingStatus)
+
+        val updated = flow.applyTypedActionEdit(original, config, """{"timeout_ms":2000}""", true) { candidate, action ->
+            assertEquals(action, candidate.actions.single())
+            assertEquals(BindingStatus.VERIFIED, action.origin?.bindingStatus)
+            null
+        }
+        val step = updated.actions.single()
+        assertEquals(original.id, step.id)
+        assertEquals(original.order, step.order)
+        assertEquals(2000L, step.policy?.timeoutMs)
+        assertFalse(updated.enabled)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            flow.applyTypedActionEdit(original, config, """{"timeout_ms":"2000"}""", true) { _, _ -> null }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            flow.applyTypedActionEdit(original, config, "", true) { _, _ -> "unsupported" }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            updated.applyTypedActionEdit(original, config, "", true) { _, _ -> null }
+        }
+    }
 
     private fun flowJson(
         enabled: Boolean = true,

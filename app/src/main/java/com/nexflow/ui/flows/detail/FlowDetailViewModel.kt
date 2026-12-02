@@ -38,6 +38,7 @@ import com.nexflow.permissions.PermissionSetupManager
 import com.nexflow.permissions.PermissionSetupResult
 import com.nexflow.data.FlowAssetStore
 import com.nexflow.data.bindUiTap
+import com.nexflow.data.applyTypedActionEdit
 import com.nexflow.data.toFlowJson
 import com.nexflow.data.validateV2Edit
 import com.nexflow.core.flowschema.FlowJson
@@ -334,6 +335,16 @@ class FlowDetailViewModel @Inject constructor(
         repository.updateExisting(flowId) { current ->
             current.bindUiTap(actionId, target).copy(updatedAt = System.currentTimeMillis())
         }
+
+    internal suspend fun saveTypedAction(
+        original: Action,
+        configText: String,
+        policyText: String,
+        completeBinding: Boolean,
+    ): Boolean = repository.updateExisting(flowId) { current ->
+        current.applyTypedActionEdit(original, configText, policyText, completeBinding, flowEngine::actionRejection)
+            .copy(updatedAt = System.currentTimeMillis())
+    }
 
     val controlledRun: StateFlow<RunningFlow?> = flowEngine.runningFlows
         .map { flows -> flows.firstOrNull { it.id == flowId && it.control != null } }

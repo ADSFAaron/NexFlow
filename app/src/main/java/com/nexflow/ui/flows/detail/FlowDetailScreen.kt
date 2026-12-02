@@ -1089,6 +1089,7 @@ private fun FlowDetailContent(
             }
             is PendingConfig.EditAction -> {
                 val action = f.actions.find { it.id == cfg.actionId }
+                var editJson by rememberSaveable(cfg.actionId) { mutableStateOf(false) }
                 val deleteAction: () -> Unit = {
                     pendingConfig = null
                     if (action != null) {
@@ -1098,24 +1099,23 @@ private fun FlowDetailContent(
                 }
                 when {
                     action == null -> {}
-                    action.type == ActionType.UI_TAP -> TapTargetDialog(
+                    action.type == ActionType.UI_TAP && !editJson -> TapTargetDialog(
                         actionId = action.id,
                         target = action.uiTapConfig().target,
                         allowedPackages = f.metadata?.execution?.allowedPackages.orEmpty(),
                         onSave = { vm.bindTapTarget(action.id, it) },
                         onDismiss = { pendingConfig = null },
                         onDelete = deleteAction,
+                        onEditJson = { editJson = true },
                     )
-                    action.type in FlavorGates.TYPED_ACTIONS -> AlertDialog(
-                        onDismissRequest = { pendingConfig = null },
-                        title = { Text(action.type.info(context).label) },
-                        text = { Text(stringResource(R.string.fd_typed_action_read_only)) },
-                        confirmButton = {
-                            TextButton(onClick = { pendingConfig = null }) { Text(stringResource(R.string.action_ok)) }
+                    action.type in FlavorGates.TYPED_ACTIONS -> TypedActionDialog(
+                        action = action,
+                        title = action.type.info(context).label,
+                        onSave = { original, config, policy, complete ->
+                            vm.saveTypedAction(original, config, policy, complete)
                         },
-                        dismissButton = {
-                            TextButton(onClick = deleteAction) { Text(stringResource(R.string.action_delete)) }
-                        },
+                        onDismiss = { pendingConfig = null },
+                        onDelete = deleteAction,
                     )
                     action.type == ActionType.SHOW_MENU -> {
                         val currentOptions = runCatching {

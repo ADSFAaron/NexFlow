@@ -52,7 +52,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
@@ -76,6 +78,7 @@ import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.core.automation.ui.NodeMutationExecutor
 import com.nexflow.core.automation.ui.NodeSelector
 import com.nexflow.core.automation.ui.ScreenSnapshot
@@ -188,6 +191,7 @@ class PhoneNodeTapTest {
     @Inject lateinit var nfcDispatch: NfcBackgroundDispatch
     @Inject lateinit var engine: FlowEngine
     @Inject lateinit var flows: FlowRepository
+    @Inject lateinit var globalVariables: GlobalVariableRepository
     @Inject lateinit var assets: FlowAssetStore
     @Inject lateinit var imageReader: OpenCvUiImageReader
 
@@ -825,6 +829,66 @@ class PhoneNodeTapTest {
             val result = FlowInterpreter(executors.associateBy { it.supportedType })
                 .execute(base.copy(actions = listOf(step)))
             assertEquals(InterpreterResult.Success, result)
+        }
+    }
+
+    @Test
+    fun typedEditorSavesTheOriginalPendingStepFromFlowDetail() = withFixtureActivity { scenario ->
+        runBlocking {
+            val app = context.packageName
+            val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val step = base.actions.single().copy(
+                type = ActionType.UI_LONG_PRESS,
+                configJson = Json.parseToJsonElement("""{"duration_ms":500}""").jsonObject,
+                policy = null,
+            )
+            val flow = base.copy(id = UUID.randomUUID().toString(), actions = listOf(step),
+                metadata = checkNotNull(base.metadata).copy(requirements = FlowRequirements(
+                    "1.8.0", listOf("github"), listOf("ui.foreground", "ui.gestures"),
+                )))
+            assertTrue(flows.insertIfAbsent(flow))
+            var overlay: ComposeView? = null
+            try {
+                scenario.onActivity { activity ->
+                    val editor = FlowDetailViewModel(
+                        SavedStateHandle(mapOf("flowId" to flow.id, "focus" to step.id)),
+                        flows, globalVariables, engine, permissionChecker, shortcutSyncManager,
+                    )
+                    val view = ComposeView(activity).apply {
+                        setContent { MaterialTheme { FlowDetailScreen(vm = editor, onBack = {}) } }
+                    }
+                    overlay = view
+                    activity.addContentView(view, ViewGroup.LayoutParams(-1, -1))
+                }
+                val label = context.getString(R.string.fd_typed_config)
+                compose.waitUntil(10_000) {
+                    compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()
+                }
+                val resourceId = context.resources.getResourceName(R.id.fixture_confirm)
+                val target = TargetSpec(Locator.Node(app, resourceId = resourceId))
+                val config = Json.encodeToString(UiLongPressConfig.serializer(), UiLongPressConfig(target, 750))
+                compose.onNode(hasSetTextAction() and hasText(label)).performTextReplacement(config)
+                compose.onNodeWithText(context.getString(R.string.fd_typed_complete_binding)).performScrollTo().performClick()
+                compose.onNodeWithText(context.getString(R.string.action_save)).performClick()
+                compose.waitUntil(10_000) { compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isEmpty() }
+
+                val saved = checkNotNull(flows.getById(flow.id))
+                val updated = saved.actions.single()
+                assertFalse(saved.enabled)
+                assertEquals(step.id, updated.id)
+                assertEquals(BindingStatus.VERIFIED, updated.origin?.bindingStatus)
+                assertEquals(UiLongPressConfig(target, 750), V2Actions.decode(updated.type.name, updated.configJson, "/config"))
+            } finally {
+                scenario.onActivity {
+                    overlay?.let { view ->
+                        view.disposeComposition()
+                        (view.parent as? ViewGroup)?.removeView(view)
+                    }
+                }
+                flows.delete(flow.id)
+            }
         }
     }
 

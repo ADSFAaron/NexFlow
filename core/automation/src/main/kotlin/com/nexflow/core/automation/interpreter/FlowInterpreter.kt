@@ -147,16 +147,21 @@ class FlowInterpreter(
         if (unbound != null) return unbound to LogText.of("target_needs_binding", unbound.id)
         if (flow.schemaVersion != 2) return null
         for (action in enabled) {
-            val executor = executors[action.type]
-            val reason = when {
-                executor is ActionPreflight -> executor.rejection(flow, action)
-                executor == null && V2Actions.contains(action.type.name) -> LogText.of("no_executor", action.type)
-                action.policy != null -> LogText.of("action_policy_unsupported", action.type)
-                else -> null
-            }
+            val reason = actionRejection(flow, action)
             if (reason != null) return action to reason
         }
         return null
+    }
+
+    /** Checks the executor's supported inputs without executing the action. */
+    fun actionRejection(flow: Flow, action: Action): String? {
+        val executor = executors[action.type]
+        return when {
+            executor is ActionPreflight -> executor.rejection(flow, action)
+            executor == null && V2Actions.contains(action.type.name) -> LogText.of("no_executor", action.type)
+            action.policy != null -> LogText.of("action_policy_unsupported", action.type)
+            else -> null
+        }
     }
 
     /**

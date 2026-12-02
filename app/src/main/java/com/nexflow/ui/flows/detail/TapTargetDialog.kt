@@ -55,6 +55,7 @@ internal fun TapTargetDialog(
     onSave: suspend (TargetSpec) -> Boolean,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
+    onEditJson: (() -> Unit)? = null,
 ) {
     val initialNode = target?.primary as? Locator.Node
     val editable = allowedPackages.isNotEmpty() && (
@@ -119,6 +120,11 @@ internal fun TapTargetDialog(
                     Text(stringResource(R.string.fd_tap_target_hint))
                 } else {
                     Text(stringResource(R.string.fd_tap_target_unsupported))
+                }
+                if (onEditJson != null) {
+                    TextButton(onClick = onEditJson, enabled = !saving) {
+                        Text(stringResource(R.string.fd_typed_edit_json))
+                    }
                 }
                 failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }

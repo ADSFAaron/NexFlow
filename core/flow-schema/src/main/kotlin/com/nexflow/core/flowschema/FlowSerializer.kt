@@ -76,6 +76,14 @@ object FlowSerializer {
         decodeFlowObject(root, expectedVersion)
     }
 
+    fun decodeActionPolicy(json: String): ActionPolicy {
+        checkDocumentBounds(json)
+        val element = Json.parseToJsonElement(json)
+        require(element is JsonObject) { "Expected policy to be a JSON object" }
+        requireFlowJsonTypes(element, ActionPolicy.serializer().descriptor, "/policy")
+        return Json.decodeFromJsonElement<ActionPolicy>(element)
+    }
+
     fun encode(flow: FlowJson): String = Json.encodeToString(FlowJson.serializer(), flow)
 }
 
