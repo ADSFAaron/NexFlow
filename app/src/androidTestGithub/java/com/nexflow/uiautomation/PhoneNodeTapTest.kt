@@ -22,8 +22,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
@@ -34,6 +38,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,9 +59,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nexflow.R
 import com.nexflow.core.automation.execution.FlowRunScheduler
+import com.nexflow.core.automation.execution.RunContext
+import com.nexflow.core.automation.execution.RunDebugOptions
+import com.nexflow.core.automation.execution.RunPosition
+import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.execution.ScheduledRun
 import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.executor.ActionExecutor
+import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.interpreter.InterpreterResult
 import com.nexflow.core.automation.interpreter.StepReport
@@ -65,6 +75,7 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.model.ExecutionStatus
+import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.ui.NodeMutationExecutor
 import com.nexflow.core.automation.ui.NodeSelector
 import com.nexflow.core.automation.ui.ScreenSnapshot
@@ -73,16 +84,21 @@ import com.nexflow.core.automation.ui.UiFailure
 import com.nexflow.core.automation.ui.UiResult
 import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.core.automation.ui.UiGestureExecutor
+import com.nexflow.core.automation.ui.UiControlExecutor
 import com.nexflow.core.flowschema.ActionPolicy
 import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.CoordinateSpace
 import com.nexflow.core.flowschema.GesturePoint
 import com.nexflow.core.flowschema.GestureSpec
 import com.nexflow.core.flowschema.GestureStroke
+import com.nexflow.core.flowschema.GlobalAction
 import com.nexflow.core.flowschema.SourceGeometry
 import com.nexflow.core.flowschema.UiGestureConfig
+import com.nexflow.core.flowschema.UiGlobalActionConfig
 import com.nexflow.core.flowschema.UiLongPressConfig
+import com.nexflow.core.flowschema.OcrLanguage
 import com.nexflow.core.flowschema.QueryProperty
+import com.nexflow.core.flowschema.Region
 import com.nexflow.core.flowschema.QuerySource
 import com.nexflow.core.flowschema.ScrollDirection
 import com.nexflow.core.flowschema.TextOperation
@@ -94,11 +110,18 @@ import com.nexflow.core.flowschema.UiSetCheckedConfig
 import com.nexflow.core.flowschema.UiSetTextConfig
 import com.nexflow.core.flowschema.UiTapConfig
 import com.nexflow.core.flowschema.UiWaitConfig
+import com.nexflow.core.flowschema.UiWaitForUserConfig
+import com.nexflow.core.flowschema.FlowAsset
 import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.FlowSource
 import com.nexflow.core.flowschema.ImportWarnings
+import com.nexflow.core.flowschema.NexArchive
+import com.nexflow.core.flowschema.NexArchiveKind
+import com.nexflow.core.flowschema.NexArchiveSource
 import com.nexflow.core.flowschema.VariableJson
+import com.nexflow.data.FlowAssetStore
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
@@ -127,6 +150,7 @@ import com.nexflow.ui.flows.detail.FlowDetailScreen
 import com.nexflow.ui.flows.detail.FlowDetailViewModel
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -143,6 +167,10 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.UUID
 import javax.inject.Inject
 
 @HiltAndroidTest
@@ -158,6 +186,10 @@ class PhoneNodeTapTest {
     @Inject lateinit var executors: Set<@JvmSuppressWildcards ActionExecutor>
     @Inject lateinit var timeScheduler: TimeTriggerScheduler
     @Inject lateinit var nfcDispatch: NfcBackgroundDispatch
+    @Inject lateinit var engine: FlowEngine
+    @Inject lateinit var flows: FlowRepository
+    @Inject lateinit var assets: FlowAssetStore
+    @Inject lateinit var imageReader: OpenCvUiImageReader
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context get() = instrumentation.targetContext
@@ -210,6 +242,11 @@ class PhoneNodeTapTest {
                 image = frame.bitmap
                 assertTrue(frame.capturedAtUptimeMs > 0)
                 assertTrue(frame.bitmap.width > 0 && frame.bitmap.height > 0)
+                val display = checkNotNull(before.identity.displayBounds)
+                assertEquals(before.identity.displayId, frame.geometry.displayId)
+                assertEquals(before.identity.rotation, frame.geometry.rotation)
+                assertEquals(display.right - display.left, frame.geometry.width)
+                assertEquals(display.bottom - display.top, frame.geometry.height)
             }
             assertEquals(ScreenshotCapture.Success(Unit), captured)
             assertTrue(checkNotNull(image).isRecycled)
@@ -330,7 +367,9 @@ class PhoneNodeTapTest {
 
                 ExecutionFeedbackPrefs.setToastEnabled(context, false)
                 try {
-                    assertEquals(ExecutionStatus.SUCCESS, engine.runNow(file.id))
+                    val status = engine.runNow(file.id)
+                    val firstRun = repo.observeLogsForFlow(file.id).first().firstOrNull { it.id != blocked.id }
+                    assertEquals(firstRun?.errorMessage, ExecutionStatus.SUCCESS, status)
                     scenario.onActivity { assertEquals(1, it.clicks) }
                     val run = repo.observeLogsForFlow(file.id).first().single { it.status == ExecutionStatus.SUCCESS }
                     val step = repo.observeStepsForLog(run.id).first().single()
@@ -501,6 +540,268 @@ class PhoneNodeTapTest {
                 Json.encodeToJsonElement(UiTapConfig(TargetSpec(point))).jsonObject, 0, true)
             assertEquals(InterpreterResult.Success, interpreter.execute(base.copy(actions = listOf(tap))))
             scenario.onActivity { assertEquals(3, it.clicks) }
+        }
+    }
+
+    @Test
+    fun waitingForUserChecksTheLiveFixtureBeforeSendingBackOnce() = withFixtureActivity { scenario ->
+        runBlocking {
+            val app = context.packageName
+            val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val button = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_confirm)))
+            val checkpoint = Action("checkpoint", ActionType.UI_WAIT_FOR_USER,
+                Json.encodeToJsonElement(UiWaitForUserConfig("Update fixture label")).jsonObject, 0, true,
+                ActionPolicy(resumePreconditions = listOf(UiPredicate.TextEquals(button, "Ready"))))
+            val back = Action("back", ActionType.UI_GLOBAL_ACTION,
+                Json.encodeToJsonElement(UiGlobalActionConfig(GlobalAction.BACK)).jsonObject, 1, true,
+                ActionPolicy(
+                    preconditions = listOf(UiPredicate.TextEquals(button, "Ready")),
+                    postconditions = listOf(UiPredicate.TextEquals(button, "Back received")),
+                    stableMs = 0,
+                ))
+            var backCount = 0
+            scenario.onActivity { activity ->
+                activity.onBackPressedDispatcher.addCallback(activity, object : OnBackPressedCallback(true) {
+                    override fun handleOnBackPressed() {
+                        backCount++
+                        activity.findViewById<Button>(R.id.fixture_confirm).text = "Back received"
+                    }
+                })
+            }
+            val flow = base.copy(actions = listOf(checkpoint, back))
+            val reports = mutableListOf<StepReport>()
+            val scheduler = FlowRunScheduler()
+            val run = RunContext(flow)
+            val control = checkNotNull(run.control)
+            val execution = checkNotNull(flow.metadata).execution
+            observeFixture(app)
+
+            val result = async {
+                scheduler.run(execution, needsScreen = true, control = control) {
+                    FlowInterpreter(executors.associateBy { it.supportedType })
+                        .execute(flow, onStep = { reports += it }, run = run)
+                }
+            }
+            val waiting = withTimeout(5_000) { control.state.first { it.phase == RunPhase.WAITING_USER } }
+            assertEquals("Update fixture label", waiting.reason)
+            assertEquals(ScheduledRun.Finished(Unit), scheduler.run(execution, needsScreen = true) {})
+            scenario.onActivity { it.findViewById<Button>(R.id.fixture_confirm).text = "Ready" }
+            withTimeout(5_000) {
+                while (observeFixture(app).nodes.none { it.resourceId?.endsWith(":id/fixture_confirm") == true && it.text == "Ready" }) {
+                    delay(50)
+                }
+            }
+            assertTrue(control.resume())
+            assertEquals(ScheduledRun.Finished(InterpreterResult.Success), withTimeout(12_000) { result.await() })
+            assertEquals(UiControlExecutor.NOTE_GLOBAL_VERIFIED, reports.last().note)
+            scenario.onActivity {
+                assertEquals(1, backCount)
+                assertEquals(0, it.clicks)
+            }
+        }
+    }
+
+    @Test
+    fun foregroundServiceOwnsTheRunAcrossDebugStops() = withFixtureActivity { scenario ->
+        runBlocking {
+            val app = context.packageName
+            val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val button = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_confirm)))
+            val counter = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_count)))
+            fun tap(index: Int) = Action(
+                "tap-$index", ActionType.UI_TAP, Json.encodeToJsonElement(UiTapConfig(button)).jsonObject, index, true,
+                ActionPolicy(
+                    preconditions = listOf(UiPredicate.TextEquals(counter, context.getString(R.string.fixture_count, index))),
+                    postconditions = listOf(UiPredicate.TextEquals(counter, context.getString(R.string.fixture_count, index + 1))),
+                    stableMs = 0,
+                ),
+            )
+            val flow = base.copy(id = UUID.randomUUID().toString(), actions = listOf(tap(0), tap(1), tap(2)), enabled = false)
+            assertTrue(flows.insertIfAbsent(flow))
+            try {
+                observeFixture(app)
+                assertTrue(engine.requestUserRun(flow.id, RunDebugOptions(pauseBeforeFirstStep = true)))
+                val running = withTimeout(8_000) {
+                    engine.runningFlows.first { runs -> runs.any { it.id == flow.id } }.single { it.id == flow.id }
+                }
+                val control = checkNotNull(running.control)
+                val firstStop = withTimeout(8_000) { control.first { it.phase == RunPhase.PAUSED } }
+                assertEquals(RunPosition("tap-0", 0), firstStop.position)
+                scenario.onActivity { assertEquals(0, it.clicks) }
+
+                assertTrue(engine.stepRun(running.runId))
+                withTimeout(8_000) { control.first { it.phase == RunPhase.PAUSED && it.position?.actionId == "tap-1" } }
+                scenario.onActivity { assertEquals(1, it.clicks) }
+
+                assertTrue(engine.runToAction(running.runId, "tap-2"))
+                withTimeout(8_000) { control.first { it.phase == RunPhase.PAUSED && it.position?.actionId == "tap-2" } }
+                scenario.onActivity { assertEquals(2, it.clicks) }
+
+                assertTrue(engine.resumeRun(running.runId))
+                val log = withTimeout(8_000) { flows.observeLog(running.runId).filterNotNull().first() }
+                assertEquals(ExecutionStatus.SUCCESS, log.status)
+                scenario.onActivity { assertEquals(3, it.clicks) }
+            } finally {
+                engine.runningFlows.value.firstOrNull { it.id == flow.id }?.let { active ->
+                    engine.cancelRun(active.runId)
+                    withTimeout(8_000) { engine.runningFlows.first { runs -> runs.none { it.id == flow.id } } }
+                }
+                flows.delete(flow.id)
+            }
+        }
+    }
+
+    @Test
+    fun guardedTapCompletesTwentyTimesOnACleanFixture() = withFixtureActivity { scenario ->
+        runBlocking {
+            val app = context.packageName
+            val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val button = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_confirm)))
+            val counter = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_count)))
+            val tap = Action("repeatable-tap", ActionType.UI_TAP, Json.encodeToJsonElement(UiTapConfig(button)).jsonObject,
+                0, true, ActionPolicy(
+                    preconditions = listOf(UiPredicate.TextEquals(counter, context.getString(R.string.fixture_count, 0))),
+                    postconditions = listOf(UiPredicate.TextEquals(counter, context.getString(R.string.fixture_count, 1))),
+                    stableMs = 0,
+                ))
+            val flow = base.copy(actions = listOf(tap))
+            val interpreter = FlowInterpreter(executors.associateBy { it.supportedType })
+            repeat(20) { index ->
+                if (index > 0) scenario.recreate()
+                observeFixture(app)
+                val reports = mutableListOf<StepReport>()
+                val result = interpreter.execute(flow, onStep = { reports += it })
+                assertEquals("Trial ${index + 1}: $result", InterpreterResult.Success, result)
+                assertEquals(UiTapExecutor.NOTE_VERIFIED, reports.single().note)
+                scenario.onActivity { assertEquals("Trial ${index + 1}", 1, it.clicks) }
+            }
+        }
+    }
+
+    @Test
+    fun bundledOcrQueriesEnglishAndTraditionalChineseFromCanvas() = withFixtureActivity { scenario ->
+        runBlocking {
+            val app = context.packageName
+            scenario.onActivity { activity ->
+                val chart = object : View(activity) {
+                    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.BLACK
+                        textSize = 84f
+                    }
+
+                    override fun onDraw(canvas: Canvas) {
+                        canvas.drawColor(Color.WHITE)
+                        canvas.drawText("NEXFLOW", width * 0.15f, height * 0.30f, ink)
+                        canvas.drawText("繁體中文", width * 0.15f, height * 0.65f, ink)
+                    }
+                }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+                activity.addContentView(chart, ViewGroup.LayoutParams(-1, -1))
+            }
+            observeFixture(app)
+            delay(250)
+            val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            fun read(id: String, text: String, language: OcrLanguage, roi: Region, order: Int): Action {
+                val target = TargetSpec(Locator.Ocr(app, TextMatch(TextMatchMode.EXACT, text), language, roi = roi))
+                val config = UiQueryConfig(QueryProperty.TEXT, QuerySource.OCR, id, target = target)
+                return Action(id, ActionType.UI_QUERY, Json.encodeToJsonElement(config).jsonObject, order, true)
+            }
+            val english = read("english", "NEXFLOW", OcrLanguage.LATIN, Region(0.05, 0.10, 0.9, 0.45), 0)
+            val chinese = read("chinese", "繁體中文", OcrLanguage.ZH, Region(0.05, 0.50, 0.9, 0.80), 1)
+            val collect = Action("collect", ActionType.TOAST, emptyMap(), 2, true)
+            val observed = mutableMapOf<String, String>()
+            val executor = object : ActionExecutor {
+                override val supportedType = ActionType.TOAST
+                override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
+                    observed.putAll(variables)
+                    return ActionResult.Success
+                }
+            }
+            val flow = base.copy(
+                actions = listOf(english, chinese, collect),
+                variables = listOf(Variable("english", VariableType.STRING, ""), Variable("chinese", VariableType.STRING, "")),
+            )
+            val interpreter = FlowInterpreter(executors.associateBy { it.supportedType } + (ActionType.TOAST to executor))
+            val result = interpreter.execute(flow)
+            val error = (result as? InterpreterResult.Failure)?.let { LogText.debug(it.message) }.orEmpty()
+            assertEquals(error, InterpreterResult.Success, result)
+            assertEquals("NEXFLOW", observed["english"])
+            assertEquals("繁體中文", observed["chinese"])
+        }
+    }
+
+    @Test
+    fun importedTemplateMatchesWithinRoiAndRejectsTwoEqualCandidates() = withFixtureActivity { scenario ->
+        runBlocking {
+            val app = context.packageName
+            val root = Files.createTempDirectory(context.cacheDir.toPath(), "template-fixture-").toFile()
+            val icon = androidx.core.graphics.createBitmap(64, 64)
+            var renderedScene: View? = null
+            val paint = Paint().apply { color = Color.BLACK }
+            Canvas(icon).apply {
+                drawColor(Color.WHITE)
+                drawRect(7f, 7f, 54f, 16f, paint)
+                drawRect(7f, 7f, 16f, 53f, paint)
+                drawCircle(42f, 43f, 11f, paint)
+            }
+            val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val imageFile = File(root, "fixture.png")
+            imageFile.outputStream().use { assertTrue(icon.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            val hash = MessageDigest.getInstance("SHA-256").digest(imageFile.readBytes())
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            val asset = FlowAsset("fixture-icon", "assets/fixture.png", "image/png", hash, 64, 64)
+            val locator = Locator.Image(app, asset.id, listOf(0.75, 1.0, 1.25), roi = Region(0.05, 0.15, 0.55, 0.45))
+            val step = Action("match-image", ActionType.UI_ASSERT, Json.encodeToJsonElement(UiAssertConfig).jsonObject,
+                0, true, ActionPolicy(preconditions = listOf(UiPredicate.TargetPresent(TargetSpec(locator))), stableMs = 0))
+            val flow = base.copy(id = UUID.randomUUID().toString(), actions = listOf(step), metadata = checkNotNull(base.metadata).copy(
+                requirements = FlowRequirements("1.8.0", listOf("github"), listOf("ui.foreground", "ui.screenshot", "ui.template")),
+                assets = listOf(asset),
+            ))
+            try {
+                val flowFile = File(root, "flow.json").apply { writeText(FlowSerializer.encode(flow.toFlowJson())) }
+                val pack = File(root, "fixture.flowpack")
+                NexArchive.write(pack, NexArchiveKind.FLOW_PACK, mapOf(
+                    "flow.json" to NexArchiveSource(flowFile, "application/json"),
+                    asset.path to NexArchiveSource(imageFile, asset.mimeType),
+                ))
+                pack.inputStream().use { input ->
+                    assets.open(input).use { verified -> assets.importPack(verified) { flows.save(flow) } }
+                }
+                scenario.onActivity { activity ->
+                    val scene = object : View(activity) {
+                        override fun onDraw(canvas: Canvas) {
+                            canvas.drawColor(Color.WHITE)
+                            canvas.drawBitmap(icon, width * 0.2f, height * 0.25f, null)
+                            canvas.drawBitmap(icon, width * 0.7f, height * 0.25f, null)
+                        }
+                    }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+                    renderedScene = scene
+                    activity.addContentView(scene, ViewGroup.LayoutParams(-1, -1))
+                }
+                observeFixture(app)
+                delay(250)
+                val result = FlowInterpreter(executors.associateBy { it.supportedType }).execute(flow)
+                val error = (result as? InterpreterResult.Failure)?.let { LogText.debug(it.message) }.orEmpty()
+                assertEquals(error, InterpreterResult.Success, result)
+                val ambiguous = imageReader.resolve(observeFixture(app), TargetSpec(locator.copy(roi = null)), listOf(asset))
+                assertEquals(UiResult.Failed(UiFailure.AMBIGUOUS, 2), ambiguous)
+            } finally {
+                flows.delete(flow.id)
+                scenario.onActivity {
+                    renderedScene?.let { scene -> (scene.parent as? ViewGroup)?.removeView(scene) }
+                }
+                icon.recycle()
+                root.deleteRecursively()
+            }
         }
     }
 

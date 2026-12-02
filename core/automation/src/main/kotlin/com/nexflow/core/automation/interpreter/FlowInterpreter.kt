@@ -16,6 +16,7 @@
 package com.nexflow.core.automation.interpreter
 
 import com.nexflow.core.automation.execution.RunContext
+import com.nexflow.core.automation.execution.RunPosition
 import com.nexflow.core.automation.execution.RunOutputs
 import com.nexflow.core.automation.executor.TextTransformExecutor
 import com.nexflow.core.automation.model.VariableType
@@ -226,7 +227,6 @@ class FlowInterpreter(
         var i = startIndex
         while (i < endIndex) {
             currentCoroutineContext().ensureActive()
-            run.control?.checkpoint()
             val action = actions[i]
             if (!action.enabled) {
                 // Reported, not silently passed over: "this action is switched off" and "the run
@@ -245,6 +245,7 @@ class FlowInterpreter(
                 i++
                 continue
             }
+            run.control?.checkpoint(RunPosition(action.id, iteration))
             onActionStart?.invoke(action.id)
             val startedAt = TimeSource.Monotonic.markNow()
             val unavailable = action.configJson.asSequence()
@@ -542,6 +543,7 @@ class FlowInterpreter(
         when (type) {
             ActionType.TEXT_TRANSFORM -> key == "input"
             ActionType.UI_SET_TEXT -> key == "text"
+            ActionType.UI_WAIT_FOR_USER -> key == "message"
             else -> !V2Actions.contains(type.name)
         }
 

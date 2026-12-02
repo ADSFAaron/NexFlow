@@ -18,10 +18,18 @@ package com.nexflow.core.automation.execution
 import com.nexflow.core.flowschema.FlowExecution
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 sealed interface ScheduledRun<out T> {
     data class Finished<T>(val result: T) : ScheduledRun<T>
@@ -33,7 +41,7 @@ sealed interface ScheduledRun<out T> {
 }
 
 /** One instance per runtime. Screens are exclusively leased to one whole run at a time. */
-class FlowRunScheduler {
+class FlowRunScheduler(private val timeSource: TimeSource = TimeSource.Monotonic) {
     private val lock = Any()
     private val queue = ArrayDeque<Ticket>()
     private var owner: Ticket? = null
@@ -58,15 +66,38 @@ class FlowRunScheduler {
         val lease = Lease(execution.queueTimeoutMs, needsScreen)
         try {
             lease.acquire()
-            control?.running()
-            return withTimeoutOrNull(execution.runTimeoutMs) {
-                val result = withContext(ScreenLease(execution.pauseExpiryMs, lease::whileReleased)) { block() }
-                ScheduledRun.Finished(result)
-            } ?: ScheduledRun.RunTimedOut
+            if (control == null) {
+                return withTimeoutOrNull(execution.runTimeoutMs) { ScheduledRun.Finished(block()) }
+                    ?: ScheduledRun.RunTimedOut
+            }
+            val budget = ActiveBudget(execution.runTimeoutMs)
+            val context = ScreenLease(execution.pauseExpiryMs) { parked ->
+                budget.pause()
+                lease.whileReleased(parked)
+                budget.resume()
+            }
+            return coroutineScope {
+                val running = async {
+                    withContext(context) {
+                        control.running()
+                        block()
+                    }
+                }
+                val deadline = launch {
+                    budget.watch { running.cancel(ActiveBudgetExpired()) }
+                }
+                try {
+                    ScheduledRun.Finished(running.await())
+                } finally {
+                    deadline.cancel()
+                }
+            }
         } catch (abort: QueueAborted) {
             return abort.outcome
         } catch (_: PauseExpired) {
             return ScheduledRun.PauseTimedOut
+        } catch (_: ActiveBudgetExpired) {
+            return ScheduledRun.RunTimedOut
         } finally {
             lease.release()
         }
@@ -104,6 +135,33 @@ class FlowRunScheduler {
         }
     }
 
+    private inner class ActiveBudget(durationMs: Long) {
+        private var remainingMs = durationMs
+        private val active = MutableStateFlow<BudgetInterval?>(BudgetInterval(timeSource.markNow(), remainingMs))
+
+        fun pause() {
+            val interval = checkNotNull(active.value)
+            active.value = null
+            remainingMs = interval.millis - interval.started.elapsedNow().inWholeMilliseconds
+            if (remainingMs <= 0L) throw ActiveBudgetExpired()
+        }
+
+        fun resume() {
+            active.value = BudgetInterval(timeSource.markNow(), remainingMs)
+        }
+
+        suspend fun watch(expire: () -> Unit) {
+            active.collectLatest { interval ->
+                if (interval != null) {
+                    delay((interval.millis - interval.started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0))
+                    if (active.value === interval) expire()
+                }
+            }
+        }
+    }
+
+    private data class BudgetInterval(val started: TimeMark, val millis: Long)
+    private class ActiveBudgetExpired : CancellationException()
     private class QueueAborted(val outcome: ScheduledRun<Nothing>) : CancellationException()
 
     private fun admit(ticket: Ticket, canWait: Boolean): Admission = synchronized(lock) {

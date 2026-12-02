@@ -31,7 +31,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.security.MessageDigest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -58,8 +59,7 @@ class ExecutionJournal @Inject constructor(private val db: NexFlowDatabase) : Ru
         val frozen = withContext(Dispatchers.Default) {
             val json = FlowSerializer.encode(run.flow.toFlowJson())
             FlowSerializer.checkDocumentBounds(json)
-            val revision = MessageDigest.getInstance("SHA-256").digest(json.toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            val revision = RunDiagnostic.flowRevision(json)
             RunJournalEntity(
                 run.id, run.flow.id, revision, json, triggerReason,
                 startedAt, startedAt, RunPhase.QUEUED.name,
@@ -101,7 +101,42 @@ class ExecutionJournal @Inject constructor(private val db: NexFlowDatabase) : Ru
         dao.prune(KEEP_RUNS, now - RETENTION_MS)
     }
 
+    internal fun observeDiagnosticAvailable(id: String) = dao.observeDiagnosticAvailable(id)
+
+    internal suspend fun diagnostic(id: String): RunDiagnostic? = db.withTransaction {
+        val run = dao.find(id) ?: return@withTransaction null
+        if (run.phase !in TERMINAL_PHASES) return@withTransaction null
+        val steps = dao.steps(id)
+        val summary = buildJsonObject {
+            put("run_id", run.id)
+            put("flow_id", run.flowId)
+            put("flow_revision", run.flowRevision)
+            put("trigger_type", run.triggerReason)
+            put("started_at_epoch_ms", run.startedAt)
+            put("updated_at_epoch_ms", run.updatedAt)
+            put("phase", run.phase)
+            put("dropped_steps", steps.lastOrNull()?.let { (it.seq + 1 - steps.size).coerceAtLeast(0) } ?: 0)
+            run.currentActionId?.let { put("current_action_id", it) }
+            run.pendingActionId?.let { put("pending_action_id", it) }
+            LogText.parse(run.reason)?.code?.let { put("reason_code", it) }
+        }
+        RunDiagnostic(run.flowJson, summary, steps.map { step ->
+            buildJsonObject {
+                put("seq", step.seq)
+                put("action_id", step.actionId)
+                put("action_type", step.actionType)
+                put("depth", step.depth)
+                put("iteration", step.iteration)
+                put("status", step.status)
+                put("duration_ms", step.durationMs)
+                LogText.parse(step.errorMessage)?.code?.let { put("error_code", it) }
+            }
+        })
+    }
+
     private companion object {
+        val TERMINAL_PHASES = setOf(RunPhase.SUCCEEDED, RunPhase.FAILED, RunPhase.CANCELLED,
+            RunPhase.INTERRUPTED, RunPhase.OUTCOME_UNKNOWN).mapTo(mutableSetOf()) { it.name }
         const val KEEP_RUNS = 32
         const val RETENTION_MS = 7 * 24 * 60 * 60 * 1_000L
     }

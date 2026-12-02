@@ -63,6 +63,7 @@ class UiDriverFixtureActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val inset = (resources.displayMetrics.density * 16).toInt()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

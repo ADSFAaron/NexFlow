@@ -32,6 +32,7 @@ import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.UiTapConfig
 import com.nexflow.core.flowschema.V2Actions
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.TimeSource
 
@@ -51,17 +52,11 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
         var lastVerification: Truth? = null
 
         val result = withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
-            val observed = driver.observe(app)
-            if (observed is UiResult.Failed) return@withTimeoutOrNull failure(observed.reason)
-            val snapshot = (observed as UiResult.Available).value
-            if (!snapshot.accepts(policy.preconditions, app)) {
-                return@withTimeoutOrNull failure(UiFailure.PRECONDITION_FAILED)
-            }
-
-            val tapped = dispatch(run, action, snapshot, config, target, policy)
+            val tapped = dispatchWithFreshSnapshot(run, action, app, config, target, policy)
             if (tapped is UiResult.Failed) {
-                return@withTimeoutOrNull if (tapped.reason == UiFailure.OUTCOME_UNKNOWN) uncertain(action)
-                else failure(tapped.reason)
+                val uncertainDispatch = tapped.reason == UiFailure.OUTCOME_UNKNOWN ||
+                    tapped.reason == UiFailure.STALE_SNAPSHOT && run.pendingUiDispatch != null
+                return@withTimeoutOrNull if (uncertainDispatch) uncertain(action) else failure(tapped.reason)
             }
             if (policy.postconditions.isEmpty()) return@withTimeoutOrNull ActionResult.Completed(NOTE_DISPATCHED)
 
@@ -73,6 +68,38 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
             lastVerification == Truth.FALSE -> failure("POSTCONDITION_FAILED")
             else -> uncertain(action)
         }
+    }
+
+    private suspend fun dispatchWithFreshSnapshot(
+        run: RunContext,
+        action: Action,
+        app: String,
+        config: UiTapConfig,
+        target: TargetSpec,
+        policy: ActionPolicy,
+    ): UiResult<*> {
+        var originalIdentity: ScreenIdentity? = null
+        for (attempt in 1..MAX_OBSERVATIONS) {
+            val observed = driver.observe(app)
+            if (observed is UiResult.Failed) return observed
+            val snapshot = (observed as UiResult.Available).value
+            val previous = originalIdentity
+            if (previous != null && (snapshot.identity.windowId != previous.windowId ||
+                    snapshot.identity.serviceEpoch != previous.serviceEpoch)
+            ) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+            originalIdentity = snapshot.identity
+            if (!snapshot.accepts(policy.preconditions, app)) {
+                return UiResult.Failed(UiFailure.PRECONDITION_FAILED)
+            }
+
+            val result = dispatch(run, action, snapshot, config, target, policy)
+            // These probes only replace stale evidence from before Android received anything.
+            if (result !is UiResult.Failed || result.reason != UiFailure.STALE_SNAPSHOT ||
+                run.pendingUiDispatch != null || attempt == MAX_OBSERVATIONS
+            ) return result
+            delay(50)
+        }
+        return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
     }
 
     private suspend fun dispatch(
@@ -167,6 +194,7 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
         const val NOTE_VERIFIED = "ui_tap_verified"
         const val UNKNOWN_RESULT = "ui_tap_outcome_unknown"
         private const val DEFAULT_TIMEOUT_MS = 10_000L
+        private const val MAX_OBSERVATIONS = 3
     }
 }
 

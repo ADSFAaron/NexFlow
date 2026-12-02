@@ -91,6 +91,7 @@ val ActionType.category: ActionCategory
         ActionType.SIMULATE_TAP, ActionType.SIMULATE_SWIPE, ActionType.SPEAKERPHONE, ActionType.UI_TAP,
         ActionType.UI_QUERY, ActionType.UI_WAIT, ActionType.UI_ASSERT, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED,
         ActionType.UI_SCROLL_TO, ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE,
+        ActionType.UI_GLOBAL_ACTION, ActionType.UI_WAIT_FOR_USER,
         -> ActionCategory.DEVICE
 
         ActionType.SEND_SMS, ActionType.CALL_PHONE,
@@ -409,7 +410,7 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
     )
     ActionType.UI_QUERY, ActionType.UI_WAIT, ActionType.UI_ASSERT, ActionType.TEXT_TRANSFORM,
     ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_SCROLL_TO,
-    ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE -> {
+    ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE, ActionType.UI_GLOBAL_ACTION, ActionType.UI_WAIT_FOR_USER -> {
         val title = context.getString(when (this) {
             ActionType.UI_QUERY -> R.string.act_ui_query_label
             ActionType.UI_WAIT -> R.string.act_ui_wait_label
@@ -419,6 +420,8 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
             ActionType.UI_SCROLL_TO -> R.string.act_ui_scroll_to_label
             ActionType.UI_LONG_PRESS -> R.string.act_ui_long_press_label
             ActionType.UI_GESTURE -> R.string.act_ui_gesture_label
+            ActionType.UI_GLOBAL_ACTION -> R.string.act_ui_global_action_label
+            ActionType.UI_WAIT_FOR_USER -> R.string.act_ui_wait_for_user_label
             else -> R.string.act_text_transform_label
         })
         ActionInfo(title, Icons.Outlined.TouchApp, title, emptyList())
@@ -590,7 +593,7 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
     ActionType.SIMULATE_TAP -> "(${config["x"] ?: "?"}, ${config["y"] ?: "?"})"
     ActionType.UI_TAP, ActionType.UI_QUERY, ActionType.UI_WAIT, ActionType.UI_ASSERT,
     ActionType.TEXT_TRANSFORM, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_SCROLL_TO,
-    ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE -> info(context).label
+    ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE, ActionType.UI_GLOBAL_ACTION, ActionType.UI_WAIT_FOR_USER -> info(context).label
     ActionType.SIMULATE_SWIPE ->
         "(${config["x1"] ?: "?"}, ${config["y1"] ?: "?"}) → (${config["x2"] ?: "?"}, ${config["y2"] ?: "?"})"
     ActionType.SPEAKERPHONE -> context.getString(

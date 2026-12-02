@@ -16,6 +16,7 @@
 package com.nexflow.core.automation.ui
 
 import com.nexflow.core.flowschema.GesturePoint
+import com.nexflow.core.flowschema.GlobalAction
 import com.nexflow.core.flowschema.ScrollDirection
 import com.nexflow.core.flowschema.TargetSpec
 
@@ -63,6 +64,11 @@ enum class UiFailure {
     WRONG_WINDOW,
     STALE_SNAPSHOT,
     SNAPSHOT_INCOMPLETE,
+    RATE_LIMITED,
+    SECURE_SCREEN,
+    CAPTURE_TIMED_OUT,
+    VISION_UNAVAILABLE,
+    ASSET_UNAVAILABLE,
     UNSUPPORTED_LOCATOR,
     NOT_FOUND,
     AMBIGUOUS,
@@ -102,6 +108,13 @@ interface UiNodeDriver {
         acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean = { true },
         onDispatchStarted: () -> Unit = {},
     ): UiResult<TapDispatch>
+
+    suspend fun global(
+        snapshot: ScreenSnapshot,
+        action: GlobalAction,
+        acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+        onDispatchStarted: () -> Unit,
+    ): UiResult<Unit> = UiResult.Failed(UiFailure.UNSUPPORTED_ACTION)
 
     suspend fun gesture(
         snapshot: ScreenSnapshot,

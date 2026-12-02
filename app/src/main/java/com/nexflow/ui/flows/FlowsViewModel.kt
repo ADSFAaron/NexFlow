@@ -168,7 +168,11 @@ class FlowsViewModel @Inject constructor(
             // If something is missing, guide the user to grant it rather than running a flow
             // that would silently no-op (or throw). Otherwise run it now.
             if (!remindIfMissingPermissions(id, autoEnable = false)) {
-                if (flowEngine.runNow(id) == ExecutionStatus.SKIPPED) _runSkipped.tryEmit(Unit)
+                if (repository.getById(id)?.schemaVersion == 2) {
+                    flowEngine.requestUserRun(id)
+                } else if (flowEngine.runNow(id) == ExecutionStatus.SKIPPED) {
+                    _runSkipped.tryEmit(Unit)
+                }
             }
         }
     }

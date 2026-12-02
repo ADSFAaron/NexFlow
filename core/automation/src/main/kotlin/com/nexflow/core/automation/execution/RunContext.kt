@@ -34,6 +34,7 @@ class RunContext(
     val flow: Flow,
     val id: String = UUID.randomUUID().toString(),
     private val events: RunEvents? = null,
+    debug: RunDebugOptions = RunDebugOptions(),
 ) : AbstractCoroutineContextElement(Key) {
     data class UiDispatch(val action: Action, val depth: Int, val iteration: Int) {
         fun uncertaintyMessage(): String = uiOutcomeUnknown(action)
@@ -44,7 +45,7 @@ class RunContext(
         private set
 
     val control: RunControl? = if (flow.schemaVersion == 2) {
-        RunControl { state -> events?.update(id, state) }
+        RunControl(debug) { state -> events?.update(id, state) }
     } else null
 
     internal suspend fun recordDispatchIntent(action: Action) {

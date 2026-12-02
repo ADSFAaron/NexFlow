@@ -21,6 +21,7 @@ import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.settingsItemPadding
 import com.nexflow.ui.common.settingsItemShapes
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.heightIn
@@ -205,6 +206,7 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.FlavorFeatures
 import com.nexflow.FlavorGates
 import com.nexflow.core.automation.interpreter.FlowInterpreter
+import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Condition
 import com.nexflow.core.automation.model.ConditionType
@@ -290,8 +292,16 @@ private fun FlowDetailContent(
     onBack: () -> Unit,
     onEditWithAi: () -> Unit,
 ) {
-    val isRunning by vm.isRunning.collectAsState()
-    val currentActionId by vm.currentActionId.collectAsState()
+    val locallyRunning by vm.isRunning.collectAsState()
+    val legacyActionId by vm.currentActionId.collectAsState()
+    val controlledRun by vm.controlledRun.collectAsState()
+    val control = controlledRun?.control?.collectAsState()?.value
+    val isRunning = locallyRunning || controlledRun != null
+    val dispatchedActionId = controlledRun?.currentActionId?.collectAsState()?.value
+    val currentActionId = control?.position?.actionId ?: dispatchedActionId ?: legacyActionId
+
+    var showDebugSetup by rememberSaveable { mutableStateOf(false) }
+    var showRunTo by rememberSaveable { mutableStateOf(false) }
 
     var showTriggerPicker by rememberSaveable { mutableStateOf(false) }
     var showConditionPicker by rememberSaveable { mutableStateOf(false) }
@@ -508,6 +518,15 @@ private fun FlowDetailContent(
                         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.action_more))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (f.schemaVersion == 2 && !isRunning && f.actions.any { it.enabled }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.run_debug_start)) },
+                                onClick = {
+                                    menuOpen = false
+                                    showDebugSetup = true
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.fd_edit_flow)) },
                             leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
@@ -546,9 +565,12 @@ private fun FlowDetailContent(
                 onToggle = { vm.setEnabled(it) },
                 onShare = onShare,
                 onEditWithAi = onEditWithAi.takeIf { f.schemaVersion == 1 },
+                runPhase = control?.phase,
+                onPauseOrResume = vm::pauseOrResume,
                 onRun = {
-                    vm.runNow()
-                    scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.fd_flow_started)) }
+                    val started = vm.runNow()
+                    val message = if (started) R.string.fd_flow_started else R.string.run_control_start_failed
+                    scope.launch { snackbarHostState.showSnackbar(resources.getString(message)) }
                 },
                 onStop = {
                     vm.cancelRun()
@@ -562,6 +584,36 @@ private fun FlowDetailContent(
             contentPadding = innerPadding,
             modifier = Modifier.fillMaxSize(),
         ) {
+
+            if (control?.phase == RunPhase.WAITING_USER && !control.reason.isNullOrBlank()) {
+                item {
+                    ListItem(
+                        overlineContent = { Text(stringResource(R.string.act_ui_wait_for_user_label)) },
+                        headlineContent = { Text(control.reason.orEmpty()) }
+                    )
+                }
+            }
+
+            val position = control?.position
+            if (control?.phase == RunPhase.PAUSED && position != null) {
+                item {
+                    ListItem(
+                        headlineContent = {
+                            val action = sortedActions.firstOrNull { it.id == position.actionId }
+                            Text(action?.type?.info(context)?.label ?: position.actionId)
+                        },
+                        supportingContent = {
+                            if (position.iteration > 0) {
+                                Text(stringResource(R.string.run_debug_iteration, position.iteration))
+                            }
+                        },
+                    )
+                    Row(Modifier.padding(horizontal = 16.dp)) {
+                        TextButton(onClick = vm::stepRun) { Text(stringResource(R.string.run_debug_step)) }
+                        TextButton(onClick = { showRunTo = true }) { Text(stringResource(R.string.run_debug_run_to)) }
+                    }
+                }
+            }
 
             // ---- DESCRIPTION ----
             if (f.description.isNotBlank()) {
@@ -800,6 +852,33 @@ private fun FlowDetailContent(
             item { Spacer(Modifier.height(8.dp)) }
 
         }
+    }
+
+    if (showDebugSetup) {
+        DebugStepDialog(
+            actions = sortedActions.filter { it.enabled },
+            selectingBreakpoints = true,
+            onDismiss = { showDebugSetup = false },
+            onConfirm = { selected ->
+                showDebugSetup = false
+                val started = vm.debugRun(selected)
+                if (!started) scope.launch {
+                    snackbarHostState.showSnackbar(resources.getString(R.string.run_control_start_failed))
+                }
+            },
+        )
+    }
+
+    if (showRunTo && control?.phase == RunPhase.PAUSED) {
+        DebugStepDialog(
+            actions = sortedActions.filter { it.enabled && it.id != control.position?.actionId },
+            selectingBreakpoints = false,
+            onDismiss = { showRunTo = false },
+            onConfirm = { selected ->
+                showRunTo = false
+                selected.singleOrNull()?.let(vm::runToAction)
+            },
+        )
     }
 
     if (showTriggerPicker) {
@@ -1124,6 +1203,8 @@ private fun FlowControlsBar(
     onToggle: (Boolean) -> Unit,
     onShare: () -> Unit,
     onEditWithAi: (() -> Unit)?,
+    runPhase: RunPhase?,
+    onPauseOrResume: () -> Unit,
     onRun: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -1168,6 +1249,10 @@ private fun FlowControlsBar(
                             modifier = Modifier.geminiGradientTint(),
                         )
                     }
+                }
+                if (runPhase == RunPhase.RUNNING || runPhase == RunPhase.PAUSED || runPhase == RunPhase.WAITING_USER) {
+                    val label = if (runPhase == RunPhase.RUNNING) R.string.run_control_pause else R.string.run_control_resume
+                    TextButton(onClick = onPauseOrResume) { Text(stringResource(label)) }
                 }
                 Spacer(Modifier.width(4.dp))
                 // The icon already crossfades; animate the container/content colors on the
@@ -1514,6 +1599,51 @@ private fun TriggerOrActionRow(
                 }
             }
         },
+    )
+}
+
+@Composable
+private fun DebugStepDialog(
+    actions: List<Action>,
+    selectingBreakpoints: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<String>) -> Unit,
+) {
+    val context = LocalContext.current
+    var selected by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(stringResource(if (selectingBreakpoints) R.string.run_debug_breakpoints else R.string.run_debug_run_to))
+        },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                items(actions, key = { it.id }) { action ->
+                    ListItem(
+                        headlineContent = { Text(action.type.info(context).label) },
+                        supportingContent = { Text(action.id) },
+                        trailingContent = if (selectingBreakpoints) {
+                            {
+                                Checkbox(checked = action.id in selected, onCheckedChange = { checked ->
+                                    selected = if (checked) selected + action.id else selected - action.id
+                                })
+                            }
+                        } else null,
+                        modifier = if (selectingBreakpoints) Modifier else Modifier.clickable {
+                            onConfirm(setOf(action.id))
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (selectingBreakpoints) {
+                TextButton(onClick = { onConfirm(selected.toSet()) }) {
+                    Text(stringResource(R.string.run_debug_start))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 

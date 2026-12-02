@@ -81,6 +81,24 @@ class UiTapExecutorTest {
     }
 
     @Test
+    fun `tap relocalizes stale evidence before Android receives a request`() = runTest {
+        val driver = FakeDriver(staleBefore = true)
+        assertEquals(InterpreterResult.Success, execute(driver, listOf(action())))
+        assertEquals(2, driver.attempts)
+        assertEquals(1, driver.dispatches)
+    }
+
+    @Test
+    fun `tap never retries if Android may have received the request`() = runTest {
+        val driver = FakeDriver(staleAfter = true)
+        val step = action()
+        assertEquals(InterpreterResult.Failure(LogText.of(UiTapExecutor.UNKNOWN_RESULT, step.id)),
+            execute(driver, listOf(step)))
+        assertEquals(1, driver.attempts)
+        assertEquals(1, driver.dispatches)
+    }
+
+    @Test
     fun `a false postcondition fails without repeating the accepted tap`() = runTest {
         val driver = FakeDriver(after = UiResult.Available(screen("0")))
         val action = action(policy = ActionPolicy(
@@ -171,8 +189,11 @@ class UiTapExecutorTest {
     private inner class FakeDriver(
         private val fresh: ScreenSnapshot = screen("0"),
         private val after: UiResult<ScreenSnapshot> = UiResult.Available(screen("1")),
+        private val staleBefore: Boolean = false,
+        private val staleAfter: Boolean = false,
     ) : UiNodeDriver {
         var dispatches = 0
+        var attempts = 0
         var gestures = emptyList<DisplayStroke>()
 
         override suspend fun observe(packageName: String): UiResult<ScreenSnapshot> =
@@ -200,9 +221,12 @@ class UiTapExecutorTest {
             acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
             onDispatchStarted: () -> Unit,
         ): UiResult<TapDispatch> {
+            attempts++
+            if (staleBefore && attempts == 1) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
             if (!acceptsFreshSnapshot(fresh)) return UiResult.Failed(UiFailure.PRECONDITION_FAILED)
             onDispatchStarted()
             dispatches++
+            if (staleAfter) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
             return UiResult.Available(TapDispatch(1, 0))
         }
     }

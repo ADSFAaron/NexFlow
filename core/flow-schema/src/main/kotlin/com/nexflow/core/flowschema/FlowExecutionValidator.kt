@@ -26,7 +26,10 @@ private val assetPathPattern = Regex("assets/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[
 internal data class ExecutionContract(
     val errors: List<ValidationError>,
     val capabilities: Set<String>,
+    val locators: List<LocatorUse>,
 )
+
+internal data class LocatorUse(val type: String, val window: WindowKind, val field: String)
 
 internal fun inspectFlowExecution(flow: FlowJson): ExecutionContract =
     ExecutionValidation(flow).inspect()
@@ -34,13 +37,14 @@ internal fun inspectFlowExecution(flow: FlowJson): ExecutionContract =
 private class ExecutionValidation(private val flow: FlowJson) {
     private val errors = mutableListOf<ValidationError>()
     private val capabilities = mutableSetOf<String>()
+    private val locators = mutableListOf<LocatorUse>()
     private val allowedPackages = flow.execution?.allowedPackages.orEmpty().toSet()
     private val assets = flow.assets.orEmpty()
     private val assetIds = assets.mapTo(hashSetOf(), FlowAsset::id)
 
     fun inspect(): ExecutionContract {
         validate()
-        return ExecutionContract(errors, capabilities)
+        return ExecutionContract(errors, capabilities, locators)
     }
 
     private fun validate() {
@@ -281,6 +285,13 @@ private class ExecutionValidation(private val flow: FlowJson) {
 
     private fun locator(locator: Locator, path: String) {
         allowedPackage(locator.packageName, "$path.package_name")
+        val type = when (locator) {
+            is Locator.Node -> "NODE"
+            is Locator.Ocr -> "OCR"
+            is Locator.Image -> "IMAGE"
+            is Locator.Point -> "POINT"
+        }
+        locators += LocatorUse(type, locator.window, path)
         when (locator) {
             is Locator.Node -> node(locator, path, 0)
             is Locator.Ocr -> {

@@ -55,6 +55,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
     private lateinit var gestures: GestureCoordinator
     private lateinit var gestureDispatcher: AndroidGestureDispatcher
     private lateinit var nodeDriver: AndroidUiNodeDriver
+    private var demonstration: DemonstrationRecorder? = null
     private var connectionJobs: Job? = null
 
     override fun onCreate() {
@@ -65,6 +66,9 @@ class NexFlowAccessibilityService : AccessibilityService() {
         gestures = entryPoint.gestureCoordinator()
         gestureDispatcher = entryPoint.gestureDispatcher()
         nodeDriver = entryPoint.uiNodeDriver()
+        if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID.endsWith(".uitest")) {
+            demonstration = DemonstrationRecorder.from(this)
+        }
     }
 
     override fun onServiceConnected() {
@@ -76,6 +80,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
             serviceInfo.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT != 0
         ) {
             nodeDriver.connected(this)
+            demonstration?.connected(this)
         }
         connectionJobs = scope.launch {
             for (request in gestures.channel) dispatchStroke(request)
@@ -106,7 +111,10 @@ class NexFlowAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event != null && event.eventType and INVALIDATING_EVENTS != 0) nodeDriver.invalidate(this)
+        if (event != null) {
+            if (event.eventType and INVALIDATING_EVENTS != 0) nodeDriver.invalidate(this)
+            demonstration?.record(this, event)
+        }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
             if (!pkg.isNullOrBlank() && pkg != applicationContext.packageName) {
@@ -118,6 +126,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
+        demonstration?.disconnected(this)
         nodeDriver.disconnected(this)
         coordinator.disconnected(this)
         gestureDispatcher.disconnected(this)
@@ -127,6 +136,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        demonstration?.disconnected(this)
         nodeDriver.disconnected(this)
         coordinator.disconnected(this)
         gestureDispatcher.disconnected(this)

@@ -23,6 +23,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -37,6 +38,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.nexflow.R
+import com.nexflow.core.automation.execution.RunDebugOptions
+import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.prefs.ServiceEnabledPrefs
 import com.nexflow.shortcut.ShortcutSyncManager
@@ -49,6 +52,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -105,8 +110,15 @@ class FlowExecutionService : Service() {
                 // and a short flow can start and finish inside that window. collectLatest +
                 // a settling delay coalesces those bursts and always ends on the latest state;
                 // it also spares the shade a flicker for flows that finish in milliseconds.
-                delay(NOTIFICATION_SETTLE_MS)
-                postServiceNotification(running)
+                if (running.isEmpty()) {
+                    delay(NOTIFICATION_SETTLE_MS)
+                    postServiceNotification(running)
+                } else {
+                    combine(running.map { it.control ?: flowOf(null) }) { Unit }.collectLatest {
+                        delay(NOTIFICATION_SETTLE_MS)
+                        postServiceNotification(running)
+                    }
+                }
             }
         }
     }
@@ -140,6 +152,19 @@ class FlowExecutionService : Service() {
             return START_NOT_STICKY
         }
         val serviceEnabled = ServiceEnabledPrefs.get(this)
+        if (intent != null && intent.action in CONTROL_ACTIONS) {
+            val runId = intent.getStringExtra(EXTRA_RUN_ID)
+            when (intent.action) {
+                ACTION_PAUSE_RUN -> runId?.let(flowEngine::pauseRun)
+                ACTION_RESUME_RUN -> runId?.let(flowEngine::resumeRun)
+                ACTION_STOP_RUN -> runId?.let(flowEngine::cancelRun)
+                ACTION_STOP_ALL_RUNS -> flowEngine.stopAllRuns()
+            }
+            if (!serviceEnabled) {
+                stopWhenIdle.nothingToDo()
+                return START_NOT_STICKY
+            }
+        }
         if (intent?.action == ACTION_RUN_FLOW) {
             val flowId = intent.getStringExtra(EXTRA_FLOW_ID)
             if (flowId != null) {
@@ -148,11 +173,15 @@ class FlowExecutionService : Service() {
                     ?: emptyMap()
                 val triggerId = intent.getStringExtra(EXTRA_TRIGGER_ID)
                 val runToken = intent.getStringExtra(EXTRA_RUN_TOKEN)
+                val debug = RunDebugOptions(
+                    pauseBeforeFirstStep = intent.getBooleanExtra(EXTRA_DEBUG_START, false),
+                    breakpoints = intent.getStringArrayListExtra(EXTRA_DEBUG_BREAKPOINTS).orEmpty().toSet(),
+                )
                 // Manual runs are allowed while the master switch is off, but the service must
                 // not linger afterwards — see StopWhenIdle for why that is not a plain stopSelf().
                 serveOnce {
                     try {
-                        flowEngine.runNow(flowId, triggerVariables, triggerId)
+                        flowEngine.runNow(flowId, triggerVariables, triggerId, debug = debug)
                     } finally {
                         // Always report the end of the run, however it ended: the shortcut host
                         // window waits on this to dismiss itself.
@@ -222,7 +251,24 @@ class FlowExecutionService : Service() {
             // Every state change re-posts this same id; without this the shade would re-animate
             // the notification on each one even though the channel is silent.
             .setOnlyAlertOnce(true)
-            .addAction(R.drawable.ic_notification, getString(R.string.action_stop), stopIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+
+        val controlled = running.filter { it.control != null }
+            .sortedBy { if (it.control?.value?.phase == RunPhase.WAITING_USER) 0 else 1 }
+            .firstOrNull()
+        val state = controlled?.control?.value
+        if (controlled == null) {
+            builder.addAction(R.drawable.ic_notification, getString(R.string.action_stop), stopIntent)
+        } else {
+            when (state?.phase) {
+                RunPhase.RUNNING -> builder.controlAction(R.string.run_control_pause, ACTION_PAUSE_RUN, controlled.runId)
+                RunPhase.PAUSED, RunPhase.WAITING_USER ->
+                    builder.controlAction(R.string.run_control_resume, ACTION_RESUME_RUN, controlled.runId)
+                else -> Unit
+            }
+            builder.controlAction(R.string.run_control_stop_run, ACTION_STOP_RUN, controlled.runId)
+            builder.controlAction(R.string.run_control_stop_all, ACTION_STOP_ALL_RUNS, null)
+        }
 
         when (running.size) {
             0 -> builder.setContentText(getString(R.string.service_notification_text))
@@ -246,7 +292,21 @@ class FlowExecutionService : Service() {
                 )
             }
         }
+        if (state?.phase == RunPhase.WAITING_USER && !state.reason.isNullOrBlank()) {
+            builder.setContentText(state.reason)
+        }
         return builder.build()
+    }
+
+    private fun NotificationCompat.Builder.controlAction(label: Int, request: String, runId: String?) {
+        val intent = Intent(this@FlowExecutionService, FlowExecutionService::class.java).apply {
+            action = request
+            data = Uri.Builder().scheme("nexflow-run").authority("control")
+                .appendPath(request).appendPath(runId.orEmpty()).build()
+            runId?.let { putExtra(EXTRA_RUN_ID, it) }
+        }
+        val pending = PendingIntent.getService(this@FlowExecutionService, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        addAction(R.drawable.ic_notification, getString(label), pending)
     }
 
     companion object {
@@ -259,6 +319,14 @@ class FlowExecutionService : Service() {
         const val CHANNEL_SERVICE = "nexflow_service"
         const val SERVICE_NOTIFICATION_ID = 1
         const val ACTION_STOP = "com.nexflow.action.STOP_SERVICE"
+        private const val ACTION_PAUSE_RUN = "com.nexflow.action.PAUSE_RUN"
+        private const val ACTION_RESUME_RUN = "com.nexflow.action.RESUME_RUN"
+        private const val ACTION_STOP_RUN = "com.nexflow.action.STOP_RUN"
+        private const val ACTION_STOP_ALL_RUNS = "com.nexflow.action.STOP_ALL_RUNS"
+        private const val EXTRA_RUN_ID = "run_id"
+        private const val EXTRA_DEBUG_START = "debug_start"
+        private const val EXTRA_DEBUG_BREAKPOINTS = "debug_breakpoints"
+        private val CONTROL_ACTIONS = setOf(ACTION_PAUSE_RUN, ACTION_RESUME_RUN, ACTION_STOP_RUN, ACTION_STOP_ALL_RUNS)
         const val ACTION_RUN_FLOW = "com.nexflow.action.RUN_FLOW"
         const val EXTRA_FLOW_ID = "flow_id"
 
@@ -320,6 +388,7 @@ class FlowExecutionService : Service() {
             triggerVariables: Map<String, String> = emptyMap(),
             triggerId: String? = null,
             runToken: String? = null,
+            debug: RunDebugOptions = RunDebugOptions(),
         ): Boolean {
             try {
                 context.startForegroundService(
@@ -328,6 +397,10 @@ class FlowExecutionService : Service() {
                         putExtra(EXTRA_FLOW_ID, flowId)
                         triggerId?.let { putExtra(EXTRA_TRIGGER_ID, it) }
                         runToken?.let { putExtra(EXTRA_RUN_TOKEN, it) }
+                        if (debug.pauseBeforeFirstStep) putExtra(EXTRA_DEBUG_START, true)
+                        if (debug.breakpoints.isNotEmpty()) {
+                            putStringArrayListExtra(EXTRA_DEBUG_BREAKPOINTS, ArrayList(debug.breakpoints))
+                        }
                         if (triggerVariables.isNotEmpty()) {
                             putExtra(
                                 EXTRA_TRIGGER_VARS,

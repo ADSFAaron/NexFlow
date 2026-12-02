@@ -56,6 +56,8 @@ enum class ActionType {
     UI_SCROLL_TO,
     UI_LONG_PRESS,
     UI_GESTURE,
+    UI_GLOBAL_ACTION,
+    UI_WAIT_FOR_USER,
     UI_QUERY,
     UI_WAIT,
     UI_ASSERT,

@@ -18,7 +18,10 @@ package com.nexflow.ui.logs
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
 import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -46,6 +49,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +66,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
@@ -73,6 +79,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -82,6 +89,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.R
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.ui.NodeMutationExecutor
+import com.nexflow.core.automation.ui.UiControlExecutor
 import com.nexflow.core.automation.ui.UiGestureExecutor
 import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.core.automation.model.ActionType
@@ -94,12 +102,17 @@ import com.nexflow.ui.common.settingsItemPadding
 import com.nexflow.ui.common.settingsItemShapes
 import com.nexflow.ui.flows.detail.config.info
 import com.nexflow.ui.menu.MenuPickerBridge
+import com.nexflow.service.RunDiagnostic
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Date
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * One run, step by step — the screen a failing flow sends the user to.
@@ -116,8 +129,62 @@ fun RunDetailScreen(
     vm: RunDetailViewModel = hiltViewModel(),
 ) {
     val detail by vm.detail.collectAsState()
-    RunDetailContent(detail = detail, onBack = onBack)
+    val available by vm.diagnosticAvailable.collectAsState(initial = false)
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val messages = remember { SnackbarHostState() }
+    var preview by remember { mutableStateOf<RunDiagnostic?>(null) }
+    val saveDiagnostic = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val snapshot = preview
+        if (uri != null && snapshot != null) {
+            preview = null
+            scope.launch {
+                val result = try {
+                    saveRunDiagnostic(context, uri, snapshot)
+                    R.string.run_diag_saved
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    R.string.run_diag_failed
+                }
+                messages.showSnackbar(resources.getString(result))
+            }
+        }
+    }
+    RunDetailContent(
+        detail = detail,
+        onBack = onBack,
+        snackbar = messages,
+        onExportDiagnostic = if (available) {
+            {
+                scope.launch {
+                    preview = vm.readDiagnostic()
+                    if (preview == null) messages.showSnackbar(resources.getString(R.string.run_diag_failed))
+                }
+            }
+        } else null,
+    )
+    preview?.let { snapshot ->
+        RunDiagnosticDialog(
+            diagnostic = snapshot,
+            onDismiss = { preview = null },
+            onExport = { saveDiagnostic.launch("NexFlow.nexdiag.zip") },
+        )
+    }
 }
+
+private suspend fun saveRunDiagnostic(context: Context, uri: Uri, diagnostic: RunDiagnostic) =
+    withContext(Dispatchers.IO) {
+        val file = File.createTempFile("nexdiag-", ".zip", context.cacheDir)
+        try {
+            diagnostic.write(file)
+            checkNotNull(context.contentResolver.openOutputStream(uri, "w")).buffered().use { output ->
+                file.inputStream().buffered().use { it.copyTo(output) }
+            }
+        } finally {
+            file.delete()
+        }
+    }
 
 /**
  * The page without the view model — internal so app/src/screenshotTest can render a run, with a
@@ -129,6 +196,8 @@ internal fun RunDetailContent(
     detail: RunDetail,
     onBack: () -> Unit,
     zone: ZoneId = remember { ZoneId.systemDefault() },
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    onExportDiagnostic: (() -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     // Which REPEAT rows have had their later rounds opened, keyed by action id. Survives
@@ -136,26 +205,30 @@ internal fun RunDetailContent(
     val expandedRepeats = remember { mutableStateMapOf<String, Boolean>() }
     val expandedSteps = remember { mutableStateMapOf<Int, Boolean>() }
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val copiedMessage = stringResource(R.string.run_detail_copied)
     // Android only confirms a copy itself from API 33; minSdk here is 30, so the screen says so.
     val copy: (String) -> Unit = { text ->
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
             .setPrimaryClip(ClipData.newPlainText("NexFlow run", text))
-        scope.launch { snackbarHostState.showSnackbar(copiedMessage) }
+        scope.launch { snackbar.showSnackbar(copiedMessage) }
     }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = SettingsDefaults.pageColor,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             SettingsTopAppBar(
                 title = detail.flowName.ifEmpty { stringResource(R.string.run_detail_title) },
                 scrollBehavior = scrollBehavior,
                 onBack = onBack,
                 actions = {
+                    if (onExportDiagnostic != null) {
+                        IconButton(onClick = onExportDiagnostic) {
+                            Icon(Icons.Outlined.FileDownload, contentDescription = stringResource(R.string.run_diag_export))
+                        }
+                    }
                     // The whole run as text, which is what gets pasted into a bug report or a
                     // message — copying rows one at a time loses the order that explains it.
                     if (detail.log != null) {
@@ -565,8 +638,9 @@ private fun noteText(context: Context, step: ExecutionStep, repeatRounds: Int): 
     return when {
         note == UiTapExecutor.NOTE_DISPATCHED -> context.getString(R.string.run_step_ui_tap_dispatched)
         note == UiGestureExecutor.NOTE_GESTURE_DISPATCHED -> context.getString(R.string.run_step_ui_gesture_dispatched)
+    note == UiControlExecutor.NOTE_GLOBAL_DISPATCHED -> context.getString(R.string.run_step_ui_global_dispatched)
     note == UiTapExecutor.NOTE_VERIFIED || note == NodeMutationExecutor.NOTE_NODE_STATE_VERIFIED ||
-        note == UiGestureExecutor.NOTE_GESTURE_VERIFIED ->
+        note == UiGestureExecutor.NOTE_GESTURE_VERIFIED || note == UiControlExecutor.NOTE_GLOBAL_VERIFIED ->
         context.getString(R.string.run_step_ui_tap_verified)
     note == NodeMutationExecutor.NOTE_STATE_ALREADY_SET -> context.getString(R.string.run_step_ui_node_state_already_set)
         note == FlowInterpreter.NOTE_DISABLED -> context.getString(R.string.run_step_disabled)

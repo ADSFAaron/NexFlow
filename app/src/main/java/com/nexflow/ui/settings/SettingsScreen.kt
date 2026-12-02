@@ -29,6 +29,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import com.nexflow.data.deviceFlowCapabilities
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +69,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.nexflow.prefs.LogRetentionOption
 import com.nexflow.prefs.LogRetentionPrefs
@@ -133,6 +138,7 @@ fun SettingsScreen(
     var logRetention by remember { mutableStateOf(LogRetentionPrefs.get(context)) }
     var showLogRetentionDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showDemonstration by rememberSaveable { mutableStateOf(false) }
     // What the AI row says; re-read on resume, which is also the way back from the AI page.
     var aiState by remember { mutableStateOf(AiSettingsState.read(context)) }
     // Google Play accessibility policy requires a prominent disclosure of what the service
@@ -183,6 +189,23 @@ fun SettingsScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val capabilitiesPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri, "w")
+                        ?: throw IOException("Document is not writable")
+                    output.bufferedWriter().use { it.write(deviceFlowCapabilities().encode()) }
+                }
+            } catch (_: IOException) {
+                snackbarHostState.showSnackbar(resources.getString(R.string.settings_export_capabilities_failed))
+            } catch (_: SecurityException) {
+                snackbarHostState.showSnackbar(resources.getString(R.string.settings_export_capabilities_failed))
+            }
+        }
+    }
 
     // Importing from here used to report nothing at all — same review as the Flows screen.
     val importResult by importVm.result.collectAsState()
@@ -201,6 +224,8 @@ fun SettingsScreen(
             onOpenItem = onOpenFlow,
         )
     }
+
+    if (showDemonstration) DemonstrationDialog(onDismiss = { showDemonstration = false })
 
     if (showAccessibilityDisclosure) {
         AlertDialog(
@@ -618,7 +643,23 @@ fun SettingsScreen(
                             onClick = onAboutClick,
                         )
                     }
+                    item { shapes ->
+                        SettingsItem(
+                            shapes = shapes,
+                            title = stringResource(R.string.settings_export_capabilities),
+                            leading = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
+                            onClick = { capabilitiesPicker.launch("capabilities.json") },
+                        )
+                    }
                     if (BuildConfig.DEBUG && BuildConfig.FLAVOR == "github" && BuildConfig.APPLICATION_ID.endsWith(".uitest")) {
+                        item { shapes ->
+                            SettingsItem(
+                                shapes = shapes,
+                                title = stringResource(R.string.demo_title),
+                                leading = { Icon(Icons.Outlined.Troubleshoot, contentDescription = null) },
+                                onClick = { showDemonstration = true },
+                            )
+                        }
                         item { shapes ->
                             SettingsItem(
                                 shapes = shapes,

@@ -20,9 +20,12 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.ui.NodeMutationExecutor
 import com.nexflow.core.automation.ui.NodeReadExecutor
 import com.nexflow.core.automation.ui.NodeScrollExecutor
+import com.nexflow.core.automation.ui.UiControlExecutor
 import com.nexflow.core.automation.ui.UiGestureExecutor
 import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.uiautomation.AndroidUiNodeDriver
+import com.nexflow.uiautomation.MlKitUiTextReader
+import com.nexflow.uiautomation.OpenCvUiImageReader
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -37,13 +40,16 @@ object UiAutomationModule {
     fun provideUiTap(driver: AndroidUiNodeDriver): ActionExecutor = UiTapExecutor(driver)
 
     @Provides @IntoSet
-    fun provideUiQuery(driver: AndroidUiNodeDriver): ActionExecutor = NodeReadExecutor(ActionType.UI_QUERY, driver)
+    fun provideUiQuery(driver: AndroidUiNodeDriver, textReader: MlKitUiTextReader): ActionExecutor =
+        NodeReadExecutor(ActionType.UI_QUERY, driver, textReader = textReader)
 
     @Provides @IntoSet
-    fun provideUiWait(driver: AndroidUiNodeDriver): ActionExecutor = NodeReadExecutor(ActionType.UI_WAIT, driver)
+    fun provideUiWait(driver: AndroidUiNodeDriver, textReader: MlKitUiTextReader, imageReader: OpenCvUiImageReader): ActionExecutor =
+        NodeReadExecutor(ActionType.UI_WAIT, driver, textReader = textReader, imageReader = imageReader)
 
     @Provides @IntoSet
-    fun provideUiAssert(driver: AndroidUiNodeDriver): ActionExecutor = NodeReadExecutor(ActionType.UI_ASSERT, driver)
+    fun provideUiAssert(driver: AndroidUiNodeDriver, textReader: MlKitUiTextReader, imageReader: OpenCvUiImageReader): ActionExecutor =
+        NodeReadExecutor(ActionType.UI_ASSERT, driver, textReader = textReader, imageReader = imageReader)
 
     @Provides @IntoSet
     fun provideUiSetText(driver: AndroidUiNodeDriver): ActionExecutor = NodeMutationExecutor(ActionType.UI_SET_TEXT, driver)
@@ -59,4 +65,10 @@ object UiAutomationModule {
 
     @Provides @IntoSet
     fun provideUiGesture(driver: AndroidUiNodeDriver): ActionExecutor = UiGestureExecutor(ActionType.UI_GESTURE, driver)
+
+    @Provides @IntoSet
+    fun provideUiGlobal(driver: AndroidUiNodeDriver): ActionExecutor = UiControlExecutor(ActionType.UI_GLOBAL_ACTION, driver)
+
+    @Provides @IntoSet
+    fun provideUiWaitForUser(driver: AndroidUiNodeDriver): ActionExecutor = UiControlExecutor(ActionType.UI_WAIT_FOR_USER, driver)
 }

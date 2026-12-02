@@ -42,6 +42,7 @@ import com.nexflow.core.automation.ui.UiFailure
 import com.nexflow.core.automation.ui.UiNode
 import com.nexflow.core.automation.ui.UiNodeDriver
 import com.nexflow.core.automation.ui.UiResult
+import com.nexflow.core.flowschema.GlobalAction
 import com.nexflow.core.flowschema.ScrollDirection
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.WindowKind
@@ -107,6 +108,79 @@ class AndroidUiNodeDriver @Inject constructor(
                 }
             },
         )
+    }
+
+    override suspend fun global(
+        snapshot: ScreenSnapshot,
+        action: GlobalAction,
+        acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean,
+        onDispatchStarted: () -> Unit,
+    ): UiResult<Unit> = gestureDispatcher.withIdle {
+        val connection = active.get() ?: return@withIdle UiResult.Failed(UiFailure.SERVICE_DISCONNECTED)
+        if (connection.epoch != snapshot.identity.serviceEpoch || snapshotExpired(snapshot)) {
+            return@withIdle UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+        }
+        val observed = withContext(Dispatchers.IO) {
+            capture(connection, snapshot.identity.packageName, currentCoroutineContext())
+        }
+        if (observed is UiResult.Failed) return@withIdle observed
+        val fresh = (observed as UiResult.Available).value
+        if (fresh.identity != snapshot.identity) return@withIdle UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+        if (!acceptsFreshSnapshot(fresh)) return@withIdle UiResult.Failed(UiFailure.PRECONDITION_FAILED)
+        withContext(Dispatchers.Main.immediate) {
+            dispatchGlobal(connection, fresh, action, currentCoroutineContext(), onDispatchStarted)
+        }
+    }
+
+    private fun dispatchGlobal(
+        connection: Connection,
+        snapshot: ScreenSnapshot,
+        action: GlobalAction,
+        context: CoroutineContext,
+        onDispatchStarted: () -> Unit,
+    ): UiResult<Unit> {
+        connectionFailure(connection)?.let { return it }
+        val root = connection.service.rootInActiveWindow ?: return UiResult.Failed(UiFailure.WINDOW_UNAVAILABLE)
+        return root.useNode {
+            val identity = identify(connection, root, snapshot.identity.packageName)
+            if (identity is UiResult.Failed) return@useNode identity
+            if ((identity as UiResult.Available).value != snapshot.identity ||
+                snapshotExpired(snapshot) || connection.revision.get() != snapshot.identity.revision
+            ) return@useNode UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+            context.ensureActive()
+            connectionFailure(connection)?.let { return@useNode it }
+            if (action == GlobalAction.IME_ENTER) {
+                val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                    ?: return@useNode UiResult.Failed(UiFailure.UNSUPPORTED_ACTION)
+                return@useNode focused.useNode {
+                    if (!focused.refresh() || !focused.belongsTo(snapshot.identity.packageName) ||
+                        focused.windowId != snapshot.identity.windowId || !focused.isFocused ||
+                        !focused.isEditable || !focused.isEnabled || !focused.isVisibleToUser
+                    ) UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+                    else focused.request(AccessibilityAction.ACTION_IME_ENTER.id, null, onDispatchStarted) { }
+                }
+            }
+            val systemAction = action.platformId() ?: return@useNode UiResult.Failed(UiFailure.UNSUPPORTED_ACTION)
+            if (connection.service.systemActions.none { it.id == systemAction }) {
+                return@useNode UiResult.Failed(UiFailure.UNSUPPORTED_ACTION)
+            }
+            onDispatchStarted()
+            try {
+                if (connection.service.performGlobalAction(systemAction)) UiResult.Available(Unit)
+                else UiResult.Failed(UiFailure.DISPATCH_REJECTED)
+            } catch (_: IllegalStateException) {
+                UiResult.Failed(UiFailure.OUTCOME_UNKNOWN)
+            }
+        }
+    }
+
+    private fun GlobalAction.platformId(): Int? = when (this) {
+        GlobalAction.BACK -> AccessibilityService.GLOBAL_ACTION_BACK
+        GlobalAction.HOME -> AccessibilityService.GLOBAL_ACTION_HOME
+        GlobalAction.RECENTS -> AccessibilityService.GLOBAL_ACTION_RECENTS
+        GlobalAction.DISMISS_NOTIFICATION_SHADE ->
+            if (Build.VERSION.SDK_INT >= 31) AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE else null
+        GlobalAction.IME_ENTER -> null
     }
 
     override suspend fun gesture(

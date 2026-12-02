@@ -44,6 +44,9 @@ import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.GlobalVariableJson
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.service.FlowEngine
+import com.nexflow.service.RunningFlow
+import com.nexflow.core.automation.execution.RunDebugOptions
+import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.shortcut.ShortcutSyncManager
 import com.nexflow.trigger.OnceTrigger
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -332,6 +335,10 @@ class FlowDetailViewModel @Inject constructor(
             current.bindUiTap(actionId, target).copy(updatedAt = System.currentTimeMillis())
         }
 
+    val controlledRun: StateFlow<RunningFlow?> = flowEngine.runningFlows
+        .map { flows -> flows.firstOrNull { it.id == flowId && it.control != null } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val _isRunning = MutableStateFlow(false)
     val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
@@ -347,8 +354,9 @@ class FlowDetailViewModel @Inject constructor(
     private val _runSkipped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val runSkipped: SharedFlow<Unit> = _runSkipped.asSharedFlow()
 
-    fun runNow() {
-        if (_isRunning.value) return
+    fun runNow(): Boolean {
+        if (flow.value?.schemaVersion == 2) return flowEngine.requestUserRun(flowId)
+        if (_isRunning.value) return false
         runJob = viewModelScope.launch {
             _isRunning.value = true
             yield()
@@ -364,9 +372,33 @@ class FlowDetailViewModel @Inject constructor(
                 runJob = null
             }
         }
+        return true
+    }
+
+    fun debugRun(breakpoints: Set<String>): Boolean =
+        flow.value?.schemaVersion == 2 &&
+            flowEngine.requestUserRun(flowId, RunDebugOptions(pauseBeforeFirstStep = true, breakpoints = breakpoints))
+
+    fun stepRun() {
+        controlledRun.value?.let { flowEngine.stepRun(it.runId) }
+    }
+
+    fun runToAction(actionId: String) {
+        controlledRun.value?.let { flowEngine.runToAction(it.runId, actionId) }
+    }
+
+    fun pauseOrResume() {
+        val run = flowEngine.runningFlows.value.firstOrNull { it.id == flowId } ?: return
+        when (run.control?.value?.phase) {
+            RunPhase.RUNNING -> flowEngine.pauseRun(run.runId)
+            RunPhase.PAUSED, RunPhase.WAITING_USER -> flowEngine.resumeRun(run.runId)
+            else -> Unit
+        }
     }
 
     fun cancelRun() {
+        flowEngine.runningFlows.value.firstOrNull { it.id == flowId && it.control != null }
+            ?.let { flowEngine.cancelRun(it.runId) }
         runJob?.cancel()
         runJob = null
     }

@@ -19,6 +19,8 @@ import com.nexflow.core.flowschema.FlowExecution
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RunControlTest {
     private val execution = FlowExecution(queueTimeoutMs = 5_000, runTimeoutMs = 10_000, pauseExpiryMs = 1_000)
 
@@ -96,6 +99,63 @@ class RunControlTest {
         assertEquals(ScheduledRun.PauseTimedOut, run.await())
         control.finish(RunPhase.FAILED, "PAUSE_EXPIRED")
         assertFalse(control.resume())
+    }
+
+    @Test
+    fun `waiting for the user has its own deadline outside the active execution budget`() = runTest {
+        val scheduler = FlowRunScheduler(testScheduler.timeSource)
+        val control = RunControl()
+        val run = async {
+            scheduler.run(execution.copy(runTimeoutMs = 100), needsScreen = true, control) {
+                delay(20)
+                control.waitForUser("Confirm")
+                delay(30)
+                "done"
+            }
+        }
+        advanceTimeBy(30)
+        assertEquals(RunPhase.WAITING_USER, control.state.value.phase)
+        advanceTimeBy(400)
+        assertFalse(run.isCompleted)
+        assertTrue(control.resume())
+        assertEquals(ScheduledRun.Finished("done"), run.await())
+    }
+
+    @Test
+    fun `step and run to reuse the paused lease and breakpoints rearm on each iteration`() = runTest {
+        val control = RunControl(RunDebugOptions(pauseBeforeFirstStep = true, breakpoints = setOf("repeat")))
+        val scheduler = FlowRunScheduler(testScheduler.timeSource)
+        val visited = mutableListOf<RunPosition>()
+        val positions = listOf(RunPosition("first", 0), RunPosition("repeat", 1), RunPosition("inside", 1),
+            RunPosition("repeat", 2), RunPosition("inside", 2), RunPosition("last", 0))
+        val result = async {
+            scheduler.run(execution, needsScreen = true, control = control) {
+                for (position in positions) {
+                    control.checkpoint(position)
+                    visited += position
+                }
+            }
+        }
+
+        runCurrent()
+        assertEquals(RunPosition("first", 0), control.state.value.position)
+        assertTrue(visited.isEmpty())
+        assertTrue(control.step())
+        runCurrent()
+        assertEquals(RunPosition("repeat", 1), control.state.value.position)
+        assertEquals(positions.take(1), visited)
+        assertTrue(control.resume())
+        runCurrent()
+        assertEquals(RunPosition("repeat", 2), control.state.value.position)
+        assertEquals(positions.take(3), visited)
+        assertTrue(control.runTo("last"))
+        runCurrent()
+        assertEquals(RunPosition("last", 0), control.state.value.position)
+        assertEquals(positions.dropLast(1), visited)
+        assertEquals(ScheduledRun.Finished(Unit), scheduler.run(execution, needsScreen = true) {})
+        assertTrue(control.resume())
+        assertEquals(ScheduledRun.Finished(Unit), result.await())
+        assertEquals(positions, visited)
     }
 
     @Test

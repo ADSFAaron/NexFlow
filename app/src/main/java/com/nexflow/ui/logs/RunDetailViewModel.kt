@@ -21,6 +21,8 @@ import androidx.lifecycle.viewModelScope
 import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.ExecutionStep
 import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.service.ExecutionJournal
+import com.nexflow.service.RunDiagnostic
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +47,7 @@ data class RunDetail(
 @HiltViewModel
 class RunDetailViewModel @Inject constructor(
     repository: FlowRepository,
+    private val journal: ExecutionJournal,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -73,6 +76,10 @@ class RunDetailViewModel @Inject constructor(
             // for the frame before the first database emission arrives.
             RunDetail(null, "", emptyList(), 0, loading = true),
         )
+
+    internal val diagnosticAvailable = journal.observeDiagnosticAvailable(logId)
+
+    internal suspend fun readDiagnostic(): RunDiagnostic? = journal.diagnostic(logId)
 
     companion object {
         const val ARG_LOG_ID = "logId"

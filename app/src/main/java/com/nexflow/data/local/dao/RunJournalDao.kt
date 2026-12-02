@@ -18,6 +18,7 @@ package com.nexflow.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 import com.nexflow.data.local.entity.RunJournalEntity
 import com.nexflow.data.local.entity.RunJournalStepEntity
 
@@ -29,6 +30,12 @@ interface RunJournalDao {
 
     @Query("SELECT * FROM run_journal WHERE id = :id")
     suspend fun find(id: String): RunJournalEntity?
+
+    @Query("""
+        SELECT EXISTS(SELECT 1 FROM run_journal WHERE id = :id
+            AND phase IN ('SUCCEEDED','FAILED','CANCELLED','INTERRUPTED','OUTCOME_UNKNOWN'))
+    """)
+    fun observeDiagnosticAvailable(id: String): Flow<Boolean>
 
     @Query("SELECT * FROM run_journal_steps WHERE run_id = :id ORDER BY seq")
     suspend fun steps(id: String): List<RunJournalStepEntity>

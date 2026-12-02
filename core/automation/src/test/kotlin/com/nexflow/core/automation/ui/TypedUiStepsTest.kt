@@ -16,7 +16,10 @@
 package com.nexflow.core.automation.ui
 
 import com.nexflow.core.automation.LogText
+import com.nexflow.core.automation.execution.FlowRunScheduler
 import com.nexflow.core.automation.execution.RunContext
+import com.nexflow.core.automation.execution.RunPhase
+import com.nexflow.core.automation.execution.ScheduledRun
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.interpreter.FlowInterpreter
@@ -44,6 +47,10 @@ import com.nexflow.core.flowschema.UiQueryConfig
 import com.nexflow.core.flowschema.UiWaitConfig
 import com.nexflow.core.flowschema.UiScrollToConfig
 import com.nexflow.core.flowschema.UiSetCheckedConfig
+import com.nexflow.core.flowschema.UiWaitForUserConfig
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
@@ -232,6 +239,44 @@ class TypedUiStepsTest {
         assertEquals(InterpreterResult.Success, result)
         assertEquals(2, calls)
         assertEquals(1, dispatched)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `user checkpoint releases the screen and validates fresh evidence on resume`() = runTest {
+        val step = action(
+            ActionType.UI_WAIT_FOR_USER,
+            Json.encodeToJsonElement(UiWaitForUserConfig("Ready")),
+            ActionPolicy(preconditions = listOf(present), resumePreconditions = listOf(present)),
+        )
+        val flow = flow(listOf(step), emptyList())
+        val execution = requireNotNull(flow.metadata).execution
+        val scheduler = FlowRunScheduler(testScheduler.timeSource)
+
+        for (matchesOnResume in listOf(0, 1)) {
+            val driver = TestDriver(listOf(screen(1), screen(matchesOnResume)))
+            val executor = UiControlExecutor(step.type, driver)
+            val run = RunContext(flow)
+            val control = requireNotNull(run.control)
+            val result = async {
+                scheduler.run(execution, needsScreen = true, control = control) {
+                    FlowInterpreter(mapOf(step.type to executor))
+                        .execute(flow, run = run)
+                }
+            }
+
+            runCurrent()
+            assertEquals(RunPhase.WAITING_USER, control.state.value.phase)
+            assertEquals("Ready", control.state.value.reason)
+            assertEquals(1, driver.observations)
+            assertEquals(ScheduledRun.Finished(Unit), scheduler.run(execution, needsScreen = true) {})
+            assertTrue(control.resume())
+
+            val expected = if (matchesOnResume == 1) InterpreterResult.Success else
+                InterpreterResult.Failure(LogText.of("ui_node_change_failed", "RESUME_PRECONDITION_FAILED"))
+            assertEquals(ScheduledRun.Finished(expected), result.await())
+            assertEquals(2, driver.observations)
+        }
     }
 
     private fun scrollStep() = action(

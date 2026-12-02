@@ -31,21 +31,51 @@ enum class RunPhase {
     SUCCEEDED, FAILED, CANCELLED, INTERRUPTED, OUTCOME_UNKNOWN,
 }
 
-data class RunControlState(val phase: RunPhase, val reason: String? = null)
+data class RunPosition(val actionId: String, val iteration: Int)
+
+data class RunControlState(
+    val phase: RunPhase,
+    val reason: String? = null,
+    val position: RunPosition? = null,
+)
+
+data class RunDebugOptions(
+    val pauseBeforeFirstStep: Boolean = false,
+    val breakpoints: Set<String> = emptySet(),
+)
 
 /** Pause requests are cooperative. The interpreter checks them between whole platform steps. */
-class RunControl(private val recordState: suspend (RunControlState) -> Unit = {}) {
+class RunControl(
+    debug: RunDebugOptions = RunDebugOptions(),
+    private val recordState: suspend (RunControlState) -> Unit = {},
+) {
     private val lock = Any()
     private val mutableState = MutableStateFlow(RunControlState(RunPhase.QUEUED))
     val state: StateFlow<RunControlState> = mutableState.asStateFlow()
 
     private var pending: CompletableDeferred<Unit>? = null
+    private val breakpoints = debug.breakpoints.toSet()
+    private var stopAtNextStep = debug.pauseBeforeFirstStep
+    private var stopAtAction: String? = null
 
     fun requestPause(): Boolean = synchronized(lock) {
-        if (mutableState.value.phase != RunPhase.RUNNING) return false
+        if (mutableState.value.phase != RunPhase.RUNNING || pending != null) return false
         pending = CompletableDeferred()
         mutableState.value = RunControlState(RunPhase.PAUSING)
         true
+    }
+
+    fun step(): Boolean = continuePaused(stopAfterOne = true, destination = null)
+
+    fun runTo(actionId: String): Boolean =
+        actionId.isNotBlank() && continuePaused(stopAfterOne = false, destination = actionId)
+
+    private fun continuePaused(stopAfterOne: Boolean, destination: String?): Boolean = synchronized(lock) {
+        if (mutableState.value.phase != RunPhase.PAUSED) return false
+        val gate = pending?.takeUnless { it.isCompleted } ?: return false
+        stopAtNextStep = stopAfterOne
+        stopAtAction = destination
+        gate.complete(Unit)
     }
 
     fun resume(): Boolean = synchronized(lock) {
@@ -61,11 +91,20 @@ class RunControl(private val recordState: suspend (RunControlState) -> Unit = {}
         recordState(state)
     }
 
-    internal suspend fun checkpoint() {
+    internal suspend fun checkpoint(position: RunPosition? = null) {
         currentCoroutineContext().ensureActive()
-        val gate = synchronized(lock) { pending } ?: return
-        recordState(RunControlState(RunPhase.PAUSING))
-        park(gate, RunControlState(RunPhase.PAUSED))
+        val gate = synchronized(lock) {
+            val atDestination = position != null && position.actionId == stopAtAction
+            val debugStop = position != null &&
+                (stopAtNextStep || atDestination || (stopAtAction == null && position.actionId in breakpoints))
+            if (debugStop) {
+                stopAtNextStep = false
+                if (atDestination) stopAtAction = null
+            }
+            pending ?: if (debugStop) CompletableDeferred<Unit>().also { pending = it } else null
+        } ?: return
+        recordState(RunControlState(RunPhase.PAUSING, position = position))
+        park(gate, RunControlState(RunPhase.PAUSED, position = position))
     }
 
     internal suspend fun waitForUser(message: String) {

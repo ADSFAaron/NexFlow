@@ -26,6 +26,7 @@ import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.execution.FlowRunScheduler
 import com.nexflow.core.automation.execution.RunContext
 import com.nexflow.core.automation.execution.RunControlState
+import com.nexflow.core.automation.execution.RunDebugOptions
 import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.execution.ScheduledRun
 import com.nexflow.core.automation.interpreter.FlowInterpreter
@@ -116,11 +117,28 @@ class FlowEngine @Inject constructor(
      */
     val runningFlows: StateFlow<List<RunningFlow>> = _runningFlows.asStateFlow()
 
+    fun requestUserRun(flowId: String, debug: RunDebugOptions = RunDebugOptions()): Boolean =
+        FlowExecutionService.runFlow(context, flowId, debug = debug)
+
+    fun stopAllRuns() {
+        val jobs = synchronized(runningLock) { activeRuns.values.map { it.job } }
+        jobs.forEach { it.cancel() }
+    }
+
     fun pauseRun(runId: String): Boolean =
         synchronized(runningLock) { activeRuns[runId] }?.run?.control?.requestPause() == true
 
     fun resumeRun(runId: String): Boolean =
         synchronized(runningLock) { activeRuns[runId] }?.run?.control?.resume() == true
+
+    fun stepRun(runId: String): Boolean =
+        synchronized(runningLock) { activeRuns[runId] }?.run?.control?.step() == true
+
+    fun runToAction(runId: String, actionId: String): Boolean {
+        val run = synchronized(runningLock) { activeRuns[runId] }?.run ?: return false
+        if (run.flow.actions.none { it.id == actionId && it.enabled }) return false
+        return run.control?.runTo(actionId) == true
+    }
 
     fun cancelRun(runId: String): Boolean {
         val job = synchronized(runningLock) { activeRuns[runId]?.job } ?: return false
@@ -228,8 +246,9 @@ class FlowEngine @Inject constructor(
         flowId: String,
         triggerVariables: Map<String, String> = emptyMap(),
         triggerId: String? = null,
+        debug: RunDebugOptions = RunDebugOptions(),
         onActionStart: (suspend (actionId: String) -> Unit)? = null,
-    ): ExecutionStatus? = runFlowById(flowId, triggerVariables, triggerId, onActionStart)
+    ): ExecutionStatus? = runFlowById(flowId, triggerVariables, triggerId, debug, onActionStart)
 
     /**
      * Runs every enabled flow whose NFC trigger matches [tagId] — for a tag that arrived while no
@@ -261,6 +280,7 @@ class FlowEngine @Inject constructor(
         flowId: String,
         triggerVariables: Map<String, String> = emptyMap(),
         triggerId: String? = null,
+        debug: RunDebugOptions = RunDebugOptions(),
         onActionStart: (suspend (actionId: String) -> Unit)? = null,
     ): ExecutionStatus? {
         val flow = repository.getById(flowId) ?: return null
@@ -286,17 +306,18 @@ class FlowEngine @Inject constructor(
             triggerVariables
         }
 
-        return runFlow(flow, values, onActionStart)
+        return runFlow(flow, values, onActionStart, debug)
     }
 
     private suspend fun runFlow(
         flow: AutomationFlow,
         triggerVariables: Map<String, String>,
         onActionStart: (suspend (actionId: String) -> Unit)? = null,
+        debug: RunDebugOptions = RunDebugOptions(),
     ): ExecutionStatus? {
         // Skip if this flow is already executing — rapid repeated triggers must not stack
         // overlapping runs of the same flow.
-        val run = RunContext(flow, events = executionJournal.takeIf { flow.schemaVersion == 2 })
+        val run = RunContext(flow, events = executionJournal.takeIf { flow.schemaVersion == 2 }, debug = debug)
         if (!beginRun(run, currentCoroutineContext().job)) return null
         try {
             val steps = StepCollector()
@@ -385,6 +406,7 @@ class FlowEngine @Inject constructor(
             globalVariables = globals,
             triggerVariables = triggerValues,
             onActionStart = { actionId ->
+                synchronized(runningLock) { activeRuns[run.id]?.actionId }?.value = actionId
                 if (run.control != null) executionJournal?.startStep(run.id, actionId)
                 onActionStart?.invoke(actionId)
             },
@@ -451,7 +473,11 @@ class FlowEngine @Inject constructor(
         }
     }
 
-    private data class ActiveRun(val run: RunContext, val job: Job)
+    private data class ActiveRun(
+        val run: RunContext,
+        val job: Job,
+        val actionId: MutableStateFlow<String?> = MutableStateFlow(null),
+    )
 
     /**
      * Claim the run slot for the flow. Compare-and-set under a lock rather than a plain
@@ -464,9 +490,10 @@ class FlowEngine @Inject constructor(
     private fun beginRun(run: RunContext, job: Job): Boolean = synchronized(runningLock) {
         val flow = run.flow
         if (_runningFlows.value.any { it.id == flow.id }) return false
-        activeRuns[run.id] = ActiveRun(run, job)
+        val active = ActiveRun(run, job)
+        activeRuns[run.id] = active
         _runningFlows.value = _runningFlows.value +
-            RunningFlow(flow.id, flow.name, System.currentTimeMillis(), run.id, run.control?.state)
+            RunningFlow(flow.id, flow.name, System.currentTimeMillis(), run.id, run.control?.state, active.actionId.asStateFlow())
         true
     }
 
@@ -524,4 +551,5 @@ data class RunningFlow(
     val startedAt: Long,
     val runId: String,
     val control: StateFlow<RunControlState>?,
+    val currentActionId: StateFlow<String?>,
 )

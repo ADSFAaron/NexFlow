@@ -27,9 +27,14 @@ import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.flowschema.ActionPolicy
 import com.nexflow.core.flowschema.EvidencePolicy
 import com.nexflow.core.flowschema.FailurePolicy
+import com.nexflow.core.flowschema.FlowAsset
+import com.nexflow.core.flowschema.Locator
+import com.nexflow.core.flowschema.TargetSpec
+import com.nexflow.core.flowschema.WindowKind
 import com.nexflow.core.flowschema.QueryProperty
 import com.nexflow.core.flowschema.QuerySource
 import com.nexflow.core.flowschema.UiAssertConfig
+import com.nexflow.core.flowschema.UiPredicate
 import com.nexflow.core.flowschema.UiQueryConfig
 import com.nexflow.core.flowschema.UiWaitConfig
 import com.nexflow.core.flowschema.V2ActionConfig
@@ -38,11 +43,23 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.TimeSource
 
-/** Executes the read-only NODE steps under the run's existing screen lease. */
+data class RecognizedUiText(val text: String, val bounds: UiBounds)
+
+fun interface UiTextReader {
+    suspend fun resolve(snapshot: ScreenSnapshot, target: TargetSpec): UiResult<RecognizedUiText>
+}
+
+fun interface UiImageReader {
+    suspend fun resolve(snapshot: ScreenSnapshot, target: TargetSpec, assets: List<FlowAsset>): UiResult<UiBounds>
+}
+
+/** Executes read-only UI steps under the run's existing screen lease. */
 class NodeReadExecutor(
     override val supportedType: ActionType,
     private val driver: UiNodeDriver,
     private val clock: TimeSource = TimeSource.Monotonic,
+    private val textReader: UiTextReader? = null,
+    private val imageReader: UiImageReader? = null,
 ) : ActionPreflight {
     init {
         require(supportedType in setOf(ActionType.UI_QUERY, ActionType.UI_ASSERT, ActionType.UI_WAIT))
@@ -67,7 +84,7 @@ class NodeReadExecutor(
         return when (config) {
             is UiQueryConfig -> query(run, variables, config, app, policy)
             UiAssertConfig -> withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
-                when (driver.observe(app).evaluate(policy.preconditions, app)) {
+                when (observePredicates(run.flow, app, policy.preconditions)) {
                     Truth.TRUE -> ActionResult.Success
                     Truth.FALSE -> failure("ASSERTION_FAILED")
                     Truth.UNKNOWN -> failure("OBSERVATION_UNKNOWN")
@@ -76,13 +93,75 @@ class NodeReadExecutor(
             is UiWaitConfig -> withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
                 val expected = if (config.expectedResult) Truth.TRUE else Truth.FALSE
                 awaitStableTruth(expected, policy.stabilityWindowMs(isAssertion = false), clock) {
-                    driver.observe(app).evaluate(policy.preconditions, app)
+                    observePredicates(run.flow, app, policy.preconditions)
                 }
                 ActionResult.Success
             } ?: failure("TIMEOUT")
             else -> failure("CONFIG")
         }
     }
+
+    private suspend fun observePredicates(flow: Flow, app: String, predicates: List<UiPredicate>): Truth {
+        val observed = driver.observe(app)
+        if (observed is UiResult.Failed || predicates.all { it.supportedIn(app) }) return observed.evaluate(predicates, app)
+        val snapshot = (observed as UiResult.Available).value
+        var unknown = false
+        for (predicate in predicates) {
+            val truth = if (predicate.supportedIn(app)) snapshot.evaluate(listOf(predicate), app)
+            else evaluateVisual(flow, snapshot, predicate as UiPredicate.ForTarget)
+            if (truth == Truth.FALSE) return Truth.FALSE
+            if (truth == Truth.UNKNOWN) unknown = true
+        }
+        return if (unknown) Truth.UNKNOWN else Truth.TRUE
+    }
+
+    private suspend fun evaluateVisual(flow: Flow, snapshot: ScreenSnapshot, predicate: UiPredicate.ForTarget): Truth {
+        val target = predicate.target
+        val result = when (target.primary) {
+            is Locator.Ocr -> textReader?.resolve(snapshot, target)
+            is Locator.Image -> imageReader?.resolve(snapshot, target, checkNotNull(flow.metadata).assets)
+            else -> null
+        }
+        return when (result) {
+            is UiResult.Available -> when (predicate) {
+                is UiPredicate.TargetPresent -> Truth.TRUE
+                is UiPredicate.TargetAbsent -> Truth.FALSE
+                is UiPredicate.TextEquals -> {
+                    val found = result.value as? RecognizedUiText ?: return Truth.UNKNOWN
+                    if (found.text == predicate.value) Truth.TRUE else Truth.FALSE
+                }
+                else -> Truth.UNKNOWN
+            }
+            is UiResult.Failed -> if (result.reason == UiFailure.NOT_FOUND && result.candidateCount == 0) {
+                when (predicate) {
+                    is UiPredicate.TargetPresent -> Truth.FALSE
+                    is UiPredicate.TargetAbsent -> Truth.TRUE
+                    else -> Truth.UNKNOWN
+                }
+            } else Truth.UNKNOWN
+            null -> Truth.UNKNOWN
+        }
+    }
+
+    private fun visualPredicateSupported(predicate: UiPredicate, app: String): Boolean {
+        if (predicate !is UiPredicate.ForTarget) return false
+        val target = predicate.target
+        return when (predicate) {
+            is UiPredicate.TargetPresent, is UiPredicate.TargetAbsent ->
+                supportsOcr(target, app) || imageReader != null &&
+                    (listOf(target.primary) + target.alternatives).all {
+                        it is Locator.Image && it.packageName == app && it.window == WindowKind.APP
+                    }
+            is UiPredicate.TextEquals -> supportsOcr(target, app)
+            else -> false
+        }
+    }
+
+    private fun supportsOcr(target: TargetSpec, app: String): Boolean =
+        textReader != null && (listOf(target.primary) + target.alternatives).all {
+            it is Locator.Ocr && it.packageName == app && it.window == WindowKind.APP &&
+                (it.anchor == null || TargetSpec(checkNotNull(it.anchor)).supportsNodes(app))
+        }
 
     private suspend fun query(
         run: RunContext,
@@ -107,7 +186,7 @@ class NodeReadExecutor(
                 is UiResult.Available -> {
                     val snapshot = observed.value
                     if (!snapshot.accepts(policy.preconditions, app)) QueryValue(status = "PRECONDITION_FAILED")
-                    else readValue(snapshot, config)
+                    else if (config.source == QuerySource.OCR) readText(snapshot, config) else readValue(snapshot, config)
                 }
             }
         } ?: QueryValue(status = "TIMEOUT")
@@ -118,6 +197,20 @@ class NodeReadExecutor(
         if (status != null) outputs.commit(status, code, variables)
         return if (value != null) ActionResult.Success else failure(code)
     }
+
+    private suspend fun readText(snapshot: ScreenSnapshot, config: UiQueryConfig): QueryValue =
+        when (val result = checkNotNull(textReader).resolve(snapshot, checkNotNull(config.target))) {
+            is UiResult.Failed -> QueryValue(
+                value = if (config.property == QueryProperty.EXISTS && result.reason == UiFailure.NOT_FOUND &&
+                    result.candidateCount == 0
+                ) "false" else null,
+                status = result.reason.name,
+            )
+            is UiResult.Available -> QueryValue(
+                value = if (config.property == QueryProperty.EXISTS) "true" else result.value.text,
+                status = "SUCCESS",
+            )
+        }
 
     private fun readValue(snapshot: ScreenSnapshot, config: UiQueryConfig): QueryValue =
         when (val result = NodeSelector.resolve(snapshot, checkNotNull(config.target))) {
@@ -155,7 +248,9 @@ class NodeReadExecutor(
             .toSet()
         val app = if (packages.isEmpty()) metadata.execution.allowedPackages.singleOrNull() else packages.singleOrNull()
         require(app != null && app in metadata.execution.allowedPackages) { "PACKAGE_NOT_ALLOWED" }
-        require(policy.preconditions.all { it.supportedIn(app) }) { "PREDICATE" }
+        require(policy.preconditions.all {
+            it.supportedIn(app) || config !is UiQueryConfig && visualPredicateSupported(it, app)
+        }) { "PREDICATE" }
         require(policy.postconditions.isEmpty() && policy.resumePreconditions.isEmpty() &&
             policy.retry.maxAttempts == 1 && policy.evidence == EvidencePolicy.NONE &&
             policy.onFailure == FailurePolicy.STOP && policy.stabilityWindowMs(config == UiAssertConfig) in 0L..5_000L &&
@@ -164,7 +259,14 @@ class NodeReadExecutor(
 
         when (config) {
             is UiQueryConfig -> {
-                require(config.source == QuerySource.NODE && target?.supportsNodes(app) == true) { "LOCATOR" }
+                when (config.source) {
+                    QuerySource.NODE -> require(target?.supportsNodes(app) == true) { "LOCATOR" }
+                    QuerySource.OCR -> {
+                        require(target != null && supportsOcr(target, app) &&
+                            config.property in setOf(QueryProperty.TEXT, QueryProperty.EXISTS)
+                        ) { "LOCATOR" }
+                    }
+                }
                 require(config.outputVariable != config.statusVariable) { "OUTPUT_TYPE" }
             }
             UiAssertConfig, is UiWaitConfig -> {

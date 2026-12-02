@@ -18,21 +18,27 @@ package com.nexflow.data.local
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.execution.RunContext
 import com.nexflow.core.automation.execution.RunControlState
 import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.interpreter.StepReport
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.NexArchive
+import com.nexflow.core.flowschema.NexArchiveKind
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.toDomain
 import com.nexflow.service.ExecutionJournal
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ExecutionJournalTest {
@@ -91,6 +97,43 @@ class ExecutionJournalTest {
             journal.finish(run.id, RunPhase.SUCCEEDED, null)
             ExecutionJournal(db).reconcile()
             assertEquals(RunPhase.SUCCEEDED.name, dao.find(run.id)?.phase)
+        }
+    }
+
+    @Test
+    fun diagnosticUsesTheFrozenFlowAndExcludesRuntimeErrorArguments() = runBlocking {
+        withDatabase { db ->
+            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), formatVersion = 2)
+            val flow = fixture()
+            repo.save(flow)
+            val journal = ExecutionJournal(db)
+            val run = RunContext(flow)
+            journal.begin(run, System.currentTimeMillis(), "MANUAL")
+            assertNull(journal.diagnostic(run.id))
+
+            val action = flow.actions.single()
+            val error = LogText.of("fixture_failure", "runtime-value-should-stay-local")
+            journal.step(run.id, 0, StepReport(action.id, action.type, 0, 0, ExecutionStatus.FAIL, errorMessage = error))
+            journal.finish(run.id, RunPhase.FAILED, error)
+            repo.save(flow.copy(name = "Modified after run"))
+
+            val snapshot = checkNotNull(journal.diagnostic(run.id))
+            val root = instrumentation.targetContext.cacheDir
+            val file = File.createTempFile("fixture-", ".nexdiag.zip", root)
+            try {
+                snapshot.write(file)
+                NexArchive.verify(file, root).use { verified ->
+                    assertEquals(NexArchiveKind.DIAGNOSTIC, verified.manifest.kind)
+                    assertEquals(flow.name, verified.flow?.name)
+                    assertEquals(snapshot.entries.getValue("flow.json"), verified.file("flow.json").readText())
+                    val runJson = verified.file("run.json").readText()
+                    val steps = verified.file("steps.jsonl").readText()
+                    assertTrue("fixture_failure" in runJson && "fixture_failure" in steps)
+                    assertFalse("runtime-value-should-stay-local" in runJson || "runtime-value-should-stay-local" in steps)
+                }
+            } finally {
+                file.delete()
+            }
         }
     }
 

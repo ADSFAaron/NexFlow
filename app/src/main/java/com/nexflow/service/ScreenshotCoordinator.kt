@@ -20,6 +20,8 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
+import android.graphics.Point
+import android.hardware.display.DisplayManager
 import android.hardware.HardwareBuffer
 import android.os.PowerManager
 import android.os.SystemClock
@@ -43,6 +45,7 @@ enum class ScreenshotError {
     SERVICE_DISCONNECTED,
     SCREEN_LOCKED,
     DISPLAY_UNAVAILABLE,
+    STALE_SCREEN,
     RATE_LIMITED,
     SECURE_SCREEN,
     TIMEOUT,
@@ -54,11 +57,16 @@ sealed interface ScreenshotCapture<out T> {
     data class Failure(val reason: ScreenshotError, val platformCode: Int? = null) : ScreenshotCapture<Nothing>
 }
 
+data class ScreenshotGeometry(val displayId: Int, val width: Int, val height: Int, val rotation: Int)
+
 /** The bitmap is valid during its consumer callback. Timestamps are on the device uptime clock. */
-data class ScreenshotFrame(val bitmap: Bitmap, val capturedAtUptimeMs: Long, val displayId: Int)
+data class ScreenshotFrame(val bitmap: Bitmap, val capturedAtUptimeMs: Long, val geometry: ScreenshotGeometry) {
+    val displayId: Int get() = geometry.displayId
+}
 
 @Singleton
 class ScreenshotCoordinator @Inject constructor(@ApplicationContext context: Context) {
+    private val displays = context.getSystemService(DisplayManager::class.java)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
     private val active = AtomicReference<Connection>()
@@ -106,7 +114,8 @@ class ScreenshotCoordinator @Inject constructor(@ApplicationContext context: Con
 
             connectionFailure(connection)?.let { return it }
             currentCoroutineContext().ensureActive()
-            val frame = ScreenshotFrame(image, raw.timestamp, Display.DEFAULT_DISPLAY)
+            if (geometry() != raw.geometry) return ScreenshotCapture.Failure(ScreenshotError.STALE_SCREEN)
+            val frame = ScreenshotFrame(image, raw.timestamp, raw.geometry)
             return ScreenshotCapture.Success(consume(frame))
         } finally {
             resources.close()
@@ -120,11 +129,12 @@ class ScreenshotCoordinator @Inject constructor(@ApplicationContext context: Con
         connectionFailure(connection)?.let { return it }
         val now = SystemClock.uptimeMillis()
         if (now < nextCaptureAt) return ScreenshotCapture.Failure(ScreenshotError.RATE_LIMITED)
+        val display = geometry() ?: return ScreenshotCapture.Failure(ScreenshotError.DISPLAY_UNAVAILABLE)
         nextCaptureAt = now + MIN_CAPTURE_INTERVAL_MS
         return suspendCancellableCoroutine { continuation ->
             try {
                 connection.service.takeScreenshot(
-                    Display.DEFAULT_DISPLAY,
+                    display.displayId,
                     connection.service.mainExecutor,
                     object : AccessibilityService.TakeScreenshotCallback {
                         override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
@@ -133,7 +143,8 @@ class ScreenshotCoordinator @Inject constructor(@ApplicationContext context: Con
                                 buffer.close()
                                 return
                             }
-                            val failed = connectionFailure(connection)
+                            val failed = connectionFailure(connection) ?:
+                                if (geometry() != display) ScreenshotCapture.Failure(ScreenshotError.STALE_SCREEN) else null
                             if (failed != null) {
                                 buffer.close()
                                 continuation.resume(failed)
@@ -141,7 +152,7 @@ class ScreenshotCoordinator @Inject constructor(@ApplicationContext context: Con
                             }
                             resources.buffer.set(buffer)
                             continuation.resume(ScreenshotCapture.Success(
-                                PlatformFrame(buffer, result.colorSpace, result.timestamp),
+                                PlatformFrame(buffer, result.colorSpace, result.timestamp, display),
                             )) { _, _, _ -> resources.close(buffer) }
                         }
 
@@ -163,7 +174,21 @@ class ScreenshotCoordinator @Inject constructor(@ApplicationContext context: Con
         else -> null
     }
 
-    private data class PlatformFrame(val buffer: HardwareBuffer, val colorSpace: ColorSpace, val timestamp: Long)
+    private fun geometry(): ScreenshotGeometry? {
+        val display = displays?.getDisplay(Display.DEFAULT_DISPLAY) ?: return null
+        val rotation = display.rotation
+        @Suppress("DEPRECATION")
+        val size = Point().also(display::getRealSize)
+        if (rotation != display.rotation || size.x <= 0 || size.y <= 0) return null
+        return ScreenshotGeometry(display.displayId, size.x, size.y, rotation * 90)
+    }
+
+    private data class PlatformFrame(
+        val buffer: HardwareBuffer,
+        val colorSpace: ColorSpace,
+        val timestamp: Long,
+        val geometry: ScreenshotGeometry,
+    )
 
     private class FrameResources {
         val buffer = AtomicReference<HardwareBuffer>()
