@@ -26,6 +26,7 @@ import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.uiautomation.AndroidUiNodeDriver
 import com.nexflow.uiautomation.MlKitUiTextReader
 import com.nexflow.uiautomation.OpenCvUiImageReader
+import com.nexflow.uiautomation.ScreenshotRegionReader
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -44,12 +45,24 @@ object UiAutomationModule {
         NodeReadExecutor(ActionType.UI_QUERY, driver, textReader = textReader)
 
     @Provides @IntoSet
-    fun provideUiWait(driver: AndroidUiNodeDriver, textReader: MlKitUiTextReader, imageReader: OpenCvUiImageReader): ActionExecutor =
-        NodeReadExecutor(ActionType.UI_WAIT, driver, textReader = textReader, imageReader = imageReader)
+    fun provideUiWait(
+        driver: AndroidUiNodeDriver,
+        textReader: MlKitUiTextReader,
+        imageReader: OpenCvUiImageReader,
+        regionReader: ScreenshotRegionReader,
+    ): ActionExecutor = NodeReadExecutor(
+        ActionType.UI_WAIT, driver, textReader = textReader, imageReader = imageReader, regionReader = regionReader,
+    )
 
     @Provides @IntoSet
-    fun provideUiAssert(driver: AndroidUiNodeDriver, textReader: MlKitUiTextReader, imageReader: OpenCvUiImageReader): ActionExecutor =
-        NodeReadExecutor(ActionType.UI_ASSERT, driver, textReader = textReader, imageReader = imageReader)
+    fun provideUiAssert(
+        driver: AndroidUiNodeDriver,
+        textReader: MlKitUiTextReader,
+        imageReader: OpenCvUiImageReader,
+        regionReader: ScreenshotRegionReader,
+    ): ActionExecutor = NodeReadExecutor(
+        ActionType.UI_ASSERT, driver, textReader = textReader, imageReader = imageReader, regionReader = regionReader,
+    )
 
     @Provides @IntoSet
     fun provideUiSetText(driver: AndroidUiNodeDriver): ActionExecutor = NodeMutationExecutor(ActionType.UI_SET_TEXT, driver)

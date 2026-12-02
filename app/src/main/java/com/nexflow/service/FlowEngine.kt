@@ -391,7 +391,10 @@ class FlowEngine @Inject constructor(
             return RunOutcome(ExecutionStatus.SKIPPED, gate.reason)
         }
 
-        if (ExecutionFeedbackPrefs.isToastEnabled(context)) {
+        // The foreground notification reports progress without covering pixels used by a v2 read.
+        val usesVisualEvidence = flow.schemaVersion == 2 &&
+            "ui.screenshot" in flow.metadata?.requirements?.capabilities.orEmpty()
+        if (!usesVisualEvidence && ExecutionFeedbackPrefs.isToastEnabled(context)) {
             withContext(Dispatchers.Main) {
                 Toast.makeText(
                     context,

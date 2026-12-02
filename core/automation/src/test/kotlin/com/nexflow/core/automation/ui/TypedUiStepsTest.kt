@@ -37,6 +37,7 @@ import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.QueryProperty
 import com.nexflow.core.flowschema.QuerySource
+import com.nexflow.core.flowschema.Region
 import com.nexflow.core.flowschema.ScrollDirection
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.TextOperation
@@ -277,6 +278,63 @@ class TypedUiStepsTest {
             assertEquals(ScheduledRun.Finished(expected), result.await())
             assertEquals(2, driver.observations)
         }
+    }
+
+    @Test
+    fun `region assertion needs two verified frames and compares exact pixels`() = runTest {
+        val region = Region(0.0, 0.0, 0.5, 0.5)
+        val assert = action(ActionType.UI_ASSERT, Json.encodeToJsonElement(UiAssertConfig),
+            ActionPolicy(preconditions = listOf(UiPredicate.RegionStable(app, region))))
+        for ((pixels, expected) in listOf(
+            "same" to InterpreterResult.Success,
+            "changed" to InterpreterResult.Failure(LogText.of("ui_read_failed", "ASSERTION_FAILED")),
+        )) {
+            var reads = 0
+            val executor = NodeReadExecutor(ActionType.UI_ASSERT, TestDriver(listOf(screen(1))),
+                testScheduler.timeSource, regionReader = UiRegionReader { _, regions ->
+                    assertEquals(listOf(region), regions)
+                    UiResult.Available(listOf(if (reads++ == 0) "same" else pixels))
+                })
+            assertEquals(expected, FlowInterpreter(mapOf(ActionType.UI_ASSERT to executor))
+                .execute(flow(listOf(assert), emptyList())))
+            assertEquals(2, reads)
+        }
+    }
+
+    @Test
+    fun `failed frames and changed window geometry cannot satisfy a negative region wait`() = runTest {
+        val original = (screen(1) as UiResult.Available).value
+        val rotated = original.copy(identity = original.identity.copy(rotation = 90))
+        val driver = TestDriver(listOf(UiResult.Available(original), UiResult.Available(rotated), UiResult.Available(rotated)))
+        var reads = 0
+        val executor = NodeReadExecutor(ActionType.UI_WAIT, driver, testScheduler.timeSource,
+            regionReader = UiRegionReader { _, _ ->
+                when (reads++) {
+                    0 -> UiResult.Available(listOf("initial"))
+                    1 -> UiResult.Available(listOf("different-after-rotation"))
+                    2 -> UiResult.Failed(UiFailure.SECURE_SCREEN)
+                    else -> UiResult.Available(listOf("different-after-interruption"))
+                }
+            })
+        val wait = action(ActionType.UI_WAIT, Json.encodeToJsonElement(UiWaitConfig(expectedResult = false)),
+            ActionPolicy(timeoutMs = 4_500, stableMs = 0,
+                preconditions = listOf(UiPredicate.RegionStable(app, Region(0.0, 0.0, 0.5, 0.5)))))
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_failed", "TIMEOUT")),
+            FlowInterpreter(mapOf(ActionType.UI_WAIT to executor)).execute(flow(listOf(wait), emptyList())))
+        assertEquals(5, reads)
+    }
+
+    @Test
+    fun `region wait restarts the stability interval after pixels change`() = runTest {
+        val wait = action(ActionType.UI_WAIT, Json.encodeToJsonElement(UiWaitConfig()),
+            ActionPolicy(timeoutMs = 6_000, stableMs = 1_500,
+                preconditions = listOf(UiPredicate.RegionStable(app, Region(0.0, 0.0, 0.5, 0.5)))))
+        var reads = 0
+        val executor = NodeReadExecutor(ActionType.UI_WAIT, TestDriver(listOf(screen(1))), testScheduler.timeSource,
+            regionReader = UiRegionReader { _, _ -> UiResult.Available(listOf(if (reads++ < 2) "old" else "new")) })
+        assertEquals(InterpreterResult.Success,
+            FlowInterpreter(mapOf(ActionType.UI_WAIT to executor)).execute(flow(listOf(wait), emptyList())))
+        assertEquals(6, reads)
     }
 
     private fun scrollStep() = action(

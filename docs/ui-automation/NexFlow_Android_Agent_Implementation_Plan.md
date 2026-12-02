@@ -152,6 +152,8 @@ TargetSpec 為 `{ primary, alternatives }`。primary／alternatives 每個都是
 
 Predicate 支援：APP_FOREGROUND、TARGET_PRESENT、TARGET_ABSENT、TARGET_ENABLED、TEXT_EQUALS、CHECKED_EQUALS、SCREEN_UNLOCKED、REGION_STABLE；每個 predicate 都是帶 kind 的強型別資料。PRESENT 不等於可操作，REGION_STABLE 不等於業務操作完成。UNKNOWN／截圖受限／查詢截斷都不能當成 ABSENT。
 
+`REGION_STABLE` 在同一 App 視窗比較連續兩張已驗證截圖的 ROI 像素，正常取樣間隔至少 1 秒。首張建立基準，`UI_ASSERT` 在同一步驟內完成兩次取樣，`UI_WAIT` 依步驟穩定時間與總逾時繼續取樣。視窗、連線世代或幾何變更，以及擷取失效，都會重設基準並回報 UNKNOWN。只變動 ROI 外的像素仍可達到區域穩定。
+
 #### 4.4.1 定位欄位的 JSON 表示
 
 - 每個 locator 都帶 `package_name`。省略 `window` 時使用 `APP`。對話框、輸入法和系統視窗分別寫成 `DIALOG`、`IME`、`SYSTEM`。備援、節點關係與 anchor 必須在同一個 package 和 window 查詢。

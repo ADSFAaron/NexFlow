@@ -805,6 +805,29 @@ class PhoneNodeTapTest {
         }
     }
 
+    @Test
+    fun regionStabilityComparesTwoVerifiedFramesOnTheDevice() = withFixtureActivity {
+        runBlocking {
+            val app = context.packageName
+            val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
+                .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
+            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val step = Action(
+                "stable-regions", ActionType.UI_ASSERT, Json.encodeToJsonElement(UiAssertConfig).jsonObject,
+                0, true, ActionPolicy(
+                    preconditions = listOf(
+                        UiPredicate.RegionStable(app, Region(0.1, 0.2, 0.4, 0.4)),
+                        UiPredicate.RegionStable(app, Region(0.4, 0.2, 0.8, 0.4)),
+                    ),
+                ),
+            )
+            observeFixture(app)
+            val result = FlowInterpreter(executors.associateBy { it.supportedType })
+                .execute(base.copy(actions = listOf(step)))
+            assertEquals(InterpreterResult.Success, result)
+        }
+    }
+
     private fun calibrateWithEditor(
         scenario: ActivityScenario<UiDriverFixtureActivity>,
         result: ImportResult,

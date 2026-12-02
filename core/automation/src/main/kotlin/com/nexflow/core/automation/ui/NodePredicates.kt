@@ -99,6 +99,7 @@ internal suspend fun awaitStableTruth(
     expected: Truth,
     stableMs: Long,
     timeSource: TimeSource,
+    sampleIntervalMs: Long = 100,
     sample: suspend () -> Truth,
 ) {
     var matchedSince: TimeMark? = null
@@ -109,6 +110,6 @@ internal suspend fun awaitStableTruth(
         } else {
             matchedSince = null
         }
-        delay(100)
+        delay(sampleIntervalMs)
     }
 }
