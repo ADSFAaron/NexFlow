@@ -12,6 +12,8 @@ Read the target device's `capabilities.json`. Locate the NexFlow source checkout
 - Turn the demonstration into a list of visible actions and expected results. Use `elapsed_ms + offset_ms` to align `.nexdemo.zip` with video when `sync` is present. Separate observations from assumptions about any state the demonstration did not show.
 - Use a stable action ID for each step. Copy resource IDs only from device evidence. If a required target is unresolved, use the contract's `NEEDS_BINDING` form and report what the user should select.
 - Scope the Flow to the demonstrated package names. Use screen predicates for readiness and verification. Retain a terminal result when a side effect was dispatched but its result remains unknown.
+- Keep the file short; follow the contract's 精簡輸出 section. Use a name of 20 characters or fewer and a description of one sentence or less. Use a 30-character `origin.description` only on `NEEDS_BINDING` steps, and omit default-valued fields. Put reasoning and open questions in the reply, not in the file.
+- Attach `policy` only to `UI_*` and `TEXT_TRANSFORM` actions. Import rejects a policy on `OPEN_URL`, `LAUNCH_APP`, or other legacy actions.
 - Deliver a disabled Flow v2 draft. Use `.flow` for an independent document and `.flowpack` when required images are available. Handle private inputs as variables the user supplies on the device.
 
 ## Repair

@@ -68,6 +68,10 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.FiberManualRecord
+import android.widget.Toast
+import com.nexflow.service.FlowRecorder
+import com.nexflow.data.askedVariables
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -161,7 +165,7 @@ import com.nexflow.ui.common.geminiGradientTint
 import com.nexflow.ui.flows.detail.config.info
 import com.nexflow.service.FlowExecutionService
 import com.nexflow.service.RunningFlow
-import com.nexflow.ui.flowimport.ImportReviewDialog
+import com.nexflow.ui.flowimport.ImportReviewHost
 import com.nexflow.ui.flowimport.ImportViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -188,7 +192,6 @@ fun FlowsScreen(
     // the card badge and the status popup never disagree.
     val heldRunning = rememberHeldRunning(runningFlows)
     val heldRunningIds = remember(heldRunning) { heldRunning.mapTo(mutableSetOf()) { it.id } }
-    val importResult by importVm.result.collectAsState()
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var permissionReminder by remember { mutableStateOf<PermissionReminder?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -265,6 +268,31 @@ fun FlowsScreen(
             showCreateDialog = false
             onFlowClick(flowId, null)
         }
+    }
+
+    // Manual runs of a flow with asked-for variables go through the question dialog first.
+    var askBeforeRun by remember { mutableStateOf<Flow?>(null) }
+    askBeforeRun?.let { asking ->
+        AskVariablesDialog(
+            flow = asking,
+            onRun = { answers ->
+                askBeforeRun = null
+                vm.runFlow(asking.id, answers)
+                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, asking.name)) }
+            },
+            onDismiss = { askBeforeRun = null },
+        )
+    }
+
+    // A finished recording lands here: open the flow it produced so the user can review and run it.
+    val recorder = remember(context) { FlowRecorder.from(context) }
+    val recording by recorder.state.collectAsState()
+    LaunchedEffect(recording.savedFlowId, recording.failed) {
+        val saved = recording.savedFlowId
+        if (saved == null && !recording.failed) return@LaunchedEffect
+        recorder.consumeSaved()
+        if (saved != null) onFlowClick(saved, null)
+        else Toast.makeText(context, R.string.recording_failed, Toast.LENGTH_LONG).show()
     }
 
     val permissionSetup by vm.permissionSetup.collectAsState()
@@ -409,8 +437,12 @@ fun FlowsScreen(
                                     val now = System.currentTimeMillis()
                                     if (now - lastRunMs > 500L) {
                                         lastRunMs = now
-                                        vm.runFlow(flow.id)
-                                        scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, flow.name)) }
+                                        if (flow.askedVariables.isNotEmpty()) {
+                                            askBeforeRun = flow
+                                        } else {
+                                            vm.runFlow(flow.id)
+                                            scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, flow.name)) }
+                                        }
                                     }
                                     false
                                 }
@@ -480,7 +512,9 @@ fun FlowsScreen(
                             running = flow.id in heldRunningIds,
                             onClick = { onFlowClick(flow.id, null) },
                             onToggle = { vm.toggleEnabled(flow.id, it) },
-                            onRun = { vm.runFlow(flow.id) },
+                            onRun = {
+                                if (flow.askedVariables.isNotEmpty()) askBeforeRun = flow else vm.runFlow(flow.id)
+                            },
                             onWarningClick = { vm.showMissingPermissions(flow.id) },
                         )
                     }
@@ -540,6 +574,22 @@ fun FlowsScreen(
                 text = { Text(stringResource(R.string.settings_import_flow)) },
                 icon = { Icon(Icons.Outlined.FileOpen, contentDescription = null) },
             )
+            if (recording.available) {
+                FloatingActionButtonMenuItem(
+                    onClick = {
+                        fabMenuExpanded = false
+                        if (recorder.start()) {
+                            Toast.makeText(context, R.string.recording_started, Toast.LENGTH_LONG).show()
+                            // Out of the way, so the user can open the app to automate.
+                            (context as? android.app.Activity)?.moveTaskToBack(true)
+                        } else {
+                            Toast.makeText(context, R.string.recording_unavailable, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    text = { Text(stringResource(R.string.recording_start)) },
+                    icon = { Icon(Icons.Outlined.FiberManualRecord, contentDescription = null) },
+                )
+            }
             FloatingActionButtonMenuItem(
                 onClick = {
                     fabMenuExpanded = false
@@ -552,13 +602,7 @@ fun FlowsScreen(
         }
     }
 
-    importResult?.let { result ->
-        ImportReviewDialog(
-            result = result,
-            onDismiss = importVm::clearResult,
-            onOpenItem = { flowId, itemId -> onFlowClick(flowId, itemId) },
-        )
-    }
+    ImportReviewHost(importVm, onOpenItem = onFlowClick)
 
     // Shared permission UI: reminder dialog + step-by-step wizard + bg-location disclosure.
     PermissionSetupDialogs(

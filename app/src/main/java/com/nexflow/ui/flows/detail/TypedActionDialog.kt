@@ -89,6 +89,7 @@ internal fun TypedActionDialog(
     onSave: suspend (Action, String, String, Boolean) -> Boolean,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
+    onRecordTarget: (() -> Unit)? = null,
 ) {
     var draft by rememberSaveable(action.id, stateSaver = typedDraftSaver) {
         mutableStateOf(TypedActionDraft(
@@ -108,6 +109,8 @@ internal fun TypedActionDialog(
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Recording first: for a step waiting on its target, it is the fix a user can do.
+                if (onRecordTarget != null) RecordTargetButton(onRecordTarget, enabled = !saving)
                 OutlinedTextField(
                     value = draft.config,
                     onValueChange = {

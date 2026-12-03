@@ -53,6 +53,8 @@ import com.nexflow.trigger.OnceTrigger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import com.nexflow.data.saveRunAnswers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -365,6 +367,8 @@ class FlowDetailViewModel @Inject constructor(
     private val _runSkipped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val runSkipped: SharedFlow<Unit> = _runSkipped.asSharedFlow()
 
+    suspend fun saveRunAnswers(answers: Map<String, String>) = repository.saveRunAnswers(flowId, answers)
+
     fun runNow(): Boolean {
         if (flow.value?.schemaVersion == 2) return flowEngine.requestUserRun(flowId)
         if (_isRunning.value) return false
@@ -451,7 +455,13 @@ class FlowDetailViewModel @Inject constructor(
 
     private fun exportDocument(): FlowJson? {
         val f = flow.value ?: return null
-        return f.toFlowJson().copy(
+        return f.toFlowJson().let { json ->
+            // An asked-for value is the user's own answer (a plate, a name): the recipient gets the
+            // question, not this device's answer.
+            json.copy(variables = json.variables.map { v ->
+                if (v.askOnRun && v.type == "STRING") v.copy(defaultValue = JsonPrimitive("")) else v
+            })
+        }.copy(
             // Declare the globals this flow uses so it still runs after import elsewhere;
             // only the declaration travels, never this device's live value.
             globalVariables = referencedGlobals(f).map { g ->

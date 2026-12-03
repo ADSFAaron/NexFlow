@@ -94,6 +94,8 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
                 // otherwise a string default arrives still wrapped in its quotes.
                 defaultValue = (vj.defaultValue as? JsonPrimitive)?.contentOrNull
                     ?: vj.defaultValue.toString(),
+                askOnRun = vj.askOnRun,
+                prompt = vj.prompt,
             )
         },
     )
@@ -164,5 +166,5 @@ internal fun Variable.toVariableJson(schemaVersion: Int): VariableJson {
             VariableType.DECIMAL -> JsonUnquotedLiteral(defaultValue.toBigDecimal().toString())
         }
     } else JsonPrimitive(defaultValue)
-    return VariableJson(name, type.name, value)
+    return VariableJson(name, type.name, value, askOnRun, prompt)
 }

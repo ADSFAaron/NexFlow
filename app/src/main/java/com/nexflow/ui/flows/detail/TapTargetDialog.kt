@@ -48,6 +48,20 @@ import com.nexflow.core.flowschema.WindowKind
 import kotlinx.coroutines.launch
 
 @Composable
+internal fun RecordTargetButton(onRecordTarget: () -> Unit, enabled: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.material3.Button(onClick = onRecordTarget, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.fd_record_target))
+        }
+        Text(
+            stringResource(R.string.fd_record_target_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 internal fun TapTargetDialog(
     actionId: String,
     target: TargetSpec?,
@@ -56,6 +70,8 @@ internal fun TapTargetDialog(
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
     onEditJson: (() -> Unit)? = null,
+    /** Fills the target from a touch in the app — the way to calibrate without knowing its ID. */
+    onRecordTarget: (() -> Unit)? = null,
 ) {
     val initialNode = target?.primary as? Locator.Node
     val editable = allowedPackages.isNotEmpty() && (
@@ -81,6 +97,9 @@ internal fun TapTargetDialog(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (onRecordTarget != null) {
+                    RecordTargetButton(onRecordTarget, enabled = !saving)
+                }
                 if (editable) {
                     Text(stringResource(R.string.fd_tap_target_app), style = MaterialTheme.typography.labelMedium)
                     if (allowedPackages.size == 1) {

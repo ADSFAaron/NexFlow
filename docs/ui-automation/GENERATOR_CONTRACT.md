@@ -14,6 +14,18 @@
 6. 沒有素材時交付獨立 `.flow`。有素材時交付 `.flowpack`，素材須有穩定 ID、相對路徑、MIME、SHA-256 及尺寸。
 7. 由使用者匯入並檢閱待校正步驟。派送完成與畫面結果驗證在日誌中分開呈現。取消或結果未知時先確認畫面，再決定後續操作。
 
+## 精簡輸出
+
+使用者在手機上會看到名稱、描述和校正提示，檔案也會進入模型的 context。只寫使用者需要的內容。
+
+- `name` 不超過 20 字，用動作描述，例如「GOiF 輸入車號」。
+- `description` 最多一句、40 字以內，可省略。不寫推理過程、驗證狀態、缺少的資料或限制說明，這些放在回覆中。
+- `origin.description` 只在 `NEEDS_BINDING` 時填寫，30 字以內，說明要在手機上選取什麼，例如「選車號輸入框」。
+- 等於預設值的欄位一律省略，包括 policy 的 `retry`、`on_failure`、`evidence`、`stable_ms` 及 `execution` 的逾時。沒有影片時省略 `source`。`tags` 必填，使用者沒有要求時用 `[]`。
+- 每次執行可能不同的輸入（車牌、姓名、金額）用變數並設 `ask_on_run: true`，`prompt` 寫成給使用者看的問題（100 字以內，例如「輸入車牌號碼」）。手動執行時 NexFlow 會先問，分享時會清空預設值。
+- `policy` 只能放在 `UI_*` 與 `TEXT_TRANSFORM`。`OPEN_URL`、`LAUNCH_APP` 等一般動作帶 `policy` 會在匯入時被拒絕。`resume_preconditions` 只用於 `UI_WAIT_FOR_USER`。
+- 只把缺少定位資訊的步驟標為 `NEEDS_BINDING`。網址、App 等已知的步驟直接輸出完整設定。執行時，流程會停在第一個待校正的步驟，之前的步驟照常執行。
+
 ## 驗證及打包
 
 在 NexFlow repo 執行。將版本、flavor、輸入與輸出改為本次的實際值。

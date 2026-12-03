@@ -93,7 +93,7 @@ import com.nexflow.prefs.AiProvider
 import com.nexflow.prefs.AutoStartPrefs
 import com.nexflow.prefs.DetailedLogPrefs
 import com.nexflow.prefs.ExecutionFeedbackPrefs
-import com.nexflow.ui.flowimport.ImportReviewDialog
+import com.nexflow.ui.flowimport.ImportReviewHost
 import com.nexflow.ui.flowimport.ImportViewModel
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -207,9 +207,6 @@ fun SettingsScreen(
         }
     }
 
-    // Importing from here used to report nothing at all — same review as the Flows screen.
-    val importResult by importVm.result.collectAsState()
-
     val filePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
@@ -217,13 +214,7 @@ fun SettingsScreen(
         importVm.importDocument(context.contentResolver, uri)
     }
 
-    importResult?.let { result ->
-        ImportReviewDialog(
-            result = result,
-            onDismiss = importVm::clearResult,
-            onOpenItem = onOpenFlow,
-        )
-    }
+    ImportReviewHost(importVm, onOpenItem = onOpenFlow)
 
     if (showDemonstration) DemonstrationDialog(onDismiss = { showDemonstration = false })
 

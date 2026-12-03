@@ -21,6 +21,7 @@ import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.Variable
@@ -93,16 +94,34 @@ class FlowInterpreterTest {
     }
 
     @Test
-    fun `an enabled unbound action blocks earlier effects`() = runTest {
+    fun `an unbound action stops the run at that step after earlier steps ran`() = runTest {
         val executor = RecordingExecutor()
-        val toast = action(ActionType.TOAST, 0, mapOf("message" to "must not run"))
+        val toast = action(ActionType.TOAST, 0, mapOf("message" to "runs first"))
         val pending = action(ActionType.UI_TAP, 1).copy(
             origin = ActionOrigin(bindingStatus = BindingStatus.NEEDS_BINDING),
         )
-        val result = interpreter(executor).execute(flow(listOf(toast, pending)).copy(schemaVersion = 2))
+        val after = action(ActionType.TOAST, 2, mapOf("message" to "must not run"))
+        val failed = mutableListOf<String>()
+        val result = interpreter(executor).execute(
+            flow(listOf(toast, pending, after)).copy(schemaVersion = 2),
+            onStep = { if (it.status == ExecutionStatus.FAIL) failed += it.actionId },
+        )
 
         assertEquals(LogText.of("target_needs_binding", pending.id), (result as InterpreterResult.Failure).message)
-        assertTrue(executor.messages.isEmpty())
+        assertEquals(listOf("runs first"), executor.messages)
+        assertEquals(listOf(pending.id), failed)
+    }
+
+    @Test
+    fun `a policy on a legacy action is ignored at run time`() = runTest {
+        val executor = RecordingExecutor()
+        val toast = action(ActionType.TOAST, 0, mapOf("message" to "hi")).copy(
+            policy = com.nexflow.core.flowschema.ActionPolicy(),
+        )
+        val result = interpreter(executor).execute(flow(listOf(toast)).copy(schemaVersion = 2))
+
+        assertEquals(InterpreterResult.Success, result)
+        assertEquals(listOf("hi"), executor.messages)
     }
 
     @Test

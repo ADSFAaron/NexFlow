@@ -101,6 +101,13 @@ data class VariableJson(
     @SerialName("default_value")
     @Serializable(with = ExactVariableValueSerializer::class)
     val defaultValue: JsonElement,
+    /**
+     * Ask for the value each time the user runs the flow by hand; the default pre-fills the
+     * question. Runs nobody is there to answer (a trigger, a widget) use the default.
+     */
+    @SerialName("ask_on_run") val askOnRun: Boolean = false,
+    /** The question shown when [askOnRun]; the variable's name when absent. */
+    val prompt: String? = null,
 )
 
 /** Preserve a numeric token without converting it to a floating-point value on export. */

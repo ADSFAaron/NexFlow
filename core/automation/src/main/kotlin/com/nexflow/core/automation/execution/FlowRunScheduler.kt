@@ -63,7 +63,7 @@ class FlowRunScheduler(private val timeSource: TimeSource = TimeSource.Monotonic
         require(execution.queueTimeoutMs >= 0)
         require(execution.runTimeoutMs > 0)
         require(execution.pauseExpiryMs > 0)
-        val lease = Lease(execution.queueTimeoutMs, needsScreen)
+        val lease = Lease(execution.queueTimeoutMs, execution.pauseExpiryMs, needsScreen)
         try {
             lease.acquire()
             if (control == null) {
@@ -103,20 +103,31 @@ class FlowRunScheduler(private val timeSource: TimeSource = TimeSource.Monotonic
         }
     }
 
-    private inner class Lease(private val queueTimeoutMs: Long, private val needsScreen: Boolean) {
+    private inner class Lease(
+        private val queueTimeoutMs: Long,
+        private val resumeTimeoutMs: Long,
+        private val needsScreen: Boolean,
+    ) {
         private var ticket: Ticket? = null
 
-        suspend fun acquire() {
+        /**
+         * @param resuming the run already acted and is coming back from a pause. It must wait for
+         *   the screen (bounded by the pause expiry) rather than be reported as never having started.
+         */
+        suspend fun acquire(resuming: Boolean = false) {
             currentCoroutineContext().ensureActive()
             if (!needsScreen) return
             val next = Ticket()
             ticket = next
-            when (admit(next, queueTimeoutMs > 0)) {
+            when (admit(next, resuming || queueTimeoutMs > 0)) {
                 Admission.BUSY -> throw QueueAborted(ScheduledRun.UiBusy)
-                Admission.FULL -> throw QueueAborted(ScheduledRun.UiQueueFull)
+                Admission.FULL -> if (resuming) throw PauseExpired() else throw QueueAborted(ScheduledRun.UiQueueFull)
                 Admission.WAIT -> {
-                    val acquired = withTimeoutOrNull(queueTimeoutMs) { next.admitted.await() }
-                    if (acquired == null) throw QueueAborted(ScheduledRun.UiQueueTimedOut)
+                    val timeout = if (resuming) resumeTimeoutMs else queueTimeoutMs
+                    val acquired = withTimeoutOrNull(timeout) { next.admitted.await() }
+                    if (acquired == null) {
+                        if (resuming) throw PauseExpired() else throw QueueAborted(ScheduledRun.UiQueueTimedOut)
+                    }
                 }
                 Admission.READY -> Unit
             }
@@ -126,7 +137,7 @@ class FlowRunScheduler(private val timeSource: TimeSource = TimeSource.Monotonic
         suspend fun whileReleased(block: suspend () -> Unit) {
             release()
             block()
-            acquire()
+            acquire(resuming = true)
         }
 
         fun release() {

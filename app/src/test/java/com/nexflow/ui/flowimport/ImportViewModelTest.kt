@@ -23,6 +23,8 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.core.flowschema.ActionJson
+import com.nexflow.core.flowschema.ActionOrigin
+import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.FlowAsset
 import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowJson
@@ -64,6 +66,7 @@ class ImportViewModelTest {
 
     private val saved = mutableListOf<Flow>()
     private val flows = mockk<FlowRepository> {
+        coEvery { getById(any()) } coAnswers { saved.firstOrNull { it.id == firstArg<String>() } }
         coEvery { insertIfAbsent(any()) } coAnswers {
             val incoming = firstArg<Flow>()
             val available = saved.none { it.id == incoming.id }
@@ -160,6 +163,12 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun `a rejected step is named by its number and type, not only by a field path`() {
+        vm.importFlowJson(file(actionConfig = JsonObject(mapOf("colour" to JsonPrimitive("red")))))
+        assertEquals(listOf(RejectedStep(1, "TOAST")), vm.result.value!!.rejectedSteps)
+    }
+
+    @Test
     fun `types from a newer NexFlow are reported, not silently swapped`() {
         vm.importFlowJson(file(triggerType = "FUTURE_TRIGGER", actionType = "FUTURE_ACTION"))
 
@@ -205,6 +214,47 @@ class ImportViewModelTest {
         val warnings = vm.result.value!!.warnings
         assertTrue(warnings.isNotEmpty())
         warnings.forEach { assertEquals(saved[1].id, it.flowId) }
+    }
+
+    @Test
+    fun `returning to review drops only the step calibrated in storage`() = runBlocking {
+        val base = FlowSerializer.decode(file(withTriggers = false,
+            actionConfig = JsonObject(mapOf("message" to JsonPrimitive("Fixture"))))).getOrThrow()
+        val first = base.actions.single().copy(origin = ActionOrigin(
+            description = "Select an on-device target", bindingStatus = BindingStatus.NEEDS_BINDING,
+        ))
+        val second = first.copy(id = uuid(), order = 1)
+        val v2 = base.copy(
+            schemaVersion = 2,
+            actions = listOf(first, second),
+            requirements = FlowRequirements("1.8.0", listOf(BuildConfig.FLAVOR), emptyList()),
+            execution = FlowExecution(),
+            assets = emptyList(),
+        )
+        val importer = ImportViewModel(flows, globals, formatVersion = 1, includeV2Drafts = true)
+        importer.importFlowJson(FlowSerializer.encode(v2))
+        val initial = checkNotNull(importer.result.value)
+        val pending = initial.warnings.filter { it.code == ImportWarnings.NEEDS_BINDING }
+        assertEquals(listOf(first.id, second.id), pending.map { it.itemId })
+        assertEquals(listOf("TOAST", "Select an on-device target"), pending.first().args)
+
+        importer.refreshReview()
+        assertEquals(initial, importer.result.value)
+
+        val stored = saved.single()
+        saved[0] = stored.copy(actions = stored.actions.map { action ->
+            if (action.id == first.id) action.copy(origin = action.origin?.copy(bindingStatus = BindingStatus.VERIFIED))
+            else action
+        })
+        importer.refreshReview()
+        val remaining = checkNotNull(importer.result.value)
+        assertEquals(1, remaining.imported)
+        assertEquals(initial.warnings.filterNot { it.code == ImportWarnings.NEEDS_BINDING && it.itemId == first.id },
+            remaining.warnings)
+
+        importer.clearResult()
+        importer.refreshReview()
+        assertEquals(null, importer.result.value)
     }
 
     @Test

@@ -149,6 +149,8 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -180,6 +182,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import com.nexflow.data.askedVariables
+import com.nexflow.data.RECORDABLE_TARGET_TYPES
+import com.nexflow.ui.flows.AskVariablesDialog
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -220,6 +225,9 @@ import com.nexflow.data.FLOW_PACK_MIME
 import com.nexflow.data.uiTapConfig
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.service.AllTriggersGate
+import com.nexflow.service.FlowRecorder
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.FiberManualRecord
 import com.nexflow.ui.common.AppPickerDialog
 import com.nexflow.ui.common.FlowIconPickerDialog
 import com.nexflow.ui.common.FlowIcons
@@ -317,6 +325,52 @@ private fun FlowDetailContent(
     }
     var showRenameDialog by rememberSaveable { mutableStateOf(false) }
     var showIconPicker by rememberSaveable { mutableStateOf(false) }
+    var askBeforeRun by rememberSaveable { mutableStateOf(false) }
+
+    // Recording from this page: steps appended to this flow, or one step's target. When it
+    // finishes the app comes back here; the flow already shows the change, the toast says what it was.
+    val recordContext = LocalContext.current
+    val recorder = remember(recordContext) { FlowRecorder.from(recordContext) }
+    val recording by recorder.state.collectAsState()
+    val startRecording: (FlowRecorder.Mode) -> Unit = { mode ->
+        pendingConfig = null
+        if (recorder.start(mode)) {
+            val hint = if (mode is FlowRecorder.Mode.Bind) R.string.recording_bind_started else R.string.recording_started
+            android.widget.Toast.makeText(recordContext, hint, android.widget.Toast.LENGTH_LONG).show()
+            (recordContext as? android.app.Activity)?.moveTaskToBack(true)
+        } else {
+            android.widget.Toast.makeText(recordContext, R.string.recording_unavailable, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    // Steps that point at an element can take it from a recorded touch.
+    val recordTarget: (Action) -> (() -> Unit)? = { action ->
+        if (recording.available && f.schemaVersion == 2 && action.type in RECORDABLE_TARGET_TYPES) {
+            { startRecording(FlowRecorder.Mode.Bind(f.id, action.id)) }
+        } else null
+    }
+    LaunchedEffect(recording.savedFlowId, recording.failed) {
+        if (recording.newFlow || recording.savedFlowId != f.id && !recording.failed) return@LaunchedEffect
+        recorder.consumeSaved()
+        val message = if (recording.failed) R.string.recording_failed else R.string.recording_applied
+        android.widget.Toast.makeText(recordContext, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+    // Outside the dialog: closing it must not cancel saving the answers and starting the run.
+    val askScope = rememberCoroutineScope()
+    if (askBeforeRun) {
+        val askContext = LocalContext.current
+        AskVariablesDialog(
+            flow = f,
+            onRun = { answers ->
+                askBeforeRun = false
+                askScope.launch {
+                    vm.saveRunAnswers(answers)
+                    vm.runNow()
+                }
+                android.widget.Toast.makeText(askContext, R.string.fd_flow_started, android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { askBeforeRun = false },
+        )
+    }
 
     // Arriving from the import review's "Fix now": open the settings of the exact item it was
     // about. Consumed immediately so returning here later doesn't reopen the dialog.
@@ -568,9 +622,13 @@ private fun FlowDetailContent(
                 runPhase = control?.phase,
                 onPauseOrResume = vm::pauseOrResume,
                 onRun = {
-                    val started = vm.runNow()
-                    val message = if (started) R.string.fd_flow_started else R.string.run_control_start_failed
-                    scope.launch { snackbarHostState.showSnackbar(resources.getString(message)) }
+                    if (f.askedVariables.isNotEmpty()) {
+                        askBeforeRun = true
+                    } else {
+                        val started = vm.runNow()
+                        val message = if (started) R.string.fd_flow_started else R.string.run_control_start_failed
+                        scope.launch { snackbarHostState.showSnackbar(resources.getString(message)) }
+                    }
                 },
                 onStop = {
                     vm.cancelRun()
@@ -770,16 +828,15 @@ private fun FlowDetailContent(
                                 }
                             },
                             headline = ai.label,
-                            supporting = if (action.type == ActionType.UI_TAP) {
-                                if (action.origin?.bindingStatus == BindingStatus.NEEDS_BINDING) {
+                            supporting = when {
+                                action.origin?.bindingStatus == BindingStatus.NEEDS_BINDING ->
                                     stringResource(R.string.fd_tap_target_pending)
-                                } else {
+                                action.type == ActionType.UI_TAP -> {
                                     val locator = action.uiTapConfig().target?.primary
                                     val node = locator as? Locator.Node
                                     node?.resourceId ?: node?.text?.value ?: locator?.packageName.orEmpty()
                                 }
-                            } else {
-                                action.type.configSummary(context, action.config)
+                                else -> action.type.configSummary(context, action.config)
                             },
                             isExecuting = isExecuting,
                             // Branch markers get a "+" that inserts the new action INSIDE the
@@ -795,14 +852,28 @@ private fun FlowDetailContent(
                 }
             }
 
+            // Screen steps can only be recorded into a v2 flow, and only where the service can record.
+            val canRecord = f.schemaVersion == 2 && recording.available
             item(key = "add_action") {
                 GroupedItem(
                     index = sortedActions.size,
-                    count = sortedActions.size + 1,
+                    count = sortedActions.size + if (canRecord) 2 else 1,
                     modifier = Modifier.animateItem(),
                     onClick = { showActionPicker = true },
                 ) {
                     AddRowContent(stringResource(R.string.fd_add_action))
+                }
+            }
+            if (canRecord) {
+                item(key = "record_steps") {
+                    GroupedItem(
+                        index = sortedActions.size + 1,
+                        count = sortedActions.size + 2,
+                        modifier = Modifier.animateItem(),
+                        onClick = { startRecording(FlowRecorder.Mode.Append(f.id)) },
+                    ) {
+                        AddRowContent(stringResource(R.string.fd_record_steps), Icons.Outlined.FiberManualRecord)
+                    }
                 }
             }
 
@@ -1107,6 +1178,7 @@ private fun FlowDetailContent(
                         onDismiss = { pendingConfig = null },
                         onDelete = deleteAction,
                         onEditJson = { editJson = true },
+                        onRecordTarget = recordTarget(action),
                     )
                     action.type in FlavorGates.TYPED_ACTIONS -> TypedActionDialog(
                         action = action,
@@ -1116,6 +1188,7 @@ private fun FlowDetailContent(
                         },
                         onDismiss = { pendingConfig = null },
                         onDelete = deleteAction,
+                        onRecordTarget = recordTarget(action),
                     )
                     action.type == ActionType.SHOW_MENU -> {
                         val currentOptions = runCatching {
@@ -1527,7 +1600,7 @@ private fun GroupedItem(
 
 /** Centered "+ Add …" row used as the trailing segment of each group. */
 @Composable
-private fun AddRowContent(label: String) {
+private fun AddRowContent(label: String, icon: ImageVector = Icons.Default.Add) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1536,7 +1609,7 @@ private fun AddRowContent(label: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Default.Add,
+            icon,
             contentDescription = null,
             modifier = Modifier.size(20.dp),
             tint = MaterialTheme.colorScheme.primary,
@@ -3223,6 +3296,8 @@ private fun VariableDialog(
     val isNew = variable.name.isBlank()
     var name by rememberSaveable { mutableStateOf(variable.name) }
     var value by rememberSaveable { mutableStateOf(variable.defaultValue) }
+    var askOnRun by rememberSaveable { mutableStateOf(variable.askOnRun) }
+    var prompt by rememberSaveable { mutableStateOf(variable.prompt.orEmpty()) }
 
     val trimmedName = name.trim()
     val nameTaken = isNew && trimmedName in existingNames
@@ -3241,7 +3316,9 @@ private fun VariableDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (isNew) stringResource(R.string.fd_new_variable) else stringResource(R.string.fd_edit_variable)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Scrolls: in landscape or at a large font size the fields do not fit, and without it
+            // they were squeezed on top of each other.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -3261,12 +3338,44 @@ private fun VariableDialog(
                     label = { Text(stringResource(R.string.fd_default_value)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = askOnRun, role = Role.Switch, onValueChange = { askOnRun = it }),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.fd_var_ask_on_run))
+                        Text(
+                            stringResource(R.string.fd_var_ask_on_run_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = askOnRun, onCheckedChange = null)
+                }
+                if (askOnRun) {
+                    OutlinedTextField(
+                        value = prompt,
+                        onValueChange = { prompt = it.take(100) },
+                        label = { Text(stringResource(R.string.fd_var_prompt)) },
+                        placeholder = { Text(trimmedName) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         },
         confirmButton = {
             EditDialogButtons(onDismiss = onDismiss, onDelete = onDelete) {
                 TextButton(
-                    onClick = { onConfirm(Variable(trimmedName, variable.type, value)) },
+                    onClick = {
+                        onConfirm(Variable(
+                            trimmedName, variable.type, value,
+                            askOnRun = askOnRun,
+                            prompt = prompt.trim().takeIf { askOnRun && it.isNotEmpty() },
+                        ))
+                    },
                     enabled = trimmedName.isNotBlank() && !nameTaken,
                 ) { Text(stringResource(R.string.action_save)) }
             }

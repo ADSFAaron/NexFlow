@@ -56,6 +56,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -143,11 +146,9 @@ import com.nexflow.service.FlowEngine
 import com.nexflow.service.NexFlowAccessibilityService
 import com.nexflow.service.ScreenshotCapture
 import com.nexflow.service.ScreenshotCoordinator
-import com.nexflow.service.ScreenshotError
 import com.nexflow.shortcut.ShortcutSyncManager
 import com.nexflow.trigger.TimeTriggerScheduler
-import com.nexflow.ui.flowimport.ImportResult
-import com.nexflow.ui.flowimport.ImportReviewDialog
+import com.nexflow.ui.flowimport.ImportReviewHost
 import com.nexflow.ui.flowimport.ImportViewModel
 import com.nexflow.ui.flows.detail.FlowDetailScreen
 import com.nexflow.ui.flows.detail.FlowDetailViewModel
@@ -254,12 +255,9 @@ class PhoneNodeTapTest {
             }
             assertEquals(ScreenshotCapture.Success(Unit), captured)
             assertTrue(checkNotNull(image).isRecycled)
-            if (SystemClock.uptimeMillis() - requestedAt < 900) {
-                assertEquals(
-                    ScreenshotCapture.Failure(ScreenshotError.RATE_LIMITED),
-                    screenshot.withFrame { error("Capture was dispatched inside the cooldown") },
-                )
-            }
+            // A second capture inside the platform interval waits for it instead of failing.
+            assertEquals(ScreenshotCapture.Success(Unit), screenshot.withFrame { })
+            assertTrue(SystemClock.uptimeMillis() - requestedAt >= 1_000)
         }
     }
 
@@ -344,7 +342,7 @@ class PhoneNodeTapTest {
                 val resourceId = context.resources.getResourceName(R.id.fixture_confirm)
                 val node = observeFixture(packageName).nodes.single { it.resourceId == resourceId }
                 val target = TargetSpec(Locator.Node(packageName, resourceId = node.resourceId))
-                calibrateWithEditor(scenario, result, resourceId) { flowId, actionId ->
+                calibrateWithEditor(scenario, importer, resourceId) { flowId, actionId ->
                     assertEquals(file.id, flowId)
                     assertEquals(action.id, actionId)
                     FlowDetailViewModel(
@@ -894,7 +892,7 @@ class PhoneNodeTapTest {
 
     private fun calibrateWithEditor(
         scenario: ActivityScenario<UiDriverFixtureActivity>,
-        result: ImportResult,
+        importer: ImportViewModel,
         resourceId: String,
         createEditor: (String, String) -> FlowDetailViewModel,
     ) {
@@ -903,16 +901,18 @@ class PhoneNodeTapTest {
             overlay = ComposeView(activity).apply {
                 setContent {
                     var editor by remember { mutableStateOf<FlowDetailViewModel?>(null) }
+                    val nav = rememberNavController()
                     MaterialTheme {
-                        val current = editor
-                        if (current == null) {
-                            ImportReviewDialog(
-                                result = result,
-                                onDismiss = {},
-                                onOpenItem = { flowId, actionId -> editor = createEditor(flowId, actionId) },
-                            )
-                        } else {
-                            FlowDetailScreen(vm = current, onBack = {})
+                        NavHost(nav, startDestination = "review") {
+                            composable("review") {
+                                ImportReviewHost(importer) { flowId, actionId ->
+                                    editor = createEditor(flowId, actionId)
+                                    nav.navigate("editor")
+                                }
+                            }
+                            composable("editor") {
+                                editor?.let { current -> FlowDetailScreen(vm = current, onBack = { nav.popBackStack() }) }
+                            }
                         }
                     }
                 }
@@ -934,6 +934,14 @@ class PhoneNodeTapTest {
             compose.waitUntil(10_000) {
                 compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty()
             }
+
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            val completion = context.getString(R.string.flows_import_complete)
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText(completion)).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(1, importer.result.value?.imported)
+            assertTrue(importer.result.value?.warnings.orEmpty().none { it.code == ImportWarnings.NEEDS_BINDING })
         } finally {
             scenario.onActivity {
                 overlay.disposeComposition()

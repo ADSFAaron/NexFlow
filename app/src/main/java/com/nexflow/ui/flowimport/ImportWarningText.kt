@@ -84,6 +84,12 @@ private fun ImportWarning.displayArgs(context: Context): List<String> {
     return listOf(label ?: name)
 }
 
+internal fun ImportWarning.bindingLabel(context: Context): String? {
+    if (code != ImportWarnings.NEEDS_BINDING) return null
+    val name = args.firstOrNull() ?: return null
+    return ActionType.entries.find { it.name == name }?.info(context)?.label ?: name
+}
+
 /** Short line naming what happened, e.g. "This action has no NexFlow equivalent". */
 fun ImportWarning.title(context: Context): String =
     TEXTS[code]?.let { context.getString(it.titleRes) } ?: code

@@ -28,6 +28,7 @@ private val UUID_REGEX = Regex(
 private val VARIABLE_NAME_REGEX = Regex("^[a-zA-Z_][a-zA-Z0-9_]*$")
 private val VARIABLE_TYPES = setOf("STRING", "INTEGER", "BOOLEAN", "DECIMAL")
 private const val MAX_ACTIONS_NESTING = 20
+private const val MAX_PROMPT_LENGTH = 100
 private val retiredGestureActions = setOf("SIMULATE_TAP", "SIMULATE_SWIPE")
 
 object FlowSchemaValidator {
@@ -139,6 +140,9 @@ object FlowSchemaValidator {
                 errors += ValidationError("variables[$i].type", "Unknown type: ${v.type}")
             } else if (isV2 && !validDefault(v.type, v.defaultValue)) {
                 errors += ValidationError("variables[$i].default_value", "Expected ${v.type}")
+            }
+            if ((v.prompt?.length ?: 0) > MAX_PROMPT_LENGTH) {
+                errors += ValidationError("variables[$i].prompt", "At most $MAX_PROMPT_LENGTH characters")
             }
         }
 

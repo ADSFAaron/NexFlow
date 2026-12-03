@@ -47,4 +47,4 @@ Schema 使用 JSON Schema Draft 2020-12。結構檢查涵蓋根欄位、設定�
 - `config` 保存動作參數。Boolean、整數與陣列使用 JSON 原生型別。`policy` 保存前後條件、步驟逾時、穩定時間、重試及證據規則。省略 `UI_ASSERT` 的穩定時間時使用 0。
 - 目標包含 `primary` 和依序查詢的 `alternatives`。locator 的 `kind` 為 `NODE`、`OCR`、`IMAGE` 或 `POINT`，各備援使用同一個 package 和 window。
 - `POINT` 和手勢須有同視窗的 `screen_guard`。可用節點、文字或圖片辨識目前畫面。絕對像素帶來源尺寸和旋轉，內容座標使用 0–1 的比值。
-- `origin.binding_status` 為 `NEEDS_BINDING` 時可以省略尚未設定的目標。已填的目標仍須合法。校正前的流程匯入後須停用，執行前須檢查待綁定步驟。
+- `origin.binding_status` 為 `NEEDS_BINDING` 時可以省略尚未設定的目標。已填的目標仍須合法。校正前的流程匯入後須停用。檔案內容只在匯入時檢查；執行時不做整條流程的預檢，流程跑到第一個待綁定步驟才停止並記錄該步驟。一般動作（非 `UI_*`、`TEXT_TRANSFORM`）帶 `policy` 會在匯入時被拒絕。

@@ -284,6 +284,30 @@
     <string name="settings_execution_toast">Show a message when flows run</string>
     <string name="settings_execution_toast_desc">Briefly shows which flow is running, so background triggers never fire silently</string>
     <string name="toast_flow_running">NexFlow ▶ %1$s</string>
+    <string name="toast_flow_failed">NexFlow ✕ %1$s: %2$s</string>
+    <string name="recording_start">Record actions</string>
+    <string name="recording_started">Recording. Switch to the app and do the task once, then tap Stop.</string>
+    <string name="recording_unavailable">Turn on the NexFlow accessibility service to record.</string>
+    <plurals name="recording_overlay_title">
+        <item quantity="one">Recording · %d step</item>
+        <item quantity="other">Recording · %d steps</item>
+    </plurals>
+    <string name="recording_overlay_idle">Open the app and do the task once</string>
+    <string name="recording_overlay_bind">Tap the element this step should use</string>
+    <string name="recording_overlay_tap">Tap “%1$s”</string>
+    <string name="recording_overlay_text">Fill in “%1$s”</string>
+    <string name="recording_overlay_check">Verification — the run will wait for you here</string>
+    <string name="recording_overlay_stop">Stop recording</string>
+    <string name="recording_flow_name">Recorded %1$s</string>
+    <string name="recording_failed">The recording could not be saved.</string>
+    <string name="fd_var_ask_on_run">Ask when run</string>
+    <string name="fd_var_ask_on_run_hint">Each manual run asks for the value first. Cleared when the flow is shared.</string>
+    <string name="fd_var_prompt">Question</string>
+    <string name="fd_record_steps">Record steps</string>
+    <string name="fd_record_target">Record target</string>
+    <string name="fd_record_target_hint">Switch to the app and tap the element this step should use.</string>
+    <string name="recording_bind_started">Switch to the app and tap the element. Recording stops by itself.</string>
+    <string name="recording_applied">Recorded steps saved to this flow.</string>
     <string name="settings_log_retention">Log retention</string>
     <string name="settings_log_retention_desc">Cleans up automatically once a week</string>
     <string name="settings_about_nexflow">About NexFlow</string>
@@ -311,6 +335,10 @@
     <!-- Import review: one thing to check at a time, in the same shape as the permission wizard -->
     <string name="import_review_title">Check the import</string>
     <string name="import_review_step">%1$d of %2$d</string>
+    <plurals name="import_review_pending_bindings">
+        <item quantity="one">%d step still needs calibration</item>
+        <item quantity="other">%d steps still need calibration</item>
+    </plurals>
     <string name="import_review_next">Next</string>
     <string name="import_review_skip">Skip</string>
     <string name="import_review_fix">Fix now</string>
@@ -388,6 +416,8 @@
     <string name="iw_needs_binding">Target needs calibration</string>
     <string name="iw_needs_binding_body">Select the target on this device before running this step.</string>
     <string name="iw_schema_error">The file does not match the flow format</string>
+    <string name="import_rejected_step">Step %1$d “%2$s” has settings this version cannot use</string>
+    <string name="import_rejected_fix">Nothing was imported. Send the details below to whoever made the file, or paste them back to the AI that generated it, then import the corrected file.</string>
     <string name="iw_schema_error_body">%1$s: %2$s</string>
     <string name="flows_permissions_needed">Permissions needed</string>
     <string name="flows_missing_permission">Permission required</string>

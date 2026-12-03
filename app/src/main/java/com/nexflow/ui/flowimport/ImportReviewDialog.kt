@@ -31,9 +31,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,7 +46,32 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nexflow.R
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.ui.flows.detail.config.info
+import com.nexflow.core.flowschema.ImportWarnings
+
+/** The review belongs to the importing destination, so it resumes after the editor is popped. */
+@Composable
+internal fun ImportReviewHost(
+    viewModel: ImportViewModel,
+    onOpenItem: (flowId: String, itemId: String) -> Unit,
+) {
+    val state by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val result by viewModel.result.collectAsState()
+    if (state != Lifecycle.State.RESUMED) return
+    var ready by remember(viewModel) { mutableStateOf(false) }
+    LaunchedEffect(viewModel) {
+        viewModel.refreshReview()
+        ready = true
+    }
+    val review = result ?: return
+    if (ready) {
+        ImportReviewDialog(review, onDismiss = viewModel::clearResult, onOpenItem = onOpenItem)
+    }
+}
 
 /**
  * What the user sees after an import: the count, then the things that need their attention **one
@@ -108,12 +137,25 @@ fun ImportReviewDialog(
 
                     result.rejected.isNotEmpty() -> {
                         Text(stringResource(R.string.iw_schema_error))
-                        // The details are for whoever wrote the file; they stay as the validator says them.
-                        Text(
-                            text = result.rejected.joinToString("\n") { "• $it" },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        // Which step, in the editor's numbering and words, then what to do about it.
+                        for (step in result.rejectedSteps) {
+                            val label = ActionType.entries.find { it.name == step.actionType }?.info(context)?.label
+                                ?: step.actionType
+                            Text(
+                                stringResource(R.string.import_rejected_step, step.number, label),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        }
+                        Text(stringResource(R.string.import_rejected_fix))
+                        // The details are for whoever wrote the file; they stay as the validator says them,
+                        // and are selectable so they can be pasted back to that person or AI.
+                        SelectionContainer {
+                            Text(
+                                text = result.rejected.joinToString("\n") { "• $it" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
 
                     current == null -> Text(
@@ -144,11 +186,22 @@ fun ImportReviewDialog(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(current.title(context), style = MaterialTheme.typography.titleSmall)
+                        val remaining = warnings.filter { it.code == ImportWarnings.NEEDS_BINDING }
+                        if (remaining.isNotEmpty()) {
+                            Text(
+                                pluralStringResource(R.plurals.import_review_pending_bindings, remaining.size, remaining.size),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                        current.bindingLabel(context)?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
                         Text(
                             text = current.body(context),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (current.code == ImportWarnings.NEEDS_BINDING) {
+                            current.args.getOrNull(1)?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                        }
                     }
                 }
             }
@@ -161,7 +214,6 @@ fun ImportReviewDialog(
                 // Only offer to open the item when the warning knows which one it is about.
                 current.isFixable -> TextButton(
                     onClick = {
-                        onDismiss()
                         onOpenItem(current.flowId!!, current.itemId!!)
                     },
                 ) { Text(stringResource(R.string.import_review_fix)) }

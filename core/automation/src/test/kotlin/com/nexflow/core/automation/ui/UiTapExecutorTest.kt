@@ -125,14 +125,15 @@ class UiTapExecutorTest {
     }
 
     @Test
-    fun `an unsupported policy on a later tap blocks the flow before dispatch`() = runTest {
+    fun `an unsupported policy on a later tap fails that step without dispatching it`() = runTest {
         val driver = FakeDriver()
         val steps = mutableListOf<StepReport>()
         val rejected = action(id = "second", policy = ActionPolicy(evidence = EvidencePolicy.ON_FAILURE))
         val error = execute(driver, listOf(action(id = "first"), rejected), steps) as InterpreterResult.Failure
         assertEquals(LogText.of("ui_tap_unsupported", "POLICY"), error.message)
-        assertEquals(rejected.id, steps.single().actionId)
-        assertEquals(0, driver.dispatches)
+        assertEquals(listOf("first", rejected.id), steps.map { it.actionId })
+        // Only the first tap reached Android; the rejected one never dispatched.
+        assertEquals(1, driver.dispatches)
     }
 
     @Test

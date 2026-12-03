@@ -118,6 +118,10 @@ data class Variable(
     val name: String,
     val type: VariableType,
     val defaultValue: String,
+    /** Ask for the value when the user runs the flow by hand; [defaultValue] pre-fills the answer. */
+    val askOnRun: Boolean = false,
+    /** The question to show; the variable's name when null. */
+    val prompt: String? = null,
 )
 
 /**

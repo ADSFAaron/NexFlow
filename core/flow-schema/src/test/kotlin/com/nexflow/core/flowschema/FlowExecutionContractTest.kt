@@ -156,6 +156,18 @@ class FlowExecutionContractTest {
     }
 
     @Test
+    fun `a legacy action carrying a policy is rejected at import`() {
+        val flow = decode(fixture)
+        val openUrl = flow.actions.single().copy(
+            type = "OPEN_URL",
+            config = JsonObject(mapOf("url" to JsonPrimitive("https://example.com"))),
+            origin = null,
+        )
+        assertTrue("actions[0].policy" in validateFlowExecution(flow.copy(actions = listOf(openUrl))).map { it.field })
+        assertTrue(validateFlowExecution(flow.copy(actions = listOf(openUrl.copy(policy = null)))).none { it.field == "actions[0].policy" })
+    }
+
+    @Test
     fun `literal and variable numbers retain their JSON types in v2`() {
         val flow = decode(fixture)
         val wrong = flow.copy(

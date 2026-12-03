@@ -107,17 +107,8 @@ class FlowInterpreter(
         globalVariableTypes: Map<String, VariableType> = emptyMap(),
     ): InterpreterResult = withContext(run) {
         require(run.flow == flow) { "Run context belongs to a different flow" }
-        firstRejectedAction(flow)?.let { (action, message) ->
-            onStep?.invoke(StepReport(
-                actionId = action.id,
-                actionType = action.type,
-                depth = 0,
-                iteration = 0,
-                status = ExecutionStatus.FAIL,
-                errorMessage = message,
-            ))
-            return@withContext InterpreterResult.Failure(message)
-        }
+        // No whole-flow preflight: file contents are checked once, at import (FlowExecutionValidator).
+        // At run time each step only guards itself, so the steps before a broken one still run.
 
         run.outputs = RunOutputs(
             flow.variables.associate { it.name to it.type } +
@@ -141,19 +132,7 @@ class FlowInterpreter(
         )
     }
 
-    private fun firstRejectedAction(flow: Flow): Pair<Action, String>? {
-        val enabled = flow.actions.filter { it.enabled }.sortedBy { it.order }
-        val unbound = enabled.firstOrNull { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }
-        if (unbound != null) return unbound to LogText.of("target_needs_binding", unbound.id)
-        if (flow.schemaVersion != 2) return null
-        for (action in enabled) {
-            val reason = actionRejection(flow, action)
-            if (reason != null) return action to reason
-        }
-        return null
-    }
-
-    /** Checks the executor's supported inputs without executing the action. */
+    /** Checks the executor's supported inputs without executing the action. Used when editing, not when running. */
     fun actionRejection(flow: Flow, action: Action): String? {
         val executor = executors[action.type]
         return when {
@@ -449,6 +428,10 @@ class FlowInterpreter(
                 ActionType.MENU_CASE, ActionType.END_MENU -> i++
 
                 else -> {
+                    // An uncalibrated target must never be dispatched; the steps before it already ran.
+                    if (action.origin?.bindingStatus == BindingStatus.NEEDS_BINDING) {
+                        return reportFailure(sink, action, depth, iteration, startedAt, LogText.of("target_needs_binding", action.id))
+                    }
                     policyViolation(action)?.let { message ->
                         return reportFailure(sink, action, depth, iteration, startedAt, message)
                     }

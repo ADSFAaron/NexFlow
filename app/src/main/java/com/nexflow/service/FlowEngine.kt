@@ -74,6 +74,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.nexflow.core.automation.LogText
+import com.nexflow.ui.logs.LogMessages
 
 @Singleton
 class FlowEngine @Inject constructor(
@@ -323,6 +324,7 @@ class FlowEngine @Inject constructor(
         // overlapping runs of the same flow.
         val run = RunContext(flow, events = executionJournal.takeIf { flow.schemaVersion == 2 }, debug = debug)
         if (!beginRun(run, currentCoroutineContext().job)) return null
+        var failureToast: String? = null
         try {
             val steps = StepCollector()
             val startMs = System.currentTimeMillis()
@@ -344,9 +346,28 @@ class FlowEngine @Inject constructor(
             }
             run.control?.finish(outcome.phase(), outcome.error)
             saveOutcome(run, startMs, steps, outcome)
+            if (outcome.status == ExecutionStatus.FAIL) failureToast = outcome.error
             return outcome.status
         } finally {
             endRun(run)
+            failureToast?.let { showFailureToast(flow, it) }
+        }
+    }
+
+    /**
+     * Otherwise a run that stopped at its first step looks exactly like a button that does nothing.
+     * Held back while any other run is active or queued: a toast over its screen would corrupt the
+     * OCR, image and region reads a v2 run makes.
+     */
+    private suspend fun showFailureToast(flow: AutomationFlow, error: String) {
+        if (!ExecutionFeedbackPrefs.isToastEnabled(context) || _runningFlows.value.isNotEmpty()) return
+        val reason = LogMessages.render(context, error).orEmpty()
+        withContext(Dispatchers.Main + NonCancellable) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.toast_flow_failed, flow.name, reason),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 

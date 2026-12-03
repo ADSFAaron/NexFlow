@@ -189,8 +189,9 @@ object ExpressionEvaluator {
             right = r.text.trim().removeSurrounding("\"")
         }
 
-        val leftNumber = left.toBigDecimalOrNull()
-        val rightNumber = right.toBigDecimalOrNull()
+        // Operands can be outside text (an SMS body, an HTTP response): plain, bounded decimals only.
+        val leftNumber = parseNumber(left)
+        val rightNumber = parseNumber(right)
         val comparison = if (leftNumber != null && rightNumber != null) {
             leftNumber.compareTo(rightNumber)
         } else {

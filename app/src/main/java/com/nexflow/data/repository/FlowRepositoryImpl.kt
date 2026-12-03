@@ -207,7 +207,9 @@ class FlowRepositoryImpl internal constructor(
 
     private fun ConditionJson.toDomain() = Condition(
         id = id,
-        type = type.also { requireNotNull(ConditionType.fromId(it)) { "Unknown condition" } },
+        // Kept as stored: an unmapped type (MacroDroid's "UNKNOWN") must still load so the user can
+        // see, edit or delete the flow. ConditionGate refuses to run it with cond_unknown_type.
+        type = type,
         configJson = config,
         negate = negate,
     )
@@ -216,6 +218,8 @@ class FlowRepositoryImpl internal constructor(
         name = name,
         type = VariableType.valueOf(type),
         defaultValue = defaultValue.jsonPrimitive.contentOrNull ?: defaultValue.toString(),
+        askOnRun = askOnRun,
+        prompt = prompt,
     )
 
     private fun ExecutionLogEntity.toDomain() = ExecutionLog(

@@ -43,7 +43,9 @@ internal object TextTransformExecutor : ActionPreflight {
     }
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
-        val config = decode(action) ?: return ActionResult.Failure(message("CONFIG"))
+        val config = decode(action)?.takeIf { it.hasValidParameters() }
+            // Self-guarding: there is no whole-flow preflight, and an empty `find` would never advance.
+            ?: return ActionResult.Failure(message("CONFIG"))
         val outputs = currentCoroutineContext()[RunContext]?.outputs
             ?: return ActionResult.Failure(message("NO_RUN_CONTEXT"))
         val variable = config.outputVariable

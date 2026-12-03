@@ -125,7 +125,11 @@ private class ExecutionValidation(private val flow: FlowJson) {
             check((start == null && end == null) || (start != null && end != null && start >= 0 && end >= start),
                 "$path.origin", "Provide an ordered, nonnegative start_ms and end_ms pair")
         }
-        if (!V2Actions.contains(action.type)) return
+        if (!V2Actions.contains(action.type)) {
+            // Legacy actions have no executor that reads a policy; it would be silently ignored at run time.
+            check(policy == null, "$path.policy", "Only UI_* and TEXT_TRANSFORM actions accept a policy")
+            return
+        }
         val config = try {
             V2Actions.decode(action.type, action.config, "$path.config")
         } catch (error: IllegalArgumentException) {

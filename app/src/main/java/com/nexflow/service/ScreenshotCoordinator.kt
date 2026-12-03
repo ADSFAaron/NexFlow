@@ -30,6 +30,7 @@ import androidx.core.graphics.get
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -126,9 +127,12 @@ class ScreenshotCoordinator @Inject constructor(@ApplicationContext context: Con
         connection: Connection,
         resources: FrameResources,
     ): ScreenshotCapture<PlatformFrame> {
+        // The platform refuses captures closer than its minimum interval; wait it out rather than
+        // failing, so back-to-back SCREENSHOT steps (or one inside a REPEAT) still succeed.
+        val wait = nextCaptureAt - SystemClock.uptimeMillis()
+        if (wait > 0) delay(wait)
         connectionFailure(connection)?.let { return it }
         val now = SystemClock.uptimeMillis()
-        if (now < nextCaptureAt) return ScreenshotCapture.Failure(ScreenshotError.RATE_LIMITED)
         val display = geometry() ?: return ScreenshotCapture.Failure(ScreenshotError.DISPLAY_UNAVAILABLE)
         nextCaptureAt = now + MIN_CAPTURE_INTERVAL_MS
         return suspendCancellableCoroutine { continuation ->

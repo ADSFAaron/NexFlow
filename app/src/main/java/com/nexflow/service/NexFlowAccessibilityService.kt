@@ -48,6 +48,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
         fun gestureCoordinator(): GestureCoordinator
         fun gestureDispatcher(): AndroidGestureDispatcher
         fun uiNodeDriver(): AndroidUiNodeDriver
+        fun flowRecorder(): FlowRecorder
     }
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
@@ -56,6 +57,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
     private lateinit var gestureDispatcher: AndroidGestureDispatcher
     private lateinit var nodeDriver: AndroidUiNodeDriver
     private var demonstration: DemonstrationRecorder? = null
+    private lateinit var recorder: FlowRecorder
     private var connectionJobs: Job? = null
 
     override fun onCreate() {
@@ -66,6 +68,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
         gestures = entryPoint.gestureCoordinator()
         gestureDispatcher = entryPoint.gestureDispatcher()
         nodeDriver = entryPoint.uiNodeDriver()
+        recorder = entryPoint.flowRecorder()
         if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID.endsWith(".uitest")) {
             demonstration = DemonstrationRecorder.from(this)
         }
@@ -81,6 +84,9 @@ class NexFlowAccessibilityService : AccessibilityService() {
         ) {
             nodeDriver.connected(this)
             demonstration?.connected(this)
+            // Recording needs click and text events, which only the builds that declare them get.
+            val events = AccessibilityEvent.TYPE_VIEW_CLICKED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+            if (serviceInfo.eventTypes and events == events) recorder.connected(this)
         }
         connectionJobs = scope.launch {
             for (request in gestures.channel) dispatchStroke(request)
@@ -114,6 +120,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
         if (event != null) {
             if (event.eventType and INVALIDATING_EVENTS != 0) nodeDriver.invalidate(this)
             demonstration?.record(this, event)
+            recorder.record(this, event)
         }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
@@ -126,6 +133,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
+        recorder.disconnected(this)
         demonstration?.disconnected(this)
         nodeDriver.disconnected(this)
         coordinator.disconnected(this)
@@ -136,6 +144,7 @@ class NexFlowAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        recorder.disconnected(this)
         demonstration?.disconnected(this)
         nodeDriver.disconnected(this)
         coordinator.disconnected(this)

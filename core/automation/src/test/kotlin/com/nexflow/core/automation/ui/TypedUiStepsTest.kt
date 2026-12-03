@@ -185,6 +185,16 @@ class TypedUiStepsTest {
     }
 
     @Test
+    fun `an empty find fails the step instead of looping forever`() = runTest {
+        val action = action(ActionType.TEXT_TRANSFORM, Json.encodeToJsonElement(
+            TextTransformConfig("abc", TextOperation.REPLACE_LITERAL, "result", "", ""),
+        ))
+        val flow = flow(listOf(action), listOf(Variable("result", VariableType.STRING, "")))
+        val result = FlowInterpreter(emptyMap()).execute(flow)
+        assertEquals(InterpreterResult.Failure(LogText.of("text_transform_failed", "CONFIG")), result)
+    }
+
+    @Test
     fun `scroll ignores matches outside the container and stops when a target becomes visible inside`() = runTest {
         val driver = TestDriver(listOf(scrollScreen("old"), scrollScreen("price")), UiResult.Available(Unit))
         val result = FlowInterpreter(mapOf(ActionType.UI_SCROLL_TO to NodeScrollExecutor(driver)))

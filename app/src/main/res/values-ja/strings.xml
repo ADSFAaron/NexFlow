@@ -278,6 +278,29 @@
     <string name="settings_execution_toast">フロー実行時にメッセージを表示</string>
     <string name="settings_execution_toast_desc">実行中のフロー名を短く表示し、バックグラウンドでの無音実行を防ぎます</string>
     <string name="toast_flow_running">NexFlow ▶ %1$s</string>
+    <string name="toast_flow_failed">NexFlow ✕ %1$s：%2$s</string>
+    <string name="recording_start">操作を記録</string>
+    <string name="recording_started">記録中です。自動化したいアプリで一度操作し、終わったら「停止」をタップしてください。</string>
+    <string name="recording_unavailable">記録するには NexFlow のユーザー補助サービスをオンにしてください。</string>
+    <plurals name="recording_overlay_title">
+        <item quantity="other">記録中 · %d ステップ</item>
+    </plurals>
+    <string name="recording_overlay_idle">アプリを開いて、いつもどおり一度操作してください</string>
+    <string name="recording_overlay_bind">このステップで使う要素をタップ</string>
+    <string name="recording_overlay_tap">「%1$s」をタップ</string>
+    <string name="recording_overlay_text">「%1$s」に入力</string>
+    <string name="recording_overlay_check">認証――実行時はここで待ちます</string>
+    <string name="recording_overlay_stop">記録を停止</string>
+    <string name="recording_flow_name">記録 %1$s</string>
+    <string name="recording_failed">記録を保存できませんでした。</string>
+    <string name="fd_var_ask_on_run">実行時に入力</string>
+    <string name="fd_var_ask_on_run_hint">手動で実行するたびに先に値を入力します。フローを共有するときは空になります。</string>
+    <string name="fd_var_prompt">質問</string>
+    <string name="fd_record_steps">ステップを記録</string>
+    <string name="fd_record_target">対象を記録</string>
+    <string name="fd_record_target_hint">アプリに切り替えて、このステップで使う要素をタップします。</string>
+    <string name="recording_bind_started">アプリに切り替えて対象をタップしてください。タップすると記録は自動で停止します。</string>
+    <string name="recording_applied">記録した内容をこのフローに保存しました。</string>
     <string name="settings_log_retention">ログの保持</string>
     <string name="settings_log_retention_desc">週に一度自動的に整理します</string>
     <string name="settings_about_nexflow">NexFlow について</string>
@@ -305,6 +328,9 @@
     <!-- インポートの確認：権限ウィザードと同じく 1 件ずつ -->
     <string name="import_review_title">インポート内容の確認</string>
     <string name="import_review_step">%1$d / %2$d 件目</string>
+    <plurals name="import_review_pending_bindings">
+        <item quantity="other">設定が必要なステップがあと %d 件あります</item>
+    </plurals>
     <string name="import_review_next">次へ</string>
     <string name="import_review_skip">スキップ</string>
     <string name="import_review_fix">修正する</string>
@@ -382,6 +408,8 @@
     <string name="iw_needs_binding">対象の設定が必要です</string>
     <string name="iw_needs_binding_body">このステップを実行する前に、この端末で対象を選択してください。</string>
     <string name="iw_schema_error">ファイルがフロー形式と一致しません</string>
+    <string name="import_rejected_step">ステップ %1$d「%2$s」にこのバージョンでは使えない設定があります</string>
+    <string name="import_rejected_fix">何もインポートされていません。下の詳細をファイルの作成者に伝えるか、生成した AI に貼り付けて修正してから、もう一度インポートしてください。</string>
     <string name="iw_schema_error_body">%1$s：%2$s</string>
     <string name="flows_permissions_needed">権限が必要です</string>
     <string name="flows_missing_permission">権限が不足</string>

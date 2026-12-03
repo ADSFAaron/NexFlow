@@ -278,6 +278,29 @@
     <string name="settings_execution_toast">流程執行時顯示提示</string>
     <string name="settings_execution_toast_desc">短暫顯示正在執行的流程名稱,背景觸發不再無聲執行</string>
     <string name="toast_flow_running">NexFlow ▶ %1$s</string>
+    <string name="toast_flow_failed">NexFlow ✕ %1$s：%2$s</string>
+    <string name="recording_start">錄製操作</string>
+    <string name="recording_started">錄製中。切到要自動化的 App 操作一次，完成後按「停止」。</string>
+    <string name="recording_unavailable">請先開啟 NexFlow 無障礙服務才能錄製。</string>
+    <plurals name="recording_overlay_title">
+        <item quantity="other">錄製中 · %d 步</item>
+    </plurals>
+    <string name="recording_overlay_idle">打開 App，照平常操作一次</string>
+    <string name="recording_overlay_bind">點一下這一步要用的元素</string>
+    <string name="recording_overlay_tap">點擊「%1$s」</string>
+    <string name="recording_overlay_text">填寫「%1$s」</string>
+    <string name="recording_overlay_check">人機驗證－－執行時會在這裡等你</string>
+    <string name="recording_overlay_stop">停止錄製</string>
+    <string name="recording_flow_name">錄製 %1$s</string>
+    <string name="recording_failed">錄製內容無法儲存。</string>
+    <string name="fd_var_ask_on_run">執行時詢問</string>
+    <string name="fd_var_ask_on_run_hint">每次手動執行前先詢問這個值。分享流程時會清空。</string>
+    <string name="fd_var_prompt">提問文字</string>
+    <string name="fd_record_steps">錄製步驟</string>
+    <string name="fd_record_target">錄製目標</string>
+    <string name="fd_record_target_hint">切到 App，點一下這一步要用的元素。</string>
+    <string name="recording_bind_started">切到 App 點一下目標，點完會自動停止錄製。</string>
+    <string name="recording_applied">錄製的內容已存入這個流程。</string>
     <string name="settings_log_retention">日誌保留</string>
     <string name="settings_log_retention_desc">每週自動清理一次</string>
     <string name="settings_about_nexflow">關於 NexFlow</string>
@@ -305,6 +328,9 @@
     <!-- 匯入檢視：一次看一項，跟權限精靈同一套操作 -->
     <string name="import_review_title">檢視匯入結果</string>
     <string name="import_review_step">第 %1$d / %2$d 項</string>
+    <plurals name="import_review_pending_bindings">
+        <item quantity="other">還有 %d 個步驟需要校正</item>
+    </plurals>
     <string name="import_review_next">下一項</string>
     <string name="import_review_skip">略過</string>
     <string name="import_review_fix">前往修正</string>
@@ -382,6 +408,8 @@
     <string name="iw_needs_binding">目標需要校正</string>
     <string name="iw_needs_binding_body">執行此步驟前，請先在這支裝置上選取目標。</string>
     <string name="iw_schema_error">檔案格式與流程格式不符</string>
+    <string name="import_rejected_step">第 %1$d 步「%2$s」含有這個版本無法使用的設定</string>
+    <string name="import_rejected_fix">未匯入任何內容。請把下方的詳細資訊交給檔案作者，或貼回給產生它的 AI，修正後再匯入。</string>
     <string name="iw_schema_error_body">%1$s：%2$s</string>
     <string name="flows_permissions_needed">需要權限</string>
     <string name="flows_missing_permission">缺少權限</string>

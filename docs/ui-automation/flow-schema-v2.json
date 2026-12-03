@@ -3225,7 +3225,20 @@
         "type": {
           "type": "string"
         },
-        "default_value": {}
+        "default_value": {},
+        "ask_on_run": {
+          "type": "boolean"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
       },
       "required": [
         "name",

@@ -83,6 +83,37 @@ class RunControlTest {
     }
 
     @Test
+    fun `a resumed run waits for the screen even when it would not queue to start`() = runTest {
+        val scheduler = FlowRunScheduler()
+        val control = RunControl()
+        val noQueue = execution.copy(queueTimeoutMs = 0)
+        val reachedBoundary = CompletableDeferred<Unit>()
+        val finishOther = CompletableDeferred<Unit>()
+        val order = mutableListOf<String>()
+        val first = async {
+            scheduler.run(noQueue, needsScreen = true, control) {
+                reachedBoundary.await()
+                control.checkpoint()
+                order += "resumed"
+            }
+        }
+        runCurrent()
+        assertTrue(control.requestPause())
+        reachedBoundary.complete(Unit)
+        runCurrent()
+        val other = async { scheduler.run(execution, needsScreen = true) { order += "other"; finishOther.await() } }
+        runCurrent()
+
+        assertTrue(control.resume())
+        runCurrent()
+        assertFalse(first.isCompleted)
+        finishOther.complete(Unit)
+        assertEquals(ScheduledRun.Finished(Unit), first.await())
+        other.await()
+        assertEquals(listOf("other", "resumed"), order)
+    }
+
+    @Test
     fun `expiry ends waiting without acquiring a second lease or executing the next step`() = runTest {
         val scheduler = FlowRunScheduler()
         val control = RunControl()

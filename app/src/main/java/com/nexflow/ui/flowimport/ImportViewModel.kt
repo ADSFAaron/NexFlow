@@ -60,6 +60,11 @@ import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 
+/** A step of a rejected file, numbered from 1 as the editor shows it. */
+data class RejectedStep(val number: Int, val actionType: String)
+
+private val STEP_FIELD = Regex("""^actions\[(\d+)]""")
+
 data class RejectedMacro(
     val name: String,
     val conversionIssues: List<ImportWarning>,
@@ -72,6 +77,8 @@ data class ImportResult(
     val error: String? = null,
     /** `field: message` for each schema error that made the file unsafe to store; nothing was saved. */
     val rejected: List<String> = emptyList(),
+    /** The steps those errors are in — what a user who did not write the file can recognise. */
+    val rejectedSteps: List<RejectedStep> = emptyList(),
     val rejectedMacros: List<RejectedMacro> = emptyList(),
     @StringRes val readError: Int? = null,
     val readErrorDetail: String? = null,
@@ -169,7 +176,11 @@ class ImportViewModel internal constructor(
         val (errors, schemaWarnings) = problems.partition { it.isError }
         // Refuse before touching anything: not even the globals it declares are created.
         if (errors.isNotEmpty()) {
-            _result.update { ImportResult(rejected = errors.map { "${it.field}: ${it.message}" }) }
+            val steps = errors
+                .mapNotNull { STEP_FIELD.find(it.field)?.groupValues?.get(1)?.toIntOrNull() }
+                .distinct()
+                .mapNotNull { index -> flowJson.actions.getOrNull(index)?.let { RejectedStep(index + 1, it.type) } }
+            _result.update { ImportResult(rejected = errors.map { "${it.field}: ${it.message}" }, rejectedSteps = steps) }
             return
         }
 
@@ -183,7 +194,10 @@ class ImportViewModel internal constructor(
             .map { warning(ImportWarnings.SCHEMA_ERROR, it.field, it.message) }
             .toMutableList()
         flowJson.actions.filter { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }.forEach { action ->
-            warnings += warning(ImportWarnings.NEEDS_BINDING, itemKind = ImportItemKind.ACTION, itemId = action.id)
+            warnings += warning(
+                ImportWarnings.NEEDS_BINDING, action.type, action.origin?.description.orEmpty(),
+                itemKind = ImportItemKind.ACTION, itemId = action.id,
+            )
         }
         val persist: suspend () -> String = {
             warnings += reconcileGlobals(flowJson).map { (code, name) -> warning(code, name) }
@@ -337,6 +351,19 @@ class ImportViewModel internal constructor(
             }
             if (macroDroid) importMdr(content) else importFlowJson(content)
         }
+    }
+
+    internal suspend fun refreshReview() {
+        val review = _result.value ?: return
+        val flowIds = review.warnings.filter { it.code == ImportWarnings.NEEDS_BINDING }.mapNotNull { it.flowId }.toSet()
+        if (flowIds.isEmpty()) return
+        val saved = flowIds.associateWith { repository.getById(it) }
+        val remaining = review.warnings.filter { warning ->
+            if (warning.code != ImportWarnings.NEEDS_BINDING || warning.itemId == null) return@filter true
+            val flow = saved[warning.flowId] ?: return@filter true
+            flow.actions.any { it.id == warning.itemId && it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }
+        }
+        _result.compareAndSet(review, review.copy(warnings = remaining))
     }
 
     fun clearResult() = _result.update { null }
