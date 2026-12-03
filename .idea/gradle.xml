@@ -13,6 +13,7 @@
             <option value="$PROJECT_DIR$/core" />
             <option value="$PROJECT_DIR$/core/automation" />
             <option value="$PROJECT_DIR$/core/flow-schema" />
+            <option value="$PROJECT_DIR$/core/flow-store-tools" />
             <option value="$PROJECT_DIR$/core/macrodroid-compat" />
           </set>
         </option>
