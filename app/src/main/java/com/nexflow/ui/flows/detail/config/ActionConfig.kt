@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nexflow.R
+import com.nexflow.executor.OpenAppActionExecutor
 import com.nexflow.executor.VolumeActionExecutor
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.executor.NotificationActionExecutor
@@ -246,7 +247,14 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
     )
     ActionType.OPEN_APP -> ActionInfo(
         context.getString(R.string.act_open_app_label), Icons.Outlined.TravelExplore, context.getString(R.string.act_open_app_desc),
-        listOf(ConfigField.AppPicker("package_name", context.getString(R.string.cfg_app))),
+        listOf(
+            ConfigField.AppPicker("package_name", context.getString(R.string.cfg_app)),
+            ConfigField.Toggle(
+                OpenAppActionExecutor.KEY_FRESH_START,
+                context.getString(R.string.cfg_fresh_start),
+                context.getString(R.string.cfg_fresh_start_desc),
+            ),
+        ),
     )
     ActionType.LAUNCH_SHORTCUT -> ActionInfo(
         context.getString(R.string.act_launch_shortcut_label), Icons.Outlined.AppShortcut, context.getString(R.string.act_launch_shortcut_desc),

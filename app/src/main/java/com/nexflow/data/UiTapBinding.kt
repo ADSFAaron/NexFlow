@@ -48,7 +48,9 @@ internal fun Flow.bindUiTap(actionId: String, target: TargetSpec): Flow {
         origin = action.origin?.copy(bindingStatus = BindingStatus.VERIFIED)
             ?: ActionOrigin(bindingStatus = BindingStatus.VERIFIED),
     )
-    return copy(actions = actions.map { if (it === action) bound else it }).validateV2Edit()
+    return copy(actions = actions.map { if (it === action) bound else it })
+        .retargetWaitBefore(actionId, config.target, target)
+        .validateV2Edit()
 }
 
 internal fun Flow.validateV2Edit(): Flow {

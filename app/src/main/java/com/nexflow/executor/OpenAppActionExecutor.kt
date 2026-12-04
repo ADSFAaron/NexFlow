@@ -37,11 +37,18 @@ class OpenAppActionExecutor @Inject constructor(
         val intent = context.packageManager.getLaunchIntentForPackage(pkg)
             ?: return ActionResult.Failure(LogText.of("app_not_found", pkg))
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // A recorded flow replays from the app's first screen. Without this an app already in the
+        // background resumes wherever the user left it, and the next step's target is not there.
+        if (action.config[KEY_FRESH_START] == "true") intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
         return try {
             context.startActivity(intent)
             ActionResult.Success
         } catch (e: Exception) {
             ActionResult.Failure(LogText.of("app_launch_failed", pkg, e.message), e)
         }
+    }
+
+    companion object {
+        const val KEY_FRESH_START = "fresh_start"
     }
 }

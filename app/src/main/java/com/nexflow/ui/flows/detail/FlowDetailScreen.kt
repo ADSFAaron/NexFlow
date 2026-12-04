@@ -184,6 +184,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import com.nexflow.data.askedVariables
 import com.nexflow.data.RECORDABLE_TARGET_TYPES
+import com.nexflow.data.waitTarget
+import com.nexflow.data.recordedTarget
 import com.nexflow.ui.flows.AskVariablesDialog
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -220,12 +222,13 @@ import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.trigger.TriggerVariables
 import com.nexflow.core.flowschema.BindingStatus
-import com.nexflow.core.flowschema.Locator
+import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.data.FLOW_PACK_MIME
 import com.nexflow.data.uiTapConfig
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.service.AllTriggersGate
 import com.nexflow.service.FlowRecorder
+import com.nexflow.service.TargetPreview
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.FiberManualRecord
 import com.nexflow.ui.common.AppPickerDialog
@@ -346,6 +349,26 @@ private fun FlowDetailContent(
     val recordTarget: (Action) -> (() -> Unit)? = { action ->
         if (recording.available && f.schemaVersion == 2 && action.type in RECORDABLE_TARGET_TYPES) {
             { startRecording(FlowRecorder.Mode.Bind(f.id, action.id)) }
+        } else null
+    }
+    // ...and can be tried on the live screen before saving: the app opens with what it finds outlined.
+    val preview = remember(recordContext) { TargetPreview.from(recordContext) }
+    val previewAvailable by preview.available.collectAsState()
+    val previewTarget: (Action) -> ((TargetSpec) -> Unit)? = { action ->
+        if (previewAvailable && f.schemaVersion == 2) {
+            { spec ->
+                // A wait is met by the element itself; a step acts on the clickable row around it.
+                val ancestor = when (action.type) {
+                    ActionType.UI_TAP -> action.uiTapConfig().allowClickableAncestor
+                    ActionType.UI_WAIT, ActionType.UI_ASSERT -> false
+                    else -> true
+                }
+                if (preview.start(spec, ancestor)) {
+                    (recordContext as? android.app.Activity)?.moveTaskToBack(true)
+                } else {
+                    android.widget.Toast.makeText(recordContext, R.string.preview_unavailable, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
         } else null
     }
     LaunchedEffect(recording.savedFlowId, recording.failed) {
@@ -831,12 +854,9 @@ private fun FlowDetailContent(
                             supporting = when {
                                 action.origin?.bindingStatus == BindingStatus.NEEDS_BINDING ->
                                     stringResource(R.string.fd_tap_target_pending)
-                                action.type == ActionType.UI_TAP -> {
-                                    val locator = action.uiTapConfig().target?.primary
-                                    val node = locator as? Locator.Node
-                                    node?.resourceId ?: node?.text?.value ?: locator?.packageName.orEmpty()
-                                }
-                                else -> action.type.configSummary(context, action.config)
+                                // What the step looks for, in words: "Wait for “Wi‑Fi” to appear".
+                                else -> TargetText.step(context, action)
+                                    ?: action.type.configSummary(context, action.config)
                             },
                             isExecuting = isExecuting,
                             // Branch markers get a "+" that inserts the new action INSIDE the
@@ -1170,15 +1190,34 @@ private fun FlowDetailContent(
                 }
                 when {
                     action == null -> {}
-                    action.type == ActionType.UI_TAP && !editJson -> TapTargetDialog(
+                    action.type in RECORDABLE_TARGET_TYPES && f.schemaVersion == 2 && !editJson -> TargetDialog(
                         actionId = action.id,
-                        target = action.uiTapConfig().target,
+                        title = if (action.type == ActionType.UI_TAP) stringResource(R.string.fd_tap_target_title)
+                        else action.type.info(context).label,
+                        target = action.recordedTarget(),
                         allowedPackages = f.metadata?.execution?.allowedPackages.orEmpty(),
-                        onSave = { vm.bindTapTarget(action.id, it) },
+                        pending = action.origin?.bindingStatus == BindingStatus.NEEDS_BINDING,
+                        onSave = {
+                            if (action.type == ActionType.UI_TAP) vm.bindTapTarget(action.id, it)
+                            else vm.bindTarget(action.id, it)
+                        },
                         onDismiss = { pendingConfig = null },
                         onDelete = deleteAction,
                         onEditJson = { editJson = true },
                         onRecordTarget = recordTarget(action),
+                        onPreview = previewTarget(action),
+                    )
+                    f.schemaVersion == 2 && !editJson && action.waitTarget() != null -> TargetDialog(
+                        actionId = action.id,
+                        title = action.type.info(context).label,
+                        target = action.waitTarget(),
+                        allowedPackages = f.metadata?.execution?.allowedPackages.orEmpty(),
+                        pending = false,
+                        onSave = { vm.bindWaitTarget(action.id, it) },
+                        onDismiss = { pendingConfig = null },
+                        onDelete = deleteAction,
+                        onEditJson = { editJson = true },
+                        onPreview = previewTarget(action),
                     )
                     action.type in FlavorGates.TYPED_ACTIONS -> TypedActionDialog(
                         action = action,
@@ -1659,7 +1698,8 @@ private fun TriggerOrActionRow(
             }
         },
         headlineContent = { Text(headline) },
-        supportingContent = { Text(supporting, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        // Two lines: a step's summary names its target and the fallback tried when it is missing.
+        supportingContent = { Text(supporting, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         trailingContent = onAddBranchAction?.let { onAdd ->
             {
                 IconButton(onClick = onAdd) {

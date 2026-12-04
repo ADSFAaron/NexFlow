@@ -23,6 +23,15 @@ import com.nexflow.core.flowschema.WindowKind
 
 data class NodeMatch(val node: UiNode, val candidateCount: Int, val occurrence: Int)
 
+/** One locator's hits on a screen; null when it cannot be evaluated there. */
+data class LocatorProbe(val matches: List<UiNode>?)
+
+/**
+ * A target checked against one screen: each locator's hits in trial order, the outcome a run
+ * would get, and the element it would act on (the clickable row for a label inside it).
+ */
+data class TargetProbe(val locators: List<LocatorProbe>, val result: UiResult<NodeMatch>, val acted: UiNode?)
+
 object NodeSelector {
     fun resolve(
         snapshot: ScreenSnapshot,
@@ -59,6 +68,25 @@ object NodeSelector {
             failure = UiResult.Failed(UiFailure.NOT_FOUND, matches.size)
         }
         return failure
+    }
+
+    /**
+     * What each of [target]'s locators finds on [snapshot], and what a run would act on: for a
+     * preview that shows why a step would pass, wait, or stop. [LocatorProbe.matches] is null
+     * for a locator this matcher cannot evaluate here (another window, OCR, image).
+     */
+    fun probe(snapshot: ScreenSnapshot, target: TargetSpec, allowClickableAncestor: Boolean): TargetProbe {
+        val matcher = TreeMatcher(snapshot)
+        val locators = (listOf(target.primary) + target.alternatives).map { locator ->
+            val node = locator as? Locator.Node
+            val evaluable = node != null && node.window == WindowKind.APP &&
+                node.supportsWindow(snapshot.identity.packageName) && matcher.canEvaluate(node)
+            LocatorProbe(if (evaluable) snapshot.nodes.filter { matcher.matches(it, node) } else null)
+        }
+        val result = resolve(snapshot, target)
+        val acted = (result as? UiResult.Available)?.value?.node
+            ?.let { clickTarget(snapshot, it, allowClickableAncestor) }
+        return TargetProbe(locators, result, acted)
     }
 
     fun clickTarget(snapshot: ScreenSnapshot, node: UiNode, allowClickableAncestor: Boolean): UiNode? {

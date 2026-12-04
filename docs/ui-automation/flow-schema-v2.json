@@ -1276,6 +1276,9 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
+                    "fresh_start": {
+                      "type": "boolean"
+                    },
                     "package_name": {
                       "type": "string"
                     }

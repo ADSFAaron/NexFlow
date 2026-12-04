@@ -93,6 +93,10 @@ class FlowRecorder @Inject constructor(
     private var overlay: RecordingOverlay? = null
     private var ignored: Set<String> = emptySet()
     private var mode: Mode = Mode.NewFlow
+    // The labels of the most recent screen, for a tap whose page was already gone when it arrived.
+    private var lastScreen: List<String> = emptyList()
+    private var lastScreenPackage: String? = null
+    private var lastScreenAt = 0L
 
     @Synchronized
     fun connected(service: AccessibilityService) {
@@ -116,6 +120,9 @@ class FlowRecorder @Inject constructor(
         if (mutableState.value.recording) return false
         this.mode = mode
         steps.clear()
+        lastScreen = emptyList()
+        lastScreenPackage = null
+        lastScreenAt = 0L
         ignored = ignoredPackages(service)
         mutableState.value = State(available = true, recording = true)
         showOverlay(service)
@@ -156,29 +163,75 @@ class FlowRecorder @Inject constructor(
         if (!mutableState.value.recording || connection !== service) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg in ignored) return
-        val source = event.source ?: return
-        if (source.isPassword) return
-        val node = source.toRecordedNode().let { if (source.isEditable && it.hint == null) it.copy(hint = fieldLabel(source)) else it }
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        ) {
+            refreshScreen(service, pkg, event.eventTime)
+            return
+        }
+        // A tap that opens another page can arrive after its page is gone: the element is then
+        // no longer readable, but the event still names its class and carries its texts.
+        val source: AccessibilityNodeInfo? = event.source
+        if (source?.isPassword == true || event.isPassword) return
+        val eventTexts = event.text.mapNotNull { text ->
+            text?.toString()?.trim()?.takeIf { label -> label.isNotEmpty() && label.length <= 40 }
+        }
+        val eventText = eventTexts.firstOrNull()
+        val node = source?.toRecordedNode()?.let {
+            when {
+                source.isEditable && it.hint == null -> it.copy(hint = fieldLabel(source))
+                // A tapped list row reports itself, not its title: keep the title to find it by.
+                !source.isEditable && it.text == null && it.contentDescription == null ->
+                    it.copy(childText = rowTitle(source) ?: eventText)
+                // A Wi‑Fi or Bluetooth entry: "Name,Connected,Full signal" is not a label. Keep
+                // its name and its status; the replay tries the name, then the row in that state.
+                !source.isEditable && it.text == null && it.contentDescription != null -> {
+                    val labels = rowLabels(source, 2).ifEmpty { eventTexts.take(2) }
+                    if (RecordingFlowBuilder.isComposedDescription(it.contentDescription.orEmpty(), labels.firstOrNull())) {
+                        it.copy(contentDescription = null, childText = labels.first(), status = labels.getOrNull(1))
+                    } else {
+                        it
+                    }
+                }
+                else -> it
+            }
+        } ?: event.contentDescription?.toString()?.takeIf { it.isNotBlank() }.let { description ->
+            val composed = description != null && RecordingFlowBuilder.isComposedDescription(description, eventText)
+            RecordedNode(
+                className = event.className?.toString(),
+                contentDescription = description.takeUnless { composed },
+                childText = eventText,
+                status = eventTexts.getOrNull(1)?.takeIf { composed },
+            )
+        }
         // The browser's own toolbar (address bar, tabs) is not part of the page being automated.
         if (node.resourceId?.startsWith("$pkg:id/") == true && pkg in BROWSERS) return
+        // The page the user acted on: read now while it is still showing, else the last one seen.
+        val texts = if (source != null) screenTexts(service, pkg) else lastScreen.takeIf { lastScreenPackage == pkg }.orEmpty()
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 begin(service, pkg)
-                if (source.isEditable) {
+                if (source?.isEditable == true) {
                     // Tapping a field records a text step even if nothing is typed: the user may
                     // already know the value and fill the variable in afterwards. Typing replaces it.
                     val last = steps.lastOrNull()
                     if (last !is RecordedStep.SetText || last.packageName != pkg || !last.node.sameField(node)) {
                         val current = source.text?.toString().takeUnless { source.isShowingHintText }.orEmpty()
-                        steps += RecordedStep.SetText(pkg, node.copy(text = null), current, screenTexts(service, pkg))
+                        steps += RecordedStep.SetText(pkg, node.copy(text = null), current, texts)
                     }
                 } else {
-                    steps += RecordedStep.Tap(pkg, node, screenTexts(service, pkg))
+                    val switch = source?.let(::switchIn)
+                    if (switch != null) {
+                        // A switch, or a row that toggles one: record the state it was set to.
+                        steps += RecordedStep.SetChecked(pkg, switchNode(switch, source), switch.isOn(), texts)
+                    } else {
+                        steps += RecordedStep.Tap(pkg, node, texts)
+                    }
                 }
             }
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
-                if (!source.isEditable || source.isShowingHintText) return
+                if (source == null || !source.isEditable || source.isShowingHintText) return
                 val text = source.text?.toString() ?: return
                 begin(service, pkg)
                 val last = steps.lastOrNull()
@@ -186,7 +239,7 @@ class FlowRecorder @Inject constructor(
                 if (last is RecordedStep.SetText && last.packageName == pkg && last.node.sameField(node)) {
                     steps[steps.lastIndex] = last.copy(text = text)
                 } else {
-                    steps += RecordedStep.SetText(pkg, node.copy(text = null), text, screenTexts(service, pkg))
+                    steps += RecordedStep.SetText(pkg, node.copy(text = null), text, texts)
                 }
             }
             else -> return
@@ -197,7 +250,7 @@ class FlowRecorder @Inject constructor(
         // Say what was just captured, so the user can see each action land.
         overlay?.recorded(count, describe(touched))
         // Binding needs one element; the first real touch is it. A verification widget is not.
-        if (mode is Mode.Bind && (touched is RecordedStep.SetText ||
+        if (mode is Mode.Bind && (touched is RecordedStep.SetText || touched is RecordedStep.SetChecked ||
                 touched is RecordedStep.Tap && !RecordingFlowBuilder.isHumanCheck(touched.node))
         ) stop()
     }
@@ -246,14 +299,14 @@ class FlowRecorder @Inject constructor(
     }
 
     private suspend fun bind(target: Mode.Bind, recorded: List<RecordedStep>): String {
-        val touched = recorded.first { it is RecordedStep.Tap || it is RecordedStep.SetText }
-        val node = when (touched) {
-            is RecordedStep.Tap -> touched.node
-            is RecordedStep.SetText -> touched.node
-            is RecordedStep.Start -> error("unreachable")
-        }
+        val touched = recorded.first { it !is RecordedStep.Start }
         val spec = requireNotNull(
-            RecordingFlowBuilder.target(touched.packageName, node, editable = touched is RecordedStep.SetText),
+            when (touched) {
+                is RecordedStep.Tap -> RecordingFlowBuilder.target(touched.packageName, touched.node, editable = false)
+                is RecordedStep.SetText -> RecordingFlowBuilder.target(touched.packageName, touched.node, editable = true)
+                is RecordedStep.SetChecked -> RecordingFlowBuilder.switchTarget(touched.packageName, touched.node)
+                is RecordedStep.Start -> error("unreachable")
+            },
         ) { "The touched element has no ID or label" }
         check(repository.updateExisting(target.flowId) { it.bindRecordedTarget(target.actionId, spec) })
         return target.flowId
@@ -284,7 +337,7 @@ class FlowRecorder @Inject constructor(
 
     /** One line naming the captured action: "Tap “Next”". */
     private fun describe(step: RecordedStep?): String {
-        fun RecordedNode.label() = (text ?: contentDescription ?: hint
+        fun RecordedNode.label() = (text ?: contentDescription ?: childText ?: hint
             ?: resourceId?.substringAfterLast('/') ?: className?.substringAfterLast('.')).orEmpty().take(30)
         return when (step) {
             is RecordedStep.Tap -> if (RecordingFlowBuilder.isHumanCheck(step.node)) {
@@ -293,6 +346,10 @@ class FlowRecorder @Inject constructor(
                 context.getString(R.string.recording_overlay_tap, step.node.label())
             }
             is RecordedStep.SetText -> context.getString(R.string.recording_overlay_text, step.node.label())
+            is RecordedStep.SetChecked -> context.getString(
+                if (step.checked) R.string.recording_overlay_switch_on else R.string.recording_overlay_switch_off,
+                (step.node.rowLabel ?: step.node.label()).take(30),
+            )
             is RecordedStep.Start, null -> ""
         }
     }
@@ -312,6 +369,10 @@ class FlowRecorder @Inject constructor(
         while (stack.isNotEmpty() && visited < MAX_SCREEN_NODES && texts.size < MAX_SCREEN_TEXTS) {
             val node = stack.removeLast()
             visited++
+            // A Wi‑Fi or Bluetooth entry: its name and state differ per place and run, and a
+            // network name is not something to put in a file that may be shared.
+            val description = node.contentDescription?.toString()
+            if (description != null && RecordingFlowBuilder.isComposedDescription(description, rowTitle(node))) continue
             val toolbar = pkg in BROWSERS && node.viewIdResourceName?.startsWith("$pkg:id/") == true
             if (!toolbar && !node.isEditable && !node.isPassword) {
                 node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 40 }?.let(texts::add)
@@ -351,11 +412,89 @@ class FlowRecorder @Inject constructor(
         return best?.second
     }
 
-    /** NexFlow, the status bar, and every home app: none of them is part of what is automated. */
+    /** The switch [tapped] is, or the one inside it when a whole row toggles its switch. */
+    private fun switchIn(tapped: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (tapped.isCheckable) return tapped
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        for (i in tapped.childCount - 1 downTo 0) tapped.getChild(i)?.let(stack::addLast)
+        var visited = 0
+        while (stack.isNotEmpty() && visited < 30) {
+            val node = stack.removeLast()
+            visited++
+            if (node.isCheckable) return node
+            for (i in node.childCount - 1 downTo 0) node.getChild(i)?.let(stack::addLast)
+        }
+        return null
+    }
+
+    private fun AccessibilityNodeInfo.isOn(): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= 36) checked == AccessibilityNodeInfo.CHECKED_STATE_TRUE
+        else @Suppress("DEPRECATION") isChecked
+
+    /**
+     * The switch with the label of the clickable row it sits in, found by walking up to that row:
+     * the row is what a replay matches on, since every Settings switch shares one ID.
+     */
+    private fun switchNode(switch: AccessibilityNodeInfo, tapped: AccessibilityNodeInfo): RecordedNode {
+        var row: AccessibilityNodeInfo? = if (tapped.isClickable && tapped != switch) tapped else switch.parent
+        var hops = 0
+        while (row != null && !row.isClickable && hops < 4) {
+            row = row.parent
+            hops++
+        }
+        return RecordedNode(
+            resourceId = switch.viewIdResourceName?.takeIf { it.isNotBlank() },
+            className = switch.className?.toString(),
+            rowLabel = row?.let(::rowTitle),
+        )
+    }
+
+    /** Keeps [lastScreen] current while the screen changes, at most every [SCREEN_REFRESH_MS]. */
+    private fun refreshScreen(service: AccessibilityService, pkg: String, at: Long) {
+        if (pkg == lastScreenPackage && at - lastScreenAt < SCREEN_REFRESH_MS) return
+        val texts = screenTexts(service, pkg)
+        if (texts.isEmpty()) return
+        lastScreen = texts
+        lastScreenPackage = pkg
+        lastScreenAt = at
+    }
+
+    /** The first label inside [row], in reading order: a list row's title, a button's caption. */
+    private fun rowTitle(row: AccessibilityNodeInfo): String? = rowLabels(row, 1).firstOrNull()
+
+    /** The first [max] labels inside [row], in reading order: a list row's title, then its summary. */
+    private fun rowLabels(row: AccessibilityNodeInfo, max: Int): List<String> {
+        val labels = mutableListOf<String>()
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        for (i in row.childCount - 1 downTo 0) row.getChild(i)?.let(stack::addLast)
+        var visited = 0
+        while (stack.isNotEmpty() && visited < 50 && labels.size < max) {
+            val node = stack.removeLast()
+            visited++
+            if (!node.isEditable && !node.isPassword) {
+                (node.text ?: node.contentDescription)?.toString()?.trim()
+                    ?.takeIf { it.isNotEmpty() && it.length <= 40 }?.let(labels::add)
+            }
+            for (i in node.childCount - 1 downTo 0) node.getChild(i)?.let(stack::addLast)
+        }
+        return labels
+    }
+
+
+    /**
+     * NexFlow, the status bar, and the home screens: none of them is part of what is automated.
+     * A home screen is the default one, or any other that has no app icon of its own (a phone's
+     * stock launcher). Settings also answers the home intent (its boot-time FallbackHome) but is
+     * an app users automate, so having an icon keeps a non-default handler recordable.
+     */
     private fun ignoredPackages(service: AccessibilityService): Set<String> {
+        val pm = service.packageManager
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val launchers = service.packageManager.queryIntentActivities(home, 0).mapNotNull { it.activityInfo?.packageName }
-        return setOf(service.packageName, "com.android.systemui") + launchers
+        val default = pm.resolveActivity(home, 0)?.activityInfo?.packageName
+        val iconless = pm.queryIntentActivities(home, 0)
+            .mapNotNull { it.activityInfo?.packageName }
+            .filter { pm.getLaunchIntentForPackage(it) == null }
+        return setOfNotNull(service.packageName, "com.android.systemui", default) + iconless
     }
 
     private fun AccessibilityNodeInfo.toRecordedNode() = RecordedNode(
@@ -379,6 +518,7 @@ class FlowRecorder @Inject constructor(
     companion object {
         private const val TAG = "FlowRecorder"
         private const val MAX_SCREEN_NODES = 800
+        private const val SCREEN_REFRESH_MS = 400L
         private const val MAX_SCREEN_TEXTS = 80
         private val BROWSERS = setOf("com.android.chrome", "com.chrome.beta", "com.chrome.dev")
 

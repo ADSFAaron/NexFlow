@@ -214,7 +214,15 @@ class AndroidUiNodeDriver @Inject constructor(
     ): UiResult<Unit> = gestureDispatcher.withIdle {
         guardedDispatch(
             snapshot, target, acceptsFreshSnapshot, onDispatchStarted,
-            select = { _, node -> node.takeIf { it.visible && it.enabled } },
+            select = { screen, node ->
+                // A settings switch is often drawn inside its row and toggled by the row's click;
+                // the switch itself is not clickable. Click the nearest row that is.
+                if (command == NodeCommand.ToggleChecked && !node.clickable) {
+                    NodeSelector.clickTarget(screen, node, allowClickableAncestor = true)
+                } else {
+                    node.takeIf { it.visible && it.enabled }
+                }
+            },
             perform = { node, match, begin ->
                 when (command) {
                     NodeCommand.Focus -> if (match.node.editable && !match.node.focused) {
@@ -226,7 +234,8 @@ class AndroidUiNodeDriver @Inject constructor(
                         }
                         node.request(AccessibilityNodeInfo.ACTION_SET_TEXT, args, begin) { }
                     } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
-                    NodeCommand.ToggleChecked -> if (match.node.checked != null && match.node.clickable) {
+                    // `node` is the switch or, when it is not clickable, its clickable row (above).
+                    NodeCommand.ToggleChecked -> if (match.node.checked != null) {
                         node.request(AccessibilityNodeInfo.ACTION_CLICK, null, begin) { }
                     } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
                     is NodeCommand.Scroll -> node.scroll(command.direction, begin)

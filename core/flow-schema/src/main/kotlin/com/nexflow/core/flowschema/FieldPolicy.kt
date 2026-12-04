@@ -64,7 +64,7 @@ object FieldPolicy {
     val NEUTRAL: Set<String> = setOf(
         "_negate", "action", "body", "body_keyword", "brightness_unit", "charging", "content", "count",
         "days", "direction", "duration", "duration_unit", "duration_value", "end", "event", "expression",
-        "extra_dim", "json_path", "keyword", "level", "match_field", "match_mode", "message",
+        "extra_dim", "fresh_start", "json_path", "keyword", "level", "match_field", "match_mode", "message",
         "method", "mode", "option", "options", "radius_m", "repeat", "sensitivity", "start", "state",
         "stream", "tap_action", "target", "text", "threshold_lux", "time", "title", "value", "volume_percent",
     )

@@ -15,6 +15,7 @@
  */
 package com.nexflow.data
 
+import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.flowschema.ActionOrigin
@@ -22,8 +23,11 @@ import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.TargetSpec
+import com.nexflow.core.flowschema.UiPredicate
+import com.nexflow.core.flowschema.retarget
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 
 private const val RECORDABLE_TARGET_KEY = "target"
@@ -66,5 +70,50 @@ internal fun Flow.bindRecordedTarget(actionId: String, target: TargetSpec): Flow
     return copy(
         actions = actions.map { if (it.id == actionId) bound else it },
         metadata = metadata.copy(execution = metadata.execution.copy(allowedPackages = packages)),
+    ).retargetWaitBefore(actionId, action.recordedTarget(), target).validateV2Edit()
+}
+
+/** The step's current `target`, if it has one this build can read. */
+internal fun Action.recordedTarget(): TargetSpec? =
+    configJson[RECORDABLE_TARGET_KEY]?.let { runCatching { Json.decodeFromJsonElement<TargetSpec>(it) }.getOrNull() }
+
+/**
+ * The element a wait or check step looks for: the target of its last condition about one, which
+ * is what the step list shows and what a recorded wait was built around.
+ */
+internal fun Action.waitTarget(): TargetSpec? =
+    if (type != ActionType.UI_WAIT && type != ActionType.UI_ASSERT) null
+    else policy?.preconditions?.filterIsInstance<UiPredicate.ForTarget>()?.lastOrNull()?.target
+
+/**
+ * Points a wait or check step's [waitTarget] at [target]. Its other conditions — the app in front,
+ * other elements — stay as they are, and the target's app joins the allowed packages.
+ */
+internal fun Flow.retargetWait(actionId: String, target: TargetSpec): Flow {
+    val metadata = requireNotNull(metadata) { "Waits on elements need a v2 flow" }
+    val action = actions.singleOrNull { it.id == actionId } ?: throw IllegalArgumentException("No step $actionId")
+    val old = action.waitTarget() ?: throw IllegalArgumentException("Step $actionId waits for no element")
+    val policy = requireNotNull(action.policy)
+    val pkg = (target.primary as? Locator.Node)?.packageName ?: throw IllegalArgumentException("Expected a node")
+    val packages = (metadata.execution.allowedPackages + pkg).distinct()
+    return copy(
+        actions = actions.map { if (it.id == actionId) it.copy(policy = policy.retarget(old, target)) else it },
+        metadata = metadata.copy(execution = metadata.execution.copy(allowedPackages = packages)),
     ).validateV2Edit()
+}
+
+/**
+ * Points the wait right before [actionId] from [old] to [new]. A recorded step waits for its own
+ * target first; left alone, that wait would keep looking for the element the step no longer uses
+ * and the run would stall there.
+ */
+internal fun Flow.retargetWaitBefore(actionId: String, old: TargetSpec?, new: TargetSpec): Flow {
+    if (old == null || old == new) return this
+    val sorted = actions.sortedBy { it.order }
+    val index = sorted.indexOfFirst { it.id == actionId }
+    val wait = sorted.getOrNull(index - 1)?.takeIf { it.type == ActionType.UI_WAIT } ?: return this
+    val policy = wait.policy ?: return this
+    val moved = policy.retarget(old, new)
+    if (moved == policy) return this
+    return copy(actions = actions.map { if (it.id == wait.id) it.copy(policy = moved) else it })
 }

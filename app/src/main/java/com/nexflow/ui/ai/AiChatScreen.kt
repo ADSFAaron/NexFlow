@@ -1826,13 +1826,11 @@ private fun previewStep(row: FlowDiffRow, context: Context, isTrigger: Boolean):
         summary = type?.configSummary(context, row.config.toStringMap()).orEmpty()
     }
     val changes = if (row.kind == DiffKind.CHANGED) {
+        // Values as a person typed them: 50, not the JSON literal "50".
+        val before = row.previousConfig.toStringMap()
+        val after = row.config.toStringMap()
         row.changedKeys.map { key ->
-            context.getString(
-                R.string.ai_diff_field_change,
-                key,
-                row.previousConfig[key]?.toString().orEmpty(),
-                row.config[key]?.toString().orEmpty(),
-            )
+            context.getString(R.string.ai_diff_field_change, key, before[key].orEmpty(), after[key].orEmpty())
         }
     } else {
         emptyList()

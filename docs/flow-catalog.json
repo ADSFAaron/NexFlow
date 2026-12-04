@@ -932,6 +932,15 @@
         "ui.foreground"
       ],
       "keys": {
+        "fresh_start": {
+          "since": "1.8.0",
+          "input": "Toggle",
+          "value_type": "BOOLEAN",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
         "package_name": {
           "since": "1.7.1",
           "input": "AppPicker",

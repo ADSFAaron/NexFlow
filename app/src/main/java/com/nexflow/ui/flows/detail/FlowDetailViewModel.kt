@@ -37,7 +37,9 @@ import com.nexflow.permissions.PermissionSetup
 import com.nexflow.permissions.PermissionSetupManager
 import com.nexflow.permissions.PermissionSetupResult
 import com.nexflow.data.FlowAssetStore
+import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.bindUiTap
+import com.nexflow.data.retargetWait
 import com.nexflow.data.applyTypedActionEdit
 import com.nexflow.data.toFlowJson
 import com.nexflow.data.validateV2Edit
@@ -336,6 +338,18 @@ class FlowDetailViewModel @Inject constructor(
     suspend fun bindTapTarget(actionId: String, target: TargetSpec): Boolean =
         repository.updateExisting(flowId) { current ->
             current.bindUiTap(actionId, target).copy(updatedAt = System.currentTimeMillis())
+        }
+
+    /** Points any step that takes a `target` (set text, long press, set checked) at [target]. */
+    suspend fun bindTarget(actionId: String, target: TargetSpec): Boolean =
+        repository.updateExisting(flowId) { current ->
+            current.bindRecordedTarget(actionId, target).copy(updatedAt = System.currentTimeMillis())
+        }
+
+    /** Points a wait or check step at [target] instead of the element it waits for now. */
+    suspend fun bindWaitTarget(actionId: String, target: TargetSpec): Boolean =
+        repository.updateExisting(flowId) { current ->
+            current.retargetWait(actionId, target).copy(updatedAt = System.currentTimeMillis())
         }
 
     internal suspend fun saveTypedAction(

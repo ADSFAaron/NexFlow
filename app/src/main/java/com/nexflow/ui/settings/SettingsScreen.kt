@@ -138,7 +138,6 @@ fun SettingsScreen(
     var logRetention by remember { mutableStateOf(LogRetentionPrefs.get(context)) }
     var showLogRetentionDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showDemonstration by rememberSaveable { mutableStateOf(false) }
     // What the AI row says; re-read on resume, which is also the way back from the AI page.
     var aiState by remember { mutableStateOf(AiSettingsState.read(context)) }
     // Google Play accessibility policy requires a prominent disclosure of what the service
@@ -216,7 +215,6 @@ fun SettingsScreen(
 
     ImportReviewHost(importVm, onOpenItem = onOpenFlow)
 
-    if (showDemonstration) DemonstrationDialog(onDismiss = { showDemonstration = false })
 
     if (showAccessibilityDisclosure) {
         AlertDialog(
@@ -643,14 +641,6 @@ fun SettingsScreen(
                         )
                     }
                     if (BuildConfig.DEBUG && BuildConfig.FLAVOR == "github" && BuildConfig.APPLICATION_ID.endsWith(".uitest")) {
-                        item { shapes ->
-                            SettingsItem(
-                                shapes = shapes,
-                                title = stringResource(R.string.demo_title),
-                                leading = { Icon(Icons.Outlined.Troubleshoot, contentDescription = null) },
-                                onClick = { showDemonstration = true },
-                            )
-                        }
                         item { shapes ->
                             SettingsItem(
                                 shapes = shapes,

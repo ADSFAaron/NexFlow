@@ -17,6 +17,7 @@ package com.nexflow.core.flowschema
 
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -174,17 +175,88 @@ class RecordingFlowBuilderTest {
     }
 
     @Test
+    fun `a settings recording opens the app fresh, finds rows by their title, and validates`() {
+        val settings = "com.android.settings"
+        val flow = build(listOf(
+            RecordedStep.Start(settings),
+            RecordedStep.Tap(settings, RecordedNode(className = "android.widget.LinearLayout", childText = "網路和網際網路")),
+            RecordedStep.Tap(settings, RecordedNode(resourceId = "android:id/title", text = "熱點和網際網路共用")),
+        ))
+        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0", expectedVersion = 2)
+            .filter { it.isError }
+        assertEquals(emptyList<ValidationError>(), errors)
+        assertTrue(flow.actions.none { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING })
+        val row = V2Actions.decode("UI_TAP", flow.actions[2].config, "tap") as UiTapConfig
+        assertEquals(Locator.Node(settings, text = TextMatch(TextMatchMode.EXACT, "網路和網際網路")), row.target?.primary)
+        assertTrue(row.allowClickableAncestor)
+    }
+
+    @Test
+    fun `sharing wi-fi taps the recorded network, else the one in the same state`() {
+        // The Wi‑Fi row's description, as read on the phone, carries the name and the live signal.
+        val description = "ADSFHOME,已連線,Wi-Fi 訊號強度滿格。,安全網路"
+        assertTrue(RecordingFlowBuilder.isComposedDescription(description, "ADSFHOME"))
+        // A real label is not mistaken for one: no separator, or the title is not one of its parts.
+        assertFalse(RecordingFlowBuilder.isComposedDescription("設定", "設定"))
+        assertFalse(RecordingFlowBuilder.isComposedDescription("導覽至上一層", "網際網路"))
+        assertFalse(RecordingFlowBuilder.isComposedDescription("Red, green, blue", null))
+
+        val settings = "com.android.settings"
+        val flow = build(listOf(
+            RecordedStep.Start(settings),
+            RecordedStep.Tap(settings, RecordedNode(className = "android.widget.LinearLayout", childText = "網路和網際網路")),
+            RecordedStep.Tap(settings, RecordedNode(resourceId = "android:id/title", text = "網際網路")),
+            RecordedStep.Tap(settings, RecordedNode(className = "android.widget.LinearLayout", childText = "ADSFHOME", status = "已連線")),
+            RecordedStep.Tap(settings, RecordedNode(resourceId = "com.android.settings:id/button4", text = "分享")),
+        ))
+        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0", expectedVersion = 2)
+            .filter { it.isError }
+        assertEquals(emptyList<ValidationError>(), errors)
+        val row = V2Actions.decode("UI_TAP", flow.actions[6].config, "tap") as UiTapConfig
+        // The network tapped, else whichever is connected where the flow runs.
+        assertEquals(Locator.Node(settings, text = TextMatch(TextMatchMode.EXACT, "ADSFHOME")), row.target?.primary)
+        assertEquals(
+            listOf(Locator.Node(settings, text = TextMatch(TextMatchMode.STARTS_WITH, "已連線"))),
+            row.target?.alternatives,
+        )
+        // The wait before it uses the same fallback, or it would stall on another network.
+        val wait = flow.actions[5].policy!!.preconditions.filterIsInstance<UiPredicate.TargetPresent>().last()
+        assertEquals(row.target, wait.target)
+    }
+
+    @Test
+    fun `a switch is replayed as setting its state, so a second run leaves it as it is`() {
+        val settings = "com.android.settings"
+        val flow = build(listOf(
+            RecordedStep.Start(settings),
+            RecordedStep.SetChecked(
+                settings,
+                RecordedNode(resourceId = "android:id/switch_widget", className = "android.widget.Switch", rowLabel = "使用 Wi‑Fi 無線基地台"),
+                checked = true,
+            ),
+        ))
+        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0", expectedVersion = 2)
+            .filter { it.isError }
+        assertEquals(emptyList<ValidationError>(), errors)
+        val set = flow.actions.single { it.type == "UI_SET_CHECKED" }
+        assertEquals(true, (V2Actions.decode("UI_SET_CHECKED", set.config, "set") as UiSetCheckedConfig).checked)
+        assertTrue(flow.actions.none { it.type == "UI_TAP" })
+    }
+
+    @Test
     fun `the label backs up the id and an input is never located by what was typed`() {
         val flow = build(parking)
         val tap = V2Actions.decode("UI_TAP", flow.actions[4].config, "tap") as UiTapConfig
-        assertEquals(Locator.Node(chrome, resourceId = "NextButton"), tap.target?.primary)
-        assertEquals(listOf(Locator.Node(chrome, text = TextMatch(TextMatchMode.EXACT, "下一步"))), tap.target?.alternatives)
+        val label = TextMatch(TextMatchMode.EXACT, "下一步")
+        assertEquals(Locator.Node(chrome, resourceId = "NextButton", text = label), tap.target?.primary)
+        assertEquals(listOf(Locator.Node(chrome, text = label)), tap.target?.alternatives)
 
         val noId = build(listOf(
             RecordedStep.Start("com.example.app"),
             RecordedStep.SetText("com.example.app", RecordedNode(text = "secret"), "secret"),
         ))
         assertEquals("OPEN_APP", noId.actions[0].type)
+        assertEquals(JsonPrimitive(true), noId.actions[0].config["fresh_start"])
         val set = noId.actions.single { it.type == "UI_SET_TEXT" }
         assertNull(set.config["target"])
         assertEquals(BindingStatus.NEEDS_BINDING, set.origin?.bindingStatus)

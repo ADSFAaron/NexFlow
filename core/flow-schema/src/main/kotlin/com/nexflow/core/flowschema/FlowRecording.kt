@@ -29,6 +29,22 @@ data class RecordedNode(
     val className: String? = null,
     /** An input's placeholder ("Enter plate number") — the natural question to ask for its value. */
     val hint: String? = null,
+    /**
+     * The label inside a tapped row that has none of its own. In a native list (Settings) the
+     * tap lands on the whole row; its title is a child.
+     */
+    val childText: String? = null,
+    /**
+     * For a switch: the label of the row it sits in ("Use Wi‑Fi hotspot"). Switches carry no
+     * label of their own and share IDs across a page; their row tells them apart.
+     */
+    val rowLabel: String? = null,
+    /**
+     * The status line under a tapped row's name ("Connected" under a Wi‑Fi network). When no
+     * row has that name on replay, the row in this state is used instead: the connected
+     * network, whatever it is called where the flow runs.
+     */
+    val status: String? = null,
 )
 
 /** One thing the user did while recording, in the order they did it. */
@@ -52,6 +68,17 @@ sealed interface RecordedStep {
         override val packageName: String,
         val node: RecordedNode,
         val text: String,
+        val screenTexts: List<String> = emptyList(),
+    ) : RecordedStep
+
+    /**
+     * A switch turned on or off. Replayed as "make it [checked]", not as a tap, so running the
+     * flow again leaves an already-on hotspot on instead of turning it off.
+     */
+    data class SetChecked(
+        override val packageName: String,
+        val node: RecordedNode,
+        val checked: Boolean,
         val screenTexts: List<String> = emptyList(),
     ) : RecordedStep
 }
@@ -83,6 +110,18 @@ object RecordingFlowBuilder {
      */
     fun isStableLabel(text: String): Boolean =
         text.length in 2..MAX_LABEL && text.none(Char::isDigit) && !humanCheck.containsMatchIn(text)
+
+    private val descriptionSeparator = Regex("[,，、]")
+
+    /**
+     * Whether [description] is a readout the app assembled from the row's labels plus its live
+     * state ("HomeWifi,Connected,Full signal,Secure"), as Settings does for Wi‑Fi and Bluetooth
+     * entries. Such a description changes with signal and names one network, so it never
+     * identifies the row; [title] is the row's first label.
+     */
+    fun isComposedDescription(description: String, title: String?): Boolean =
+        title != null && description != title && descriptionSeparator.containsMatchIn(description) &&
+            description.split(descriptionSeparator).any { it.trim() == title }
 
     /**
      * @param takenVariables names already used by the flow the steps are appended to.
@@ -119,7 +158,8 @@ object RecordingFlowBuilder {
             previousTexts = texts
             // Without both screens there is nothing to compare; guessing could wait forever.
             if (earlier.isNullOrEmpty() || texts.isEmpty()) return null
-            val own = (target.primary as? Locator.Node)?.text?.value
+            val node = target.primary as? Locator.Node
+            val own = (node?.text ?: node?.descendant?.text)?.value
             fun label(text: String) = TargetSpec(Locator.Node(pkg, text = TextMatch(TextMatchMode.EXACT, text)))
             texts.firstOrNull { it !in earlier && it !in before && it != own && isStableLabel(it) }
                 ?.let { return UiPredicate.TargetPresent(label(it)) }
@@ -150,8 +190,16 @@ object RecordingFlowBuilder {
                 is RecordedStep.Start -> {
                     if (!step.open) continue
                     val url = step.url
-                    if (url != null) add("OPEN_URL", obj("url" to url))
-                    else add("OPEN_APP", obj("package_name" to step.packageName))
+                    if (url != null) {
+                        add("OPEN_URL", obj("url" to url))
+                    } else {
+                        // From the app's first screen: an app left on some inner page would
+                        // otherwise resume there, where the first recorded target is not.
+                        add("OPEN_APP", JsonObject(mapOf(
+                            "package_name" to JsonPrimitive(step.packageName),
+                            "fresh_start" to JsonPrimitive(true),
+                        )))
+                    }
                 }
                 is RecordedStep.Tap -> {
                     if (isHumanCheck(step.node)) {
@@ -168,6 +216,16 @@ object RecordingFlowBuilder {
                     } else {
                         waitFor(step.packageName, target, step.screenTexts)
                         add("UI_TAP", encode(UiTapConfig(target, allowClickableAncestor = true)))
+                    }
+                }
+                is RecordedStep.SetChecked -> {
+                    packages += step.packageName
+                    val target = switchTarget(step.packageName, step.node)
+                    if (target == null) {
+                        add("UI_SET_CHECKED", encode(UiSetCheckedConfig(step.checked)), origin = pending())
+                    } else {
+                        waitFor(step.packageName, target, step.screenTexts)
+                        add("UI_SET_CHECKED", encode(UiSetCheckedConfig(step.checked, target)))
                     }
                 }
                 is RecordedStep.SetText -> {
@@ -213,17 +271,54 @@ object RecordingFlowBuilder {
     }
 
     /**
-     * Prefers the element's ID; falls back to its exact label. An input's own text is what the
-     * user typed, so it never identifies the field.
+     * The ID and the label together when the element has both: native apps reuse IDs across a
+     * list (every Settings title is `android:id/title`), and an ID shared by several elements is
+     * ambiguous, which fails the step rather than trying the next locator. A row without a label
+     * of its own is found by the title inside it. The label alone backs this up, for a page that
+     * renames its IDs. An input's own text is what the user typed, so it never identifies it.
      */
     fun target(pkg: String, node: RecordedNode, editable: Boolean): TargetSpec? {
-        val byId = node.resourceId?.takeIf { it.isNotBlank() }?.let { Locator.Node(pkg, resourceId = it) }
-        val byText = node.text?.takeIf { !editable && it.isNotBlank() && it.length <= 200 }
-            ?.let { Locator.Node(pkg, text = TextMatch(TextMatchMode.EXACT, it)) }
-        val byDescription = node.contentDescription?.takeIf { it.isNotBlank() && it.length <= 200 }
-            ?.let { Locator.Node(pkg, contentDescription = TextMatch(TextMatchMode.EXACT, it)) }
-        val locators = listOfNotNull(byId, byText, byDescription)
-        return locators.firstOrNull()?.let { TargetSpec(it, locators.drop(1)) }
+        fun exact(value: String?) = value?.takeIf { it.isNotBlank() && it.length <= 200 }
+            ?.let { TextMatch(TextMatchMode.EXACT, it) }
+        val id = node.resourceId?.takeIf { it.isNotBlank() }
+        val own = if (editable) null else exact(node.text)
+        val description = exact(node.contentDescription)
+        val child = if (editable || own != null || description != null) null else exact(node.childText)
+        // "The row in the same state" (Connected), tried when the row with that name is not on
+        // the page: a list of networks or devices differs per place, the state the user picked
+        // from does not. Starts-with also takes "Connected, no internet". When several rows show
+        // it, the step fails as ambiguous rather than picking one.
+        val status = if (child == null) null else node.status
+            ?.takeIf { it.isNotBlank() && it.length <= MAX_LABEL && it != node.childText }
+            ?.let { TextMatch(TextMatchMode.STARTS_WITH, it) }
+            ?.let { Locator.Node(pkg, text = it) }
+        val labelled = when {
+            own != null -> Locator.Node(pkg, text = own)
+            description != null -> Locator.Node(pkg, contentDescription = description)
+            child != null -> Locator.Node(pkg, text = child)
+            else -> null
+        }
+        val primary = when {
+            id != null && own != null -> Locator.Node(pkg, resourceId = id, text = own)
+            id != null && description != null -> Locator.Node(pkg, resourceId = id, contentDescription = description)
+            id != null && child != null -> Locator.Node(pkg, resourceId = id, descendant = Locator.Node(pkg, text = child))
+            id != null -> Locator.Node(pkg, resourceId = id)
+            else -> labelled
+        } ?: return null
+        return TargetSpec(primary, listOfNotNull(labelled?.takeIf { it != primary }, status))
+    }
+
+    /**
+     * The switch inside the clickable row that carries its label. Every Settings switch is
+     * `android:id/switch_widget`, so the ID alone is ambiguous; the row's label is not.
+     */
+    fun switchTarget(pkg: String, node: RecordedNode): TargetSpec? {
+        val label = node.rowLabel?.takeIf { it.isNotBlank() && it.length <= 200 }
+        val row = label?.let {
+            Locator.Node(pkg, clickable = true, descendant = Locator.Node(pkg, text = TextMatch(TextMatchMode.EXACT, it)))
+        }
+        if (row == null && node.resourceId == null) return null
+        return TargetSpec(Locator.Node(pkg, resourceId = node.resourceId, className = node.className, ancestor = row))
     }
 
     private fun variableName(node: RecordedNode, taken: Set<String>): String {

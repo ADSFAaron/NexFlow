@@ -24,6 +24,9 @@ import com.nexflow.core.flowschema.RecordedNode
 import com.nexflow.core.flowschema.RecordedStep
 import com.nexflow.core.flowschema.RecordingFlowBuilder
 import com.nexflow.core.flowschema.TargetSpec
+import com.nexflow.core.flowschema.TextMatch
+import com.nexflow.core.flowschema.TextMatchMode
+import com.nexflow.core.flowschema.UiPredicate
 import com.nexflow.core.flowschema.UiSetTextConfig
 import com.nexflow.core.flowschema.V2Actions
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -98,5 +101,60 @@ class RecordingEditsTest {
         assertEquals(target, (V2Actions.decode("UI_SET_TEXT", after.configJson, "t") as UiSetTextConfig).target)
         assertTrue("com.example.other" in bound.metadata!!.execution.allowedPackages)
         assertNull(bound.actions.firstOrNull { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING })
+    }
+
+    @Test
+    fun `pointing a step elsewhere moves the wait before it, not the other waits`() {
+        val sorted = parking.actions.sortedBy { it.order }
+        val tap = sorted.single { it.type == ActionType.UI_TAP }
+        val waitBefore = sorted[sorted.indexOf(tap) - 1]
+        val otherWait = sorted.first { it.type == ActionType.UI_WAIT && it.id != waitBefore.id }
+        val old = tap.recordedTarget()!!
+        fun Flow.waitTargets(id: String) = actions.single { it.id == id }.policy!!.preconditions
+            .filterIsInstance<UiPredicate.TargetPresent>().map { it.target }
+        assertTrue(old in parking.waitTargets(waitBefore.id))
+
+        // Found by its label only, with the old ID as a fallback: what the target editor saves.
+        val label = Locator.Node(chrome, text = TextMatch(TextMatchMode.EXACT, "下一步"))
+        val new = TargetSpec(label, listOf(old.primary))
+        for (edited in listOf(parking.bindUiTap(tap.id, new), parking.bindRecordedTarget(tap.id, new))) {
+            assertEquals(new, edited.actions.single { it.id == tap.id }.recordedTarget())
+            assertTrue(new in edited.waitTargets(waitBefore.id))
+            assertTrue(old !in edited.waitTargets(waitBefore.id))
+            assertEquals(parking.waitTargets(otherWait.id), edited.waitTargets(otherWait.id))
+        }
+    }
+
+    @Test
+    fun `a wait edited on its own looks for the new element and still checks the app`() {
+        val sorted = parking.actions.sortedBy { it.order }
+        val tap = sorted.single { it.type == ActionType.UI_TAP }
+        val wait = sorted[sorted.indexOf(tap) - 1]
+        assertEquals(tap.recordedTarget(), wait.waitTarget())
+        assertNull(tap.waitTarget())
+
+        val other = TargetSpec(Locator.Node("com.example.other", text = TextMatch(TextMatchMode.STARTS_WITH, "Next")))
+        val edited = parking.retargetWait(wait.id, other)
+        val after = edited.actions.single { it.id == wait.id }
+        assertEquals(other, after.waitTarget())
+        assertEquals(wait.policy!!.preconditions.size, after.policy!!.preconditions.size)
+        assertTrue(after.policy!!.preconditions.any { it is UiPredicate.AppForeground })
+        assertTrue("com.example.other" in edited.metadata!!.execution.allowedPackages)
+        // The tap after it is the user's to change; editing the wait leaves it alone.
+        assertEquals(tap.recordedTarget(), edited.actions.single { it.id == tap.id }.recordedTarget())
+    }
+
+    @Test
+    fun `the target editor saves the ways left switched on, a typed one first`() {
+        val name = Locator.Node("s", text = TextMatch(TextMatchMode.EXACT, "ADSFHOME"))
+        val status = Locator.Node("s", text = TextMatch(TextMatchMode.STARTS_WITH, "已連線"))
+        val typed = Locator.Node("s", resourceId = "s:id/row")
+        val choices = listOf(
+            com.nexflow.ui.flows.detail.LocatorChoice(name, enabled = false),
+            com.nexflow.ui.flows.detail.LocatorChoice(status, enabled = true),
+        )
+        assertEquals(TargetSpec(status), com.nexflow.ui.flows.detail.editedTarget(choices, null, null))
+        assertEquals(TargetSpec(typed, listOf(status), 1), com.nexflow.ui.flows.detail.editedTarget(choices, typed, 1))
+        assertNull(com.nexflow.ui.flows.detail.editedTarget(choices.map { it.copy(enabled = false) }, null, null))
     }
 }
