@@ -19,6 +19,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.Flow
+import com.nexflow.core.automation.model.GlobalVariable
+import com.nexflow.data.local.entity.StoreInstallEntity
+import com.nexflow.data.store.StoreCleanup
 import com.nexflow.core.automation.model.Trigger
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
@@ -52,7 +55,17 @@ class FlowsViewModel @Inject constructor(
     private val repository: FlowRepository,
     private val flowEngine: FlowEngine,
     private val permissionChecker: FlowPermissionChecker,
+    private val storeCleanup: StoreCleanup,
 ) : ViewModel() {
+
+    /** Flows installed from the store: deleting one may offer to delete the variables it created. */
+    val storeFlowIds: StateFlow<Set<String>> = storeCleanup.installedFlowIds
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    suspend fun ownedVariables(flowId: String): List<GlobalVariable> = storeCleanup.ownedVariables(flowId)
+
+    // Install records of flows deleted a moment ago, for the Undo that follows.
+    private val deletedInstalls = mutableMapOf<String, StoreInstallEntity>()
 
     /** Null until the database has answered — one query, shared by [flows] and [loaded]. */
     private val source: StateFlow<List<Flow>?> = repository.observeAll()
@@ -148,13 +161,22 @@ class FlowsViewModel @Inject constructor(
         }
     }
 
-    fun deleteFlow(id: String) {
-        viewModelScope.launch { repository.delete(id) }
+    /** @param variables store-created globals to delete with it (see [ownedVariables]). */
+    fun deleteFlow(id: String, variables: List<GlobalVariable> = emptyList()) {
+        viewModelScope.launch {
+            storeCleanup.recordOf(id)?.let { deletedInstalls[id] = it }
+            repository.delete(id)
+            storeCleanup.delete(variables)
+        }
     }
 
     /** Re-saves a flow captured before [deleteFlow] — the undo path of the delete snackbar. */
-    fun restoreFlow(flow: Flow) {
-        viewModelScope.launch { repository.save(flow) }
+    fun restoreFlow(flow: Flow, variables: List<GlobalVariable> = emptyList()) {
+        viewModelScope.launch {
+            repository.save(flow)
+            storeCleanup.restore(variables)
+            deletedInstalls.remove(flow.id)?.let { storeCleanup.restoreRecord(it) }
+        }
     }
 
     /**

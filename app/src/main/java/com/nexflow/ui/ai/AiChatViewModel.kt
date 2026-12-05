@@ -23,6 +23,8 @@ import androidx.lifecycle.viewModelScope
 import com.nexflow.ai.AiChatOrchestrator
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.data.store.SecretMask
+import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.toDomain
 import com.nexflow.prefs.AiPrefs
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -113,6 +115,7 @@ class AiChatViewModel @Inject constructor(
     private val session: AiChatSession,
     private val repository: FlowRepository,
     @param:ApplicationContext private val context: Context,
+    private val storeSecrets: StoreSecrets? = null,
 ) : ViewModel() {
 
     private val apiKeyMissing = MutableStateFlow(!AiPrefs.isConfigured(context))
@@ -212,7 +215,9 @@ class AiChatViewModel @Inject constructor(
             val flowId = session.savedFlowId ?: message.flow.id
             // Mirrors the import path: AI-generated flows land disabled; enabling routes
             // through the existing missing-permission wizard.
-            repository.save(message.flow.copy(id = flowId).toDomain(forceDisabled = true))
+            // The chat showed placeholders for a store flow's secrets; the saved flow gets them back.
+            val mask = storeSecrets?.maskFor(flowId) ?: SecretMask.NONE
+            repository.save(mask.restore(message.flow.copy(id = flowId)).toDomain(forceDisabled = true))
             session.markSaved(message.id, flowId)
             if (wasEditing) {
                 // Editing is iterative — "change this, look, change that again". Navigating away

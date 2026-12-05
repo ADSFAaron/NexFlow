@@ -24,6 +24,8 @@ import com.nexflow.ai.FlowContextFormatter
 import com.nexflow.ai.GeminiException
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.data.store.SecretMask
+import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.toFlowJson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -55,6 +57,7 @@ class AiChatSession @Inject constructor(
     private val store: AiConversationStore,
     private val images: AiImageStore,
     @param:ApplicationContext private val context: Context,
+    private val storeSecrets: StoreSecrets? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -142,7 +145,10 @@ class AiChatSession @Inject constructor(
                 iconColor = flow.iconColor,
             )
             draft.value = ""
-            baselineFlow.value = flow.toFlowJson()
+            // The model never sees a store flow's secrets; it sees a placeholder it can echo back,
+            // and AiChatViewModel puts the real value back when the revision is kept.
+            val mask = storeSecrets?.maskFor(flowId) ?: SecretMask.NONE
+            baselineFlow.value = mask.hide(flow.toFlowJson())
 
             // A conversation the user left days ago picks up where it stopped. Replaying the
             // intro over an existing transcript would read as the assistant forgetting.
@@ -154,7 +160,7 @@ class AiChatSession @Inject constructor(
                 return@launch
             }
 
-            orchestrator.startFlowEditing(FlowContextFormatter.format(flow))
+            orchestrator.startFlowEditing(mask.hide(FlowContextFormatter.format(flow)))
             messages.value = listOf(
                 ChatMessage.AssistantText(context.getString(R.string.ai_editing_flow_intro, flow.name)),
             )

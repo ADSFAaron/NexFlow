@@ -33,7 +33,7 @@
 | Flow v2 錄製（非商店） | 已合併 | [#43](https://github.com/ADSFAaron/NexFlow/pull/43)：Room 用掉 v6、v7；v2 只在 uitest debug build 執行。對商店的影響見「Flow v2（錄製流程）與商店」 |
 | P3a #21 `store_installs`（Room v7 → v8） | 完成 | `StoreInstallEntity`／`StoreInstallDao`；migration 1→8 在 api30 通過。install 的 repository 跟安裝流程一起做（#24） |
 | P3a #22 `NetworkModule`＋`FlowStoreClient` | 完成 | Ed25519 用 Tink（`subtle.Ed25519Verify`）；快取在 `filesDir/flow_store/<網址 hash>/`；`StoreListing` 處理版本／flavor 與語系 |
-| P3b #23–#29 畫面、安裝、遮蔽、字串 | 未開始 | |
+| P3b #23–#29 畫面、安裝、遮蔽、字串 | 完成（待合併） | 列表、詳情、安裝器；機密值遮蔽（`store_installs.secret_ids`，v8 尚未發版所以直接加欄）；刪除時一併刪變數（復原會補回安裝紀錄）；debug 版 `dev_store_url`／`dev_store_key.pem`；`store-compat.yml`；列表、離線、詳情各 8 張截圖。**下架橫幅屬於 P4**，P3b 沒有這個 UI，截圖也未含。機密值只遮 4 字元以上，更短的值不遮 |
 | P4 #30–#34、P5 #35–#37、P6 #38、P7 #44 | 未開始 | |
 
 ---

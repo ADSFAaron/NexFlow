@@ -16,10 +16,11 @@
 package com.nexflow.di
 
 import android.content.Context
+import com.nexflow.BuildConfig
+import com.nexflow.data.store.DevStoreOverride
 import com.nexflow.data.store.FlowStoreClient
 import com.nexflow.data.store.FlowStoreConfig
 import com.nexflow.data.store.StoreCache
-import com.nexflow.data.store.StoreKeys
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -34,8 +35,8 @@ import javax.inject.Singleton
 object StoreModule {
     @Provides
     @Singleton
-    fun provideFlowStoreConfig(): FlowStoreConfig =
-        FlowStoreConfig(FlowStoreConfig.DEFAULT_URL, StoreKeys.trusted)
+    fun provideFlowStoreConfig(@ApplicationContext context: Context): FlowStoreConfig =
+        DevStoreOverride.resolve(context.filesDir, BuildConfig.DEBUG)
 
     @Provides
     @Singleton

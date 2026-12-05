@@ -1174,4 +1174,47 @@
     <string name="run_diag_save">Save diagnostics</string>
     <string name="run_diag_saved">Diagnostics exported.</string>
     <string name="run_diag_failed">Could not export diagnostics.</string>
+
+    <!-- Flow Store -->
+    <string name="store_title">Flow Store</string>
+    <string name="store_open">Get from the store</string>
+    <string name="store_search">Search flows</string>
+    <string name="store_clear_search">Clear search</string>
+    <string name="store_featured">Featured</string>
+    <string name="store_all">All flows</string>
+    <string name="store_official">Official</string>
+    <string name="store_installed">Installed</string>
+    <string name="store_update_available">Update available</string>
+    <string name="store_needs_app_update">Needs a newer NexFlow</string>
+    <string name="store_not_in_this_build">Not available in this version of NexFlow</string>
+    <string name="store_no_results">No flows match.</string>
+    <string name="store_empty">The store has no flows yet.</string>
+    <string name="store_showing_cached">%1$s Showing the last copy that checked out.</string>
+    <string name="store_problem_offline">Can\'t reach the store.</string>
+    <string name="store_problem_http">The store isn\'t available right now.</string>
+    <string name="store_problem_needs_app_update">The store needs a newer NexFlow. Update the app to see the latest flows.</string>
+    <string name="store_problem_signature">The store\'s contents couldn\'t be verified, so they were refused.</string>
+    <string name="store_problem_replayed">The store sent an older copy than one already seen, so it was refused.</string>
+    <string name="store_problem_malformed">The store sent something that doesn\'t check out, so it was refused.</string>
+    <string name="store_more">More options</string>
+    <string name="store_report">Report this flow</string>
+    <string name="store_author_version">By %1$s · version %2$d</string>
+    <string name="store_original_language">Written in %1$s</string>
+    <string name="store_unreadable">This flow is in a newer format. Update NexFlow to install it.</string>
+    <string name="store_risks_title">What it can do</string>
+    <string name="store_risk_host">Connects to %1$s</string>
+    <string name="store_permissions_title">Permissions it still needs on this phone</string>
+    <string name="store_setup_title">Fill in before installing</string>
+    <string name="store_setup_empty">Not filled in</string>
+    <string name="store_install_note">The flow is installed switched off. Check it, then turn it on in your flows.</string>
+    <string name="store_install">Install</string>
+    <string name="store_installing">Installing…</string>
+    <string name="store_install_again_title">Install another copy?</string>
+    <string name="store_install_again_body">This flow is already installed. Another copy gets its own settings and its own global variables.</string>
+    <string name="store_install_missing">Fill in every field first.</string>
+    <string name="store_install_variable">These fields take a value, not a {{variable}}.</string>
+    <string name="store_install_invalid">This flow can\'t be installed on this phone: %1$s</string>
+    <string name="store_delete_title">Delete “%1$s”?</string>
+    <string name="store_delete_body">Variables this flow created that no other flow uses (%1$d):</string>
+    <string name="store_delete_variables">Also delete these variables</string>
 </resources>

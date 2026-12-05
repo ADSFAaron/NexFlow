@@ -1142,4 +1142,47 @@
     <string name="run_diag_save">保存诊断</string>
     <string name="run_diag_saved">已导出诊断。</string>
     <string name="run_diag_failed">无法导出诊断。</string>
+
+    <!-- Flow Store -->
+    <string name="store_title">流程商店</string>
+    <string name="store_open">从商店获取</string>
+    <string name="store_search">搜索流程</string>
+    <string name="store_clear_search">清除搜索</string>
+    <string name="store_featured">精选</string>
+    <string name="store_all">全部流程</string>
+    <string name="store_official">官方</string>
+    <string name="store_installed">已安装</string>
+    <string name="store_update_available">有更新</string>
+    <string name="store_needs_app_update">需要较新版的 NexFlow</string>
+    <string name="store_not_in_this_build">此版本的 NexFlow 无法使用</string>
+    <string name="store_no_results">没有符合的流程。</string>
+    <string name="store_empty">商店目前还没有流程。</string>
+    <string name="store_showing_cached">%1$s 显示上次验证过的内容。</string>
+    <string name="store_problem_offline">无法连接商店。</string>
+    <string name="store_problem_http">商店暂时无法使用。</string>
+    <string name="store_problem_needs_app_update">商店需要较新版的 NexFlow，请更新应用以查看最新流程。</string>
+    <string name="store_problem_signature">无法验证商店内容的签名，已拒绝。</string>
+    <string name="store_problem_replayed">收到的商店内容比之前看到的旧，已拒绝。</string>
+    <string name="store_problem_malformed">商店发送的内容验证未通过，已拒绝。</string>
+    <string name="store_more">更多选项</string>
+    <string name="store_report">举报这个流程</string>
+    <string name="store_author_version">作者 %1$s · 第 %2$d 版</string>
+    <string name="store_original_language">原文为%1$s</string>
+    <string name="store_unreadable">这个流程使用较新的格式，请更新 NexFlow 后再安装。</string>
+    <string name="store_risks_title">它会做什么</string>
+    <string name="store_risk_host">连接到 %1$s</string>
+    <string name="store_permissions_title">这部手机还需要的权限</string>
+    <string name="store_setup_title">安装前请填写</string>
+    <string name="store_setup_empty">尚未填写</string>
+    <string name="store_install_note">安装后默认为停用。确认内容后，再到流程列表开启。</string>
+    <string name="store_install">安装</string>
+    <string name="store_installing">安装中…</string>
+    <string name="store_install_again_title">要再装一份吗？</string>
+    <string name="store_install_again_body">这个流程已经安装过。再装的那一份会有自己的设置和全局变量。</string>
+    <string name="store_install_missing">请先填写所有字段。</string>
+    <string name="store_install_variable">这些字段要填实际的值，不能用 {{变量}}。</string>
+    <string name="store_install_invalid">这个流程无法安装在这部手机：%1$s</string>
+    <string name="store_delete_title">删除“%1$s”？</string>
+    <string name="store_delete_body">这个流程创建了 %1$d 个没有其他流程在用的变量：</string>
+    <string name="store_delete_variables">一并删除这些变量</string>
 </resources>

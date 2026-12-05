@@ -47,6 +47,8 @@ data class StoreInstallEntity(
     val version: Int,
     /** JSON object of setup id → value the user entered. Secret values are kept as entered. */
     @ColumnInfo(name = "setup_values") val setupValues: String,
+    /** JSON array of the setup ids whose values are secret (tokens, keys): hidden from export, AI and logs. */
+    @ColumnInfo(name = "secret_ids", defaultValue = "'[]'") val secretIds: String = "[]",
     /**
      * Hash of the flow as installed, with every setup-owned field blanked, so a later hash of the
      * flow tells whether the user changed it beyond the setup values (P4 updates only unmodified flows).

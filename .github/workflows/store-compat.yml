@@ -1,0 +1,75 @@
+name: store-compat
+
+# 這個 PR 的 catalog 會不會讓商店上已發佈的流程失效？
+#
+# 改了觸發器／動作的欄位（改名、移除、改選項），商店上已經發佈的流程可能就不合格，
+# 而商店的 CI 要等到下次排程才會發現。這裡在 PR 階段就先跑一次：抓商店目前的內容，
+# 用這個 PR 的 CLI 與 docs/flow-catalog.json 驗證。
+#
+# **不擋 PR**：job 設了 continue-on-error，結果只放在 job summary 與註解。
+# 有時改 catalog 本來就是有意為之（商店那邊之後再補或下架），要不要處理由人判斷。
+#
+# 安全：只讀、沒有 secret。商店是公開 repo，只 checkout 它的內容當資料讀。
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'docs/flow-catalog.json'
+      - 'core/flow-schema/**'
+      - 'core/flow-store-tools/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-compat-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  store-compat:
+    name: 商店相容性（不擋 PR）
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check out the live store
+        uses: actions/checkout@v5
+        with:
+          repository: ADSFAaron/nexflow-flow-store
+          ref: master
+          path: store
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build flow-store-tools from this PR
+        run: ./gradlew --no-daemon -q :core:flow-store-tools:installDist
+
+      - name: Validate the published flows against this PR's catalog
+        run: |
+          set +e
+          core/flow-store-tools/build/install/flow-store-tools/bin/flow-store-tools \
+            validate --repo store --catalog docs/flow-catalog.json --json result.json --format github
+          status=$?
+          set -e
+          {
+            echo "### Flow Store 相容性"
+            echo
+            if [ "$status" -eq 0 ]; then
+              echo "這個 PR 的 catalog 下，商店 \`$(git -C store rev-parse --short HEAD)\` 上的流程都通過。"
+            else
+              echo "有商店流程在這個 PR 的 catalog 下不合格（詳見上面的註解與 result.json）。"
+              echo "這不會擋 PR；若是有意的改動，請之後到商店 repo 補上或下架受影響的流程。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
