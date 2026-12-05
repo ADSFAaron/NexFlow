@@ -76,10 +76,20 @@ class StoreInstaller @Inject constructor(
         data class Refused(val error: StoreInstallError) : Result
     }
 
-    suspend fun install(meta: StoreMeta, flow: FlowJson, setupValues: Map<String, String>): Result {
+    /**
+     * @param text the store's title and description in the user's language; the new flow takes them
+     * as its name and description, so it reads in the language the store page did. Null keeps the
+     * author's own.
+     */
+    suspend fun install(
+        meta: StoreMeta,
+        flow: FlowJson,
+        setupValues: Map<String, String>,
+        text: StoreMeta.Text? = null,
+    ): Result {
         val existingGlobals = globals.currentValues().keys
         val seq = nextInstallSeq(meta.slug, installs.maxInstallSeq(meta.slug), existingGlobals)
-        val prepared = when (val p = prepare(meta, flow, setupValues, seq, UUID.randomUUID().toString())) {
+        val prepared = when (val p = prepare(meta, flow, setupValues, seq, UUID.randomUUID().toString(), text)) {
             is Prepared.Ready -> p
             is Prepared.Refused -> return Result.Refused(p.error)
         }
@@ -145,7 +155,14 @@ class StoreInstaller @Inject constructor(
         }
 
         /** Applies setup values and renames globals; does not touch the database. */
-        fun prepare(meta: StoreMeta, flow: FlowJson, setupValues: Map<String, String>, seq: Int, newId: String): Prepared {
+        fun prepare(
+            meta: StoreMeta,
+            flow: FlowJson,
+            setupValues: Map<String, String>,
+            seq: Int,
+            newId: String,
+            text: StoreMeta.Text? = null,
+        ): Prepared {
             val missing = meta.setup.filter { !it.optional && setupValues[it.id].isNullOrBlank() }.map { it.id }
             if (missing.isNotEmpty()) return Prepared.Refused(StoreInstallError.MissingSetup(missing))
             val withVariables = meta.setup.filter { "{{" in setupValues[it.id].orEmpty() }.map { it.id }
@@ -167,6 +184,8 @@ class StoreInstaller @Inject constructor(
             return Prepared.Ready(
                 flow.copy(
                     id = newId,
+                    name = text?.title?.takeIf { it.isNotBlank() } ?: flow.name,
+                    description = text?.description?.takeIf { it.isNotBlank() } ?: flow.description,
                     enabled = false,
                     triggers = flow.triggers.map { it.copy(config = config("trigger", it.id, it.config)) },
                     conditions = flow.conditions.map { it.copy(config = config("condition", it.id, it.config)) },

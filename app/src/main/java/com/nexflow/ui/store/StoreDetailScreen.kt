@@ -89,6 +89,7 @@ fun StoreDetailScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val copies by vm.installedCopies.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.installed.collect(onInstalled) }
+    val locale = LocalConfiguration.current.locales[0]
     StoreDetailContent(
         slug = vm.slug,
         state = state,
@@ -96,7 +97,7 @@ fun StoreDetailScreen(
         onBack = onBack,
         onRetry = vm::load,
         onSetupValue = vm::setSetupValue,
-        onInstall = vm::install,
+        onInstall = { vm.install(locale) },
     )
 }
 

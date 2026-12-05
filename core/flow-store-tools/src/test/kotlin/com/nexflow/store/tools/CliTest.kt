@@ -20,6 +20,8 @@ import com.nexflow.core.flowschema.FlowCapabilities
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.SetupField
+import com.nexflow.core.flowschema.StoreBundle
 import com.nexflow.core.flowschema.StoreIndex
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -246,6 +248,26 @@ class CliTest {
             assertTrue("<script" !in html && "<img" !in html, "contributor text must be escaped in $page")
         }
         assertTrue("&lt;script&gt;" in File(out, "flows/night-mode.html").readText())
+    }
+
+    @Test
+    fun `a setup field marked optional is validated like any other and shown as optional on the page`() {
+        val repo = repo()
+        val wifi = trigger("WIFI", "event" to "CONNECTED", "ssid" to "")
+        val optional = meta("home-wifi").copy(
+            setup = listOf(
+                SetupField("ssid", SetupField.Target("trigger", wifi.id, "ssid"), mapOf("en" to "Home Wi-Fi"), optional = true),
+            ),
+        )
+        put(repo, optional, flow(triggers = listOf(wifi)))
+        val out = File(tmp, "site")
+
+        assertEquals(0, cli("validate", "--repo", repo.path, "--catalog", catalog), "$output")
+        assertEquals(0, cli("build-index", "--repo", repo.path, "--catalog", catalog, "--out", out.path), "$output")
+
+        assertTrue("<span class=\"badge\">optional</span>" in File(out, "flows/home-wifi.html").readText())
+        val bundle = StoreJson.json.decodeFromString(StoreBundle.serializer(), File(out, "bundles/home-wifi-1.json").readText())
+        assertTrue(bundle.meta.setup.single().optional, "the flag must survive into the published bundle")
     }
 
     @Test

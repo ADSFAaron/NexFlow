@@ -127,6 +127,18 @@ class StoreInstallerTest {
     }
 
     @Test
+    fun `the new flow is named in the store's text for the user's language`() = runBlocking {
+        val localized = StoreMeta.Text("到家開啟鈴聲", "連上家裡的 Wi-Fi 時開鈴聲")
+
+        val named = installer.install(meta, flow, mapOf("home_wifi" to "A"), localized) as StoreInstaller.Result.Installed
+        val untouched = installer.install(meta, flow, mapOf("home_wifi" to "B")) as StoreInstaller.Result.Installed
+
+        assertEquals("到家開啟鈴聲", flows.getById(named.flowId)!!.name)
+        assertEquals("連上家裡的 Wi-Fi 時開鈴聲", flows.getById(named.flowId)!!.description)
+        assertEquals("Home counter", flows.getById(untouched.flowId)!!.name) // no text: the author's own
+    }
+
+    @Test
     fun `a second copy gets its own numbered globals`() = runBlocking {
         installer.install(meta, flow, mapOf("home_wifi" to "A"))
         val second = installer.install(meta, flow, mapOf("home_wifi" to "B")) as StoreInstaller.Result.Installed
