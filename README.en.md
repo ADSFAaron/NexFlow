@@ -23,10 +23,12 @@
 
 Handing a friend your Wi‑Fi QR code takes Settings → Network → Wi‑Fi → current network → Share. Record it once instead:
 
-| ① Tap “Record actions” | ② Do it as usual | ③ Steps appear | ④ Try it on screen |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/en/rec_1_start.png" width="190" alt="Record actions in the create menu" /> | <img src="docs/screenshots/en/rec_2_overlay.png" width="190" alt="While recording, the panel at the bottom shows the step just captured" /> | <img src="docs/screenshots/en/rec_3_steps.png" width="190" alt="The recorded flow, each step in plain words" /> | <img src="docs/screenshots/en/rec_4_preview.png" width="190" alt="Targets found on screen are outlined" /> |
-| The ＋ menu on the home screen | The panel shows each captured step | Each step in plain words | Outlines what will be tapped |
+<img src="docs/screenshots/en/rec_steps.png" width="100%" alt="Four steps: Record actions in the home menu, the Wi‑Fi list while recording, the recorded steps, and the target outlined on screen" />
+
+1. **Tap “Record actions”** in the ＋ menu on the home screen.
+2. **Do it as usual**: the panel at the bottom shows each captured step.
+3. **Steps appear** in plain words, such as “Wait for ‘Share’ to appear” and “Tap ‘Share’”.
+4. **Try it on screen**: outlines what a run would tap, without tapping it.
 
 <sub>Captured on a phone set to Chinese, so the system Settings screens and the recorded labels are in Chinese.</sub>
 
