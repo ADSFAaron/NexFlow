@@ -1,0 +1,235 @@
+{
+  "index_version": 1,
+  "generated_at": "2026-12-03T07:28:25Z",
+  "flows": [
+    {
+      "slug": "bedtime-quiet",
+      "version": 1,
+      "author": "ADSFAaron",
+      "official": true,
+      "languages": {
+        "en": {
+          "title": "Bedtime quiet",
+          "description": "At 23:00 every night, turns on Do Not Disturb, lowers media volume to 20% and dims the screen. Change the time after installing if you go to bed earlier or later."
+        },
+        "zh-TW": {
+          "title": "睡前安靜模式",
+          "description": "每天晚上 23:00 開啟「零打擾」，把媒體音量降到 20%，並調暗螢幕。安裝後可以依自己的作息改時間。"
+        },
+        "zh-CN": {
+          "title": "睡前安静模式",
+          "description": "每天晚上 23:00 开启“勿扰模式”，把媒体音量降到 20%，并调暗屏幕。安装后可以按自己的作息修改时间。"
+        },
+        "ja": {
+          "title": "おやすみモード",
+          "description": "毎晩 23:00 に「サイレントモード」をオンにし、メディアの音量を 20% に下げて画面を暗くします。時刻はインストール後に変更できます。"
+        }
+      },
+      "tags": [
+        "sleep",
+        "sound",
+        "display"
+      ],
+      "min_app_version": "1.7.1",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "risks": [],
+      "setup_count": 0,
+      "bundle": "bundles/bedtime-quiet-1.json",
+      "sha256": "266e567e8ed420d9936a2e2be057394ee5224748ec32b18abf4e1ed03c9cbc04"
+    },
+    {
+      "slug": "charged-unplug-reminder",
+      "version": 1,
+      "author": "ADSFAaron",
+      "official": true,
+      "languages": {
+        "en": {
+          "title": "Unplug reminder",
+          "description": "While charging, tells you when the battery passes 90%. Many people stop there to keep the battery healthy over the years."
+        },
+        "zh-TW": {
+          "title": "充電到 90% 提醒",
+          "description": "充電時電量超過 90% 就通知你。很多人會在這時拔掉充電器，讓電池用得比較久。"
+        },
+        "zh-CN": {
+          "title": "充电到 90% 提醒",
+          "description": "充电时电量超过 90% 就通知你。很多人会在这时拔掉充电器，让电池用得更久。"
+        },
+        "ja": {
+          "title": "90% 充電お知らせ",
+          "description": "充電中にバッテリーが 90% を超えたら通知します。電池を長持ちさせるため、ここで充電をやめる人も多くいます。"
+        }
+      },
+      "tags": [
+        "battery",
+        "charging"
+      ],
+      "min_app_version": "1.7.1",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "risks": [],
+      "setup_count": 0,
+      "bundle": "bundles/charged-unplug-reminder-1.json",
+      "sha256": "5f2f0c19a430a0c89a07002c6fdcce9dd873c5f5cd43c3f0214416e47b670c20"
+    },
+    {
+      "slug": "headphones-music",
+      "version": 1,
+      "author": "ADSFAaron",
+      "official": true,
+      "languages": {
+        "en": {
+          "title": "Music when headphones go in",
+          "description": "When you plug in wired headphones, sets media volume to 40% and opens your music app. You pick the app when installing."
+        },
+        "zh-TW": {
+          "title": "插耳機開音樂",
+          "description": "插上有線耳機時，把媒體音量設為 40% 並打開你的音樂 App。要開哪個 App 在安裝時選擇。"
+        },
+        "zh-CN": {
+          "title": "插耳机开音乐",
+          "description": "插上有线耳机时，把媒体音量设为 40% 并打开你的音乐 App。要打开哪个 App 在安装时选择。"
+        },
+        "ja": {
+          "title": "イヤホンで音楽",
+          "description": "有線イヤホンを挿すと、メディアの音量を 40% にして音楽アプリを開きます。開くアプリはインストール時に選びます。"
+        }
+      },
+      "tags": [
+        "audio",
+        "headphones"
+      ],
+      "min_app_version": "1.7.1",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "risks": [],
+      "setup_count": 1,
+      "bundle": "bundles/headphones-music-1.json",
+      "sha256": "7188abe4fdadfa01b2749441070943edb0f29e48fd1a4eba046f6829c66ea2a5"
+    },
+    {
+      "slug": "home-wifi-ringer",
+      "version": 1,
+      "author": "ADSFAaron",
+      "official": true,
+      "languages": {
+        "en": {
+          "title": "Ringer on at home",
+          "description": "When your phone joins your home Wi-Fi, turns Do Not Disturb off and the ringer up to 80%. You enter your Wi-Fi name when installing."
+        },
+        "zh-TW": {
+          "title": "到家開啟鈴聲",
+          "description": "手機連上家裡的 Wi-Fi 時，關閉「零打擾」並把鈴聲調到 80%。Wi-Fi 名稱在安裝時填寫。"
+        },
+        "zh-CN": {
+          "title": "到家开启铃声",
+          "description": "手机连上家里的 Wi-Fi 时，关闭“勿扰模式”并把铃声调到 80%。Wi-Fi 名称在安装时填写。"
+        },
+        "ja": {
+          "title": "帰宅したら着信音オン",
+          "description": "自宅の Wi-Fi につながったら「サイレントモード」をオフにし、着信音量を 80% にします。Wi-Fi 名はインストール時に入力します。"
+        }
+      },
+      "tags": [
+        "home",
+        "wifi",
+        "sound"
+      ],
+      "min_app_version": "1.7.1",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "risks": [],
+      "setup_count": 1,
+      "bundle": "bundles/home-wifi-ringer-1.json",
+      "sha256": "d0de80e0273e835b223d19343b25e9e4b9bfe644cef39dcba2394727d9d46c18"
+    },
+    {
+      "slug": "low-battery-saver",
+      "version": 1,
+      "author": "ADSFAaron",
+      "official": true,
+      "languages": {
+        "en": {
+          "title": "Low battery saver",
+          "description": "When the battery drops below 20% and the phone is not charging, dims the screen to 30%, lowers media volume and tells you it did."
+        },
+        "zh-TW": {
+          "title": "低電量省電",
+          "description": "電量低於 20% 且沒有在充電時，把螢幕亮度調到 30%、降低媒體音量，並通知你已經做了這些調整。"
+        },
+        "zh-CN": {
+          "title": "低电量省电",
+          "description": "电量低于 20% 且未在充电时，把屏幕亮度调到 30%、降低媒体音量，并通知你已完成这些调整。"
+        },
+        "ja": {
+          "title": "低バッテリー節電",
+          "description": "充電していない状態でバッテリーが 20% を下回ると、画面の明るさを 30% にし、メディアの音量を下げて、そのことを通知します。"
+        }
+      },
+      "tags": [
+        "battery",
+        "display"
+      ],
+      "min_app_version": "1.7.1",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "risks": [],
+      "setup_count": 0,
+      "bundle": "bundles/low-battery-saver-1.json",
+      "sha256": "2d58492804d736a5539cd38bc49fccaab84e9393892ab55b872071580c61c771"
+    },
+    {
+      "slug": "weekday-morning-sound",
+      "version": 1,
+      "author": "ADSFAaron",
+      "official": true,
+      "languages": {
+        "en": {
+          "title": "Weekday morning sound",
+          "description": "At 07:00 on weekdays, turns Do Not Disturb off and sets the ringer to 70%, so you don't miss calls after a quiet night. Pairs well with “Bedtime quiet”."
+        },
+        "zh-TW": {
+          "title": "平日早晨恢復聲音",
+          "description": "平日早上 07:00 關閉「零打擾」，鈴聲音量設為 70%，避免安靜了一晚後漏接電話。可以和「睡前安靜模式」搭配使用。"
+        },
+        "zh-CN": {
+          "title": "工作日早晨恢复声音",
+          "description": "工作日早上 07:00 关闭“勿扰模式”，铃声音量设为 70%，避免安静一晚后漏接电话。可以和“睡前安静模式”搭配使用。"
+        },
+        "ja": {
+          "title": "平日の朝に音を戻す",
+          "description": "平日の朝 07:00 に「サイレントモード」をオフにし、着信音量を 70% にします。静かな夜のあとに電話を取り逃さないように。「おやすみモード」と組み合わせて使えます。"
+        }
+      },
+      "tags": [
+        "morning",
+        "sound"
+      ],
+      "min_app_version": "1.7.1",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "risks": [],
+      "setup_count": 0,
+      "bundle": "bundles/weekday-morning-sound-1.json",
+      "sha256": "436dc77b1bea781e9d3b32bc705ba85c42570873ed793c712d055bf0f9ed2833"
+    }
+  ],
+  "featured": [
+    "bedtime-quiet",
+    "home-wifi-ringer",
+    "low-battery-saver"
+  ]
+}

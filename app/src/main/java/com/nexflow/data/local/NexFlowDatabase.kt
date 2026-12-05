@@ -24,6 +24,7 @@ import com.nexflow.data.local.dao.ExecutionStepDao
 import com.nexflow.data.local.dao.FlowDao
 import com.nexflow.data.local.dao.RunJournalDao
 import com.nexflow.data.local.dao.GlobalVariableDao
+import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.dao.VariableDao
 import com.nexflow.data.local.entity.AiConversationEntity
 import com.nexflow.data.local.entity.ExecutionLogEntity
@@ -32,6 +33,7 @@ import com.nexflow.data.local.entity.FlowEntity
 import com.nexflow.data.local.entity.GlobalVariableEntity
 import com.nexflow.data.local.entity.RunJournalEntity
 import com.nexflow.data.local.entity.RunJournalStepEntity
+import com.nexflow.data.local.entity.StoreInstallEntity
 import com.nexflow.data.local.entity.VariableEntity
 
 @Database(
@@ -44,8 +46,9 @@ import com.nexflow.data.local.entity.VariableEntity
         AiConversationEntity::class,
         RunJournalEntity::class,
         RunJournalStepEntity::class,
+        StoreInstallEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -57,6 +60,8 @@ import com.nexflow.data.local.entity.VariableEntity
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        // v8 adds store_installs (Flow Store P3): a new table, so still auto-migratable.
+        AutoMigration(from = 7, to = 8),
     ],
 )
 abstract class NexFlowDatabase : RoomDatabase() {
@@ -67,4 +72,5 @@ abstract class NexFlowDatabase : RoomDatabase() {
     abstract fun variableDao(): VariableDao
     abstract fun globalVariableDao(): GlobalVariableDao
     abstract fun aiConversationDao(): AiConversationDao
+    abstract fun storeInstallDao(): StoreInstallDao
 }

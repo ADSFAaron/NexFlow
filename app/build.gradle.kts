@@ -232,6 +232,9 @@ dependencies {
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
 
+    // Flow Store: verifies the store index's Ed25519 signature
+    implementation(libs.tink.android)
+
     // WorkManager + Hilt integration
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.hilt.work)
