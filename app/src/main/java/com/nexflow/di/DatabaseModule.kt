@@ -23,6 +23,7 @@ import com.nexflow.data.local.dao.ExecutionStepDao
 import com.nexflow.data.local.dao.FlowDao
 import com.nexflow.data.local.dao.AiConversationDao
 import com.nexflow.data.local.dao.GlobalVariableDao
+import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.dao.VariableDao
 import dagger.Module
 import dagger.Provides
@@ -61,4 +62,7 @@ object DatabaseModule {
 
     @Provides
     fun provideAiConversationDao(db: NexFlowDatabase): AiConversationDao = db.aiConversationDao()
+
+    @Provides
+    fun provideStoreInstallDao(db: NexFlowDatabase): StoreInstallDao = db.storeInstallDao()
 }

@@ -206,12 +206,39 @@ class NexFlowDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate7To8_addsStoreInstallsThatFollowTheirFlow() {
+        helper.createDatabase(TEST_DB, 7).use { db ->
+            db.insertV1Flow(id = "flow-store", name = "Saved before the store")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 8, true).use { db ->
+            db.query("SELECT name FROM flows WHERE id = 'flow-store'").use { c ->
+                c.moveToFirst()
+                assertEquals("Saved before the store", c.getString(0))
+            }
+            db.execSQL(
+                "INSERT INTO store_installs " +
+                    "(flow_id, slug, install_seq, version, setup_values, content_fingerprint, " +
+                    "previous_flow_json, installed_at, revoked_handled) " +
+                    "VALUES ('flow-store', 'bedtime-quiet', 1, 2, '{}', 'abc', NULL, 1, 0)",
+            )
+            // The install record describes one flow; deleting the flow must not leave it behind,
+            // or the store would keep showing the flow as installed.
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("DELETE FROM flows WHERE id = 'flow-store'")
+            db.query("SELECT count(*) FROM store_installs").use { c ->
+                c.moveToFirst()
+                assertEquals("an install record must be deleted with its flow", 0, c.getInt(0))
+            }
+        }
+    }
+
     /**
      * The upgrade path an actual user takes: 1.0 installed, every later release applied in one
      * go. Chained AutoMigrations can validate individually and still break in sequence.
      */
     @Test
-    fun migrateAllFrom1To7_preservesUserData() {
+    fun migrateAllFrom1ToLatest_preservesUserData() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             db.insertV1Flow(id = "flow-e", name = "Work mode")
             db.execSQL(
@@ -294,6 +321,6 @@ class NexFlowDatabaseMigrationTest {
 
     private companion object {
         const val TEST_DB = "nexflow-migration-test.db"
-        const val LATEST_VERSION = 7
+        const val LATEST_VERSION = 8
     }
 }
