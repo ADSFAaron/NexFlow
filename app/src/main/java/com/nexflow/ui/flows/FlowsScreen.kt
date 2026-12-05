@@ -196,6 +196,7 @@ fun FlowsScreen(
     var permissionReminder by remember { mutableStateOf<PermissionReminder?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val listState = rememberLazyListState()
+    FollowNewTop(listState, flows.firstOrNull()?.id)
     // Phone in landscape: the compact-height window size class (< 480dp tall). Decides both the
     // FAB's size and the list's gutter.
     val compactHeight = !currentWindowAdaptiveInfo().windowSizeClass
