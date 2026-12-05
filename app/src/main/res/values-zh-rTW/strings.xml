@@ -1142,4 +1142,44 @@
     <string name="run_diag_save">儲存診斷</string>
     <string name="run_diag_saved">已匯出診斷。</string>
     <string name="run_diag_failed">無法匯出診斷。</string>
+
+    <!-- Flow Store -->
+    <string name="store_title">流程商店</string>
+    <string name="store_open">從商店取得</string>
+    <string name="store_search">搜尋流程</string>
+    <string name="store_clear_search">清除搜尋</string>
+    <string name="store_featured">精選</string>
+    <string name="store_all">全部流程</string>
+    <string name="store_official">官方</string>
+    <string name="store_installed">已安裝</string>
+    <string name="store_update_available">有更新</string>
+    <string name="store_needs_app_update">需要較新版的 NexFlow</string>
+    <string name="store_not_in_this_build">這個版本的 NexFlow 無法使用</string>
+    <string name="store_no_results">沒有符合的流程。</string>
+    <string name="store_empty">商店目前還沒有流程。</string>
+    <string name="store_showing_cached">%1$s 顯示上次驗證過的內容。</string>
+    <string name="store_problem_offline">連不上商店。</string>
+    <string name="store_problem_http">商店暫時無法使用。</string>
+    <string name="store_problem_needs_app_update">商店需要較新版的 NexFlow，請更新 App 以查看最新流程。</string>
+    <string name="store_problem_signature">無法驗證商店內容的簽章，已拒絕。</string>
+    <string name="store_problem_replayed">收到的商店內容比先前看過的舊，已拒絕。</string>
+    <string name="store_problem_malformed">商店送來的內容驗證不過，已拒絕。</string>
+    <string name="store_more">更多選項</string>
+    <string name="store_report">檢舉這個流程</string>
+    <string name="store_author_version">作者 %1$s · 第 %2$d 版</string>
+    <string name="store_original_language">原文為%1$s</string>
+    <string name="store_unreadable">這個流程使用較新的格式，請更新 NexFlow 後再安裝。</string>
+    <string name="store_risks_title">它會做什麼</string>
+    <string name="store_risk_host">連線到 %1$s</string>
+    <string name="store_permissions_title">這支手機還需要的權限</string>
+    <string name="store_setup_title">安裝前請填寫</string>
+    <string name="store_setup_empty">尚未填寫</string>
+    <string name="store_install_note">安裝後預設為停用。確認內容後，再到流程列表開啟。</string>
+    <string name="store_install">安裝</string>
+    <string name="store_installing">安裝中…</string>
+    <string name="store_install_again_title">要再裝一份嗎？</string>
+    <string name="store_install_again_body">這個流程已經安裝過。再裝的那一份會有自己的設定與全域變數。</string>
+    <string name="store_install_missing">請先填寫所有欄位。</string>
+    <string name="store_install_variable">這些欄位要填實際的值，不能用 {{變數}}。</string>
+    <string name="store_install_invalid">這個流程無法安裝在這支手機：%1$s</string>
 </resources>

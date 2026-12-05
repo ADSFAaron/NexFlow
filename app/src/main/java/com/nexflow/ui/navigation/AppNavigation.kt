@@ -64,6 +64,9 @@ import com.nexflow.ui.logs.RunDetailScreen
 import com.nexflow.ui.logs.RunDetailViewModel
 import com.nexflow.ui.settings.AiSettingsScreen
 import com.nexflow.ui.settings.SettingsScreen
+import com.nexflow.ui.store.StoreDetailScreen
+import com.nexflow.ui.store.StoreDetailViewModel
+import com.nexflow.ui.store.StoreScreen
 
 sealed class Screen(
     val route: String,
@@ -81,6 +84,7 @@ val bottomNavScreens = listOf(Screen.Flows, Screen.Logs, Screen.Settings)
 /** Route pattern — `flowId` is optional and only set by a flow's "edit with Gemini" button. */
 private const val AI_CHAT_ROUTE = "ai_chat?flowId={flowId}"
 private const val AI_SETTINGS_ROUTE = "ai_settings"
+private const val STORE_ROUTE = "store"
 
 /**
  * A flow's detail screen, optionally opening one item's settings on arrival — how the import
@@ -157,6 +161,20 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
             FlowsScreen(
                 onFlowClick = { flowId, focusItemId -> navController.navigate(flowRoute(flowId, focusItemId)) },
                 onAiClick = { navController.navigate("ai_chat") },
+                onStoreClick = { navController.navigate(STORE_ROUTE) },
+            )
+        }
+        composable(STORE_ROUTE) {
+            StoreScreen(
+                onBack = { navController.popBackStack() },
+                onFlowClick = { slug -> navController.navigate("$STORE_ROUTE/$slug") },
+            )
+        }
+        composable("$STORE_ROUTE/{${StoreDetailViewModel.ARG_SLUG}}") {
+            StoreDetailScreen(
+                onBack = { navController.popBackStack() },
+                // Straight to the new flow; Back returns to the store page it came from.
+                onInstalled = { flowId -> navController.navigate(flowRoute(flowId, focusItemId = null)) },
             )
         }
         composable(Screen.Logs.route) {

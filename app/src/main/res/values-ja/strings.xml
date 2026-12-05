@@ -1142,4 +1142,44 @@
     <string name="run_diag_save">診断を保存</string>
     <string name="run_diag_saved">診断をエクスポートしました。</string>
     <string name="run_diag_failed">診断をエクスポートできませんでした。</string>
+
+    <!-- Flow Store -->
+    <string name="store_title">フローストア</string>
+    <string name="store_open">ストアから入手</string>
+    <string name="store_search">フローを検索</string>
+    <string name="store_clear_search">検索をクリア</string>
+    <string name="store_featured">おすすめ</string>
+    <string name="store_all">すべてのフロー</string>
+    <string name="store_official">公式</string>
+    <string name="store_installed">インストール済み</string>
+    <string name="store_update_available">アップデートあり</string>
+    <string name="store_needs_app_update">新しい NexFlow が必要です</string>
+    <string name="store_not_in_this_build">このバージョンの NexFlow では使えません</string>
+    <string name="store_no_results">一致するフローはありません。</string>
+    <string name="store_empty">ストアにはまだフローがありません。</string>
+    <string name="store_showing_cached">%1$s 最後に検証した内容を表示しています。</string>
+    <string name="store_problem_offline">ストアに接続できません。</string>
+    <string name="store_problem_http">ストアは現在利用できません。</string>
+    <string name="store_problem_needs_app_update">ストアには新しい NexFlow が必要です。最新のフローを見るにはアプリを更新してください。</string>
+    <string name="store_problem_signature">ストアの内容の署名を検証できなかったため、受け付けませんでした。</string>
+    <string name="store_problem_replayed">以前より古いストアの内容が届いたため、受け付けませんでした。</string>
+    <string name="store_problem_malformed">ストアから届いた内容が検証に通らなかったため、受け付けませんでした。</string>
+    <string name="store_more">その他のオプション</string>
+    <string name="store_report">このフローを報告</string>
+    <string name="store_author_version">作成者 %1$s · バージョン %2$d</string>
+    <string name="store_original_language">原文：%1$s</string>
+    <string name="store_unreadable">このフローは新しい形式です。NexFlow を更新してからインストールしてください。</string>
+    <string name="store_risks_title">このフローが行うこと</string>
+    <string name="store_risk_host">%1$s に接続</string>
+    <string name="store_permissions_title">この端末でまだ必要な権限</string>
+    <string name="store_setup_title">インストール前に入力</string>
+    <string name="store_setup_empty">未入力</string>
+    <string name="store_install_note">インストール直後はオフです。内容を確認してから、フロー一覧でオンにしてください。</string>
+    <string name="store_install">インストール</string>
+    <string name="store_installing">インストール中…</string>
+    <string name="store_install_again_title">もう一つインストールしますか？</string>
+    <string name="store_install_again_body">このフローはインストール済みです。追加した方は独自の設定とグローバル変数を持ちます。</string>
+    <string name="store_install_missing">先にすべての項目を入力してください。</string>
+    <string name="store_install_variable">これらの項目には {{変数}} ではなく値を入力してください。</string>
+    <string name="store_install_invalid">このフローはこの端末にインストールできません：%1$s</string>
 </resources>
