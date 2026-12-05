@@ -222,11 +222,12 @@ internal fun StoreDetailContent(
                             supportingContent = {
                                 Text(
                                     when {
+                                        value.isBlank() && field.optional -> stringResource(R.string.store_setup_optional)
                                         value.isBlank() -> stringResource(R.string.store_setup_empty)
                                         field.secret -> SECRET_MASK
                                         else -> value
                                     },
-                                    color = if (value.isBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (value.isBlank() && !field.optional) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
                         )

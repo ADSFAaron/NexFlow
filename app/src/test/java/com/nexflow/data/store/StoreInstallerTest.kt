@@ -108,6 +108,25 @@ class StoreInstallerTest {
     }
 
     @Test
+    fun `an optional field left blank keeps the author's value and does not block the install`() = runBlocking {
+        val optionalMeta = StoreJson.json.decodeFromString(
+            StoreMeta.serializer(),
+            """
+            {"slug":"home-counter","version":2,"languages":{"en":{"title":"Home counter"}},
+             "setup":[{"id":"home_wifi","optional":true,"target":{"kind":"trigger","item":"t1","key":"ssid"},"label":{"en":"Home Wi-Fi"}}]}
+            """,
+        )
+
+        val blank = installer.install(optionalMeta, flow, emptyMap())
+        val filled = installer.install(optionalMeta, flow, mapOf("home_wifi" to "MyHome"))
+
+        assertEquals("", flows.getById((blank as StoreInstaller.Result.Installed).flowId)!!.triggers.single().config["ssid"])
+        assertEquals("MyHome", flows.getById((filled as StoreInstaller.Result.Installed).flowId)!!.triggers.single().config["ssid"])
+        // A required field is still required: the same meta without the flag refuses a blank.
+        assertTrue(installer.install(meta, flow, emptyMap()) is StoreInstaller.Result.Refused)
+    }
+
+    @Test
     fun `a second copy gets its own numbered globals`() = runBlocking {
         installer.install(meta, flow, mapOf("home_wifi" to "A"))
         val second = installer.install(meta, flow, mapOf("home_wifi" to "B")) as StoreInstaller.Result.Installed

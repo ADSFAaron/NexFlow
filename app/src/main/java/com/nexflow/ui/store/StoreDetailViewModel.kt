@@ -65,7 +65,7 @@ data class StoreDetailState(
 ) {
     val canInstall: Boolean
         get() = meta != null && flow != null && compatibility == StoreCompatibility.OK && !installing &&
-            meta.setup.all { !setupValues[it.id].isNullOrBlank() }
+            meta.setup.all { it.optional || !setupValues[it.id].isNullOrBlank() }
 }
 
 @HiltViewModel

@@ -46,6 +46,12 @@ data class SetupField(
     /** Language code to label. */
     val label: Map<String, String>,
     val secret: Boolean = false,
+    /**
+     * The flow works without a value here, so install does not insist on one. Left blank, the
+     * field keeps what the author wrote in flow.json (usually empty, e.g. "any Wi-Fi"). A field that
+     * has no sensible default (a token, a chat address) stays required, which is the default.
+     */
+    val optional: Boolean = false,
 ) {
     @Serializable
     data class Target(

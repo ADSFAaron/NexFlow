@@ -146,14 +146,17 @@ class StoreInstaller @Inject constructor(
 
         /** Applies setup values and renames globals; does not touch the database. */
         fun prepare(meta: StoreMeta, flow: FlowJson, setupValues: Map<String, String>, seq: Int, newId: String): Prepared {
-            val missing = meta.setup.filter { setupValues[it.id].isNullOrBlank() }.map { it.id }
+            val missing = meta.setup.filter { !it.optional && setupValues[it.id].isNullOrBlank() }.map { it.id }
             if (missing.isNotEmpty()) return Prepared.Refused(StoreInstallError.MissingSetup(missing))
-            val withVariables = meta.setup.filter { "{{" in setupValues.getValue(it.id) }.map { it.id }
+            val withVariables = meta.setup.filter { "{{" in setupValues[it.id].orEmpty() }.map { it.id }
             if (withVariables.isNotEmpty()) return Prepared.Refused(StoreInstallError.VariableInSetup(withVariables))
 
             val prefix = globalPrefix(meta.slug, seq)
             val renames = flow.globalVariables.associate { it.name to "${prefix}__${it.name}" }
-            val values = meta.setup.associate { Triple(it.target.kind, it.target.item, it.target.key) to setupValues.getValue(it.id).trim() }
+            // An optional field left blank is not written at all: the flow keeps the author's value.
+            val values = meta.setup
+                .filter { !setupValues[it.id].isNullOrBlank() }
+                .associate { Triple(it.target.kind, it.target.item, it.target.key) to setupValues.getValue(it.id).trim() }
 
             fun config(kind: String, id: String, config: JsonObject) = JsonObject(
                 config.mapValues { (key, value) ->

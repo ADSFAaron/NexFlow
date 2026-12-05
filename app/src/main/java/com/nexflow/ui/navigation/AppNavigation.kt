@@ -173,8 +173,13 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
         composable("$STORE_ROUTE/{${StoreDetailViewModel.ARG_SLUG}}") {
             StoreDetailScreen(
                 onBack = { navController.popBackStack() },
-                // Straight to the new flow; Back returns to the store page it came from.
-                onInstalled = { flowId -> navController.navigate(flowRoute(flowId, focusItemId = null)) },
+                // Straight to the new flow. The store page is dropped from the stack, so Back goes to
+                // the store list rather than a page whose Install button would add another copy.
+                onInstalled = { flowId ->
+                    navController.navigate(flowRoute(flowId, focusItemId = null)) {
+                        popUpTo("$STORE_ROUTE/{${StoreDetailViewModel.ARG_SLUG}}") { inclusive = true }
+                    }
+                },
             )
         }
         composable(Screen.Logs.route) {
