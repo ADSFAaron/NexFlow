@@ -1182,4 +1182,7 @@
     <string name="store_install_missing">請先填寫所有欄位。</string>
     <string name="store_install_variable">這些欄位要填實際的值，不能用 {{變數}}。</string>
     <string name="store_install_invalid">這個流程無法安裝在這支手機：%1$s</string>
+    <string name="store_delete_title">刪除「%1$s」？</string>
+    <string name="store_delete_body">這個流程建立了 %1$d 個沒有其他流程在用的變數：</string>
+    <string name="store_delete_variables">一併刪除這些變數</string>
 </resources>

@@ -1182,4 +1182,7 @@
     <string name="store_install_missing">先にすべての項目を入力してください。</string>
     <string name="store_install_variable">これらの項目には {{変数}} ではなく値を入力してください。</string>
     <string name="store_install_invalid">このフローはこの端末にインストールできません：%1$s</string>
+    <string name="store_delete_title">「%1$s」を削除しますか？</string>
+    <string name="store_delete_body">このフローは、他のフローが使っていない変数を %1$d 個作成しました：</string>
+    <string name="store_delete_variables">これらの変数も削除する</string>
 </resources>

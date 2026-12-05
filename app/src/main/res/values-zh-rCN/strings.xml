@@ -1182,4 +1182,7 @@
     <string name="store_install_missing">请先填写所有字段。</string>
     <string name="store_install_variable">这些字段要填实际的值，不能用 {{变量}}。</string>
     <string name="store_install_invalid">这个流程无法安装在这部手机：%1$s</string>
+    <string name="store_delete_title">删除“%1$s”？</string>
+    <string name="store_delete_body">这个流程创建了 %1$d 个没有其他流程在用的变量：</string>
+    <string name="store_delete_variables">一并删除这些变量</string>
 </resources>

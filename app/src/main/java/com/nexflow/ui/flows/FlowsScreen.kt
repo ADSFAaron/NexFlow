@@ -153,6 +153,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.window.core.layout.WindowSizeClass
 import com.nexflow.R
 import com.nexflow.core.automation.model.Flow
+import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.event.ImportEventSource
 import com.nexflow.event.ImportPayload
 import com.nexflow.permissions.PermissionReminder
@@ -284,6 +285,33 @@ fun FlowsScreen(
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, asking.name)) }
             },
             onDismiss = { askBeforeRun = null },
+        )
+    }
+
+    // Deleting is immediate with an Undo; Undo also brings back the variables that went with it.
+    val deleteWithUndo: (Flow, List<GlobalVariable>) -> Unit = { flow, variables ->
+        vm.deleteFlow(flow.id, variables)
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = resources.getString(R.string.snackbar_deleted, flow.name),
+                actionLabel = resources.getString(R.string.action_undo),
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) vm.restoreFlow(flow, variables)
+        }
+    }
+    // A store flow that created variables nothing else uses asks whether to take them along.
+    val storeFlowIds by vm.storeFlowIds.collectAsState()
+    var askDelete by remember { mutableStateOf<Pair<Flow, List<GlobalVariable>>?>(null) }
+    askDelete?.let { (flow, owned) ->
+        StoreDeleteDialog(
+            flowName = flow.name,
+            variableNames = owned.map { it.name },
+            onDelete = { also ->
+                askDelete = null
+                deleteWithUndo(flow, if (also) owned else emptyList())
+            },
+            onDismiss = { askDelete = null },
         )
     }
 
@@ -449,16 +477,15 @@ fun FlowsScreen(
                                     }
                                     false
                                 }
-                                SwipeToDismissBoxValue.EndToStart -> {
-                                    vm.deleteFlow(flow.id)
+                                SwipeToDismissBoxValue.EndToStart -> if (flow.id in storeFlowIds) {
+                                    // Needs a lookup, so the row stays until it is answered.
                                     scope.launch {
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = resources.getString(R.string.snackbar_deleted, flow.name),
-                                            actionLabel = resources.getString(R.string.action_undo),
-                                            duration = SnackbarDuration.Long,
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) vm.restoreFlow(flow)
+                                        val owned = vm.ownedVariables(flow.id)
+                                        if (owned.isEmpty()) deleteWithUndo(flow, emptyList()) else askDelete = flow to owned
                                     }
+                                    false
+                                } else {
+                                    deleteWithUndo(flow, emptyList())
                                     true
                                 }
                                 else -> false

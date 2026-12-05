@@ -1214,4 +1214,7 @@
     <string name="store_install_missing">Fill in every field first.</string>
     <string name="store_install_variable">These fields take a value, not a {{variable}}.</string>
     <string name="store_install_invalid">This flow can\'t be installed on this phone: %1$s</string>
+    <string name="store_delete_title">Delete “%1$s”?</string>
+    <string name="store_delete_body">This flow created %1$d variables that no other flow uses:</string>
+    <string name="store_delete_variables">Also delete these variables</string>
 </resources>
