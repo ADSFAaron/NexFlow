@@ -1217,4 +1217,5 @@
     <string name="store_delete_title">Delete “%1$s”?</string>
     <string name="store_delete_body">Variables this flow created that no other flow uses (%1$d):</string>
     <string name="store_delete_variables">Also delete these variables</string>
+    <string name="store_setup_optional">Optional — left as the author set it</string>
 </resources>

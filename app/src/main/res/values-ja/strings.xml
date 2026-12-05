@@ -1185,4 +1185,5 @@
     <string name="store_delete_title">「%1$s」を削除しますか？</string>
     <string name="store_delete_body">このフローは、他のフローが使っていない変数を %1$d 個作成しました：</string>
     <string name="store_delete_variables">これらの変数も削除する</string>
+    <string name="store_setup_optional">任意。空欄のままなら作成者の設定を使います</string>
 </resources>

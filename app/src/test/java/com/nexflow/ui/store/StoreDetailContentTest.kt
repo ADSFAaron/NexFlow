@@ -90,6 +90,14 @@ class StoreDetailContentTest {
     }
 
     @Test
+    fun `an optional field says so and does not hold the install back`() {
+        val optional = meta.copy(setup = meta.setup.map { it.copy(optional = true) })
+        show(loaded().copy(meta = optional))
+        rule.onNodeWithText(text(R.string.store_setup_optional)).performScrollTo()
+        rule.onNodeWithText(text(R.string.store_install)).performScrollTo().assertIsEnabled()
+    }
+
+    @Test
     fun `a filled-in secret is masked and install is allowed`() {
         show(loaded(mapOf("token" to "123:SECRET")))
         rule.onNodeWithText("123:SECRET").assertDoesNotExist()

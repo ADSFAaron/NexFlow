@@ -1185,4 +1185,5 @@
     <string name="store_delete_title">删除“%1$s”？</string>
     <string name="store_delete_body">这个流程创建了 %1$d 个没有其他流程在用的变量：</string>
     <string name="store_delete_variables">一并删除这些变量</string>
+    <string name="store_setup_optional">选填，不填就用作者设置的默认值</string>
 </resources>
