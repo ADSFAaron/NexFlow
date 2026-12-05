@@ -30,4 +30,6 @@ tasks.processResources {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // GuideExamplesTest checks the agent guide and its example files: an edit there must rerun it.
+    inputs.dir(rootProject.file("docs/ui-automation")).withPathSensitivity(PathSensitivity.RELATIVE)
 }

@@ -1,4 +1,4 @@
-# 錄影生成 Flow 實作紀錄
+# 錄製生成 Flow 實作紀錄
 
 規格見 [Android 執行端實作規格](NexFlow_Android_Agent_Implementation_Plan.md)。勾選工作包前須保存該包的測試結果。
 
@@ -139,12 +139,12 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 
 | 情境 | 已取得的證據與待驗項目 |
 | --- | --- |
-| A01 固定示範重播 | Xperia 的固定測試畫面重設後連跑 20 次，每次驗證恰好一次點擊。錄影生成到裝置重播的完整串接待驗。 |
+| A01 固定示範重播 | Xperia 的固定測試畫面重設後連跑 20 次，每次驗證恰好一次點擊。手機錄製的 Wi‑Fi 分享流程已在 Xperia 隔離版實際跑通；同一錄製流程連跑 20 次待驗。 |
 | A02–A05 條件等待、歧義、並行、取消 | JVM 驗證穩定等待、FIFO、背景工作並行及取消後清理。Xperia 驗證同名節點歧義、指定容器選取與恢復後重讀。 |
 | A06–A08 派送邊界與畫面變更 | 既有測試涵蓋取消後結果未知、服務世代切換、同一次只派送一次及鎖屏拒絕。旋轉、多視窗與切換 App 的完整矩陣待執行。 |
 | A09–A11 改值、辨識與流程包 | Xperia 驗證改值重跑與流程包內容 URI 往返。Xperia 通過繁中／英文 OCR、匯入圖片模板的 ROI 命中與同分歧義拒絕。視覺點擊、離線與長時間執行另待驗。 |
 | A12–A14 遷移、重啟、Play | Xperia 驗證 Room 1→7、6→7 保留資料及中斷／結果未知的重啟判定。單一 v2 切換遷移及 Play 的正式 v2 匯入提示待完成。 |
-| A15–A18 端到端、離線、遮罩與閒置效能 | 外部契約、能力檔、匯入校正、試跑與文字診斷可分別驗證。完整錄影生成到修正匯入、獨立離線測試、媒體遮罩和長跑／閒置量測待完成。 |
+| A15–A18 端到端、離線、遮罩與閒置效能 | 外部契約、能力檔、匯入校正、試跑與文字診斷可分別驗證。完整「錄製 → 外部修改 → 修正匯入」、獨立離線測試、媒體遮罩和長跑／閒置量測待完成。 |
 
 ## 進度
 
@@ -165,6 +165,6 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 | W10 編輯器 | 60% | 已在隔離版實機驗證一般匯入、從審查開啟原步驟、基本 NODE 校正、保存與派送後的日誌 actionId。新增現有 v2 步驟的 JSON 編輯與儲存前驗證。步驟列以白話顯示目標（「等待「X」出現」「點「X」；找不到時改找…」）。點擊／切換／輸入步驟有比對方式編輯器（勾選、調順序、手動新增），改目標時前一個等待步驟跟著改。「在畫面上試找」以無障礙覆蓋層標出每種方式找到幾個、實際會點哪一個（Xperia 隔離版實機已驗：預覽框出已連線的 Wi‑Fi 列；只留「開頭為『已連線』」的分享流程 9 步全部成功）。等待步驟也用同一個編輯器。各動作的專用表單待實作。執行詳情已有文字診斷匯出。 |
 | W11 除錯器 | 75% | 共用 controller 已接入斷點、單步、執行到指定步驟與迴圈 iteration。Xperia 驗證前景服務維持執行。診斷文字已可預覽並選擇匯出。定位預覽已在編輯器提供（見 W10），影像證據編輯待完成。 |
 | W12 示範證據 | — | 改由手機錄製取代（見上方說明），不再產生示範證據。 |
-| W13 Agent／CLI／Store | 50% | 已提供 [外部生成契約](GENERATOR_CONTRACT.md)、[外部 agent skill](nexflow-flow-generator/SKILL.md)、v2 CLI 驗證／打包及手機能力清單。App AI／Store 的 v2 統一、生成及修復範例、兩 repo 交付核對待完成。 |
+| W13 Agent／CLI／Store | 50% | 已提供 [外部生成契約](GENERATOR_CONTRACT.md)、[外部 agent skill](nexflow-flow-generator/SKILL.md)、v2 CLI 驗證／打包及手機能力清單。契約的欄位表由 `GuideExamplesTest` 對照 catalog 檢查；[錄製前後範例](examples/)（分享 Wi‑Fi，加 NFC 觸發與提示）有 golden 測試並通過 `validate-v2`。App AI／Store 的 v2 統一、修復範例、兩 repo 交付核對待完成。 |
 | W14 整合驗收 | 50% | 已取得部分 A01–A18 的 JVM、APK 與 Xperia 驗收證據，本輪 Xperia 隔離版回歸 31 項全數通過，包含新區域穩定測試。完整端到端、裝置矩陣和資源量測待完成。 |
 | W15 交付 | 30% | GitHub release APK 已通過組裝。發布前公告、單一 v2 切換和端到端驗收待完成。 |

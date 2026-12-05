@@ -7,6 +7,11 @@
 
 你要做的：**只修改需求提到的部分，輸出完整、可直接匯入的 `.flow`**。使用者不會手動編輯 JSON。
 
+先看一組實際檔案，最快理解格式（兩個檔都由測試產生並驗證過，可以直接匯入）：
+
+- [`examples/wifi-share.recorded.flow`](examples/wifi-share.recorded.flow)：手機錄下的「分享目前的 Wi‑Fi」
+- [`examples/wifi-share.edited.flow`](examples/wifi-share.edited.flow)：同一個流程，依需求「拍門口的 NFC 標籤就打開分享畫面，最後提醒我驗證」修改後的樣子。兩個檔案只差一個觸發器和最後一個動作
+
 ## 分工：什麼由你做、什麼由手機做
 
 | 工作 | 誰負責 |
@@ -17,6 +22,39 @@
 | 每次執行要問使用者的值（車牌、單號） | 你（變數設定 `ask_on_run`） |
 
 如果需求要新的畫面操作（多點一個按鈕、多填一個欄位），**不要自己寫 `UI_*` 步驟**。請回覆使用者：「請在 NexFlow 打開這個流程，按『錄製步驟』補錄這一段。」並照常完成其他部分。
+
+## 看懂錄製的流程
+
+回覆使用者前，先用白話說出流程在做什麼（「打開設定 → 網路和網際網路 → 網際網路 → 點已連線的 Wi‑Fi → 分享」），讓使用者確認你理解的是對的。
+
+| 步驟 | 意思 |
+|---|---|
+| `OPEN_APP`（`fresh_start: true`） | 從首頁開啟 App，讓後面的步驟找得到目標 |
+| `UI_WAIT` | 等到 `policy.preconditions` 都成立，例如 App 在前景、某個元素出現。錄製的每個操作前面都有一個 |
+| `UI_TAP`、`UI_LONG_PRESS` | 點擊或長按 `config.target` |
+| `UI_SET_TEXT` | 在欄位填入 `config.text`，通常是 `{{變數}}` |
+| `UI_SET_CHECKED` | 把開關切到 `config.checked`；已經是那個狀態就不動 |
+
+`target` 怎麼找元素（只讀，不要改）：
+
+- `primary` 先試；找不到才依序試 `alternatives`。同一種找法找到好幾個時，執行會停下來，不會亂點。
+- `text.mode`：`EXACT` 完全相同，`STARTS_WITH` 開頭相同，`CONTAINS` 含有。
+- 例：Wi‑Fi 那一步先找名稱 `HomeWiFi`，找不到就找開頭為「已連線」的那一列，所以換到別的 Wi‑Fi 也能用。這是手機錄製時自動加上的。
+
+插入一般動作的位置：
+
+- 要在畫面操作**之前**做的（調音量、開藍牙）：放在 `OPEN_APP` 前面。
+- 要在**完成後**做的（通知、朗讀）：放在最後一個 `UI_*` 之後。
+- **不要插在 `UI_WAIT` 和它後面那個操作之間**：那個等待就是在確認下一步要點的東西出現了。
+- 畫面步驟本身會等到目標出現，**不需要另外加 `DELAY`**。
+
+## 設計建議
+
+- **畫面步驟需要手機解鎖、亮著**。螢幕鎖著時讀不到畫面，每一步會等到逾時（約 20 秒）後失敗。適合的觸發器是使用者正拿著手機的時候：`MANUAL`、`NFC_TAG`、`SCREEN`（`UNLOCKED`）、`APP_LAUNCH`。使用者要求 `TIME`、`WIFI`、`BLUETOOTH` 這類可能發生在口袋裡的觸發器時，照做，並在回覆中提醒「觸發時手機要是解鎖的」。
+- **會接管螢幕**：執行時會開啟 App 並操作畫面。容易重複發生的觸發器（每次解鎖、每次開某個 App）要搭配條件，例如時間範圍或 Wi‑Fi，避免一直打斷使用者。
+- **需要人的地方會停在那裡**：指紋、PIN、驗證碼、付款確認由使用者自己完成，流程點到那個畫面就結束。可以在最後加一個 `TOAST` 或 `NOTIFICATION` 提醒使用者接手。
+- **含畫面步驟的流程只能在 GitHub 版執行**（`requirements.flavors` 是 `["github"]`），保持原樣即可。
+- 一次只做使用者要求的事。不確定時（哪一台藍牙、幾點）先問，不要自己猜一個值。
 
 ## 絕對規則
 
@@ -50,8 +88,9 @@
 | `SCREEN` | `event`（`ON` `OFF` `UNLOCKED`） | `{"event":"UNLOCKED"}` |
 | `HEADSET_PLUG` | `event`（`CONNECTED` `DISCONNECTED`） | |
 | `APP_LAUNCH` | `package_name` | 打開某個 App 時 |
-| `NOTIFICATION_RECEIVED` | `package_name`、`keyword`、`match_field`（`ANY` `TITLE` `TEXT`）、`match_mode`（`CONTAINS` `EXACT`） | |
-| `NFC_TAG` | `tag_id` | 使用者需在手機上掃描取得，你可留空 |
+| `NOTIFICATION_RECEIVED` | `package_name`、`keyword`、`match_field`（`ANY` `TITLE` `TEXT`）、`match_mode`（`CONTAINS` `EXACT` `REGEX`） | |
+| `NFC_TAG` | `tag_id` | 使用者需在手機上掃描取得，填 `""` 並在回覆中請使用者在 App 裡掃描標籤 |
+| `AMBIENT_LIGHT` | `mode`（`BELOW` `ABOVE`）、`threshold_lux`（字串，例如 `"10"`） | 環境變暗時 |
 | `GEOFENCE` | `lat`、`lng`（字串）、`radius_m`（50–5000 數字）、`event`（`ENTER` `EXIT`） | |
 | `SHAKE` | `sensitivity`（`LOW` `MEDIUM` `HIGH`） | |
 | `DEVICE_BOOT` | `{}` | 開機後 |

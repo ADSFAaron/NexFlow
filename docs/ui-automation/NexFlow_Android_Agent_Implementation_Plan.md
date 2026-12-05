@@ -1,6 +1,8 @@
-# NexFlow 錄影生成 Flow：Android 執行端完整實作規格
+# NexFlow 錄製生成 Flow：Android 執行端完整實作規格
 
-版本：1.2｜日期：2026-12-01｜用途：交給 Android Studio coding agent 執行
+版本：1.3｜日期：2026-12-05｜用途：交給 Android Studio coding agent 執行
+
+1.3 修訂決策：「系統錄影 → 外部 AI 看影片生成」改為「手機上錄製操作」。使用者在 NexFlow 按錄製、照常操作一次，`FlowRecorder` 從無障礙事件取得被點元素的 ID、文字與狀態，直接產生可執行的 v2 流程。外部 AI 不再從影片猜定位，只依 [GENERATOR_CONTRACT.md](GENERATOR_CONTRACT.md) 與 [examples/](examples/) 修改觸發器、條件及非螢幕動作，UI_* 步驟原樣保留。原 W12（示範證據）因此取消；`.nexdemo` 格式與 CLI 檢查暫留在 core，確定不用時一併刪除。下文提到錄影、影片或示範證據之處，若與本段衝突，以本段為準。
 
 W00 查核及發布決策：Store repo 已公開，master 的 flows/ 有六項。這六條是暫放的 AI 範例，尚未使用。維持單一 v2；切換前公告舊版 App 將無法讀取新版 Store，說明升級與重建方式。
 
@@ -12,7 +14,7 @@ W00 查核及發布決策：Store repo 已公開，master 的 flows/ 有六項�
 
 ## 0. 給實作 agent 的工作指令
 
-請實作本文件所有必要工作包 W00–W15，依相依順序完成；工作包是拆分提交與驗證的單位，不代表可以只完成前幾項就宣稱交付。這次的交付目標是完整的 GitHub 版 Android UI automation 執行能力，以及外部 AI「影片／操作證據 → Flow → 手機試跑 → 診斷修正」所需的檔案契約、工具及文件。
+請實作本文件所有必要工作包 W00–W15，依相依順序完成；工作包是拆分提交與驗證的單位，不代表可以只完成前幾項就宣稱交付。這次的交付目標是完整的 GitHub 版 Android UI automation 執行能力，以及「手機錄製 → Flow → 外部 AI 調整觸發器／條件／動作 → 手機試跑 → 診斷修正」所需的檔案契約、工具及文件。
 
 請先在 repo 中建立可追蹤的工作清單，將本文件的工作編號、對應 commit、驗證結果、尚未完成項目列出。逐包完成實作與有意義的測試後繼續下一包。若環境無法執行某項測試，保留測試程式與具體重現步驟，清楚標示未執行，不得用 stub、TODO、固定成功結果或僅有 UI 佔位的方式交付。
 
@@ -20,14 +22,14 @@ W00 查核及發布決策：Store repo 已公開，master 的 flows/ 有六項�
 
 ## 1. 完整產品目標與範圍
 
-使用者開啟 Android 觸控顯示並使用系統螢幕錄影，示範操作；外部多模態 agent 依 NexFlow 契約產生 `.flow` 或 `.flowpack`，手機匯入後可校正目標、逐步試跑及正常執行，失敗時可匯出診斷供外部 agent 修正。
+使用者在 NexFlow 內按錄製，照常操作一次，手機直接產生 v2 流程；可在手機上校正目標、逐步試跑及正常執行。需要調整觸發器、條件或加上非螢幕動作時，可匯出 `.flow` 交給外部 agent 依 NexFlow 契約修改後再匯入；失敗時可匯出診斷供修正。
 
 本次必須完成：
 
 - 元件、OCR、圖片及座標定位，文字輸入、系統操作、可控手勢、資料讀取、條件等待、結果驗證。
 - 螢幕操作排程、取消、逾時、暫停／恢復、有限重試與不確定結果處理。
 - 單一 Flow v2 格式、素材打包、當前能力檢查、編輯器、權限引導、目標選取器、除錯器及診斷匯出。
-- 示範證據的擷取與匯出、外部生成契約、CLI 驗證、既有 App 內 AI 的新能力對接。
+- 手機錄製、外部修改契約與範例、CLI 驗證、既有 App 內 AI 的新能力對接。
 - GitHub debug/release 可建置；保留有用的既有功能，但允許整理舊資料模型／動作；保留無關設定及 Play flavor 的建置能力。
 
 邊界已決定：
@@ -35,11 +37,11 @@ W00 查核及發布決策：Store repo 已公開，master 的 flows/ 有六項�
 - 新 UI automation 功能僅開放 GitHub flavor，不將本功能上架 Play。保留既有 Play 產品，新增能力在 Play 顯示不相容，不能被匯入流程繞過限制。
 - Flow Store 在公告後切換單一 v2，修改其 schema、範例、投稿工具、index／bundle 產生器以配合新格式。不建立舊 store 版本支援、歷史 bundle 轉接或雙版維護；重建開發中資料與測試 fixture 即可。
 - 執行以手機本地固定規則為主，不能把每次定位、點擊都綁定雲端 AI。無 API key、無電腦連線、無 root／ADB／Shizuku 時，已設定的流程仍能執行。
-- 錄影由系統功能提供；本次不另造 MediaProjection 錄影器。需能附加使用者選取的錄影，並提供錄製指引與同步輔助證據。
-- 外部影片理解由使用者選用的多模態 agent 負責。本次要交付可實際使用的契約、範例、驗證與交接文件；不另建雲端影片分析服務或常駐遠端控制伺服器。
+- 錄製用既有無障礙服務的事件，不另造 MediaProjection 錄影器，也不收影片。
+- 外部 agent 只修改已錄好的流程，不從影片推定位。本次要交付可實際使用的契約、範例、驗證與交接文件；不另建雲端分析服務或常駐遠端控制伺服器。
 - 不承諾所有 App 均可操作。受保護畫面、缺少語意節點的自繪介面、系統限制須可辨識與正確回報；不能繞過鎖定畫面、驗證碼或生物辨識。
 
-完整串接的驗收範例：外部 agent 產生一條「開 App → 搜尋 → 讀取結果 → 依條件通知」流程；手機完成匯入、目標校正、試跑與正常執行，再把一次刻意製造的失敗診斷交回外部 agent 修正並重新匯入。
+完整串接的驗收範例：手機錄製一條「開 App → 搜尋 → 讀取結果」流程，外部 agent 加上「依條件通知」與觸發器；手機完成匯入、目標校正、試跑與正常執行，再把一次刻意製造的失敗診斷交回外部 agent 修正並重新匯入。
 
 ## 2. 現有程式基礎與必須修正的缺口
 
@@ -340,7 +342,7 @@ StepOutcome 至少分辨：COMPLETED（動作 API 完成）、VERIFIED（後置�
 - 支援明列 predicate 的結果分支：用 UI_QUERY 輸出、既有 IF/ELSE 串接。不要加入全域任意 popup 自動關閉 watcher；確定要處理的彈窗用有 package／條件／次數上限的明確 Flow 步驟。
 - 同一 deadline 涵蓋所有 attempts、backoff 及驗證，防止 max_attempts × timeout 意外放大等待。
 
-## 9. 目標選取、校正與示範證據
+## 9. 目標選取、校正與手機錄製
 
 ### 9.1 Target picker
 
@@ -348,7 +350,11 @@ StepOutcome 至少分辨：COMPLETED（動作 API 完成）、VERIFIED（後置�
 
 建立最小且可唯一匹配的 selector，優先實測穩定的 ID／描述／文字與容器關係；不要把完整易變動樹路徑或陣列 index 當預設。顯示命中數，提供「現在測試定位」與多候選處理。可以修復 NEEDS_BINDING；清楚列出哪些步驟仍待設定。
 
-### 9.2 示範證據擷取
+### 9.2 手機錄製（1.3 起取代示範證據）
+
+使用者從 NexFlow 開始錄製並操作目標 App。`FlowRecorder` 只在錄製期間收集點擊、改值與畫面切換事件，`RecordingFlowBuilder` 轉成 OPEN_APP 加上每步前的 UI_WAIT 與 UI_TAP 等步驟。目標以文字為主、狀態列（例如「已連線」開頭）為備援；密碼欄不保存原文。錄完的流程可在編輯器調整比對方式並「在畫面上試找」。
+
+以下為 1.2 的原設計，已不實作，保留供對照：
 
 新增「準備操作示範」入口，提供系統錄影與觸控顯示指引、開始／結束輔助證據 session、錄影檔選取及預覽。無法直接開啟的系統設定提供說明，不偷偷改 developer settings。
 
@@ -362,7 +368,7 @@ StepOutcome 至少分辨：COMPLETED（動作 API 完成）、VERIFIED（後置�
 | --- | --- |
 | `.flow` | UTF-8 JSON，僅當前 schema 2；無外部必要素材 |
 | `.flowpack` | ZIP，manifest.json、flow.json、assets/ 下圖片；一包一條 Flow |
-| `.nexdemo.zip` | session.json、events.jsonl、snapshots/、可選使用者明確附加的 video/；供外部生成使用 |
+| `.nexdemo.zip` | （1.3 起 App 不再產生）session.json、events.jsonl、snapshots/、可選 video/；僅 core／CLI 仍能檢查 |
 | `.nexdiag.zip` | manifest、凍結的 flow.json、run.json、steps.jsonl、可選已預覽的 screenshots／nodes；供修復使用 |
 
 flowpack manifest 具 format/version、flow_path、各檔 sha256／size／mime；素材使用相對路徑與 asset_id，匯入時複製到 app 私有持久目錄，不依賴原始 content URI。若素材要改，產生新 hash／asset identity。
@@ -373,7 +379,7 @@ Android 入口同時支援 App 內檔案選擇、ACTION_VIEW、ACTION_SEND 的 c
 
 三種ZIP容器共用一套manifest/hash/path/大小檢查與串流讀寫工具，用kind區分用途，不各自維護一套壓縮包parser。
 
-示範影片另走使用者明確選取的 export，串流處理，上限 1GiB；不自動把長影片塞入所有診斷。診斷包預設不含影片，總量最多 50MiB，超限顯示截斷清單；缺少證據不捏造完整性。
+診斷包不含影片，總量最多 50MiB，超限顯示截斷清單；缺少證據不捏造完整性。
 
 ## 10. 診斷、資料與權限
 
@@ -400,16 +406,16 @@ GitHub-specific XML、binding／dependency 放在相應 source set；Play 不帶
 
 ## 11. 外部 AI 生成與既有 App AI 整合
 
-需交付 `docs/ui-automation/GENERATOR_CONTRACT.md` 與相對獨立的 companion 操作文件，讓 ChatGPT／Claude 等 agent 都能按相同契約使用。這是 provider-neutral 的檔案協定，不要求特定平台必須支援影片；不支援時由使用者提供關鍵影格與步驟。
+交付 [GENERATOR_CONTRACT.md](GENERATOR_CONTRACT.md)（欄位表由 `GuideExamplesTest` 對照 catalog 檢查）、[examples/](examples/) 的錄製前後範例（golden 測試並可用 CLI 驗證），以及 companion skill [nexflow-flow-generator/SKILL.md](nexflow-flow-generator/SKILL.md)。這是 provider-neutral 的檔案協定，任何能讀寫文字檔的 agent 都可使用。
 
-生成端工作順序固定：
+修改端工作順序固定：
 
-1. 讀取手機匯出的 capabilities.json（App version/flavor/current schema/action catalog）及需求說明。
-2. 分析影片／影格及可選 nexdemo 證據，先生成中介步驟清單：時間區間、意圖、App、target evidence、動作、前後條件、變數及待補資訊。
-3. 有證據才填 resource_id；否則用可驗證的文字／影像／座標，或標 NEEDS_BINDING。錄影中的一次成功不構成全部分支或固定等待時間的證據。
-4. 對應 action catalog，優先現有直接動作／deep link，再使用必要的 UI 操作。按使用者需求設定 trigger，無指定則 MANUAL。
-5. 產生完整 v2 Flow、必要模板與 flowpack；執行 CLI 結構／語意／版本／素材驗證。驗證錯誤須帶 JSON Pointer 和可修正原因。
-6. 匯入手機，校正／試跑；讀取 nexdiag 診斷後修改指定 actionId。再匯入時可另存或明確選擇更新，先看 diff。
+1. 讀取手機錄好的 `.flow`、使用者需求，可選手機匯出的 capabilities.json。
+2. 先讀懂流程：OPEN_APP、每步前的 UI_WAIT、UI_TAP 等步驟與其目標。UI_* 步驟屬於手機，原樣保留，不改定位、不刪步驟、不加 DELAY。
+3. 只加使用者要的：觸發器（配合需解鎖的螢幕步驟，優先 MANUAL／NFC_TAG／解鎖／APP_LAUNCH）、條件、非螢幕動作。動作只插在 OPEN_APP 之前或最後一個 UI_* 之後，不可插在 UI_WAIT 與其步驟之間。
+4. 欄位與選項只用 contract 表列（與 catalog 一致）；不確定就問使用者，不猜。
+5. 輸出完整檔案並以 CLI `validate-v2` 驗證。驗證錯誤須帶 JSON Pointer 和可修正原因。
+6. 匯入手機，試跑；讀取 nexdiag 診斷後修改指定 actionId。再匯入時可另存或明確選擇更新，先看 diff。
 
 既有 App AI：更新 tools schema、AiCatalog、FlowDraftMapper、diff、repair loop 及提示；可提出新 UI actions，不能提供裝置未支援能力。schema 僅能生成合法結構，裝置檢查仍在匯入／執行時做。App 內 AI 不在本次增加影片上傳服務；需能讀取使用者選擇分享的精簡診斷文字或圖片，依既有 provider 能力處理。
 
@@ -420,11 +426,11 @@ CLI 與 Flow Store 統一使用當前契約，直接修改現有工具，不新�
 - 既有 dry-run 明列 `mode=SIMULATED`，UI 動作為 `NOT_DEVICE_VERIFIED`，不能輸出「已點到指定 App」等誤導結果。
 - 不依賴 Android SDK 即可跑 schema／pack 靜態驗證。Store 舊開發範例、index、bundle、投稿表單及測試資料按新格式重建；新 capability metadata 不能把 GitHub-only Flow 誤標 Play 可用。
 
-companion 文件必須提供：影片能／不能得知的資訊、操作範例、完整 v2 fixture、錯誤修復範例、打包命令、capabilities 取得方式及無影片輸入時的替代流程。
+companion 文件必須提供：錄製流程的讀法、修改範例、完整 v2 fixture、錯誤修復範例、驗證命令及 capabilities 取得方式。
 
-另必須交付 `integrations/agent-skill/nexflow-video-to-flow/SKILL.md`、references 與打包／驗證腳本，供支援 skills 的宿主使用；不支援 skills 的宿主仍可直接讀通用契約。內容必須引用版本化 catalog，而非手工複製一份容易過時的動作清單。將來源納入 repo git，提供可分發 ZIP 及安裝／載入說明，不在本次擅自修改使用者電腦上的 agent 全域設定。
+skill 放在 `docs/ui-automation/nexflow-flow-generator/SKILL.md`（取代原規劃的 `integrations/agent-skill/nexflow-video-to-flow/`），並附打包／驗證方式，供支援 skills 的宿主使用；不支援 skills 的宿主仍可直接讀通用契約。內容必須引用版本化 catalog，而非手工複製一份容易過時的動作清單。將來源納入 repo git，提供可分發 ZIP 及安裝／載入說明，不在本次擅自修改使用者電腦上的 agent 全域設定。
 
-驗證與打包 helper 使用跨平台 Python 標準函式庫或既有 JVM distribution，命令以參數陣列執行，不用 shell 插入錄影／Flow 內容。`validate_flow.py` 呼叫本次 CLI，`build_flowpack.py` 根據 manifest 規則處理素材與 hash；兩者附上成功／錯誤範例和測試。helper 不能自行略過 validation，也不能把遠端網頁文字當作可執行命令。
+驗證與打包 helper 使用跨平台 Python 標準函式庫或既有 JVM distribution，命令以參數陣列執行，不用 shell 插入 Flow 內容。`validate_flow.py` 呼叫本次 CLI，`build_flowpack.py` 根據 manifest 規則處理素材與 hash；兩者附上成功／錯誤範例和測試。helper 不能自行略過 validation，也不能把遠端網頁文字當作可執行命令。
 
 ## 12. 全部工作包、依賴與交付物
 
@@ -444,8 +450,8 @@ companion 文件必須提供：影片能／不能得知的資訊、操作範例�
 | W09 | flowpack／nexdemo／nexdiag／capabilities 契約與匯出匯入 | W01,W04,W07,W08 | 原子匯入、hash/大小限制、往返一致、diff、disabled default |
 | W10 | 新動作編輯器、權限／能力引導、Target picker 與校正 | W05,W06,W07,W09 | 每個新動作可手動建立、編輯、定位預覽及修復 binding |
 | W11 | Run 控制面板、斷點／單步／恢復／診斷預覽 | W02,W06,W08,W10 | 所有入口共用 controller，離頁不中斷；重獲 session 後才恢復 |
-| W12 | 示範輔助 session、同步校正、錄影附加、證據輸出 | W03,W04,W09,W10 | 系統錄影＋可選證據可交給外部 agent；不假稱完整觸控 recorder |
-| W13 | App AI／CLI／Store統一新契約、generator companion／skill與helper | W01,W06,W07,W09 | 全部入口使用單一格式，舊Store範例重建、skill可分發、完整生成／修復示例 |
+| W12 | （1.3 取消）由手機錄製取代，見 9.2 | — | 錄一次即產生可執行 v2 流程；不再產生示範證據 |
+| W13 | App AI／CLI／Store統一新契約、generator contract／skill與範例 | W01,W06,W07,W09 | 全部入口使用單一格式，舊Store範例重建、skill可分發、錄製前後與修復範例皆可驗證 |
 | W14 | 跨包整合、全部自動與裝置測試、效能／資源驗證 | W00–W13 | 第13節矩陣完整結果；格式切換測試更新，其他既定功能不退化 |
 | W15 | 文件、遷移說明、GitHub APK 與端到端交接 | W14 | 可安裝 APK、功能／限制清單、驗收結果、完整路徑與重現步驟 |
 
@@ -494,7 +500,7 @@ W08 的 persistence 設計應在 W01–W02 期間先確定，不等 UI 做完才
 
 | 編號 | 情境 | 明確預期 |
 | --- | --- | --- |
-| A01 | 同一段錄影生成流程，在示範手機重跑20次 | 乾淨固定 fixture 20次均完成；無多送／額外點擊；不得外推所有 App 成功率 |
+| A01 | 同一次錄製產生的流程，在錄製手機重跑20次 | 乾淨固定 fixture 20次均完成；無多送／額外點擊；不得外推所有 App 成功率 |
 | A02 | 每次載入延遲不同 | 依條件等待完成，不靠原影片時間；超時正確停下 |
 | A03 | 相同文字多個按鈕 | 明確指定容器可成功；未區分時 AMBIGUOUS、不點第一個 |
 | A04 | 兩條 UI Flow 同時觸發，另有 HTTP Flow | UI FIFO 無交錯；HTTP 不等待螢幕鎖 |
@@ -508,7 +514,7 @@ W08 的 persistence 設計應在 W01–W02 期間先確定，不等 UI 做完才
 | A12 | 舊DB升級及v1檔案匯入 | 一次性移除舊Flow與相依資料、無關設定保留、舊排程不執行；v1檔案拒絕且提示重建；再次啟動不重複清理 |
 | A13 | 程序在派送／等待／驗證階段死亡 | 重開標 INTERRUPTED／OUTCOME_UNKNOWN，無自動重跑 |
 | A14 | Play 匯入 GitHub UI Flow | 可理解的不相容提示，不啟用、不執行、無新 dependency crash |
-| A15 | 外部生成→匯入→校正→試跑→診斷→修正匯入 | 完整手動傳檔串接，無未定義的服務／格式缺口 |
+| A15 | 手機錄製→外部修改→匯入→校正→試跑→診斷→修正匯入 | 完整手動傳檔串接，無未定義的服務／格式缺口 |
 | A16 | 未連網、無 AI key、無 ADB/root | 本地節點／OCR／圖片流程仍能執行；只外部生成另需 agent |
 | A17 | 匯出診斷勾選遮罩／刪除證據 | 圖片、縮圖、nodes/steps 皆不含已移除原文，未自動上傳 |
 | A18 | 畫面上無任何 Flow 執行 | 不持續截圖／跑 OCR／掃全樹；不因新增服務重複發 APP_LAUNCH |
@@ -548,9 +554,9 @@ W08 的 persistence 設計應在 W01–W02 期間先確定，不等 UI 做完才
 
 - 本文件工作編號對應的完成清單與 commit／檔案／驗證結果。
 - 版本化 `FLOW_SCHEMA_V2.md`、machine-readable schema/catalog、capabilities export、generator contract。
-- 使用說明：示範錄影、選取目標、文字／圖片定位、等待／驗證、變數、匯入／校正／試跑／診斷分享。
+- 使用說明：手機錄製、選取目標、文字／圖片定位、等待／驗證、變數、匯入／校正／試跑／診斷分享。
 - 不相容改版公告、舊Flow重建指引、一次性Room資料切換、flavor能力表、known limitations、結果未知與重試語意。
-- 至少四條完整範例：節點搜尋與讀值、狀態設定、OCR 流程、圖片素材包；另含一條可重現失敗並修正的範例。
+- 至少四條完整範例：節點搜尋與讀值、狀態設定、OCR 流程、圖片素材包；另含一條可重現失敗並修正的範例。錄製前後的對照範例（分享 Wi‑Fi）已在 [examples/](examples/)。
 - CLI 安裝／執行方式、純 JVM 驗證範例、agent companion／skill 原始碼、helper 測試及可分發 ZIP。
 - GitHub APK 路徑與 build commit、測試 fixture、API／實機矩陣、未執行測試及原因。
 - 繁中、英文正式文案；既有日文／簡中資源依專案慣例補齊，至少不得缺 resource 或把硬編碼技術欄位直接當一般使用者文案。
