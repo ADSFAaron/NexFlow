@@ -19,16 +19,22 @@
 
 | 項目 | 狀態 | 分支／備註 |
 |---|---|---|
-| 1.7.1 執行期安全底線（速率限制、捷徑 intent 字面值等） | 完成，待發版 | `fix/security-hardening` |
+| 1.7.1 執行期安全底線（速率限制、捷徑 intent 字面值等） | 完成，已發版 | 1.7.1 起；目前 GitHub 1.7.3、Play 1.7.2 |
 | P1 #13 schema error 不存檔 | 完成 | `feat/flow-store-p1`；validator 分 ERROR／WARNING，見 P1 段落 |
 | P1 #14 ID 相同發新 UUID | 完成 | 含 MDR；ID 格式不符 UUID 改列 STRICT（只有商店擋） |
 | P1 #15 未知類型 warning | 完成 | `UNKNOWN_TRIGGER_TYPE`／`UNKNOWN_ACTION_TYPE`／`NOT_IN_THIS_BUILD`，.flow 與 .mdr 都套用 |
 | P1 #16 `FlowConfigValidator` | 完成 | `com.nexflow.validation`；`validate(flow)` 對未知／此 flavor 隱藏的類型報錯（匯入只警告） |
 | P1 #17 `PersonalFields`／`SensitiveSinks` | 完成 | 合併成 `core/flow-schema` 的 `FieldPolicy`（PERSONAL／SINKS／NEUTRAL，依 key 名稱分類） |
-| P1 #18 `flow-catalog.json` | 完成 | 模型 `FlowCatalog`（core/flow-schema）；`FlowCatalogTest` 產生／比對；`since` 目前全是 1.7.1，P3 定 baseline 時重設 |
+| P1 #18 `flow-catalog.json` | 完成 | 模型 `FlowCatalog`（core/flow-schema）；`FlowCatalogTest` 產生／比對；`since` baseline 定為 1.7.1，不重設（見 P1 段落） |
 | P1 #19 `flow-store-tools` CLI | 完成 | 規則在 `StoreValidator`；檔案格式見「商店的檔案格式」；`./gradlew :core:flow-store-tools:installDist` 產生執行檔 |
 | P2 CLI 補強 | 完成 | `validate --json/--format github`（含 dry run）、featured／maintainers／official、商店網站頁面（取代每個資料夾的 README） |
-| P2 store#2–#8 商店 repo 內容 | 本機完成，未推 | 商店 repo 分支 `p2-store`；GitHub 端設定（Ruleset、Environment、App、金鑰、Pages）待使用者做，清單在商店 repo 的 `MAINTAINING.md` |
+| P2 store#2–#8 商店 repo 內容 | 上線 | 2026-12-03 publish 成功：6 個官方流程、簽章的 `index.json`＋`.sig`、商店網站。Ruleset、Environment、App、金鑰都已設定。store#2、#4、#6–#8 已關 |
+| P2 store#3、#5 手動驗證 | 待做 | #3：壞 PR 被擋、fork PR 收得到留言、排程失敗開 issue；#5：實際投稿一次、injection 不被執行（和 P5 一起驗） |
+| Flow v2 錄製（非商店） | 已合併 | [#43](https://github.com/ADSFAaron/NexFlow/pull/43)：Room 用掉 v6、v7；v2 只在 uitest debug build 執行。對商店的影響見「Flow v2（錄製流程）與商店」 |
+| P3a #21 `store_installs`（Room v7 → v8） | 進行中 | `feat/flow-store-p3` |
+| P3a #22 `NetworkModule`＋`FlowStoreClient` | 進行中 | `feat/flow-store-p3` |
+| P3b #23–#29 畫面、安裝、遮蔽、字串 | 未開始 | |
+| P4 #30–#34、P5 #35–#37、P6 #38、P7 #44 | 未開始 | |
 
 ---
 
@@ -126,14 +132,17 @@
 | 變數名稱規則 | `^[a-zA-Z_][a-zA-Z0-9_]*$`（`FlowSchemaValidator.kt`）——不能有 `.` 或 `-` |
 | FileProvider 開放範圍 | 只有 `cache/flow_exports/` |
 | 雲端備份 | 已排除 `nexflow.db` 與 `nexflow_ai.xml` |
-| Room | version 5，全部 AutoMigration |
+| Room | version 7，全部 AutoMigration（v6、v7 是錄製功能 #43 加的）；`store_installs` 用 v8 |
 | HTTP | Ktor `HttpClient`，目前在 `ExecutionModule` |
 
 ---
 
 ## 各 Phase 設計
 
-依賴：P1 → P2、P1 → P3 → P4、P3 → P5、P3 → P6。P3 要等 1.7.1 發版之後。
+依賴：P1 → P2、P1 → P3 → P4、P3 → P5、P3 → P6、P3＋P5 → P7。P3 要等 1.7.1 發版之後（已滿足）。
+
+實作順序（2026-12-05 定）：P3a 讀取與驗證 → P3b 畫面與安裝 → 發版 → P4 → P5 → P6 → P7。
+每段一個 PR，CI 通過後 squash 合併。Play 的 UGC 問題（見「風險（待確認）」）暫不處理，發版前再決定。
 
 ### P1（NexFlow）：修匯入，建立共用工具 — [#12](https://github.com/ADSFAaron/NexFlow/issues/12)
 
@@ -163,6 +172,8 @@
 **`docs/flow-catalog.json`**（golden 檔，#18）
 - 內容：key、允許值、範圍、是否為個資或 sink、flavor、`since`。
 - `since` 的 baseline 是「第一個帶有商店功能的版本」，到 P3 時再決定。
+  - **P3 決定（2026-12-05）：維持 1.7.1，不重設**。線上 index 已用 1.7.1 算出 `min_app_version`；1.8.0 以前的 App
+    根本沒有商店，所以比較舊的下限不會讓任何人裝到不能跑的流程。之後新增的項目照常由產生器填當時的版本。
 
 **`core/flow-store-tools` CLI**（#19）
 - 子命令：`validate`、`dry-run`、`build-index`、`from-export`。
@@ -280,9 +291,24 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
   - `SECURITY.md`：private vulnerability reporting；**私鑰外洩 SOP**：改用 next key 簽章、立刻發一版 App、移除外洩公鑰並補上新的 next key；寫明舊版 App 在更新前仍信任外洩的 key。
 - **初始內容**：6 個範例流程。
 
+### Flow v2（錄製流程）與商店
+
+錄製功能（#43）帶進了 Flow v2（`schema_version: 2`、UI_* 步驟、typed config）。對商店的影響：
+
+- **App 的主格式仍是 v1**（`FlowSerializer.CURRENT_SCHEMA_VERSION = 1`）。v2 只在隔離的 uitest debug build
+  （`acceptsV2Drafts`）能匯入與執行，所有正式版都不能。
+- **所以 P3–P6 的商店只收 v1**，`StoreFormat`、CLI `validate`、bundle 都不變；`validate-v2`／`pack-v2` 是另外的指令，
+  不參與商店。商店 CI 用 NexFlow master 的 CLI，#43 合併後仍全數通過。
+- **App 端的防護**：bundle 的 flow 一律用 `FlowSerializer.decode`（只收 v1）解析；解不開、或含此 build 不支援的類型，
+  列表與詳情顯示「此版本無法使用」，不提供安裝。
+- **v2 上架另開 P7（#44）**，要先解決：setup 指向 v2 巢狀設定（需要像 JSON pointer 的定址）、錄到的目標文字
+  本身可能是個資（Wi‑Fi 名稱、聯絡人）、`index_version` 2 與舊版 App 的相容、play 版不相容、UI_* 列入 `risks`。
+
 ### P3（NexFlow）：瀏覽、安裝、檢舉 — [#20](https://github.com/ADSFAaron/NexFlow/issues/20)
 
-- **Room v6 `store_installs`**：`flow_id`（PK，FK CASCADE）、`slug`、`install_seq`、`version`、`setup_values`、
+分兩段：**P3a**（#21、#22）讀取、驗證與資料表，沒有畫面；**P3b**（#23–#29）畫面、安裝、遮蔽與字串。
+
+- **Room v8 `store_installs`**（原訂 v6，但 v6、v7 已被錄製功能用掉）：`flow_id`（PK，FK CASCADE）、`slug`、`install_seq`、`version`、`setup_values`、
   `content_fingerprint`（setup 欄位遮蔽後計算）、`previous_flow_json`、`installed_at`、`revoked_handled`。slug 不設唯一。
 - **Client**：先把 `HttpClient` 從 `ExecutionModule` 拆到 `NetworkModule`。ETag 快取；index ≤ 1 MB、單一流程 ≤ 256 KB。
   Ed25519 驗證（minSdk 30 沒內建，實作時查文件決定 Tink 或 BouncyCastle）。比對 sha256；`generated_at` 只能往前；
@@ -332,7 +358,7 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 | app | Robolectric（in-memory Room） | 前綴與重複安裝序號；更新後執行紀錄還在；風險變多就停用；還原；惡意下架；刪除時一併刪變數 |
 | app | Robolectric Compose | setup 沒填完不能安裝；secret 遮蔽；`ConfigDialog`（dialog 截圖截不到，在這層驗）；檢舉 intent |
 | app | 截圖 | 列表、詳情、下架橫幅、匯出精靈，各 8 種組合 |
-| app | Instrumented | Migration 5 → 6；Hilt 換掉 `NetworkModule` 從頭跑到尾 |
+| app | Instrumented | Migration 7 → 8；Hilt 換掉 `NetworkModule` 從頭跑到尾 |
 | 商店 repo | CI | 每次 PR ＋每週排程跑 validate 與 dry-run；publish 後 smoke test |
 | 商店 repo | 手動一次 | 投稿 issue 經 App 開 PR 並觸發 validate；injection 內文不被執行；fork 的 PR 也收得到留言 |
 | NexFlow | CI（不擋 PR） | `store-compat.yml` |
@@ -350,5 +376,7 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 | P4 更新、還原、下架 | [#30](https://github.com/ADSFAaron/NexFlow/issues/30) | NexFlow |
 | P5 匯出到商店 | [#35](https://github.com/ADSFAaron/NexFlow/issues/35) | NexFlow |
 | P6 AI 整合 | [#38](https://github.com/ADSFAaron/NexFlow/issues/38) | NexFlow |
+| P7 錄製流程（v2）上架 | [#44](https://github.com/ADSFAaron/NexFlow/issues/44) | NexFlow ＋ 商店 |
 
-Project：<https://github.com/users/ADSFAaron/projects/5>
+Project：<https://github.com/users/ADSFAaron/projects/5>。Project 的「Item closed → Done」自動化沒開，
+關 issue 後要手動把狀態改成 Done（或到 Project 的 Workflows 打開它）。
