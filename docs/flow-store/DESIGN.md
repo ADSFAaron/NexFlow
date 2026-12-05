@@ -31,8 +31,8 @@
 | P2 store#2–#8 商店 repo 內容 | 上線 | 2026-12-03 publish 成功：6 個官方流程、簽章的 `index.json`＋`.sig`、商店網站。Ruleset、Environment、App、金鑰都已設定。store#2、#4、#6–#8 已關 |
 | P2 store#3、#5 手動驗證 | 待做 | #3：壞 PR 被擋、fork PR 收得到留言、排程失敗開 issue；#5：實際投稿一次、injection 不被執行（和 P5 一起驗） |
 | Flow v2 錄製（非商店） | 已合併 | [#43](https://github.com/ADSFAaron/NexFlow/pull/43)：Room 用掉 v6、v7；v2 只在 uitest debug build 執行。對商店的影響見「Flow v2（錄製流程）與商店」 |
-| P3a #21 `store_installs`（Room v7 → v8） | 進行中 | `feat/flow-store-p3` |
-| P3a #22 `NetworkModule`＋`FlowStoreClient` | 進行中 | `feat/flow-store-p3` |
+| P3a #21 `store_installs`（Room v7 → v8） | 完成 | `StoreInstallEntity`／`StoreInstallDao`；migration 1→8 在 api30 通過。install 的 repository 跟安裝流程一起做（#24） |
+| P3a #22 `NetworkModule`＋`FlowStoreClient` | 完成 | Ed25519 用 Tink（`subtle.Ed25519Verify`）；快取在 `filesDir/flow_store/<網址 hash>/`；`StoreListing` 處理版本／flavor 與語系 |
 | P3b #23–#29 畫面、安裝、遮蔽、字串 | 未開始 | |
 | P4 #30–#34、P5 #35–#37、P6 #38、P7 #44 | 未開始 | |
 
@@ -311,7 +311,8 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 - **Room v8 `store_installs`**（原訂 v6，但 v6、v7 已被錄製功能用掉）：`flow_id`（PK，FK CASCADE）、`slug`、`install_seq`、`version`、`setup_values`、
   `content_fingerprint`（setup 欄位遮蔽後計算）、`previous_flow_json`、`installed_at`、`revoked_handled`。slug 不設唯一。
 - **Client**：先把 `HttpClient` 從 `ExecutionModule` 拆到 `NetworkModule`。ETag 快取；index ≤ 1 MB、單一流程 ≤ 256 KB。
-  Ed25519 驗證（minSdk 30 沒內建，實作時查文件決定 Tink 或 BouncyCastle）。比對 sha256；`generated_at` 只能往前；
+  Ed25519 驗證（minSdk 30 沒內建；**決定用 Tink**，Android 官方安全文件推薦的加密庫，簽章是 openssl `-rawin` 的 64-byte raw 格式）。
+  bundle 路徑只接受 `bundles/<slug>-<version>.json`；快取依商店網址分開，debug 版指向測試 fork 時不會碰到正式商店的重放下限。比對 sha256；`generated_at` 只能往前；
   `index_version` 比 App 新時提示更新 App。
 - **UI**：FAB 選單入口；列表（精選、搜尋、tag、已安裝／有更新）；詳情（純文字描述、風險摘要、需要的權限、official 標章、
   setup 表單沿用 `ConfigDialog` 且 secret 遮蔽、檢舉開 GitHub issue 表單並預填 slug 與版本）。
