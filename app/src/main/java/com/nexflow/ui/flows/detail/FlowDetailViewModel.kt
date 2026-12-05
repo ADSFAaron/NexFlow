@@ -41,6 +41,8 @@ import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.bindUiTap
 import com.nexflow.data.retargetWait
 import com.nexflow.data.applyTypedActionEdit
+import com.nexflow.data.store.SecretMask
+import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.toFlowJson
 import com.nexflow.data.validateV2Edit
 import com.nexflow.core.flowschema.FlowJson
@@ -83,6 +85,7 @@ class FlowDetailViewModel @Inject constructor(
     private val permissionChecker: FlowPermissionChecker,
     private val shortcutSyncManager: ShortcutSyncManager,
     private val assetStore: FlowAssetStore? = null,
+    private val storeSecrets: StoreSecrets? = null,
 ) : ViewModel() {
 
     private val flowId: String = checkNotNull(savedStateHandle["flowId"])
@@ -467,8 +470,10 @@ class FlowDetailViewModel @Inject constructor(
         }
     }
 
-    private fun exportDocument(): FlowJson? {
+    private suspend fun exportDocument(): FlowJson? {
         val f = flow.value ?: return null
+        // A store flow's secrets (tokens) are the user's own; the recipient fills in theirs.
+        val mask = storeSecrets?.maskFor(f.id) ?: SecretMask.NONE
         return f.toFlowJson().let { json ->
             // An asked-for value is the user's own answer (a plate, a name): the recipient gets the
             // question, not this device's answer.
@@ -481,7 +486,7 @@ class FlowDetailViewModel @Inject constructor(
             globalVariables = referencedGlobals(f).map { g ->
                 GlobalVariableJson(g.name, g.type.name, g.defaultValue)
             },
-        )
+        ).let { mask.blank(it) }
     }
 
     /** Globals named by a `{{g:x}}` reference or a `g:x` SET_VARIABLE target anywhere in [f]. */

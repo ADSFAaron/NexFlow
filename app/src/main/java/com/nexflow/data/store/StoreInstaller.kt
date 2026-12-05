@@ -30,6 +30,7 @@ import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.entity.StoreInstallEntity
 import com.nexflow.data.toDomain
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonArray
@@ -108,6 +109,7 @@ class StoreInstaller @Inject constructor(
                 installSeq = seq,
                 version = meta.version,
                 setupValues = StoreJson.json.encodeToString(SETUP_VALUES, setupValues.filterKeys { id -> meta.setup.any { it.id == id } }),
+                secretIds = StoreJson.json.encodeToString(SECRET_IDS, meta.setup.filter { it.secret }.map { it.id }),
                 contentFingerprint = fingerprint(prepared.flow, meta.setup),
                 installedAt = System.currentTimeMillis(),
             ),
@@ -122,6 +124,7 @@ class StoreInstaller @Inject constructor(
 
     companion object {
         private val SETUP_VALUES = MapSerializer(String.serializer(), String.serializer())
+        private val SECRET_IDS = ListSerializer(String.serializer())
 
         /** Keys whose whole value names a variable to write, as SET_VARIABLE and HTTP_REQUEST store it. */
         private val VARIABLE_TARGET_KEYS = setOf("variable_name", "name", "response_var")

@@ -48,6 +48,8 @@ import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.core.automation.trigger.TriggerEvent
 import com.nexflow.core.automation.trigger.TriggerHandler
 import com.nexflow.core.automation.trigger.TriggerVariables
+import com.nexflow.data.store.SecretMask
+import com.nexflow.data.store.StoreSecrets
 import com.nexflow.nfc.NfcBackgroundDispatch
 import com.nexflow.prefs.DetailedLogPrefs
 import com.nexflow.prefs.ExecutionFeedbackPrefs
@@ -89,6 +91,8 @@ class FlowEngine @Inject constructor(
     // Nullable with a default so engine tests that build FlowEngine by hand need not supply it.
     private val rateLimitNotifier: RateLimitNotifier? = null,
     private val executionJournal: ExecutionJournal? = null,
+    // A flow installed from the store has secret values that must not reach the log.
+    private val storeSecrets: StoreSecrets? = null,
 ) {
     private companion object {
         const val TAG = "FlowEngine"
@@ -326,24 +330,26 @@ class FlowEngine @Inject constructor(
         if (!beginRun(run, currentCoroutineContext().job)) return null
         var failureToast: String? = null
         try {
-            val steps = StepCollector()
+            val mask = storeSecrets?.maskFor(flow.id) ?: SecretMask.NONE
+            val steps = StepCollector(mask = mask)
             val startMs = System.currentTimeMillis()
-            val outcome = try {
+            val outcome = (try {
                 if (run.control != null) {
                     executionJournal?.begin(run, startMs, triggerVariables["trigger.type"] ?: "MANUAL")
                 }
-                scheduledExecution(run, triggerVariables, onActionStart, steps)
+                scheduledExecution(run, triggerVariables, onActionStart, steps, mask)
             } catch (e: CancellationException) {
                 val unknown = interruptedDispatch(run, steps)
-                val stopped = unknown ?: RunOutcome(ExecutionStatus.SKIPPED,
-                    context.getString(R.string.run_stopped_midway), phaseOverride = RunPhase.CANCELLED)
+                val stopped = (unknown ?: RunOutcome(ExecutionStatus.SKIPPED,
+                    context.getString(R.string.run_stopped_midway), phaseOverride = RunPhase.CANCELLED))
+                    .let { it.copy(error = it.error?.let(mask::log)) }
                 run.control?.finish(stopped.phase(), stopped.error)
                 saveOutcome(run, startMs, steps, stopped)
                 throw e
             } catch (e: Exception) {
                 interruptedDispatch(run, steps)
                     ?: RunOutcome(ExecutionStatus.FAIL, LogText.of("unexpected", e.message))
-            }
+            }).let { it.copy(error = it.error?.let(mask::log)) }
             run.control?.finish(outcome.phase(), outcome.error)
             saveOutcome(run, startMs, steps, outcome)
             if (outcome.status == ExecutionStatus.FAIL) failureToast = outcome.error
@@ -376,16 +382,17 @@ class FlowEngine @Inject constructor(
         triggerVariables: Map<String, String>,
         onActionStart: (suspend (actionId: String) -> Unit)?,
         steps: StepCollector,
+        mask: SecretMask,
     ): RunOutcome {
         val flow = run.flow
-        if (flow.schemaVersion != 2) return executeFlow(run, triggerVariables, onActionStart, steps)
+        if (flow.schemaVersion != 2) return executeFlow(run, triggerVariables, onActionStart, steps, mask)
         val execution = flow.metadata?.execution ?: return scheduleFailure("EXECUTION_REQUIRED")
         val needsScreen = flow.actions.any { action ->
             action.enabled && (V2Actions.contains(action.type.name) && action.type != ActionType.TEXT_TRANSFORM ||
                 FlowCatalog.bundled.actions[action.type.name]?.capabilities.orEmpty().any { it.startsWith("ui.") })
         }
         return when (val scheduled = scheduler.run(execution, needsScreen, run.control) {
-            executeFlow(run, triggerVariables, onActionStart, steps)
+            executeFlow(run, triggerVariables, onActionStart, steps, mask)
         }) {
             is ScheduledRun.Finished -> scheduled.result
             ScheduledRun.UiBusy -> scheduleFailure("UI_BUSY")
@@ -401,6 +408,7 @@ class FlowEngine @Inject constructor(
         suppliedTriggerValues: Map<String, String>,
         onActionStart: (suspend (actionId: String) -> Unit)?,
         steps: StepCollector,
+        mask: SecretMask,
     ): RunOutcome {
         val flow = run.flow
         val needsTypedOutputs = flow.schemaVersion == 2 && flow.actions.any {
@@ -441,7 +449,7 @@ class FlowEngine @Inject constructor(
             onGlobalVariableSet = globalVariableRepository::updateValue,
             onStep = { report ->
                 steps.add(report)
-                if (run.control != null) executionJournal?.step(run.id, journalSequence++, report)
+                if (run.control != null) executionJournal?.step(run.id, journalSequence++, report.masked(mask))
             },
             recordResolvedConfig = DetailedLogPrefs.isEnabled(context),
             run = run,

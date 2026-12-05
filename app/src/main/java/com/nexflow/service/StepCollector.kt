@@ -18,6 +18,14 @@ package com.nexflow.service
 import com.nexflow.core.automation.interpreter.StepReport
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.ExecutionStep
+import com.nexflow.data.store.SecretMask
+
+/** This report with every secret in its text replaced by [SecretMask.LOG_MASK]. */
+internal fun StepReport.masked(mask: SecretMask): StepReport = if (mask.isEmpty) this else copy(
+    errorMessage = errorMessage?.let(mask::log),
+    note = note?.let(mask::log),
+    resolvedConfig = resolvedConfig?.let(mask::log),
+)
 
 /**
  * Buffers one run's [StepReport]s and turns them into storable [ExecutionStep]s.
@@ -34,7 +42,11 @@ import com.nexflow.core.automation.model.ExecutionStep
  * Not thread-safe, and does not need to be: one instance belongs to one run, and the interpreter
  * reports steps sequentially from that run's coroutine.
  */
-class StepCollector(private val limit: Int = DEFAULT_LIMIT) {
+class StepCollector(
+    private val limit: Int = DEFAULT_LIMIT,
+    /** Secrets of a store-installed flow; they never reach a stored step (an HTTP error prints its URL). */
+    private val mask: SecretMask = SecretMask.NONE,
+) {
 
     private val steps = mutableListOf<ExecutionStep>()
     private var seq = 0
@@ -43,7 +55,8 @@ class StepCollector(private val limit: Int = DEFAULT_LIMIT) {
     /** How many steps were executed but not kept, because the run exceeded [limit]. */
     val droppedCount: Int get() = dropped
 
-    fun add(report: StepReport) {
+    fun add(unmasked: StepReport) {
+        val report = unmasked.masked(mask)
         // seq counts every step, kept or not, so the numbering in a truncated log still matches
         // the run: a gap is honest, renumbering the survivors would not be.
         val current = seq++

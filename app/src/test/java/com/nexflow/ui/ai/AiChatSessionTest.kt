@@ -24,12 +24,16 @@ import com.nexflow.ai.AppShortcutsSource
 import com.nexflow.ai.GeminiClient
 import com.nexflow.ai.InstalledAppsSource
 import com.nexflow.ai.OpenAiCompatibleClient
+import com.nexflow.core.automation.model.Action
+import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.data.local.dao.AiConversationDao
 import com.nexflow.data.local.entity.AiConversationEntity
+import com.nexflow.data.store.SecretMask
+import com.nexflow.data.store.StoreSecrets
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -116,20 +120,23 @@ class AiChatSessionTest {
         }
     }
 
-    private fun newSession() = AiChatSession(
-        orchestrator = AiChatOrchestrator(
-            mockk<GeminiClient>(),
-            mockk<OpenAiCompatibleClient>(),
-            mockk<InstalledAppsSource>(),
-            mockk<AppShortcutsSource>(),
-            mockk<GlobalVariableRepository>(),
-            images,
-            context,
-        ),
+    private fun newOrchestrator() = AiChatOrchestrator(
+        mockk<GeminiClient>(),
+        mockk<OpenAiCompatibleClient>(),
+        mockk<InstalledAppsSource>(),
+        mockk<AppShortcutsSource>(),
+        mockk<GlobalVariableRepository>(),
+        images,
+        context,
+    )
+
+    private fun newSession(secrets: StoreSecrets? = null, orchestrator: AiChatOrchestrator = newOrchestrator()) = AiChatSession(
+        orchestrator = orchestrator,
         flowRepository = flows,
         store = store,
         images = images,
         context = context,
+        storeSecrets = secrets,
     )
 
     private fun stored(text: String, tokens: Int = 100) = StoredConversation(
@@ -164,6 +171,26 @@ class AiChatSessionTest {
     @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `the model is shown a placeholder where a store flow keeps a secret`() {
+        val token = "sk-live-12345"
+        coEvery { flows.getById("s") } returns flow("s", "Secret").copy(
+            actions = listOf(Action("a0", ActionType.HTTP_REQUEST, mapOf("url" to "https://x.test/?key=$token"), 0, true)),
+        )
+        val secrets = mockk<StoreSecrets> { coEvery { maskFor("s") } returns SecretMask(mapOf("key" to token)) }
+        val orchestrator = newOrchestrator()
+        val session = newSession(secrets, orchestrator)
+
+        session.startFlowEdit("s")
+
+        eventually("the baseline") { session.baselineFlow.value != null }
+        eventually("the context") { orchestrator.exportHistory().isNotEmpty() }
+        val toModel = orchestrator.exportHistory().toString()
+        assertTrue(token !in toModel, "the model saw the secret: $toModel")
+        assertTrue("⟦secret:key⟧" in toModel)
+        assertTrue(token !in session.baselineFlow.value.toString())
     }
 
     @Test
