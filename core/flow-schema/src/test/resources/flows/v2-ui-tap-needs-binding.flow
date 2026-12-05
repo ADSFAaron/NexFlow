@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "id": "9beb514c-7e30-4a13-8b31-78943598bb42",
+  "name": "Fixture search pending calibration",
+  "description": "Open the fixture search screen and verify a results heading.",
+  "tags": [],
+  "enabled": false,
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-01-01T00:00:00Z",
+  "requirements": {
+    "min_app_version": "1.8.0",
+    "flavors": [
+      "github"
+    ],
+    "capabilities": [
+      "ui.foreground",
+      "ui.nodes"
+    ]
+  },
+  "execution": {
+    "ui_session": "AUTO",
+    "queue_timeout_ms": 0,
+    "allowed_packages": [
+      "com.nexflow.fixture"
+    ]
+  },
+  "assets": [],
+  "triggers": [
+    {
+      "id": "9beb514c-7e30-4a13-8b31-78943598bb43",
+      "type": "MANUAL",
+      "config": {}
+    }
+  ],
+  "trigger_logic": "ANY",
+  "conditions": [],
+  "actions": [
+    {
+      "id": "9beb514c-7e30-4a13-8b31-78943598bb44",
+      "type": "UI_TAP",
+      "config": {},
+      "policy": {
+        "preconditions": [
+          {
+            "kind": "APP_FOREGROUND",
+            "package_name": "com.nexflow.fixture"
+          },
+          {
+            "kind": "SCREEN_UNLOCKED"
+          }
+        ],
+        "postconditions": [
+          {
+            "kind": "TARGET_PRESENT",
+            "target": {
+              "primary": {
+                "kind": "NODE",
+                "package_name": "com.nexflow.fixture",
+                "text": {
+                  "mode": "EXACT",
+                  "value": "Results"
+                }
+              }
+            }
+          }
+        ],
+        "timeout_ms": 8000
+      },
+      "origin": {
+        "binding_status": "NEEDS_BINDING"
+      },
+      "order": 0,
+      "enabled": true
+    }
+  ],
+  "variables": []
+}

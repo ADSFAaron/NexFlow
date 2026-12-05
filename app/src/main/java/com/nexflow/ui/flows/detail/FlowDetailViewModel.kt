@@ -36,15 +36,31 @@ import com.nexflow.permissions.PermissionReminder
 import com.nexflow.permissions.PermissionSetup
 import com.nexflow.permissions.PermissionSetupManager
 import com.nexflow.permissions.PermissionSetupResult
+import com.nexflow.data.FlowAssetStore
+import com.nexflow.data.bindRecordedTarget
+import com.nexflow.data.bindUiTap
+import com.nexflow.data.retargetWait
+import com.nexflow.data.applyTypedActionEdit
 import com.nexflow.data.toFlowJson
+import com.nexflow.data.validateV2Edit
+import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.GlobalVariableJson
+import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.service.FlowEngine
+import com.nexflow.service.RunningFlow
+import com.nexflow.core.automation.execution.RunDebugOptions
+import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.shortcut.ShortcutSyncManager
 import com.nexflow.trigger.OnceTrigger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import com.nexflow.data.saveRunAnswers
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -66,6 +82,7 @@ class FlowDetailViewModel @Inject constructor(
     private val flowEngine: FlowEngine,
     private val permissionChecker: FlowPermissionChecker,
     private val shortcutSyncManager: ShortcutSyncManager,
+    private val assetStore: FlowAssetStore? = null,
 ) : ViewModel() {
 
     private val flowId: String = checkNotNull(savedStateHandle["flowId"])
@@ -127,7 +144,7 @@ class FlowDetailViewModel @Inject constructor(
 
     /** Confirming a TIME trigger (re-)arms a "once" for its next occurrence; see [OnceTrigger]. */
     private fun Trigger.armed(): Trigger =
-        if (type == TriggerType.TIME) copy(config = OnceTrigger.stamp(config, System.currentTimeMillis())) else this
+        if (type == TriggerType.TIME) withTextFields(OnceTrigger.stamp(config, System.currentTimeMillis())) else this
 
     fun removeTrigger(id: String) = edit { copy(triggers = triggers.filter { it.id != id }) }
 
@@ -207,8 +224,8 @@ class FlowDetailViewModel @Inject constructor(
         }
 
         val optionsJson = kotlinx.serialization.json.Json.encodeToString(newOptions)
-        val updatedShowMenu = sorted[showMenuIdx].copy(
-            config = mapOf("title" to newTitle, "options" to optionsJson),
+        val updatedShowMenu = sorted[showMenuIdx].withTextFields(
+            mapOf("title" to newTitle, "options" to optionsJson),
         )
 
         // Build new block: for each new option reuse existing case (preserving body), add empty if new
@@ -315,6 +332,40 @@ class FlowDetailViewModel @Inject constructor(
         }
     }
 
+    private val _editRejected = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val editRejected: SharedFlow<String> = _editRejected.asSharedFlow()
+
+    suspend fun bindTapTarget(actionId: String, target: TargetSpec): Boolean =
+        repository.updateExisting(flowId) { current ->
+            current.bindUiTap(actionId, target).copy(updatedAt = System.currentTimeMillis())
+        }
+
+    /** Points any step that takes a `target` (set text, long press, set checked) at [target]. */
+    suspend fun bindTarget(actionId: String, target: TargetSpec): Boolean =
+        repository.updateExisting(flowId) { current ->
+            current.bindRecordedTarget(actionId, target).copy(updatedAt = System.currentTimeMillis())
+        }
+
+    /** Points a wait or check step at [target] instead of the element it waits for now. */
+    suspend fun bindWaitTarget(actionId: String, target: TargetSpec): Boolean =
+        repository.updateExisting(flowId) { current ->
+            current.retargetWait(actionId, target).copy(updatedAt = System.currentTimeMillis())
+        }
+
+    internal suspend fun saveTypedAction(
+        original: Action,
+        configText: String,
+        policyText: String,
+        completeBinding: Boolean,
+    ): Boolean = repository.updateExisting(flowId) { current ->
+        current.applyTypedActionEdit(original, configText, policyText, completeBinding, flowEngine::actionRejection)
+            .copy(updatedAt = System.currentTimeMillis())
+    }
+
+    val controlledRun: StateFlow<RunningFlow?> = flowEngine.runningFlows
+        .map { flows -> flows.firstOrNull { it.id == flowId && it.control != null } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val _isRunning = MutableStateFlow(false)
     val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
@@ -330,8 +381,11 @@ class FlowDetailViewModel @Inject constructor(
     private val _runSkipped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val runSkipped: SharedFlow<Unit> = _runSkipped.asSharedFlow()
 
-    fun runNow() {
-        if (_isRunning.value) return
+    suspend fun saveRunAnswers(answers: Map<String, String>) = repository.saveRunAnswers(flowId, answers)
+
+    fun runNow(): Boolean {
+        if (flow.value?.schemaVersion == 2) return flowEngine.requestUserRun(flowId)
+        if (_isRunning.value) return false
         runJob = viewModelScope.launch {
             _isRunning.value = true
             yield()
@@ -347,9 +401,33 @@ class FlowDetailViewModel @Inject constructor(
                 runJob = null
             }
         }
+        return true
+    }
+
+    fun debugRun(breakpoints: Set<String>): Boolean =
+        flow.value?.schemaVersion == 2 &&
+            flowEngine.requestUserRun(flowId, RunDebugOptions(pauseBeforeFirstStep = true, breakpoints = breakpoints))
+
+    fun stepRun() {
+        controlledRun.value?.let { flowEngine.stepRun(it.runId) }
+    }
+
+    fun runToAction(actionId: String) {
+        controlledRun.value?.let { flowEngine.runToAction(it.runId, actionId) }
+    }
+
+    fun pauseOrResume() {
+        val run = flowEngine.runningFlows.value.firstOrNull { it.id == flowId } ?: return
+        when (run.control?.value?.phase) {
+            RunPhase.RUNNING -> flowEngine.pauseRun(run.runId)
+            RunPhase.PAUSED, RunPhase.WAITING_USER -> flowEngine.resumeRun(run.runId)
+            else -> Unit
+        }
     }
 
     fun cancelRun() {
+        flowEngine.runningFlows.value.firstOrNull { it.id == flowId && it.control != null }
+            ?.let { flowEngine.cancelRun(it.runId) }
         runJob?.cancel()
         runJob = null
     }
@@ -372,26 +450,53 @@ class FlowDetailViewModel @Inject constructor(
     fun setIcon(icon: String?, iconColor: String?) =
         editAndRefreshShortcut { copy(icon = icon, iconColor = iconColor) }
 
-    fun exportAsJson(): String? {
+    suspend fun exportFile(directory: File, fileName: String): File? {
+        val document = exportDocument() ?: return null
+        return withContext(Dispatchers.IO) {
+            if (!directory.isDirectory) directory.mkdirs()
+            check(directory.isDirectory) { "Could not open export directory" }
+            if (document.assets.orEmpty().isEmpty()) {
+                File(directory, "$fileName.flow").apply {
+                    writeText(Json { prettyPrint = true }.encodeToString(document))
+                }
+            } else {
+                File(directory, "$fileName.flowpack").also {
+                    checkNotNull(assetStore).writePack(it, document)
+                }
+            }
+        }
+    }
+
+    private fun exportDocument(): FlowJson? {
         val f = flow.value ?: return null
-        val json = Json { prettyPrint = true }
-        val flowJson = f.toFlowJson().copy(
+        return f.toFlowJson().let { json ->
+            // An asked-for value is the user's own answer (a plate, a name): the recipient gets the
+            // question, not this device's answer.
+            json.copy(variables = json.variables.map { v ->
+                if (v.askOnRun && v.type == "STRING") v.copy(defaultValue = JsonPrimitive("")) else v
+            })
+        }.copy(
             // Declare the globals this flow uses so it still runs after import elsewhere;
             // only the declaration travels, never this device's live value.
             globalVariables = referencedGlobals(f).map { g ->
                 GlobalVariableJson(g.name, g.type.name, g.defaultValue)
             },
         )
-        return json.encodeToString(flowJson)
     }
 
     /** Globals named by a `{{g:x}}` reference or a `g:x` SET_VARIABLE target anywhere in [f]. */
     private fun referencedGlobals(f: Flow): List<GlobalVariable> {
-        val text = (f.actions.flatMap { it.config.values } + f.triggers.flatMap { it.config.values })
-            .joinToString("\n")
+        val text = (f.actions.flatMap { it.config.values } + f.triggers.flatMap { it.config.values } +
+            f.conditions.flatMap { it.config.values }).joinToString("\n")
         val referenced = GLOBAL_REF_REGEX.findAll(text).map { it.groupValues[1].trim() }.toMutableSet()
-        f.actions.filter { it.type == ActionType.SET_VARIABLE }
-            .mapNotNull { it.config["variable_name"] ?: it.config["name"] }
+        f.actions.flatMap {
+            when (it.type) {
+                ActionType.SET_VARIABLE -> listOfNotNull(it.config["variable_name"] ?: it.config["name"])
+                ActionType.TEXT_TRANSFORM -> listOfNotNull(it.config["output_variable"])
+                ActionType.UI_QUERY -> listOfNotNull(it.config["output_variable"], it.config["status_variable"])
+                else -> emptyList()
+            }
+        }
             .filter { it.startsWith(FlowInterpreter.GLOBAL_PREFIX) }
             .forEach { referenced += it.removePrefix(FlowInterpreter.GLOBAL_PREFIX) }
         return globalVariables.value.filter { it.name in referenced }
@@ -399,8 +504,20 @@ class FlowDetailViewModel @Inject constructor(
 
     private fun edit(transform: Flow.() -> Flow) {
         val current = flow.value ?: return
-        val updated = current.transform().copy(updatedAt = System.currentTimeMillis())
-        viewModelScope.launch { repository.save(updated) }
+        if (current.schemaVersion == 2) {
+            viewModelScope.launch {
+                try {
+                    repository.updateExisting(flowId) {
+                        it.transform().validateV2Edit().copy(updatedAt = System.currentTimeMillis())
+                    }
+                } catch (error: IllegalArgumentException) {
+                    _editRejected.emit(error.message.orEmpty())
+                }
+            }
+        } else {
+            val updated = current.transform().copy(updatedAt = System.currentTimeMillis())
+            viewModelScope.launch { repository.save(updated) }
+        }
     }
 
     /**

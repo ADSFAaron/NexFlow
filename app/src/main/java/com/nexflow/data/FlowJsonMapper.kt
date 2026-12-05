@@ -28,19 +28,16 @@ import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ConditionJson
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.core.flowschema.VariableJson
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/**
- * FlowJson → domain mapper shared by JSON import and the AI assistant.
- *
- * Unknown trigger/action types fall back to MANUAL/TOAST — lenient on purpose so files from
- * newer app versions still import. Callers that need strict types (the AI repair loop) must
- * reject unknown types before calling this.
- */
+/** Maps a validated export or AI proposal to the domain model. */
 fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
     val now = System.currentTimeMillis()
     fun String.toEpochMs() = runCatching {
@@ -66,39 +63,39 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
         triggers = triggers.map { tj ->
             Trigger(
                 id = tj.id,
-                type = runCatching { TriggerType.valueOf(tj.type) }.getOrDefault(TriggerType.MANUAL),
+                type = TriggerType.valueOf(tj.type),
                 // A "once" moment from elsewhere is another device's or another day's — already
                 // spent. Dropped, so the trigger is armed afresh when the flow is enabled here.
-                config = tj.config.toStringMap() - OnceTrigger.KEY_AT,
+                configJson = JsonObject(tj.config - OnceTrigger.KEY_AT),
             )
         },
-        triggerLogic = runCatching { TriggerLogic.valueOf(triggerLogic) }.getOrDefault(TriggerLogic.ANY),
+        triggerLogic = TriggerLogic.valueOf(triggerLogic),
         conditions = conditions.map { cj ->
             Condition(
                 id = cj.id,
                 type = cj.type,
-                config = cj.config.toStringMap(),
+                configJson = cj.config,
                 negate = cj.negate,
             )
         },
-        actions = actions.map { aj ->
-            Action(
-                id = aj.id,
-                type = runCatching { ActionType.valueOf(aj.type) }.getOrDefault(ActionType.TOAST),
-                config = aj.config.toStringMap(),
-                order = aj.order,
-                enabled = aj.enabled,
-            )
-        },
+        actions = actions.map(ActionJson::toDomainAction),
+        metadata = if (schemaVersion == 2) FlowMetadata(
+            requirements = requireNotNull(requirements),
+            execution = requireNotNull(execution),
+            assets = requireNotNull(assets),
+            source = source,
+        ) else null,
         variables = variables.map { vj ->
             Variable(
                 name = vj.name,
-                type = runCatching { VariableType.valueOf(vj.type) }.getOrDefault(VariableType.STRING),
+                type = VariableType.valueOf(vj.type),
                 // default_value is typed in the file (5, "5", true), but a flow variable holds
                 // text, so unwrap a primitive to its content rather than its JSON spelling —
                 // otherwise a string default arrives still wrapped in its quotes.
                 defaultValue = (vj.defaultValue as? JsonPrimitive)?.contentOrNull
                     ?: vj.defaultValue.toString(),
+                askOnRun = vj.askOnRun,
+                prompt = vj.prompt,
             )
         },
     )
@@ -123,21 +120,51 @@ fun AutomationFlow.toFlowJson(): FlowJson = FlowJson(
     enabled = enabled,
     createdAt = java.time.Instant.ofEpochMilli(createdAt).toString(),
     updatedAt = java.time.Instant.ofEpochMilli(updatedAt).toString(),
-    triggers = triggers.map { TriggerJson(it.id, it.type.name, it.config.toJsonObject()) },
+    triggers = triggers.map {
+        val config = if (it.type == TriggerType.TIME) JsonObject(it.configJson - OnceTrigger.KEY_AT) else it.configJson
+        TriggerJson(it.id, it.type.name, config)
+    },
     triggerLogic = triggerLogic.name,
     conditions = conditions.map {
-        ConditionJson(it.id, it.type, it.config.toJsonObject(), it.negate)
+        ConditionJson(it.id, it.type, it.configJson, it.negate)
     },
-    actions = actions.map {
-        ActionJson(it.id, it.type.name, it.config.toJsonObject(), it.order, it.enabled)
-    },
-    variables = variables.map { VariableJson(it.name, it.type.name, JsonPrimitive(it.defaultValue)) },
+    actions = actions.map(Action::toActionJson),
+    variables = variables.map { it.toVariableJson(schemaVersion) },
+    requirements = metadata?.requirements,
+    execution = metadata?.execution,
+    assets = metadata?.assets,
+    source = metadata?.source,
 )
 
-// Non-primitive values (e.g. a real JSON array for SHOW_MENU options) keep their JSON text,
-// matching how the editor stores them.
-private fun JsonObject.toStringMap(): Map<String, String> =
-    entries.associate { (k, v) -> k to ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) }
+internal fun ActionJson.toDomainAction(): Action = Action(
+    id = id,
+    type = ActionType.valueOf(type),
+    configJson = config,
+    order = order,
+    enabled = enabled,
+    policy = policy,
+    origin = origin,
+)
 
-private fun Map<String, String>.toJsonObject(): JsonObject =
-    JsonObject(mapValues { (_, v) -> JsonPrimitive(v) })
+internal fun Action.toActionJson(): ActionJson = ActionJson(
+    id = id,
+    type = type.name,
+    config = configJson,
+    order = order,
+    enabled = enabled,
+    policy = policy,
+    origin = origin,
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+internal fun Variable.toVariableJson(schemaVersion: Int): VariableJson {
+    val value = if (schemaVersion == 2) {
+        when (type) {
+            VariableType.STRING -> JsonPrimitive(defaultValue)
+            VariableType.INTEGER -> JsonPrimitive(defaultValue.toLong())
+            VariableType.BOOLEAN -> JsonPrimitive(defaultValue.toBooleanStrict())
+            VariableType.DECIMAL -> JsonUnquotedLiteral(defaultValue.toBigDecimal().toString())
+        }
+    } else JsonPrimitive(defaultValue)
+    return VariableJson(name, type.name, value, askOnRun, prompt)
+}

@@ -20,6 +20,10 @@ import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.flowschema.ActionJson
+import com.nexflow.core.flowschema.ActionOrigin
+import com.nexflow.core.flowschema.BindingStatus
+import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.GlobalVariableJson
@@ -33,12 +37,51 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.add
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** Shared FlowJson→domain mapper used by both JSON import and the AI assistant. */
 class FlowJsonMapperTest {
+
+    @Test
+    fun `typed editor validates policy and preserves action identity while resolving binding`() {
+        val initial = flowJson(enabled = false, actionType = "UI_LONG_PRESS",
+            actionConfig = buildJsonObject { put("duration_ms", 500) })
+        val flow = initial.copy(
+            schemaVersion = 2,
+            actions = initial.actions.map { it.copy(origin = ActionOrigin(bindingStatus = BindingStatus.NEEDS_BINDING)) },
+            requirements = FlowRequirements("1.8.0", listOf("github"), listOf("ui.foreground", "ui.gestures")),
+            execution = FlowExecution(allowedPackages = listOf("com.example.target")),
+            assets = emptyList(),
+        ).toDomain()
+        val original = flow.actions.single()
+        val config = """{"duration_ms":750,"target":{"primary":{"kind":"NODE","package_name":"com.example.target","resource_id":"com.example.target:id/submit"}}}"""
+        val draft = flow.applyTypedActionEdit(original, config, "", false) { _, _ -> error("Draft preflight") }
+        assertEquals(BindingStatus.NEEDS_BINDING, draft.actions.single().origin?.bindingStatus)
+
+        val updated = flow.applyTypedActionEdit(original, config, """{"timeout_ms":2000}""", true) { candidate, action ->
+            assertEquals(action, candidate.actions.single())
+            assertEquals(BindingStatus.VERIFIED, action.origin?.bindingStatus)
+            null
+        }
+        val step = updated.actions.single()
+        assertEquals(original.id, step.id)
+        assertEquals(original.order, step.order)
+        assertEquals(2000L, step.policy?.timeoutMs)
+        assertFalse(updated.enabled)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            flow.applyTypedActionEdit(original, config, """{"timeout_ms":"2000"}""", true) { _, _ -> null }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            flow.applyTypedActionEdit(original, config, "", true) { _, _ -> "unsupported" }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            updated.applyTypedActionEdit(original, config, "", true) { _, _ -> null }
+        }
+    }
 
     private fun flowJson(
         enabled: Boolean = true,
@@ -110,16 +153,10 @@ class FlowJsonMapperTest {
     }
 
     @Test
-    fun `unknown types fall back leniently for import compatibility`() {
-        val domain = flowJson(triggerType = "FUTURE_TRIGGER", actionType = "FUTURE_ACTION")
-            .toDomain()
-        assertEquals(TriggerType.MANUAL, domain.triggers.single().type)
-        assertEquals(ActionType.TOAST, domain.actions.single().type)
-    }
-
-    @Test
-    fun `invalid trigger logic falls back to ANY`() {
-        assertEquals(TriggerLogic.ANY, flowJson(triggerLogic = "SOMETIMES").toDomain().triggerLogic)
+    fun `unknown types cannot be mapped into executable actions or triggers`() {
+        assertThrows(IllegalArgumentException::class.java) { flowJson(triggerType = "FUTURE_TRIGGER").toDomain() }
+        assertThrows(IllegalArgumentException::class.java) { flowJson(actionType = "FUTURE_ACTION").toDomain() }
+        assertThrows(IllegalArgumentException::class.java) { flowJson(triggerLogic = "SOMETIMES").toDomain() }
     }
 
     @Test
@@ -142,6 +179,26 @@ class FlowJsonMapperTest {
         ).toDomain()
         // Editor stores menu options as a JSON array string; the mapper must match
         assertEquals("""["A","B"]""", domain.actions.single().config["options"])
+    }
+
+    @Test
+    fun `new editor values use catalog types and survive export and import`() {
+        val action = com.nexflow.core.automation.model.Action(
+            "a", ActionType.BRIGHTNESS_ADJUST, mapOf("level" to "42", "extra_dim" to "false"), 0, true,
+        )
+        val trigger = com.nexflow.core.automation.model.Trigger(
+            "t", TriggerType.TIME, mapOf("days" to "MON,WED", "time" to "08:00"),
+        )
+        val saved = flowJson().toDomain().copy(actions = listOf(action), triggers = listOf(trigger)).toFlowJson()
+        assertEquals(JsonPrimitive(42), saved.actions.single().config["level"])
+        assertEquals(JsonPrimitive(false), saved.actions.single().config["extra_dim"])
+        val days = buildJsonObject { putJsonArray("days") { add("MON"); add("WED") } }
+        assertEquals(days["days"], saved.triggers.single().config["days"])
+        val restored = FlowSerializer.decode(FlowSerializer.encode(saved)).getOrThrow().toDomain()
+        assertEquals("MON,WED", restored.triggers.single().config["days"])
+        val edited = restored.actions.single().withTextFields(mapOf("level" to "43", "extra_dim" to "true"))
+        assertEquals(JsonPrimitive(43), edited.configJson["level"])
+        assertEquals(JsonPrimitive(true), edited.configJson["extra_dim"])
     }
 
     // ----- global_variables (optional field, added after the first releases) -----
@@ -192,12 +249,9 @@ class FlowJsonMapperTest {
     }
 
     @Test
-    fun `an unknown variable type falls back to STRING like the other enums do`() {
-        val flow = flowJson(
-            variables = listOf(VariableJson("v", "NUMBER", JsonPrimitive("1"))),
-        ).toDomain()
-
-        assertEquals(VariableType.STRING, flow.variables.single().type)
+    fun `unknown variable type is rejected`() {
+        val file = flowJson(variables = listOf(VariableJson("v", "NUMBER", JsonPrimitive("1"))))
+        assertThrows(IllegalArgumentException::class.java) { file.toDomain() }
     }
 
     @Test

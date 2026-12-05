@@ -17,7 +17,8 @@ package com.nexflow.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Query
-import androidx.room.Update
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Upsert
 import com.nexflow.data.local.entity.FlowEntity
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,9 @@ interface FlowDao {
     @Query("SELECT * FROM flows WHERE id = :id")
     suspend fun getById(id: String): FlowEntity?
 
+    @Query("SELECT metadata_json FROM flows WHERE metadata_json IS NOT NULL")
+    suspend fun assetMetadata(): List<String>
+
     /**
      * A real upsert (INSERT, or UPDATE on a key clash), never `@Insert(REPLACE)`. SQLite's REPLACE
      * deletes the old row before inserting the new one, and that delete fires the `ON DELETE
@@ -41,6 +45,9 @@ interface FlowDao {
      */
     @Upsert
     suspend fun upsert(entity: FlowEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(entity: FlowEntity): Long
 
     @Query("DELETE FROM flows WHERE id = :id")
     suspend fun deleteById(id: String)

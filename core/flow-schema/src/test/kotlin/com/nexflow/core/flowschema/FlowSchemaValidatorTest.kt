@@ -43,6 +43,86 @@ class FlowSchemaValidatorTest {
     private fun FlowJson.problems() = FlowSchemaValidator.validate(this)
 
     @Test
+    fun `catalog checks the selected unit on the JVM`() {
+        val flow = valid()
+        fun delay(unit: String) = flow.copy(actions = listOf(flow.actions.single().copy(
+            type = "DELAY",
+            config = JsonObject(mapOf("duration_value" to JsonPrimitive(4000), "duration_unit" to JsonPrimitive(unit))),
+        )))
+        assertTrue(delay("MS").problems().isEmpty())
+        val problem = delay("SEC").problems().single()
+        assertEquals("actions[0].config.duration_value", problem.field)
+        assertTrue("0..3600" in problem.message)
+    }
+
+    @Test
+    fun `required capabilities include foreground changes and exclude background HTTP`() {
+        val flow = valid()
+        fun needs(type: String) = FlowCatalog.bundled.requirementsFor(flow.copy(
+            actions = listOf(flow.actions.single().copy(type = type)),
+        ))
+        assertEquals(listOf("ui.foreground"), needs("OPEN_APP").capabilities)
+        assertEquals(listOf("ui.gestures"), needs("SIMULATE_TAP").capabilities)
+        assertTrue(needs("HTTP_REQUEST").capabilities.isEmpty())
+        assertEquals(listOf("github"), needs("CALL_PHONE").flavors)
+    }
+
+    @Test
+    fun `client version is checked against the same requirements used by the index`() {
+        val catalog = FlowCatalog.bundled.copy(formatSince = mapOf(1 to "1.8.0"))
+        val problems = FlowSchemaValidator.validate(valid(), catalog, appVersion = "1.7.3")
+        assertEquals("requirements.min_app_version", problems.single().field)
+        assertTrue(FlowSchemaValidator.validate(valid(), catalog, appVersion = "1.10.0").isEmpty())
+    }
+
+    private fun blocks(vararg types: String): List<ValidationError> = valid().copy(
+        actions = types.mapIndexed { index, type ->
+            ActionJson(uuid(), type, JsonObject(emptyMap()), index, true)
+        },
+    ).problems().filter { it.isError }
+
+    @Test
+    fun `control flow must close the innermost block`() {
+        assertTrue(blocks("IF_BLOCK", "SHOW_MENU", "MENU_CASE", "REPEAT_BLOCK", "END_REPEAT",
+            "END_MENU", "ELSE_BLOCK", "END_IF").isEmpty())
+        assertEquals("actions[2].type", blocks("IF_BLOCK", "REPEAT_BLOCK", "END_IF", "END_REPEAT").first().field)
+        assertEquals("actions[2].type", blocks("IF_BLOCK", "ELSE_BLOCK", "ELSE_BLOCK", "END_IF").single().field)
+        assertEquals("actions[0].type", blocks("MENU_CASE").single().field)
+    }
+
+    @Test
+    fun `nesting limit counts all block types together`() {
+        val types = List(10) { "IF_BLOCK" } + List(10) { "SHOW_MENU" }
+        val closing = List(10) { "END_MENU" } + List(10) { "END_IF" }
+        assertTrue(blocks(*(types + closing).toTypedArray()).isEmpty())
+        assertEquals("actions[20].type", blocks(*(types + "REPEAT_BLOCK").toTypedArray()).single().field)
+    }
+
+    @Test
+    fun `version is validated before the action payload`() {
+        for (version in listOf("99", "\"1\"", "null", "1.5")) {
+            val json = """{"schema_version":$version,"actions":false}"""
+            val failure = FlowSerializer.decode(json).exceptionOrNull()
+            assertTrue(failure?.message.orEmpty().startsWith("/schema_version"), "$failure")
+        }
+    }
+
+    @Test
+    fun `unknown root fields are rejected`() {
+        val encoded = FlowSerializer.encode(valid())
+        val unknown = encoded.dropLast(1) + ""","unrecognized":true}"""
+        assertTrue(FlowSerializer.decode(unknown).isFailure)
+        assertTrue(FlowSerializer.decode(encoded).isSuccess)
+    }
+
+    @Test
+    fun `flow size limit counts UTF-8 bytes`() {
+        val text = "界".repeat(720_000)
+        val json = FlowSerializer.encode(valid().copy(description = text))
+        assertTrue(FlowSerializer.decode(json).exceptionOrNull()?.message.orEmpty().contains("2 MiB"))
+    }
+
+    @Test
     fun `a well-formed flow has no problems`() {
         assertEquals(emptyList<ValidationError>(), valid().problems())
     }

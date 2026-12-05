@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="fixture_confirm" type="id" />
+    <item name="fixture_duplicate" type="id" />
+    <item name="fixture_count" type="id" />
+    <item name="fixture_enable_service" type="id" />
+    <item name="fixture_find_targets" type="id" />
+    <item name="fixture_target_picker" type="id" />
+    <item name="fixture_try_tap" type="id" />
+    <item name="fixture_status" type="id" />
+    <string name="fixture_title" translatable="false">NexFlow accessibility fixture</string>
+    <string name="fixture_confirm" translatable="false">Confirm</string>
+    <string name="fixture_count" translatable="false">Click count: %1$d</string>
+    <string name="fixture_enable_service" translatable="false">Accessibility settings</string>
+    <string name="fixture_find_targets" translatable="false">Find targets</string>
+    <string name="fixture_target_picker" translatable="false">Select a target</string>
+    <string name="fixture_try_tap" translatable="false">Try node tap</string>
+    <string name="fixture_service_description" translatable="false">This debug service can read visible UI nodes on demand and send guarded clicks in the accessibility trial. It also supports NexFlow’s existing app launch triggers, gestures, and screenshots.</string>
+    <string name="fixture_instructions" translatable="false">Enable the service for this test app, then find and select a target.</string>
+    <string name="fixture_targets_found" translatable="false">Targets found: %1$d</string>
+    <string name="fixture_dispatched" translatable="false">Click dispatched</string>
+    <string name="fixture_failed" translatable="false">Trial stopped: %1$s</string>
+    <item name="fixture_text" type="id" />
+    <item name="fixture_checked" type="id" />
+    <string name="fixture_text_label" translatable="false">Fixture input</string>
+    <string name="fixture_checked_label" translatable="false">Fixture checkbox</string>
+    <item name="fixture_scroll" type="id" />
+</resources>

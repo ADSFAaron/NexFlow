@@ -29,6 +29,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import com.nexflow.data.deviceFlowCapabilities
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +69,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.nexflow.prefs.LogRetentionOption
 import com.nexflow.prefs.LogRetentionPrefs
@@ -79,6 +84,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.nexflow.BuildConfig
 import com.nexflow.R
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -87,7 +93,7 @@ import com.nexflow.prefs.AiProvider
 import com.nexflow.prefs.AutoStartPrefs
 import com.nexflow.prefs.DetailedLogPrefs
 import com.nexflow.prefs.ExecutionFeedbackPrefs
-import com.nexflow.ui.flowimport.ImportReviewDialog
+import com.nexflow.ui.flowimport.ImportReviewHost
 import com.nexflow.ui.flowimport.ImportViewModel
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -182,26 +188,33 @@ fun SettingsScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-
-    // Importing from here used to report nothing at all — same review as the Flows screen.
-    val importResult by importVm.result.collectAsState()
+    val capabilitiesPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri, "w")
+                        ?: throw IOException("Document is not writable")
+                    output.bufferedWriter().use { it.write(deviceFlowCapabilities().encode()) }
+                }
+            } catch (_: IOException) {
+                snackbarHostState.showSnackbar(resources.getString(R.string.settings_export_capabilities_failed))
+            } catch (_: SecurityException) {
+                snackbarHostState.showSnackbar(resources.getString(R.string.settings_export_capabilities_failed))
+            }
+        }
+    }
 
     val filePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
-        val content = context.contentResolver.openInputStream(uri)
-            ?.bufferedReader()?.use { it.readText() } ?: return@rememberLauncherForActivityResult
-        importVm.importAuto(content)
+        importVm.importDocument(context.contentResolver, uri)
     }
 
-    importResult?.let { result ->
-        ImportReviewDialog(
-            result = result,
-            onDismiss = importVm::clearResult,
-            onOpenItem = onOpenFlow,
-        )
-    }
+    ImportReviewHost(importVm, onOpenItem = onOpenFlow)
+
 
     if (showAccessibilityDisclosure) {
         AlertDialog(
@@ -618,6 +631,28 @@ fun SettingsScreen(
                             leading = { Icon(Icons.Outlined.Info, contentDescription = null) },
                             onClick = onAboutClick,
                         )
+                    }
+                    item { shapes ->
+                        SettingsItem(
+                            shapes = shapes,
+                            title = stringResource(R.string.settings_export_capabilities),
+                            leading = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
+                            onClick = { capabilitiesPicker.launch("capabilities.json") },
+                        )
+                    }
+                    if (BuildConfig.DEBUG && BuildConfig.FLAVOR == "github" && BuildConfig.APPLICATION_ID.endsWith(".uitest")) {
+                        item { shapes ->
+                            SettingsItem(
+                                shapes = shapes,
+                                title = stringResource(R.string.settings_ui_driver_trial),
+                                leading = { Icon(Icons.Outlined.Troubleshoot, contentDescription = null) },
+                                onClick = {
+                                    context.startActivity(Intent().setClassName(
+                                        context, "com.nexflow.uiautomation.UiDriverFixtureActivity",
+                                    ))
+                                },
+                            )
+                        }
                     }
                 }
             }

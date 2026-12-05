@@ -15,7 +15,7 @@
  */
 package com.nexflow.ai
 
-import android.content.Context
+import com.nexflow.BuildConfig
 import com.nexflow.FlavorFeatures
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.ActionType
@@ -23,6 +23,7 @@ import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
+import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.validation.FlowConfigValidator
 import java.time.Instant
@@ -40,8 +41,7 @@ import kotlinx.serialization.json.jsonObject
  * only names, types, and config; ids, timestamps, order, and the disabled flag are injected
  * here so they can never be wrong.
  *
- * Unlike the import path, unknown types/keys are ERRORS (not fallbacks) — they go back to
- * Gemini as a functionResponse so it can correct itself.
+ * Catalog errors are returned to the provider so it can repair a proposal before it is saved.
  */
 object FlowDraftMapper {
 
@@ -58,7 +58,6 @@ object FlowDraftMapper {
      */
     fun fromArgs(
         args: JsonObject,
-        context: Context,
         knownGlobals: Set<String> = emptySet(),
         isInstalled: (String) -> Boolean = { true },
     ): DraftResult {
@@ -71,11 +70,11 @@ object FlowDraftMapper {
         if (triggerLogic !in listOf("ANY", "ALL")) errors += "trigger_logic: must be ANY or ALL"
 
         val triggers = (args["triggers"] as? JsonArray).orEmpty()
-            .mapIndexedNotNull { i, element -> parseTrigger(element, i, context, isInstalled, errors) }
+            .mapIndexedNotNull { i, element -> parseTrigger(element, i, isInstalled, errors) }
         if (triggers.isEmpty()) errors += "triggers: at least one trigger is required"
 
         val actions = (args["actions"] as? JsonArray).orEmpty()
-            .mapIndexedNotNull { i, element -> parseAction(element, i, context, isInstalled, errors) }
+            .mapIndexedNotNull { i, element -> parseAction(element, i, isInstalled, errors) }
         if (actions.isEmpty()) errors += "actions: at least one action is required"
 
         errors += validateMenuMarkers(actions)
@@ -85,7 +84,7 @@ object FlowDraftMapper {
 
         val now = Instant.now().toString()
         val flow = FlowJson(
-            schemaVersion = 1,
+            schemaVersion = FlowSerializer.CURRENT_SCHEMA_VERSION,
             id = UUID.randomUUID().toString(),
             name = name.take(100),
             description = description.take(2000),
@@ -103,14 +102,13 @@ object FlowDraftMapper {
             variables = emptyList(),
         )
 
-        val schemaErrors = FlowSchemaValidator.validate(flow).map { "${it.field}: ${it.message}" }
+        val schemaErrors = FlowSchemaValidator.validate(flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME).map { "${it.field}: ${it.message}" }
         return DraftResult(flow = flow.takeIf { schemaErrors.isEmpty() }, errors = schemaErrors)
     }
 
     private fun parseTrigger(
         element: JsonElement,
         index: Int,
-        context: Context,
         isInstalled: (String) -> Boolean,
         errors: MutableList<String>,
     ): TriggerJson? {
@@ -127,14 +125,13 @@ object FlowDraftMapper {
                     }"
             }
         val config = parseConfig(obj["config"], "triggers[$index].config", errors)
-        errors += FlowConfigValidator(context, isInstalled).trigger(type, config, "triggers[$index]")
+        errors += FlowConfigValidator(isInstalled).trigger(type, config, "triggers[$index]")
         return TriggerJson(id = UUID.randomUUID().toString(), type = type.name, config = config)
     }
 
     private fun parseAction(
         element: JsonElement,
         index: Int,
-        context: Context,
         isInstalled: (String) -> Boolean,
         errors: MutableList<String>,
     ): ActionJson? {
@@ -151,7 +148,7 @@ object FlowDraftMapper {
                     }"
             }
         val config = parseConfig(obj["config"], "actions[$index].config", errors)
-        errors += FlowConfigValidator(context, isInstalled).action(type, config, "actions[$index]")
+        errors += FlowConfigValidator(isInstalled).action(type, config, "actions[$index]")
         return ActionJson(
             id = UUID.randomUUID().toString(),
             type = type.name,

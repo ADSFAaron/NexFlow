@@ -15,8 +15,15 @@
  */
 package com.nexflow.core.macrodroid.parser
 
+import com.nexflow.core.macrodroid.model.MdrParseIssue
+import com.nexflow.core.macrodroid.model.MdrMacro
 import com.nexflow.core.macrodroid.model.MdrRoot
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 
 private val mdrJson = Json {
     ignoreUnknownKeys = true
@@ -27,7 +34,27 @@ private val mdrJson = Json {
 object MdrParser {
 
     fun parse(content: String): Result<MdrRoot> = runCatching {
-        mdrJson.decodeFromString<MdrRoot>(content)
+        val root = mdrJson.parseToJsonElement(content) as? JsonObject
+            ?: throw IllegalArgumentException("Expected a MacroDroid JSON object")
+        require("schema_version" !in root) { "Expected a MacroDroid export" }
+        val backup = root["macroList"]
+        require(backup == null || backup is JsonArray) { "macroList must be an array" }
+        val entries = backup.orEmpty().ifEmpty { listOfNotNull(root["macro"]) }
+        val rejected = mutableListOf<MdrParseIssue>()
+        val macros = entries.mapIndexedNotNull { index, entry ->
+            try {
+                mdrJson.decodeFromJsonElement<MdrMacro>(entry)
+            } catch (e: IllegalArgumentException) {
+                val name = ((entry as? JsonObject)?.get("m_name") as? JsonPrimitive)?.contentOrNull
+                rejected += MdrParseIssue(name ?: "macroList[$index]", e.message.orEmpty())
+                null
+            }
+        }
+        if (backup.isNullOrEmpty() && root["macro"] != null) {
+            MdrRoot(singleMacro = macros.singleOrNull(), rejected = rejected)
+        } else {
+            MdrRoot(macroList = macros, rejected = rejected)
+        }
     }
 
     /**
@@ -38,8 +65,8 @@ object MdrParser {
      * MacroDroid's own and appear in every export: the backup wrapper and the single-macro
      * wrapper respectively.
      */
-    fun looksLikeMacroDroid(content: String): Boolean =
-        MACRODROID_MARKERS.any { it in content }
-
-    private val MACRODROID_MARKERS = listOf("\"macroList\"", "\"m_classType\"")
+    fun looksLikeMacroDroid(content: String): Boolean {
+        val root = runCatching { mdrJson.parseToJsonElement(content) }.getOrNull() as? JsonObject ?: return false
+        return "schema_version" !in root && (root["macroList"] is JsonArray || root["macro"] is JsonObject)
+    }
 }

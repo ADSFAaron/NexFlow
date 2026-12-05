@@ -105,6 +105,22 @@ class FlowInterpreterStepReportTest {
     }
 
     @Test
+    fun `an executor skip retains its note and the next action runs`() = runTest {
+        val skipped = object : ActionExecutor {
+            override val supportedType = ActionType.CLIPBOARD_COPY
+            override suspend fun execute(action: Action, variables: MutableMap<String, String>) =
+                ActionResult.Skipped("missing_input")
+        }
+        val (result, steps) = run(
+            listOf(action(ActionType.CLIPBOARD_COPY, 0), action(ActionType.TOAST, 1)),
+            extra = arrayOf(skipped),
+        )
+        assertEquals(InterpreterResult.Success, result)
+        assertEquals(listOf(ExecutionStatus.SKIPPED, ExecutionStatus.SUCCESS), steps.map { it.status })
+        assertEquals("missing_input", steps.first().note)
+    }
+
+    @Test
     fun `end markers are not reported`() = runTest {
         val (_, steps) = run(
             listOf(

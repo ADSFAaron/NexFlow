@@ -15,6 +15,9 @@
  */
 package com.nexflow.store.tools
 
+import com.nexflow.core.flowschema.DemonstrationSession
+import com.nexflow.core.flowschema.FlowCapabilities
+import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.StoreIndex
@@ -45,6 +48,45 @@ class CliTest {
         val dir = File(repo, "flows/${meta.slug}").apply { mkdirs() }
         File(dir, "meta.json").writeText(StoreJson.json.encodeToString(StoreMeta.serializer(), meta))
         File(dir, "flow.json").writeText(FlowSerializer.encode(flow))
+    }
+
+    @Test
+    fun `v2 commands validate compatibility and round trip a package`() {
+        val fixture = File("../flow-schema/src/test/resources/flows/v2-ui-tap-needs-binding.flow").canonicalFile
+        val destination = File(tmp, "sample.flowpack")
+        assertEquals(0, cli("validate-v2", "--flow", fixture.path, "--flavor", "github", "--app-version", "1.8.0"))
+        assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--flavor", "play"))
+        assertTrue(output.any { "/requirements/flavors" in it }, "$output")
+        assertEquals(0, cli("pack-v2", "--flow", fixture.path, "--out", destination.path), "$output")
+        assertEquals(0, cli("verify-pack", "--pack", destination.path), "$output")
+
+        val caps = FlowCapabilities("1.8.0", "github", 31, 2, listOf(1, 2), listOf("UI_TAP"),
+            listOf("NODE", "POINT"), listOf("ui.foreground", "ui.gestures", "ui.nodes"),
+            listOf("APP"), FlowCatalog.bundled)
+        val capabilities = File(tmp, "capabilities.json").apply { writeText(caps.encode()) }
+        assertEquals(0, cli("validate-v2", "--flow", fixture.path, "--capabilities", capabilities.path), "$output")
+
+        capabilities.writeText(caps.copy(typedActions = emptyList()).encode())
+        assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--capabilities", capabilities.path))
+        assertTrue(output.any { "/actions/0/type" in it }, "$output")
+
+        capabilities.writeText(caps.copy(typedWindowTypes = emptyList()).encode())
+        assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--capabilities", capabilities.path))
+        assertTrue(output.any { "/target/primary/window" in it }, "$output")
+
+        capabilities.writeText(caps.copy(currentSchema = 1, acceptedSchemas = listOf(1)).encode())
+        assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--capabilities", capabilities.path))
+        assertTrue(output.any { "cannot import Flow v2" in it }, "$output")
+    }
+
+    @Test
+    fun `evidence verification accepts a demo and rejects it as an executable package`() {
+        val path = File(tmp, "evidence.nexdemo.zip")
+        DemonstrationSession(setOf("com.nexflow.fixture"), 0).stop(10).writeArchive(path)
+
+        assertEquals(0, cli("verify-evidence", "--archive", path.path), "$output")
+        assertTrue(output.any { it == "ok demonstration (2 files)" }, "$output")
+        assertEquals(2, cli("verify-pack", "--pack", path.path))
     }
 
     @Test
@@ -127,7 +169,7 @@ class CliTest {
     fun `a catalog newer than the tool is refused, not misread`() {
         val repo = repo()
         val newer = File(tmp, "catalog.json").apply {
-            writeText(File(catalog).readText().replaceFirst("\"catalog_version\": 1", "\"catalog_version\": 99"))
+            writeText(File(catalog).readText().replaceFirst("\"catalog_version\": ${com.nexflow.core.flowschema.FlowCatalog.CURRENT_VERSION}", "\"catalog_version\": 99"))
         }
         assertEquals(2, cli("validate", "--repo", repo.path, "--catalog", newer.path))
         assertTrue(output.any { "newer than this tool" in it }, "$output")

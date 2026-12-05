@@ -23,6 +23,8 @@ import com.nexflow.core.automation.model.Trigger
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.data.saveRunAnswers
 import com.nexflow.permissions.FlowPermissionChecker
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.permissions.PermissionSetup
@@ -162,12 +164,18 @@ class FlowsViewModel @Inject constructor(
     private val _runSkipped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val runSkipped: SharedFlow<Unit> = _runSkipped.asSharedFlow()
 
-    fun runFlow(id: String) {
+    /** @param answers values for the flow's asked-for variables, saved before the run starts. */
+    fun runFlow(id: String, answers: Map<String, String> = emptyMap()) {
         viewModelScope.launch {
+            repository.saveRunAnswers(id, answers)
             // If something is missing, guide the user to grant it rather than running a flow
             // that would silently no-op (or throw). Otherwise run it now.
             if (!remindIfMissingPermissions(id, autoEnable = false)) {
-                if (flowEngine.runNow(id) == ExecutionStatus.SKIPPED) _runSkipped.tryEmit(Unit)
+                if (repository.getById(id)?.schemaVersion == 2) {
+                    flowEngine.requestUserRun(id)
+                } else if (flowEngine.runNow(id) == ExecutionStatus.SKIPPED) {
+                    _runSkipped.tryEmit(Unit)
+                }
             }
         }
     }
@@ -188,7 +196,7 @@ class FlowsViewModel @Inject constructor(
             repository.save(
                 Flow(
                     id = id,
-                    schemaVersion = 1,
+                    schemaVersion = FlowSerializer.CURRENT_SCHEMA_VERSION,
                     name = name,
                     description = description,
                     author = null,

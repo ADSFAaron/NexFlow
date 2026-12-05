@@ -53,6 +53,17 @@ object LogMessages {
         "set_var_eval" to Spec(R.string.logmsg_set_var_eval),
         "set_var_too_long" to Spec(R.string.logmsg_set_var_too_long),
         "no_executor" to Spec(R.string.logmsg_no_executor, mapOf(0 to Arg.ACTION)),
+        "target_needs_binding" to Spec(R.string.logmsg_target_needs_binding),
+        "action_policy_unsupported" to Spec(R.string.logmsg_action_policy_unsupported, mapOf(0 to Arg.ACTION)),
+        "ui_tap_unsupported" to Spec(R.string.logmsg_ui_tap_unsupported),
+        "ui_tap_failed" to Spec(R.string.logmsg_ui_tap_failed),
+        "ui_read_failed" to Spec(R.string.logmsg_ui_read_failed),
+        "ui_node_change_failed" to Spec(R.string.logmsg_ui_node_change_failed),
+        "ui_node_outcome_unknown" to Spec(R.string.logmsg_ui_node_outcome_unknown),
+        "text_transform_failed" to Spec(R.string.logmsg_text_transform_failed),
+        "output_unavailable" to Spec(R.string.logmsg_output_unavailable),
+        "ui_tap_outcome_unknown" to Spec(R.string.logmsg_ui_tap_outcome_unknown),
+        "flow_schedule_failed" to Spec(R.string.logmsg_flow_schedule_failed),
         "action_threw" to Spec(R.string.logmsg_action_threw, mapOf(0 to Arg.ACTION)),
         "unknown_global" to Spec(R.string.logmsg_unknown_global),
         "unexpected" to Spec(R.string.logmsg_unexpected),
@@ -62,7 +73,7 @@ object LogMessages {
         "cond_no_evaluator" to Spec(R.string.logmsg_cond_no_evaluator, mapOf(0 to Arg.COND)),
         "speaker_none" to Spec(R.string.logmsg_speaker_none),
         "speaker_rejected" to Spec(R.string.logmsg_speaker_rejected),
-        "screenshot_os" to Spec(R.string.logmsg_screenshot_os),
+        "screenshot_capture_failed" to Spec(R.string.logmsg_screenshot_capture_failed),
         "needs_accessibility" to Spec(R.string.logmsg_needs_accessibility, mapOf(0 to Arg.ACTION)),
         "screenshot_failed" to Spec(R.string.logmsg_screenshot_failed),
         "menu_no_options" to Spec(R.string.logmsg_menu_no_options),
@@ -131,6 +142,7 @@ object LogMessages {
     fun render(context: Context, stored: String?): String? {
         stored ?: return null
         val parsed = LogText.parse(stored) ?: return stored
+        if (parsed.code == "screenshot_os") return context.getString(R.string.logmsg_screenshot_os)
         val spec = SPECS[parsed.code] ?: return LogText.debug(stored)
         val args = parsed.args.mapIndexed { index, value -> describe(context, spec.args[index], value) }
         // A message with fewer arguments than its wording expects (written by another version)

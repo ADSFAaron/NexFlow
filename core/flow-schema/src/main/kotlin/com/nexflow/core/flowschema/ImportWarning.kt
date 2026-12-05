@@ -86,6 +86,7 @@ object ImportWarnings {
     const val HTTP_EXTRAS_DROPPED = "http_extras_dropped"
 
     // --- .flow import ---------------------------------------------------------------------
+    const val NEEDS_BINDING = "needs_binding"
     /** args: variable name */
     const val GLOBAL_CREATED = "global_created"
     /** args: variable name */

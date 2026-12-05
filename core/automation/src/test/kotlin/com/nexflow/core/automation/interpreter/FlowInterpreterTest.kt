@@ -15,15 +15,24 @@
  */
 package com.nexflow.core.automation.interpreter
 
+import com.nexflow.core.automation.LogText
+import com.nexflow.core.automation.execution.RunContext
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.flowschema.ActionOrigin
+import com.nexflow.core.flowschema.BindingStatus
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -63,6 +72,77 @@ class FlowInterpreterTest {
 
     private fun action(type: ActionType, order: Int, config: Map<String, String> = emptyMap()) =
         Action(id = "a$order", type = type, config = config, order = order, enabled = true)
+
+    @Test
+    fun `executor and step observer share the submitted run identity`() = runTest {
+        val ids = mutableListOf<String?>()
+        val executor = object : ActionExecutor {
+            override val supportedType = ActionType.TOAST
+            override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
+                ids += currentCoroutineContext()[RunContext]?.id
+                return ActionResult.Success
+            }
+        }
+        val flow = flow(listOf(action(ActionType.TOAST, 0), action(ActionType.TOAST, 1)))
+        val run = RunContext(flow, id = "fixture-run")
+        FlowInterpreter(mapOf(executor.supportedType to executor)).execute(
+            flow,
+            onStep = { ids += currentCoroutineContext()[RunContext]?.id },
+            run = run,
+        )
+        assertEquals(List(4) { run.id }, ids)
+    }
+
+    @Test
+    fun `an unbound action stops the run at that step after earlier steps ran`() = runTest {
+        val executor = RecordingExecutor()
+        val toast = action(ActionType.TOAST, 0, mapOf("message" to "runs first"))
+        val pending = action(ActionType.UI_TAP, 1).copy(
+            origin = ActionOrigin(bindingStatus = BindingStatus.NEEDS_BINDING),
+        )
+        val after = action(ActionType.TOAST, 2, mapOf("message" to "must not run"))
+        val failed = mutableListOf<String>()
+        val result = interpreter(executor).execute(
+            flow(listOf(toast, pending, after)).copy(schemaVersion = 2),
+            onStep = { if (it.status == ExecutionStatus.FAIL) failed += it.actionId },
+        )
+
+        assertEquals(LogText.of("target_needs_binding", pending.id), (result as InterpreterResult.Failure).message)
+        assertEquals(listOf("runs first"), executor.messages)
+        assertEquals(listOf(pending.id), failed)
+    }
+
+    @Test
+    fun `a policy on a legacy action is ignored at run time`() = runTest {
+        val executor = RecordingExecutor()
+        val toast = action(ActionType.TOAST, 0, mapOf("message" to "hi")).copy(
+            policy = com.nexflow.core.flowschema.ActionPolicy(),
+        )
+        val result = interpreter(executor).execute(flow(listOf(toast)).copy(schemaVersion = 2))
+
+        assertEquals(InterpreterResult.Success, result)
+        assertEquals(listOf("hi"), executor.messages)
+    }
+
+    @Test
+    fun `menu interpolation keeps each label in one array element`() = runTest {
+        val config = Json.parseToJsonElement("""{"options":["{{label}}"],"other":{"keep":"{{label}}"}}""").jsonObject
+        val menu = Action("menu", ActionType.SHOW_MENU, config, 0, true)
+        val label = """One","Two"""
+        var observed: Action? = null
+        val executor = object : ActionExecutor {
+            override val supportedType = ActionType.SHOW_MENU
+            override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
+                observed = action
+                return ActionResult.Skipped()
+            }
+        }
+        FlowInterpreter(mapOf(ActionType.SHOW_MENU to executor)).execute(
+            flow(listOf(menu, action(ActionType.END_MENU, 1)), listOf(Variable("label", VariableType.STRING, label))),
+        )
+        assertEquals(kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(label))), observed?.configJson?.get("options"))
+        assertEquals(config["other"], observed?.configJson?.get("other"))
+    }
 
     // ----- expression evaluator -----
 

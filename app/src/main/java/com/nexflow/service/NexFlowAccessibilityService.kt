@@ -16,18 +16,24 @@
 package com.nexflow.service
 
 import android.accessibilityservice.AccessibilityService
-import android.content.ContentValues
-import android.graphics.Bitmap
-import android.os.Build
-import android.provider.MediaStore
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
+import com.nexflow.BuildConfig
 import com.nexflow.event.AppLaunchEventSource
+import com.nexflow.uiautomation.AndroidGestureDispatcher
+import com.nexflow.uiautomation.AndroidUiNodeDriver
+import com.nexflow.uiautomation.buildPlatformGesture
+import com.nexflow.core.automation.ui.DisplayStroke
+import com.nexflow.core.automation.ui.UiFailure
+import com.nexflow.core.automation.ui.UiResult
+import com.nexflow.core.flowschema.GesturePoint
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -40,11 +46,20 @@ class NexFlowAccessibilityService : AccessibilityService() {
     interface ScreenshotEntryPoint {
         fun screenshotCoordinator(): ScreenshotCoordinator
         fun gestureCoordinator(): GestureCoordinator
+        fun gestureDispatcher(): AndroidGestureDispatcher
+        fun uiNodeDriver(): AndroidUiNodeDriver
+        fun flowRecorder(): FlowRecorder
+        fun targetPreview(): TargetPreview
     }
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private lateinit var coordinator: ScreenshotCoordinator
     private lateinit var gestures: GestureCoordinator
+    private lateinit var gestureDispatcher: AndroidGestureDispatcher
+    private lateinit var nodeDriver: AndroidUiNodeDriver
+    private lateinit var recorder: FlowRecorder
+    private lateinit var preview: TargetPreview
+    private var connectionJobs: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -52,108 +67,60 @@ class NexFlowAccessibilityService : AccessibilityService() {
             .fromApplication(applicationContext, ScreenshotEntryPoint::class.java)
         coordinator = entryPoint.screenshotCoordinator()
         gestures = entryPoint.gestureCoordinator()
+        gestureDispatcher = entryPoint.gestureDispatcher()
+        nodeDriver = entryPoint.uiNodeDriver()
+        recorder = entryPoint.flowRecorder()
+        preview = entryPoint.targetPreview()
     }
 
     override fun onServiceConnected() {
-        scope.launch {
-            for (deferred in coordinator.channel) {
-                captureAndSave(deferred)
-            }
+        connectionJobs?.cancel()
+        coordinator.connected(this)
+        gestureDispatcher.connected(this)
+        gestures.connected(this)
+        if (BuildConfig.FLAVOR == "github" &&
+            serviceInfo.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT != 0
+        ) {
+            nodeDriver.connected(this)
+            // Recording needs click and text events, which only the builds that declare them get.
+            val events = AccessibilityEvent.TYPE_VIEW_CLICKED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+            if (serviceInfo.eventTypes and events == events) recorder.connected(this)
+            preview.connected(this)
         }
-        scope.launch {
-            for (request in gestures.channel) {
-                dispatchStroke(request)
-            }
+        connectionJobs = scope.launch {
+            for (request in gestures.channel) dispatchStroke(request)
         }
     }
 
-    private fun dispatchStroke(request: GestureCoordinator.GestureRequest) {
-        // Consecutive duplicates make a zero-length segment, which StrokeDescription rejects.
-        val points = request.points.filterIndexed { i, p ->
-            i == 0 || p.x != request.points[i - 1].x || p.y != request.points[i - 1].y
-        }
-        if (points.isEmpty()) {
+    private suspend fun dispatchStroke(request: GestureCoordinator.GestureRequest) {
+        if (!gestures.isCurrent(request) || request.points.isEmpty()) {
             request.result.complete(false)
             return
         }
-        val path = android.graphics.Path().apply {
-            moveTo(points.first().x, points.first().y)
-            points.drop(1).forEach { lineTo(it.x, it.y) }
-        }
-        val duration = request.durationMs.coerceIn(
-            1L,
-            android.accessibilityservice.GestureDescription.getMaxGestureDuration(),
-        )
-        // StrokeDescription throws on coordinates outside the display, and these come straight
-        // from user-typed config — a throw here would take the whole service down.
-        val gesture = runCatching {
-            android.accessibilityservice.GestureDescription.Builder()
-                .addStroke(
-                    android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, duration),
-                )
-                .build()
-        }.getOrElse {
+        val duration = request.durationMs.coerceIn(1L, android.accessibilityservice.GestureDescription.getMaxGestureDuration())
+        val stroke = DisplayStroke(request.points.map { GesturePoint(it.x.toDouble(), it.y.toDouble()) }, 0, duration)
+        val description = buildPlatformGesture(listOf(stroke), displayId = 0)
+        if (description == null) {
             request.result.complete(false)
             return
         }
-        val dispatched = dispatchGesture(
-            gesture,
-            object : GestureResultCallback() {
-                override fun onCompleted(gestureDescription: android.accessibilityservice.GestureDescription?) {
-                    request.result.complete(true)
-                }
-
-                override fun onCancelled(gestureDescription: android.accessibilityservice.GestureDescription?) {
-                    request.result.complete(false)
-                }
-            },
-            null,
-        )
-        if (!dispatched) request.result.complete(false)
-    }
-
-    private fun captureAndSave(deferred: CompletableDeferred<Boolean>) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            // Bitmap.wrapHardwareBuffer requires API 31 — fail gracefully on Android 11.
-            deferred.complete(false)
-            return
+        try {
+            val result = gestureDispatcher.execute { permit ->
+                if (!gestures.isCurrent(request)) UiResult.Failed(UiFailure.DISPATCH_REJECTED)
+                else permit.send(this@NexFlowAccessibilityService, description, duration)
+            }
+            request.result.complete(result is UiResult.Available)
+        } finally {
+            request.result.complete(false)
         }
-        takeScreenshot(
-            android.view.Display.DEFAULT_DISPLAY,
-            mainExecutor,
-            object : TakeScreenshotCallback {
-                override fun onSuccess(result: ScreenshotResult) {
-                    val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
-                            ?.copy(Bitmap.Config.ARGB_8888, false)
-                    } else null
-                    result.hardwareBuffer.close()
-                    if (bitmap == null) { deferred.complete(false); return }
-
-                    val values = ContentValues().apply {
-                        put(MediaStore.Images.Media.DISPLAY_NAME,
-                            "NexFlow_${System.currentTimeMillis()}.png")
-                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Screenshots")
-                    }
-                    val uri = contentResolver
-                        .insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                    val saved = uri != null && runCatching {
-                        contentResolver.openOutputStream(uri)!!.use { out ->
-                            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                        }
-                    }.isSuccess
-                    deferred.complete(saved)
-                }
-
-                override fun onFailure(errorCode: Int) {
-                    deferred.complete(false)
-                }
-            },
-        )
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event != null) {
+            if (event.eventType and INVALIDATING_EVENTS != 0) nodeDriver.invalidate(this)
+            recorder.record(this, event)
+            preview.onEvent(this, event)
+        }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
             if (!pkg.isNullOrBlank() && pkg != applicationContext.packageName) {
@@ -164,8 +131,31 @@ class NexFlowAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        preview.disconnected(this)
+        recorder.disconnected(this)
+        nodeDriver.disconnected(this)
+        coordinator.disconnected(this)
+        gestureDispatcher.disconnected(this)
+        gestures.disconnected(this)
+        connectionJobs?.cancel()
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
+        preview.disconnected(this)
+        recorder.disconnected(this)
+        nodeDriver.disconnected(this)
+        coordinator.disconnected(this)
+        gestureDispatcher.disconnected(this)
+        gestures.disconnected(this)
         scope.cancel()
         super.onDestroy()
+    }
+
+    private companion object {
+        const val INVALIDATING_EVENTS = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+            AccessibilityEvent.TYPE_VIEW_SCROLLED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
     }
 }

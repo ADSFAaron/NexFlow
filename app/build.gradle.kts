@@ -10,6 +10,8 @@ plugins {
     alias(libs.plugins.compose.screenshot)
 }
 
+val physicalUiTest = providers.gradleProperty("physicalUiTest").isPresent
+
 // Release signing — values live in app/keystore.properties (git-ignored).
 // Absent on machines without the upload key (e.g. CI for debug builds); the
 // release signingConfig simply stays unconfigured in that case.
@@ -28,10 +30,11 @@ android {
         applicationId = "com.adsf.nexflow"
         minSdk = 30
         targetSdk = 37
-        versionCode = 15
-        versionName = "1.7.3"
+        versionCode = 16
+        versionName = "1.8.0"
 
         testInstrumentationRunner = "com.nexflow.HiltTestRunner"
+        manifestPlaceholders["nexflowAppLabel"] = "@string/app_name"
     }
 
     flavorDimensions += "distribution"
@@ -59,6 +62,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (physicalUiTest) {
+                applicationIdSuffix = ".uitest"
+                manifestPlaceholders["nexflowAppLabel"] = "NexFlow UI Test"
+            }
+        }
         release {
             isMinifyEnabled = true
             // Drops resources nothing references once R8 has removed the code that used them.
@@ -151,6 +160,8 @@ android {
     }
 }
 
+android.sourceSets.getByName("androidTest").assets.directories.add("../core/flow-schema/src/test/resources")
+
 room {
     schemaDirectory("$projectDir/schemas")
 }
@@ -171,6 +182,11 @@ dependencies {
     implementation(project(":core:automation"))
     implementation(project(":core:flow-schema"))
     implementation(project(":core:macrodroid-compat"))
+
+    // Bundled OCR models for the GitHub accessibility runtime.
+    add("githubImplementation", "com.google.mlkit:text-recognition:16.0.1")
+    add("githubImplementation", "com.google.mlkit:text-recognition-chinese:16.0.1")
+    add("githubImplementation", "org.opencv:opencv:4.13.0")
 
     // AndroidX Core
     implementation(libs.androidx.core.ktx)

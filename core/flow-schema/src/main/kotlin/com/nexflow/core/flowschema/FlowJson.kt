@@ -15,9 +15,15 @@
  */
 package com.nexflow.core.flowschema
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonUnquotedLiteral
 
 /** Serializable mirror of the .flow JSON format. See docs/FLOW_SCHEMA.md for field semantics. */
 @Serializable
@@ -44,6 +50,10 @@ data class FlowJson(
      * files written before global variables existed simply omit it.
      */
     @SerialName("global_variables") val globalVariables: List<GlobalVariableJson> = emptyList(),
+    val requirements: FlowRequirements? = null,
+    val execution: FlowExecution? = null,
+    val assets: List<FlowAsset>? = null,
+    val source: FlowSource? = null,
 )
 
 /**
@@ -80,11 +90,35 @@ data class ActionJson(
     val config: JsonObject,
     val order: Int,
     val enabled: Boolean,
+    val policy: ActionPolicy? = null,
+    val origin: ActionOrigin? = null,
 )
 
 @Serializable
 data class VariableJson(
     val name: String,
     val type: String,
-    @SerialName("default_value") val defaultValue: kotlinx.serialization.json.JsonElement,
+    @SerialName("default_value")
+    @Serializable(with = ExactVariableValueSerializer::class)
+    val defaultValue: JsonElement,
+    /**
+     * Ask for the value each time the user runs the flow by hand; the default pre-fills the
+     * question. Runs nobody is there to answer (a trigger, a widget) use the default.
+     */
+    @SerialName("ask_on_run") val askOnRun: Boolean = false,
+    /** The question shown when [askOnRun]; the variable's name when absent. */
+    val prompt: String? = null,
 )
+
+/** Preserve a numeric token without converting it to a floating-point value on export. */
+private object ExactVariableValueSerializer : KSerializer<JsonElement> by JsonElement.serializer() {
+    private val jsonNumber = Regex("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+
+    @OptIn(ExperimentalSerializationApi::class)
+    override fun serialize(encoder: Encoder, value: JsonElement) {
+        val exact = if (value is JsonPrimitive && !value.isString && jsonNumber.matches(value.content)) {
+            JsonUnquotedLiteral(value.content)
+        } else value
+        encoder.encodeSerializableValue(JsonElement.serializer(), exact)
+    }
+}

@@ -15,31 +15,46 @@
  */
 package com.nexflow.ui.flowimport
 
+import android.content.ContentResolver
+import android.net.Uri
 import com.nexflow.BuildConfig
+import com.nexflow.R
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.core.flowschema.ActionJson
+import com.nexflow.core.flowschema.ActionOrigin
+import com.nexflow.core.flowschema.BindingStatus
+import com.nexflow.core.flowschema.FlowAsset
+import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.GlobalVariableJson
 import com.nexflow.core.flowschema.ImportWarnings
 import com.nexflow.core.flowschema.TriggerJson
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
 
 /**
  * A file that fails the schema is refused outright; one with only warnings still imports. And
@@ -51,8 +66,13 @@ class ImportViewModelTest {
 
     private val saved = mutableListOf<Flow>()
     private val flows = mockk<FlowRepository> {
-        coEvery { save(any()) } coAnswers { saved += firstArg<Flow>() }
-        coEvery { getById(any()) } coAnswers { saved.find { it.id == firstArg<String>() } }
+        coEvery { getById(any()) } coAnswers { saved.firstOrNull { it.id == firstArg<String>() } }
+        coEvery { insertIfAbsent(any()) } coAnswers {
+            val incoming = firstArg<Flow>()
+            val available = saved.none { it.id == incoming.id }
+            if (available) saved += incoming
+            available
+        }
     }
     private val globals = mockk<GlobalVariableRepository>(relaxed = true) {
         coEvery { currentValues() } returns emptyMap()
@@ -72,17 +92,43 @@ class ImportViewModelTest {
         withTriggers: Boolean = true,
         triggerType: String = "TIME",
         actionType: String = "TOAST",
+        actionConfig: JsonObject = JsonObject(emptyMap()),
     ) = FlowSerializer.encode(
         FlowJson(
             schemaVersion = 1, id = id, name = "Morning", description = "", tags = emptyList(),
             enabled = false, createdAt = "2026-01-01T00:00:00Z", updatedAt = "2026-01-01T00:00:00Z",
             triggers = if (withTriggers) listOf(TriggerJson(uuid(), triggerType, JsonObject(emptyMap()))) else emptyList(),
             triggerLogic = triggerLogic, conditions = emptyList(),
-            actions = listOf(ActionJson(uuid(), actionType, JsonObject(emptyMap()), order = 0, enabled = true)),
+            actions = listOf(ActionJson(uuid(), actionType, actionConfig, order = 0, enabled = true)),
             variables = emptyList(),
             globalVariables = listOf(GlobalVariableJson("count", "INTEGER", "0")),
         ),
     )
+
+    @Test
+    fun `the regular import rejects v2 before decoding its actions`() {
+        vm.importFlowJson("""{"schema_version":2,"actions":false}""")
+
+        assertTrue(vm.result.value!!.error.orEmpty().contains("unsupported version 2, expected 1"))
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
+    }
+
+    @Test
+    fun `a standalone v2 file declaring assets is not saved and creates no globals`() {
+        val v2 = FlowSerializer.decode(file()).getOrThrow().copy(
+            schemaVersion = 2,
+            requirements = FlowRequirements("1.8.0", listOf(BuildConfig.FLAVOR), emptyList()),
+            execution = FlowExecution(),
+            assets = listOf(FlowAsset("icon", "assets/icon.png", "image/png", "0".repeat(64), 1, 1)),
+        )
+        val draftImporter = ImportViewModel(flows, globals, formatVersion = 1, includeV2Drafts = true)
+        draftImporter.importFlowJson(FlowSerializer.encode(v2))
+
+        assertEquals(R.string.flows_import_assets_required, draftImporter.result.value!!.readError)
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
+    }
 
     @Test
     fun `a file with a schema error is not saved, and creates no globals`() {
@@ -92,6 +138,14 @@ class ImportViewModelTest {
         assertTrue(result.failed)
         assertEquals(0, result.imported)
         assertTrue(result.rejected.single().startsWith("trigger_logic:"), "${result.rejected}")
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
+    }
+
+    @Test
+    fun `an unrecognized config key rejects the import before global declarations`() {
+        vm.importFlowJson(file(actionConfig = JsonObject(mapOf("colour" to JsonPrimitive("red")))))
+        assertTrue(vm.result.value!!.rejected.single().contains("unknown key \"colour\" for TOAST"))
         assertTrue(saved.isEmpty())
         coVerify(exactly = 0) { globals.save(any(), any()) }
     }
@@ -109,25 +163,35 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun `a rejected step is named by its number and type, not only by a field path`() {
+        vm.importFlowJson(file(actionConfig = JsonObject(mapOf("colour" to JsonPrimitive("red")))))
+        assertEquals(listOf(RejectedStep(1, "TOAST")), vm.result.value!!.rejectedSteps)
+    }
+
+    @Test
     fun `types from a newer NexFlow are reported, not silently swapped`() {
         vm.importFlowJson(file(triggerType = "FUTURE_TRIGGER", actionType = "FUTURE_ACTION"))
 
         val result = vm.result.value!!
-        assertEquals(1, result.imported)
-        val byCode = result.warnings.associateBy { it.code }
-        assertEquals(listOf("FUTURE_TRIGGER"), byCode.getValue(ImportWarnings.UNKNOWN_TRIGGER_TYPE).args)
-        assertEquals(listOf("FUTURE_ACTION"), byCode.getValue(ImportWarnings.UNKNOWN_ACTION_TYPE).args)
-        assertTrue(listOf(ImportWarnings.UNKNOWN_TRIGGER_TYPE, ImportWarnings.UNKNOWN_ACTION_TYPE).all { byCode.getValue(it).isFixable })
+        assertEquals(0, result.imported)
+        assertTrue(result.rejected.any { "FUTURE_TRIGGER" in it })
+        assertTrue(result.rejected.any { "FUTURE_ACTION" in it })
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
     }
 
     @Test
-    fun `a type this flavor hides is reported only where it is hidden`() {
+    fun `flavor restricted types are rejected before saving`() {
         vm.importFlowJson(file(triggerType = "SMS_RECEIVED", actionType = "SEND_SMS"))
-
-        val hidden = vm.result.value!!.warnings.filter { it.code == ImportWarnings.NOT_IN_THIS_BUILD }
-        // Runs in both flavors: the Play build hides SMS, the GitHub build has it.
-        val expected = if (BuildConfig.FLAVOR == "play") listOf("SMS_RECEIVED", "SEND_SMS") else emptyList()
-        assertEquals(expected, hidden.map { it.args.single() })
+        val result = vm.result.value!!
+        if (BuildConfig.FLAVOR == "play") {
+            assertTrue(result.rejected.any { "SMS_RECEIVED" in it })
+            assertTrue(result.rejected.any { "SEND_SMS" in it })
+            assertTrue(saved.isEmpty())
+            coVerify(exactly = 0) { globals.save(any(), any()) }
+        } else {
+            assertEquals(1, result.imported)
+        }
     }
 
     @Test
@@ -150,6 +214,62 @@ class ImportViewModelTest {
         val warnings = vm.result.value!!.warnings
         assertTrue(warnings.isNotEmpty())
         warnings.forEach { assertEquals(saved[1].id, it.flowId) }
+    }
+
+    @Test
+    fun `returning to review drops only the step calibrated in storage`() = runBlocking {
+        val base = FlowSerializer.decode(file(withTriggers = false,
+            actionConfig = JsonObject(mapOf("message" to JsonPrimitive("Fixture"))))).getOrThrow()
+        val first = base.actions.single().copy(origin = ActionOrigin(
+            description = "Select an on-device target", bindingStatus = BindingStatus.NEEDS_BINDING,
+        ))
+        val second = first.copy(id = uuid(), order = 1)
+        val v2 = base.copy(
+            schemaVersion = 2,
+            actions = listOf(first, second),
+            requirements = FlowRequirements("1.8.0", listOf(BuildConfig.FLAVOR), emptyList()),
+            execution = FlowExecution(),
+            assets = emptyList(),
+        )
+        val importer = ImportViewModel(flows, globals, formatVersion = 1, includeV2Drafts = true)
+        importer.importFlowJson(FlowSerializer.encode(v2))
+        val initial = checkNotNull(importer.result.value)
+        val pending = initial.warnings.filter { it.code == ImportWarnings.NEEDS_BINDING }
+        assertEquals(listOf(first.id, second.id), pending.map { it.itemId })
+        assertEquals(listOf("TOAST", "Select an on-device target"), pending.first().args)
+
+        importer.refreshReview()
+        assertEquals(initial, importer.result.value)
+
+        val stored = saved.single()
+        saved[0] = stored.copy(actions = stored.actions.map { action ->
+            if (action.id == first.id) action.copy(origin = action.origin?.copy(bindingStatus = BindingStatus.VERIFIED))
+            else action
+        })
+        importer.refreshReview()
+        val remaining = checkNotNull(importer.result.value)
+        assertEquals(1, remaining.imported)
+        assertEquals(initial.warnings.filterNot { it.code == ImportWarnings.NEEDS_BINDING && it.itemId == first.id },
+            remaining.warnings)
+
+        importer.clearResult()
+        importer.refreshReview()
+        assertEquals(null, importer.result.value)
+    }
+
+    @Test
+    fun `oversized documents surface a read error without storing anything`() = runBlocking {
+        val uri = mockk<Uri> { every { scheme } returns ContentResolver.SCHEME_CONTENT }
+        val resolver = mockk<ContentResolver> {
+            every { openInputStream(uri) } returns ByteArrayInputStream(ByteArray(2 * 1024 * 1024 + 1))
+        }
+        vm.importDocument(resolver, uri)
+
+        val result = withTimeout(5_000) { vm.result.filterNotNull().first() }
+        assertEquals(R.string.flows_import_file_too_large, result.readError)
+        assertTrue(result.failed)
+        assertTrue(saved.isEmpty())
+        coVerify(exactly = 0) { globals.save(any(), any()) }
     }
 
     private companion object {

@@ -15,6 +15,7 @@
  */
 package com.nexflow.core.flowschema
 
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -32,6 +33,12 @@ class FlowCatalogFileTest {
     fun `the checked-in catalog decodes at the current version`() {
         assertEquals(FlowCatalog.CURRENT_VERSION, catalog.catalogVersion)
         assertTrue(catalog.triggers.isNotEmpty() && catalog.conditions.isNotEmpty() && catalog.actions.isNotEmpty())
+    }
+
+    @Test
+    fun `the checked-in v2 schema is generated from the shared contract`() {
+        val file = File("../../docs/ui-automation/flow-schema-v2.json")
+        assertEquals(Json.parseToJsonElement(file.readText()), FlowSchemaV2.generate(catalog))
     }
 
     @Test

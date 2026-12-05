@@ -56,6 +56,21 @@ class ExpressionEvaluatorTest {
     // ----- comparisons -----
 
     @Test
+    fun `decimal comparisons retain precision and ignore trailing zeroes`() {
+        assertTrue(eval("{{price}} > 9007199254740992", "price" to "9007199254740993"))
+        assertFalse(eval("9007199254740993 == 9007199254740992"))
+        assertTrue(eval("1.00 == 1"))
+    }
+
+    @Test
+    fun `outside text in exponent form or oversized is compared as text, never parsed as a number`() {
+        // "1e999999999" from an SMS must not reach BigDecimal; as text, "1e9" sorts below "5".
+        assertFalse(eval("{{trigger.body}} > 5", "trigger.body" to "1e9"))
+        assertFalse(eval("{{trigger.body}} > 5", "trigger.body" to "1e999999999"))
+        assertFalse(eval("{{v}} == {{w}}", "v" to "9".repeat(100_000), "w" to "9".repeat(99_999) + "9.0"))
+    }
+
+    @Test
     fun `numeric and string comparisons still work`() {
         assertTrue(eval("{{battery}} < 20", "battery" to "15"))
         assertFalse(eval("{{battery}} > 20", "battery" to "15"))

@@ -58,6 +58,15 @@ class FlowDiffTest {
     )
 
     @Test
+    fun `changing a JSON number to text is visible in the diff`() {
+        val original = action("VOLUME_ADJUST", "level" to "8")
+        val numeric = original.copy(config = JsonObject(mapOf("level" to JsonPrimitive(8))))
+        val row = diffFlows(flow(original), flow(numeric)).actions.single()
+        assertEquals(DiffKind.CHANGED, row.kind)
+        assertEquals(listOf("level"), row.changedKeys)
+    }
+
+    @Test
     fun `an identical proposal has no changes`() {
         val current = flow(action("TOAST", "message" to "hi"), action("SET_VOLUME", "level" to "15"))
         val proposed = flow(action("TOAST", "message" to "hi"), action("SET_VOLUME", "level" to "15"))
@@ -81,8 +90,8 @@ class FlowDiffTest {
         assertEquals("SET_VOLUME", changed.type)
         // The whole point: which field, from what, to what
         assertEquals(listOf("level"), changed.changedKeys)
-        assertEquals("8", changed.previousConfig["level"])
-        assertEquals("15", changed.config["level"])
+        assertEquals(JsonPrimitive("8"), changed.previousConfig["level"])
+        assertEquals(JsonPrimitive("15"), changed.config["level"])
     }
 
     @Test
@@ -100,7 +109,7 @@ class FlowDiffTest {
             listOf(DiffKind.UNCHANGED, DiffKind.ADDED, DiffKind.UNCHANGED),
             diff.actions.map { it.kind },
         )
-        assertEquals("b", diff.actions[1].config["message"])
+        assertEquals(JsonPrimitive("b"), diff.actions[1].config["message"])
     }
 
     @Test
@@ -144,7 +153,7 @@ class FlowDiffTest {
 
         assertEquals(DiffKind.CHANGED, changed.kind)
         assertEquals(listOf("time"), changed.changedKeys)
-        assertEquals("07:00", changed.previousConfig["time"])
+        assertEquals(JsonPrimitive("07:00"), changed.previousConfig["time"])
     }
 
     @Test

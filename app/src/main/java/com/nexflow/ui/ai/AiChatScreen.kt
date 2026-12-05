@@ -1818,21 +1818,19 @@ private fun previewStep(row: FlowDiffRow, context: Context, isTrigger: Boolean):
         val type = runCatching { TriggerType.valueOf(row.type) }.getOrNull()
         icon = type?.info(context)?.icon
         label = type?.info(context)?.label ?: row.type
-        summary = type?.configSummary(context, row.config).orEmpty()
+        summary = type?.configSummary(context, row.config.toStringMap()).orEmpty()
     } else {
         val type = runCatching { ActionType.valueOf(row.type) }.getOrNull()
         icon = type?.info(context)?.icon
         label = type?.info(context)?.label ?: row.type
-        summary = type?.configSummary(context, row.config).orEmpty()
+        summary = type?.configSummary(context, row.config.toStringMap()).orEmpty()
     }
     val changes = if (row.kind == DiffKind.CHANGED) {
+        // Values as a person typed them: 50, not the JSON literal "50".
+        val before = row.previousConfig.toStringMap()
+        val after = row.config.toStringMap()
         row.changedKeys.map { key ->
-            context.getString(
-                R.string.ai_diff_field_change,
-                key,
-                row.previousConfig[key].orEmpty(),
-                row.config[key].orEmpty(),
-            )
+            context.getString(R.string.ai_diff_field_change, key, before[key].orEmpty(), after[key].orEmpty())
         }
     } else {
         emptyList()

@@ -1,5 +1,8 @@
 {
-  "catalog_version": 1,
+  "catalog_version": 2,
+  "format_since": {
+    "2": "1.8.0"
+  },
   "triggers": {
     "AMBIENT_LIGHT": {
       "since": "1.7.1",
@@ -64,6 +67,7 @@
         "level": {
           "since": "1.7.1",
           "input": "Slider",
+          "value_type": "INTEGER",
           "min": 0,
           "max": 100
         }
@@ -127,6 +131,7 @@
         "radius_m": {
           "since": "1.7.1",
           "input": "Slider",
+          "value_type": "INTEGER",
           "min": 50,
           "max": 5000
         }
@@ -292,7 +297,8 @@
       "keys": {
         "days": {
           "since": "1.7.1",
-          "input": "DayPicker"
+          "input": "DayPicker",
+          "value_type": "STRING_ARRAY"
         },
         "repeat": {
           "since": "1.7.1",
@@ -345,6 +351,7 @@
         "_negate": {
           "since": "1.7.1",
           "input": "Toggle",
+          "value_type": "BOOLEAN",
           "values": [
             "true",
             "false"
@@ -361,6 +368,7 @@
         "level": {
           "since": "1.7.1",
           "input": "Slider",
+          "value_type": "INTEGER",
           "min": 0,
           "max": 100
         }
@@ -376,6 +384,7 @@
         "_negate": {
           "since": "1.7.1",
           "input": "Toggle",
+          "value_type": "BOOLEAN",
           "values": [
             "true",
             "false"
@@ -406,6 +415,7 @@
         "_negate": {
           "since": "1.7.1",
           "input": "Toggle",
+          "value_type": "BOOLEAN",
           "values": [
             "true",
             "false"
@@ -431,6 +441,7 @@
         "_negate": {
           "since": "1.7.1",
           "input": "Toggle",
+          "value_type": "BOOLEAN",
           "values": [
             "true",
             "false"
@@ -438,7 +449,8 @@
         },
         "days": {
           "since": "1.7.1",
-          "input": "DayPicker"
+          "input": "DayPicker",
+          "value_type": "STRING_ARRAY"
         }
       }
     },
@@ -452,6 +464,7 @@
         "_negate": {
           "since": "1.7.1",
           "input": "Toggle",
+          "value_type": "BOOLEAN",
           "values": [
             "true",
             "false"
@@ -473,6 +486,7 @@
         "_negate": {
           "since": "1.7.1",
           "input": "Toggle",
+          "value_type": "BOOLEAN",
           "values": [
             "true",
             "false"
@@ -498,6 +512,7 @@
         "_negate": {
           "since": "1.7.1",
           "input": "Toggle",
+          "value_type": "BOOLEAN",
           "values": [
             "true",
             "false"
@@ -523,6 +538,7 @@
         "_negate": {
           "since": "1.7.1",
           "input": "Toggle",
+          "value_type": "BOOLEAN",
           "values": [
             "true",
             "false"
@@ -568,6 +584,9 @@
         "github",
         "play"
       ],
+      "capabilities": [
+        "ui.foreground"
+      ],
       "keys": {
         "state": {
           "since": "1.7.1",
@@ -598,6 +617,7 @@
         "extra_dim": {
           "since": "1.7.1",
           "input": "Toggle",
+          "value_type": "BOOLEAN",
           "values": [
             "true",
             "false"
@@ -606,6 +626,7 @@
         "level": {
           "since": "1.7.1",
           "input": "UnitSlider",
+          "value_type": "INTEGER",
           "unit_ranges": {
             "PCT": [
               0,
@@ -623,6 +644,9 @@
       "since": "1.7.1",
       "flavors": [
         "github"
+      ],
+      "capabilities": [
+        "ui.foreground"
       ],
       "keys": {
         "number": {
@@ -664,6 +688,7 @@
         "duration_value": {
           "since": "1.7.1",
           "input": "UnitSlider",
+          "value_type": "INTEGER",
           "unit_ranges": {
             "MS": [
               0,
@@ -789,6 +814,9 @@
         "github",
         "play"
       ],
+      "capabilities": [
+        "ui.foreground"
+      ],
       "keys": {
         "intent_uri": {
           "since": "1.7.1",
@@ -900,7 +928,19 @@
         "github",
         "play"
       ],
+      "capabilities": [
+        "ui.foreground"
+      ],
       "keys": {
+        "fresh_start": {
+          "since": "1.8.0",
+          "input": "Toggle",
+          "value_type": "BOOLEAN",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
         "package_name": {
           "since": "1.7.1",
           "input": "AppPicker",
@@ -914,6 +954,9 @@
       "flavors": [
         "github",
         "play"
+      ],
+      "capabilities": [
+        "ui.foreground"
       ],
       "keys": {
         "url": {
@@ -933,6 +976,7 @@
         "count": {
           "since": "1.7.1",
           "input": "Slider",
+          "value_type": "INTEGER",
           "min": 1,
           "max": 100
         }
@@ -943,6 +987,9 @@
       "flavors": [
         "github",
         "play"
+      ],
+      "capabilities": [
+        "ui.screenshot"
       ],
       "keys": {}
     },
@@ -1011,6 +1058,9 @@
         "github",
         "play"
       ],
+      "capabilities": [
+        "ui.foreground"
+      ],
       "keys": {
         "text": {
           "since": "1.7.1",
@@ -1024,10 +1074,14 @@
         "github",
         "play"
       ],
+      "capabilities": [
+        "ui.foreground"
+      ],
       "keys": {
         "options": {
           "since": "1.7.1",
-          "input": "MenuOptionList"
+          "input": "MenuOptionList",
+          "value_type": "STRING_ARRAY"
         },
         "title": {
           "since": "1.7.1",
@@ -1039,6 +1093,9 @@
       "since": "1.7.1",
       "flavors": [
         "github"
+      ],
+      "capabilities": [
+        "ui.gestures"
       ],
       "keys": {
         "duration": {
@@ -1075,6 +1132,9 @@
       "since": "1.7.1",
       "flavors": [
         "github"
+      ],
+      "capabilities": [
+        "ui.gestures"
       ],
       "keys": {
         "duration": {
@@ -1158,6 +1218,7 @@
         "volume_percent": {
           "since": "1.7.1",
           "input": "Slider",
+          "value_type": "INTEGER",
           "min": 0,
           "max": 100
         }
@@ -1168,6 +1229,9 @@
       "flavors": [
         "github",
         "play"
+      ],
+      "capabilities": [
+        "ui.foreground"
       ],
       "keys": {
         "state": {

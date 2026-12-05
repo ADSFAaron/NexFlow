@@ -15,7 +15,14 @@
  */
 package com.nexflow.core.automation.interpreter
 
+import com.nexflow.core.automation.execution.RunContext
+import com.nexflow.core.automation.execution.RunPosition
+import com.nexflow.core.automation.execution.RunOutputs
+import com.nexflow.core.automation.executor.TextTransformExecutor
+import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.core.automation.executor.ActionExecutor
+import com.nexflow.core.automation.executor.ActionPreflight
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
@@ -24,8 +31,16 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.Variable
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.nexflow.core.automation.LogText
+import com.nexflow.core.flowschema.BindingStatus
 
 /**
  * One action's outcome as the interpreter sees it, before a run has an id to file it under.
@@ -53,12 +68,10 @@ data class StepReport(
  * This class is pure Kotlin with no Android dependencies so it can be unit-tested on the JVM.
  */
 class FlowInterpreter(
-    private val executors: Map<com.nexflow.core.automation.model.ActionType, ActionExecutor>,
+    executors: Map<ActionType, ActionExecutor>,
     private val rateLimiter: ActionRateLimiter = ActionRateLimiter.UNLIMITED,
 ) {
-    /** State that lives for one run and has to follow the recursion into IF/REPEAT/MENU bodies. */
-    private class RunState(val flow: Flow)
-
+    private val executors = executors + (ActionType.TEXT_TRANSFORM to TextTransformExecutor)
     /**
      * @param globalVariables cross-flow variables (name -> current value). They are merged into
      *   the run's variable map under the [GLOBAL_PREFIX] namespace, so a flow references them as
@@ -90,13 +103,23 @@ class FlowInterpreter(
         onGlobalVariableSet: (suspend (name: String, value: String) -> Unit)? = null,
         onStep: (suspend (StepReport) -> Unit)? = null,
         recordResolvedConfig: Boolean = false,
-    ): InterpreterResult {
+        run: RunContext = RunContext(flow),
+        globalVariableTypes: Map<String, VariableType> = emptyMap(),
+    ): InterpreterResult = withContext(run) {
+        require(run.flow == flow) { "Run context belongs to a different flow" }
+        // No whole-flow preflight: file contents are checked once, at import (FlowExecutionValidator).
+        // At run time each step only guards itself, so the steps before a broken one still run.
+
+        run.outputs = RunOutputs(
+            flow.variables.associate { it.name to it.type } +
+                globalVariableTypes.filterKeys { it in globalVariables }.mapKeys { (name, _) -> "$GLOBAL_PREFIX$name" },
+            onGlobalVariableSet,
+        )
         val variables = buildVariableMap(flow.variables)
         globalVariables.forEach { (name, value) -> variables["$GLOBAL_PREFIX$name"] = value }
         triggerVariables.forEach { (name, value) -> variables["$TRIGGER_PREFIX$name"] = value }
         val actions = flow.actions.sortedBy { it.order }
-        val run = RunState(flow)
-        return executeBlock(
+        executeBlock(
             actions = actions,
             variables = variables,
             startIndex = 0,
@@ -107,6 +130,17 @@ class FlowInterpreter(
             sink = onStep?.let { StepSink(recordResolvedConfig, it) },
             run = run,
         )
+    }
+
+    /** Checks the executor's supported inputs without executing the action. Used when editing, not when running. */
+    fun actionRejection(flow: Flow, action: Action): String? {
+        val executor = executors[action.type]
+        return when {
+            executor is ActionPreflight -> executor.rejection(flow, action)
+            executor == null && V2Actions.contains(action.type.name) -> LogText.of("no_executor", action.type)
+            action.policy != null -> LogText.of("action_policy_unsupported", action.type)
+            else -> null
+        }
     }
 
     /**
@@ -172,10 +206,11 @@ class FlowInterpreter(
         sink: StepSink? = null,
         depth: Int = 0,
         iteration: Int = 0,
-        run: RunState,
+        run: RunContext,
     ): InterpreterResult {
         var i = startIndex
         while (i < endIndex) {
+            currentCoroutineContext().ensureActive()
             val action = actions[i]
             if (!action.enabled) {
                 // Reported, not silently passed over: "this action is switched off" and "the run
@@ -194,8 +229,16 @@ class FlowInterpreter(
                 i++
                 continue
             }
+            run.control?.checkpoint(RunPosition(action.id, iteration))
             onActionStart?.invoke(action.id)
             val startedAt = TimeSource.Monotonic.markNow()
+            val unavailable = action.configJson.asSequence()
+                .flatMap { (key, value) -> interpolationFields(action.type, key, value) }
+                .flatMap { ExpressionEvaluator.references(it.content).asSequence() }
+                .firstOrNull(run.outputs::isUnavailable)
+            if (unavailable != null) {
+                return reportFailure(sink, action, depth, iteration, startedAt, LogText.of("output_unavailable", unavailable))
+            }
 
             when (action.type) {
                 ActionType.IF_BLOCK -> {
@@ -385,6 +428,10 @@ class FlowInterpreter(
                 ActionType.MENU_CASE, ActionType.END_MENU -> i++
 
                 else -> {
+                    // An uncalibrated target must never be dispatched; the steps before it already ran.
+                    if (action.origin?.bindingStatus == BindingStatus.NEEDS_BINDING) {
+                        return reportFailure(sink, action, depth, iteration, startedAt, LogText.of("target_needs_binding", action.id))
+                    }
                     policyViolation(action)?.let { message ->
                         return reportFailure(sink, action, depth, iteration, startedAt, message)
                     }
@@ -408,18 +455,24 @@ class FlowInterpreter(
                     val interpolatedAction = interpolateAction(action, variables)
                     val executor = executors[action.type]
                         ?: return reportFailure(sink, action, depth, iteration, startedAt, LogText.of("no_executor", action.type))
+                    run.currentDepth = depth
+                    run.currentIteration = iteration
                     val result = try {
                         executor.execute(interpolatedAction, variables)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        ActionResult.Failure(LogText.of("action_threw", action.type, e.message), e)
+                        val message = run.pendingUiDispatch?.uncertaintyMessage()
+                            ?: LogText.of("action_threw", action.type, e.message)
+                        ActionResult.Failure(message, e)
                     }
                     if (result is ActionResult.Failure) {
-                        return reportFailure(
+                        val failure = reportFailure(
                             sink, action, depth, iteration, startedAt, result.message, result.cause,
                             resolvedConfig = sink?.configOf(interpolatedAction),
                         )
+                        run.finishStep()
+                        return failure
                     }
                     sink?.emit(
                         StepReport(
@@ -427,11 +480,17 @@ class FlowInterpreter(
                             actionType = action.type,
                             depth = depth,
                             iteration = iteration,
-                            status = ExecutionStatus.SUCCESS,
+                            status = if (result is ActionResult.Skipped) ExecutionStatus.SKIPPED else ExecutionStatus.SUCCESS,
+                            note = when (result) {
+                                is ActionResult.Completed -> result.note
+                                is ActionResult.Skipped -> result.note
+                                else -> null
+                            },
                             resolvedConfig = sink.configOf(interpolatedAction),
                             durationMs = startedAt.elapsedNow().inWholeMilliseconds,
                         ),
                     )
+                    run.finishStep()
                     i++
                 }
             }
@@ -444,9 +503,37 @@ class FlowInterpreter(
         ExpressionEvaluator.interpolate(template, variables)
 
     private fun interpolateAction(action: Action, variables: Map<String, String>): Action {
-        val interpolatedConfig = action.config.mapValues { (_, v) -> interpolate(v, variables) }
-        return action.copy(config = interpolatedConfig)
+        fun resolveText(value: JsonElement): JsonElement =
+            if (value is JsonPrimitive && value.isString) JsonPrimitive(interpolate(value.content, variables))
+            else value
+
+        val resolved = action.configJson.mapValues { (key, value) ->
+            when {
+                action.type == ActionType.SHOW_MENU && key == "options" && value is JsonArray ->
+                    JsonArray(value.map(::resolveText))
+                canInterpolate(action.type, key) -> resolveText(value)
+                else -> value
+            }
+        }
+        return action.copy(configJson = JsonObject(resolved))
     }
+
+    private fun interpolationFields(type: ActionType, key: String, value: JsonElement): Sequence<JsonPrimitive> {
+        val values = when {
+            type == ActionType.SHOW_MENU && key == "options" && value is JsonArray -> value.asSequence()
+            canInterpolate(type, key) -> sequenceOf(value)
+            else -> emptySequence()
+        }
+        return values.filterIsInstance<JsonPrimitive>().filter { it.isString }
+    }
+
+    private fun canInterpolate(type: ActionType, key: String): Boolean =
+        when (type) {
+            ActionType.TEXT_TRANSFORM -> key == "input"
+            ActionType.UI_SET_TEXT -> key == "text"
+            ActionType.UI_WAIT_FOR_USER -> key == "message"
+            else -> !V2Actions.contains(type.name)
+        }
 
     /** @see ExpressionEvaluator.evaluate */
     internal fun evaluateExpression(expression: String, variables: Map<String, String>): Boolean =

@@ -15,6 +15,14 @@
  */
 package com.nexflow.core.automation.model
 
+import com.nexflow.core.flowschema.ActionOrigin
+import com.nexflow.core.flowschema.ActionPolicy
+import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.FlowMetadata
+import com.nexflow.core.flowschema.encodeTextConfig
+import com.nexflow.core.flowschema.fieldText
+import kotlinx.serialization.json.JsonObject
+
 enum class VariableType { STRING, INTEGER, BOOLEAN, DECIMAL }
 
 enum class ExecutionStatus { SUCCESS, FAIL, SKIPPED }
@@ -40,33 +48,80 @@ data class Flow(
     val conditions: List<Condition>,
     val actions: List<Action>,
     val variables: List<Variable>,
+    val metadata: FlowMetadata? = null,
 )
+
+/** The persisted configuration is JSON. Scalar executors and text fields read a view of it. */
+interface ConfiguredStep {
+    val configJson: JsonObject
+    val config: Map<String, String> get() = ConfigText(configJson, definition())
+}
+
+private fun ConfiguredStep.definition(): FlowCatalog.StepEntry? = when (this) {
+    is Action -> FlowCatalog.bundled.actions[type.name]
+    is Trigger -> FlowCatalog.bundled.triggers[type.name]
+    is Condition -> FlowCatalog.bundled.conditions[type.trim().uppercase()]
+    else -> null
+}
+
+private class ConfigText(
+    private val json: JsonObject,
+    private val definition: FlowCatalog.StepEntry?,
+) : AbstractMap<String, String>() {
+    override val size: Int get() = json.size
+    override fun containsKey(key: String): Boolean = json.containsKey(key)
+    override fun get(key: String): String? = json[key]?.fieldText(definition?.keys?.get(key))
+    override val entries: Set<Map.Entry<String, String>>
+        get() = json.mapValues { (key, value) -> value.fieldText(definition?.keys?.get(key)) }.entries
+}
 
 data class Trigger(
     val id: String,
     val type: TriggerType,
-    val config: Map<String, String>,
-)
+    override val configJson: JsonObject,
+) : ConfiguredStep {
+    constructor(id: String, type: TriggerType, config: Map<String, String>) :
+        this(id, type, encodeTextConfig(config, FlowCatalog.bundled.triggers[type.name]))
+
+    fun withTextFields(fields: Map<String, String>) = copy(configJson = encodeTextConfig(fields, definition(), configJson))
+}
 
 data class Action(
     val id: String,
     val type: ActionType,
-    val config: Map<String, String>,
+    override val configJson: JsonObject,
     val order: Int,
     val enabled: Boolean,
-)
+    val policy: ActionPolicy? = null,
+    val origin: ActionOrigin? = null,
+) : ConfiguredStep {
+    constructor(id: String, type: ActionType, config: Map<String, String>, order: Int, enabled: Boolean) :
+        this(id, type, encodeTextConfig(config, FlowCatalog.bundled.actions[type.name]), order, enabled)
+
+    fun withTextFields(fields: Map<String, String>) = copy(configJson = encodeTextConfig(fields, definition(), configJson))
+}
 
 data class Condition(
     val id: String,
     val type: String,
-    val config: Map<String, String>,
+    override val configJson: JsonObject,
     val negate: Boolean,
-)
+) : ConfiguredStep {
+    constructor(id: String, type: String, config: Map<String, String>, negate: Boolean) :
+        this(id, type, encodeTextConfig(config, FlowCatalog.bundled.conditions[type.trim().uppercase()]), negate)
+
+    fun withTextFields(fields: Map<String, String>, negate: Boolean) =
+        copy(configJson = encodeTextConfig(fields, definition(), configJson), negate = negate)
+}
 
 data class Variable(
     val name: String,
     val type: VariableType,
     val defaultValue: String,
+    /** Ask for the value when the user runs the flow by hand; [defaultValue] pre-fills the answer. */
+    val askOnRun: Boolean = false,
+    /** The question to show; the variable's name when null. */
+    val prompt: String? = null,
 )
 
 /**

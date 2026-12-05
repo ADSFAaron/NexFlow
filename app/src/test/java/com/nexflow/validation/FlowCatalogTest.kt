@@ -26,6 +26,7 @@ import com.nexflow.core.automation.model.ConditionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.FieldPolicy
 import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.info
 import org.junit.Assert.assertEquals
@@ -80,11 +81,14 @@ class FlowCatalogTest {
             name to FlowCatalog.StepEntry(
                 since = oldStep?.since ?: version,
                 flavors = if (playHidden(name)) listOf("github") else listOf("github", "play"),
+                // Capabilities describe executor behavior and are maintained in the catalog.
+                capabilities = oldStep?.capabilities.orEmpty(),
                 keys = keys(fields, oldStep?.keys, version),
             )
         }.toSortedMap()
 
         return FlowCatalog(
+            formatSince = mapOf(2 to (previous?.formatSince?.get(2) ?: version)),
             triggers = steps(
                 previous?.triggers,
                 TriggerType.entries.map { it.name to it.info(context).fields },
@@ -95,7 +99,7 @@ class FlowCatalogTest {
             ) { false },
             actions = steps(
                 previous?.actions,
-                ActionType.entries.map { it.name to it.info(context).fields },
+                ActionType.entries.filterNot { V2Actions.contains(it.name) }.map { it.name to it.info(context).fields },
             ) { name -> FlavorGates.PLAY_HIDDEN_ACTIONS.any { it.name == name } },
         )
     }
@@ -129,6 +133,14 @@ class FlowCatalogTest {
                     field is ConfigField.ShortcutPicker && key == field.packageKey -> "ShortcutPackage"
                     field is ConfigField.UnitSlider && key == field.unitKey -> "Unit"
                     else -> field::class.simpleName.orEmpty()
+                },
+                valueType = when {
+                    field is ConfigField.Toggle -> FlowCatalog.ValueType.BOOLEAN
+                    field is ConfigField.Slider || field is ConfigField.UnitSlider && key == field.key ->
+                        FlowCatalog.ValueType.INTEGER
+                    field is ConfigField.MenuOptionList || field is ConfigField.DayPicker ->
+                        FlowCatalog.ValueType.STRING_ARRAY
+                    else -> FlowCatalog.ValueType.STRING
                 },
                 values = AiCatalog.allowedValues(fields, key)?.toList(),
                 min = range?.first,

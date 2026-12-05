@@ -21,6 +21,7 @@ import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.settingsItemPadding
 import com.nexflow.ui.common.settingsItemShapes
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.heightIn
@@ -148,6 +149,8 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -179,6 +182,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import com.nexflow.data.askedVariables
+import com.nexflow.data.RECORDABLE_TARGET_TYPES
+import com.nexflow.data.waitTarget
+import com.nexflow.data.recordedTarget
+import com.nexflow.ui.flows.AskVariablesDialog
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -203,7 +211,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.FlavorFeatures
+import com.nexflow.FlavorGates
 import com.nexflow.core.automation.interpreter.FlowInterpreter
+import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Condition
 import com.nexflow.core.automation.model.ConditionType
@@ -211,8 +221,16 @@ import com.nexflow.core.automation.model.Trigger
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.trigger.TriggerVariables
+import com.nexflow.core.flowschema.BindingStatus
+import com.nexflow.core.flowschema.TargetSpec
+import com.nexflow.data.FLOW_PACK_MIME
+import com.nexflow.data.uiTapConfig
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.service.AllTriggersGate
+import com.nexflow.service.FlowRecorder
+import com.nexflow.service.TargetPreview
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.FiberManualRecord
 import com.nexflow.ui.common.AppPickerDialog
 import com.nexflow.ui.common.FlowIconPickerDialog
 import com.nexflow.ui.common.FlowIcons
@@ -233,6 +251,7 @@ import com.nexflow.ui.flows.detail.config.TriggerInfo
 import com.nexflow.ui.flows.detail.config.category
 import com.nexflow.ui.flows.detail.config.configSummary
 import com.nexflow.ui.flows.detail.config.info
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -284,8 +303,16 @@ private fun FlowDetailContent(
     onBack: () -> Unit,
     onEditWithAi: () -> Unit,
 ) {
-    val isRunning by vm.isRunning.collectAsState()
-    val currentActionId by vm.currentActionId.collectAsState()
+    val locallyRunning by vm.isRunning.collectAsState()
+    val legacyActionId by vm.currentActionId.collectAsState()
+    val controlledRun by vm.controlledRun.collectAsState()
+    val control = controlledRun?.control?.collectAsState()?.value
+    val isRunning = locallyRunning || controlledRun != null
+    val dispatchedActionId = controlledRun?.currentActionId?.collectAsState()?.value
+    val currentActionId = control?.position?.actionId ?: dispatchedActionId ?: legacyActionId
+
+    var showDebugSetup by rememberSaveable { mutableStateOf(false) }
+    var showRunTo by rememberSaveable { mutableStateOf(false) }
 
     var showTriggerPicker by rememberSaveable { mutableStateOf(false) }
     var showConditionPicker by rememberSaveable { mutableStateOf(false) }
@@ -301,6 +328,72 @@ private fun FlowDetailContent(
     }
     var showRenameDialog by rememberSaveable { mutableStateOf(false) }
     var showIconPicker by rememberSaveable { mutableStateOf(false) }
+    var askBeforeRun by rememberSaveable { mutableStateOf(false) }
+
+    // Recording from this page: steps appended to this flow, or one step's target. When it
+    // finishes the app comes back here; the flow already shows the change, the toast says what it was.
+    val recordContext = LocalContext.current
+    val recorder = remember(recordContext) { FlowRecorder.from(recordContext) }
+    val recording by recorder.state.collectAsState()
+    val startRecording: (FlowRecorder.Mode) -> Unit = { mode ->
+        pendingConfig = null
+        if (recorder.start(mode)) {
+            val hint = if (mode is FlowRecorder.Mode.Bind) R.string.recording_bind_started else R.string.recording_started
+            android.widget.Toast.makeText(recordContext, hint, android.widget.Toast.LENGTH_LONG).show()
+            (recordContext as? android.app.Activity)?.moveTaskToBack(true)
+        } else {
+            android.widget.Toast.makeText(recordContext, R.string.recording_unavailable, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    // Steps that point at an element can take it from a recorded touch.
+    val recordTarget: (Action) -> (() -> Unit)? = { action ->
+        if (recording.available && f.schemaVersion == 2 && action.type in RECORDABLE_TARGET_TYPES) {
+            { startRecording(FlowRecorder.Mode.Bind(f.id, action.id)) }
+        } else null
+    }
+    // ...and can be tried on the live screen before saving: the app opens with what it finds outlined.
+    val preview = remember(recordContext) { TargetPreview.from(recordContext) }
+    val previewAvailable by preview.available.collectAsState()
+    val previewTarget: (Action) -> ((TargetSpec) -> Unit)? = { action ->
+        if (previewAvailable && f.schemaVersion == 2) {
+            { spec ->
+                // A wait is met by the element itself; a step acts on the clickable row around it.
+                val ancestor = when (action.type) {
+                    ActionType.UI_TAP -> action.uiTapConfig().allowClickableAncestor
+                    ActionType.UI_WAIT, ActionType.UI_ASSERT -> false
+                    else -> true
+                }
+                if (preview.start(spec, ancestor)) {
+                    (recordContext as? android.app.Activity)?.moveTaskToBack(true)
+                } else {
+                    android.widget.Toast.makeText(recordContext, R.string.preview_unavailable, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        } else null
+    }
+    LaunchedEffect(recording.savedFlowId, recording.failed) {
+        if (recording.newFlow || recording.savedFlowId != f.id && !recording.failed) return@LaunchedEffect
+        recorder.consumeSaved()
+        val message = if (recording.failed) R.string.recording_failed else R.string.recording_applied
+        android.widget.Toast.makeText(recordContext, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+    // Outside the dialog: closing it must not cancel saving the answers and starting the run.
+    val askScope = rememberCoroutineScope()
+    if (askBeforeRun) {
+        val askContext = LocalContext.current
+        AskVariablesDialog(
+            flow = f,
+            onRun = { answers ->
+                askBeforeRun = false
+                askScope.launch {
+                    vm.saveRunAnswers(answers)
+                    vm.runNow()
+                }
+                android.widget.Toast.makeText(askContext, R.string.fd_flow_started, android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { askBeforeRun = false },
+        )
+    }
 
     // Arriving from the import review's "Fix now": open the settings of the exact item it was
     // about. Consumed immediately so returning here later doesn't reopen the dialog.
@@ -323,6 +416,11 @@ private fun FlowDetailContent(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
+    LaunchedEffect(vm, resources) {
+        vm.editRejected.collect { detail ->
+            snackbarHostState.showSnackbar(resources.getString(R.string.fd_v2_edit_failed, detail))
+        }
+    }
 
     val pinUnsupportedMessage = stringResource(R.string.fd_pin_shortcut_unsupported)
     val onPinShortcut: () -> Unit = {
@@ -418,25 +516,29 @@ private fun FlowDetailContent(
         if (fromIdx >= 0 && toIdx >= 0) vm.reorderActions(fromIdx, toIdx)
     }
 
-    val onShare = share@{
-        val json = vm.exportAsJson() ?: return@share
-        val dir = File(context.cacheDir, "flow_exports").also { it.mkdirs() }
+    val onShare: () -> Unit = {
         val safeName = f.name
             .replace(Regex("""[/\\:*?"<>|]"""), "_")
             .trim()
+            .take(80)
             .ifBlank { "flow" }
-        val file = File(dir, "$safeName.flow")
-        file.writeText(json)
-        val uri = FileProvider.getUriForFile(
-            context, "${context.packageName}.fileprovider", file,
-        )
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/json"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "$safeName.flow")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        scope.launch {
+            try {
+                val file = vm.exportFile(File(context.cacheDir, "flow_exports"), safeName) ?: return@launch
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = if (file.extension == "flowpack") FLOW_PACK_MIME else "application/json"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, file.name)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(intent, resources.getString(R.string.fd_export_flow)))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                snackbarHostState.showSnackbar(resources.getString(R.string.fd_export_failed))
+            }
         }
-        context.startActivity(Intent.createChooser(intent, resources.getString(R.string.fd_export_flow)))
     }
 
     Scaffold(
@@ -493,6 +595,15 @@ private fun FlowDetailContent(
                         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.action_more))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (f.schemaVersion == 2 && !isRunning && f.actions.any { it.enabled }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.run_debug_start)) },
+                                onClick = {
+                                    menuOpen = false
+                                    showDebugSetup = true
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.fd_edit_flow)) },
                             leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
@@ -530,10 +641,17 @@ private fun FlowDetailContent(
                 isRunning = isRunning,
                 onToggle = { vm.setEnabled(it) },
                 onShare = onShare,
-                onEditWithAi = onEditWithAi,
+                onEditWithAi = onEditWithAi.takeIf { f.schemaVersion == 1 },
+                runPhase = control?.phase,
+                onPauseOrResume = vm::pauseOrResume,
                 onRun = {
-                    vm.runNow()
-                    scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.fd_flow_started)) }
+                    if (f.askedVariables.isNotEmpty()) {
+                        askBeforeRun = true
+                    } else {
+                        val started = vm.runNow()
+                        val message = if (started) R.string.fd_flow_started else R.string.run_control_start_failed
+                        scope.launch { snackbarHostState.showSnackbar(resources.getString(message)) }
+                    }
                 },
                 onStop = {
                     vm.cancelRun()
@@ -547,6 +665,36 @@ private fun FlowDetailContent(
             contentPadding = innerPadding,
             modifier = Modifier.fillMaxSize(),
         ) {
+
+            if (control?.phase == RunPhase.WAITING_USER && !control.reason.isNullOrBlank()) {
+                item {
+                    ListItem(
+                        overlineContent = { Text(stringResource(R.string.act_ui_wait_for_user_label)) },
+                        headlineContent = { Text(control.reason.orEmpty()) }
+                    )
+                }
+            }
+
+            val position = control?.position
+            if (control?.phase == RunPhase.PAUSED && position != null) {
+                item {
+                    ListItem(
+                        headlineContent = {
+                            val action = sortedActions.firstOrNull { it.id == position.actionId }
+                            Text(action?.type?.info(context)?.label ?: position.actionId)
+                        },
+                        supportingContent = {
+                            if (position.iteration > 0) {
+                                Text(stringResource(R.string.run_debug_iteration, position.iteration))
+                            }
+                        },
+                    )
+                    Row(Modifier.padding(horizontal = 16.dp)) {
+                        TextButton(onClick = vm::stepRun) { Text(stringResource(R.string.run_debug_step)) }
+                        TextButton(onClick = { showRunTo = true }) { Text(stringResource(R.string.run_debug_run_to)) }
+                    }
+                }
+            }
 
             // ---- DESCRIPTION ----
             if (f.description.isNotBlank()) {
@@ -703,7 +851,13 @@ private fun FlowDetailContent(
                                 }
                             },
                             headline = ai.label,
-                            supporting = action.type.configSummary(context, action.config),
+                            supporting = when {
+                                action.origin?.bindingStatus == BindingStatus.NEEDS_BINDING ->
+                                    stringResource(R.string.fd_tap_target_pending)
+                                // What the step looks for, in words: "Wait for “Wi‑Fi” to appear".
+                                else -> TargetText.step(context, action)
+                                    ?: action.type.configSummary(context, action.config)
+                            },
                             isExecuting = isExecuting,
                             // Branch markers get a "+" that inserts the new action INSIDE the
                             // branch — plain "Add Action" would land it after the End marker.
@@ -718,14 +872,28 @@ private fun FlowDetailContent(
                 }
             }
 
+            // Screen steps can only be recorded into a v2 flow, and only where the service can record.
+            val canRecord = f.schemaVersion == 2 && recording.available
             item(key = "add_action") {
                 GroupedItem(
                     index = sortedActions.size,
-                    count = sortedActions.size + 1,
+                    count = sortedActions.size + if (canRecord) 2 else 1,
                     modifier = Modifier.animateItem(),
                     onClick = { showActionPicker = true },
                 ) {
                     AddRowContent(stringResource(R.string.fd_add_action))
+                }
+            }
+            if (canRecord) {
+                item(key = "record_steps") {
+                    GroupedItem(
+                        index = sortedActions.size + 1,
+                        count = sortedActions.size + 2,
+                        modifier = Modifier.animateItem(),
+                        onClick = { startRecording(FlowRecorder.Mode.Append(f.id)) },
+                    ) {
+                        AddRowContent(stringResource(R.string.fd_record_steps), Icons.Outlined.FiberManualRecord)
+                    }
                 }
             }
 
@@ -777,6 +945,33 @@ private fun FlowDetailContent(
         }
     }
 
+    if (showDebugSetup) {
+        DebugStepDialog(
+            actions = sortedActions.filter { it.enabled },
+            selectingBreakpoints = true,
+            onDismiss = { showDebugSetup = false },
+            onConfirm = { selected ->
+                showDebugSetup = false
+                val started = vm.debugRun(selected)
+                if (!started) scope.launch {
+                    snackbarHostState.showSnackbar(resources.getString(R.string.run_control_start_failed))
+                }
+            },
+        )
+    }
+
+    if (showRunTo && control?.phase == RunPhase.PAUSED) {
+        DebugStepDialog(
+            actions = sortedActions.filter { it.enabled && it.id != control.position?.actionId },
+            selectingBreakpoints = false,
+            onDismiss = { showRunTo = false },
+            onConfirm = { selected ->
+                showRunTo = false
+                selected.singleOrNull()?.let(vm::runToAction)
+            },
+        )
+    }
+
     if (showTriggerPicker) {
         val alreadyHasManual = f.triggers.any { it.type == TriggerType.MANUAL }
         SearchPickerSheet(
@@ -822,9 +1017,12 @@ private fun FlowDetailContent(
 
     if (showActionPicker) {
         SearchPickerSheet(
-            entries = remember {
+            entries = remember(f.schemaVersion) {
                 ActionType.entries
                     .filter { it !in FlavorFeatures.hiddenActionTypes }
+                    .filterNot {
+                        f.schemaVersion == 2 && (it == ActionType.SIMULATE_TAP || it == ActionType.SIMULATE_SWIPE)
+                    }
                     .map {
                         val ai = it.info(context)
                         PickerEntry(it, ai.label, ai.icon, ai.description, resources.getString(it.category.labelRes), it.category.ordinal)
@@ -875,7 +1073,7 @@ private fun FlowDetailContent(
                         initialValues = trigger.config,
                         availableVariables = flowVariables,
                         onConfirm = { values ->
-                            vm.updateTrigger(trigger.copy(config = values))
+                            vm.updateTrigger(trigger.withTextFields(values))
                             pendingConfig = null
                         },
                         onDismiss = { pendingConfig = null },
@@ -934,8 +1132,8 @@ private fun FlowDetailContent(
                         availableVariables = flowVariables,
                         onConfirm = { values ->
                             vm.updateCondition(
-                                condition.copy(
-                                    config = values - NEGATE_KEY,
+                                condition.withTextFields(
+                                    fields = values - NEGATE_KEY,
                                     negate = values[NEGATE_KEY] == "true",
                                 ),
                             )
@@ -982,6 +1180,7 @@ private fun FlowDetailContent(
             }
             is PendingConfig.EditAction -> {
                 val action = f.actions.find { it.id == cfg.actionId }
+                var editJson by rememberSaveable(cfg.actionId) { mutableStateOf(false) }
                 val deleteAction: () -> Unit = {
                     pendingConfig = null
                     if (action != null) {
@@ -991,6 +1190,45 @@ private fun FlowDetailContent(
                 }
                 when {
                     action == null -> {}
+                    action.type in RECORDABLE_TARGET_TYPES && f.schemaVersion == 2 && !editJson -> TargetDialog(
+                        actionId = action.id,
+                        title = if (action.type == ActionType.UI_TAP) stringResource(R.string.fd_tap_target_title)
+                        else action.type.info(context).label,
+                        target = action.recordedTarget(),
+                        allowedPackages = f.metadata?.execution?.allowedPackages.orEmpty(),
+                        pending = action.origin?.bindingStatus == BindingStatus.NEEDS_BINDING,
+                        onSave = {
+                            if (action.type == ActionType.UI_TAP) vm.bindTapTarget(action.id, it)
+                            else vm.bindTarget(action.id, it)
+                        },
+                        onDismiss = { pendingConfig = null },
+                        onDelete = deleteAction,
+                        onEditJson = { editJson = true },
+                        onRecordTarget = recordTarget(action),
+                        onPreview = previewTarget(action),
+                    )
+                    f.schemaVersion == 2 && !editJson && action.waitTarget() != null -> TargetDialog(
+                        actionId = action.id,
+                        title = action.type.info(context).label,
+                        target = action.waitTarget(),
+                        allowedPackages = f.metadata?.execution?.allowedPackages.orEmpty(),
+                        pending = false,
+                        onSave = { vm.bindWaitTarget(action.id, it) },
+                        onDismiss = { pendingConfig = null },
+                        onDelete = deleteAction,
+                        onEditJson = { editJson = true },
+                        onPreview = previewTarget(action),
+                    )
+                    action.type in FlavorGates.TYPED_ACTIONS -> TypedActionDialog(
+                        action = action,
+                        title = action.type.info(context).label,
+                        onSave = { original, config, policy, complete ->
+                            vm.saveTypedAction(original, config, policy, complete)
+                        },
+                        onDismiss = { pendingConfig = null },
+                        onDelete = deleteAction,
+                        onRecordTarget = recordTarget(action),
+                    )
                     action.type == ActionType.SHOW_MENU -> {
                         val currentOptions = runCatching {
                             Json.decodeFromString<List<String>>(action.config["options"] ?: "[]")
@@ -1012,7 +1250,7 @@ private fun FlowDetailContent(
                         initialValues = normalizeConfigForEditing(action.type, action.config),
                         availableVariables = flowVariables,
                         onConfirm = { values ->
-                            vm.updateAction(action.copy(config = values))
+                            vm.updateAction(action.withTextFields(values))
                             pendingConfig = null
                         },
                         onDismiss = { pendingConfig = null },
@@ -1076,7 +1314,9 @@ private fun FlowControlsBar(
     isRunning: Boolean,
     onToggle: (Boolean) -> Unit,
     onShare: () -> Unit,
-    onEditWithAi: () -> Unit,
+    onEditWithAi: (() -> Unit)?,
+    runPhase: RunPhase?,
+    onPauseOrResume: () -> Unit,
     onRun: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -1112,13 +1352,19 @@ private fun FlowControlsBar(
                 }
                 // Hands this flow to the AI chat as context so the user can ask for changes
                 // in words. Same gradient-tinted mark as the Flows list' AI entry point.
-                IconButton(onClick = onEditWithAi) {
-                    Icon(
-                        Icons.Outlined.AutoAwesome,
-                        contentDescription = stringResource(R.string.fd_edit_with_ai),
-                        tint = Color.White,
-                        modifier = Modifier.geminiGradientTint(),
-                    )
+                if (onEditWithAi != null) {
+                    IconButton(onClick = onEditWithAi) {
+                        Icon(
+                            Icons.Outlined.AutoAwesome,
+                            contentDescription = stringResource(R.string.fd_edit_with_ai),
+                            tint = Color.White,
+                            modifier = Modifier.geminiGradientTint(),
+                        )
+                    }
+                }
+                if (runPhase == RunPhase.RUNNING || runPhase == RunPhase.PAUSED || runPhase == RunPhase.WAITING_USER) {
+                    val label = if (runPhase == RunPhase.RUNNING) R.string.run_control_pause else R.string.run_control_resume
+                    TextButton(onClick = onPauseOrResume) { Text(stringResource(label)) }
                 }
                 Spacer(Modifier.width(4.dp))
                 // The icon already crossfades; animate the container/content colors on the
@@ -1393,7 +1639,7 @@ private fun GroupedItem(
 
 /** Centered "+ Add …" row used as the trailing segment of each group. */
 @Composable
-private fun AddRowContent(label: String) {
+private fun AddRowContent(label: String, icon: ImageVector = Icons.Default.Add) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1402,7 +1648,7 @@ private fun AddRowContent(label: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Default.Add,
+            icon,
             contentDescription = null,
             modifier = Modifier.size(20.dp),
             tint = MaterialTheme.colorScheme.primary,
@@ -1452,7 +1698,8 @@ private fun TriggerOrActionRow(
             }
         },
         headlineContent = { Text(headline) },
-        supportingContent = { Text(supporting, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        // Two lines: a step's summary names its target and the fallback tried when it is missing.
+        supportingContent = { Text(supporting, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         trailingContent = onAddBranchAction?.let { onAdd ->
             {
                 IconButton(onClick = onAdd) {
@@ -1465,6 +1712,51 @@ private fun TriggerOrActionRow(
                 }
             }
         },
+    )
+}
+
+@Composable
+private fun DebugStepDialog(
+    actions: List<Action>,
+    selectingBreakpoints: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<String>) -> Unit,
+) {
+    val context = LocalContext.current
+    var selected by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(stringResource(if (selectingBreakpoints) R.string.run_debug_breakpoints else R.string.run_debug_run_to))
+        },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                items(actions, key = { it.id }) { action ->
+                    ListItem(
+                        headlineContent = { Text(action.type.info(context).label) },
+                        supportingContent = { Text(action.id) },
+                        trailingContent = if (selectingBreakpoints) {
+                            {
+                                Checkbox(checked = action.id in selected, onCheckedChange = { checked ->
+                                    selected = if (checked) selected + action.id else selected - action.id
+                                })
+                            }
+                        } else null,
+                        modifier = if (selectingBreakpoints) Modifier else Modifier.clickable {
+                            onConfirm(setOf(action.id))
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (selectingBreakpoints) {
+                TextButton(onClick = { onConfirm(selected.toSet()) }) {
+                    Text(stringResource(R.string.run_debug_start))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -3044,6 +3336,8 @@ private fun VariableDialog(
     val isNew = variable.name.isBlank()
     var name by rememberSaveable { mutableStateOf(variable.name) }
     var value by rememberSaveable { mutableStateOf(variable.defaultValue) }
+    var askOnRun by rememberSaveable { mutableStateOf(variable.askOnRun) }
+    var prompt by rememberSaveable { mutableStateOf(variable.prompt.orEmpty()) }
 
     val trimmedName = name.trim()
     val nameTaken = isNew && trimmedName in existingNames
@@ -3062,7 +3356,9 @@ private fun VariableDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (isNew) stringResource(R.string.fd_new_variable) else stringResource(R.string.fd_edit_variable)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Scrolls: in landscape or at a large font size the fields do not fit, and without it
+            // they were squeezed on top of each other.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -3082,12 +3378,44 @@ private fun VariableDialog(
                     label = { Text(stringResource(R.string.fd_default_value)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = askOnRun, role = Role.Switch, onValueChange = { askOnRun = it }),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.fd_var_ask_on_run))
+                        Text(
+                            stringResource(R.string.fd_var_ask_on_run_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = askOnRun, onCheckedChange = null)
+                }
+                if (askOnRun) {
+                    OutlinedTextField(
+                        value = prompt,
+                        onValueChange = { prompt = it.take(100) },
+                        label = { Text(stringResource(R.string.fd_var_prompt)) },
+                        placeholder = { Text(trimmedName) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         },
         confirmButton = {
             EditDialogButtons(onDismiss = onDismiss, onDelete = onDelete) {
                 TextButton(
-                    onClick = { onConfirm(Variable(trimmedName, variable.type, value)) },
+                    onClick = {
+                        onConfirm(Variable(
+                            trimmedName, variable.type, value,
+                            askOnRun = askOnRun,
+                            prompt = prompt.trim().takeIf { askOnRun && it.isNotEmpty() },
+                        ))
+                    },
                     enabled = trimmedName.isNotBlank() && !nameTaken,
                 ) { Text(stringResource(R.string.action_save)) }
             }

@@ -17,8 +17,6 @@ package com.nexflow.ui.ai
 
 import com.nexflow.core.flowschema.FlowJson
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 /**
  * What happened to one trigger or action between the flow on disk and the one the model just
@@ -31,9 +29,9 @@ data class FlowDiffRow(
     val kind: DiffKind,
     /** Trigger/action type name, e.g. `SET_VOLUME`. Uppercase, as the schema stores it. */
     val type: String,
-    val config: Map<String, String>,
+    val config: JsonObject,
     /** For [DiffKind.CHANGED]: the config as it is today, so the UI can show before → after. */
-    val previousConfig: Map<String, String> = emptyMap(),
+    val previousConfig: JsonObject = JsonObject(emptyMap()),
 ) {
     /** Config keys whose value differs. Empty unless this row is [DiffKind.CHANGED]. */
     val changedKeys: List<String>
@@ -66,16 +64,16 @@ data class FlowDiff(
  */
 fun diffFlows(current: FlowJson, proposed: FlowJson): FlowDiff = FlowDiff(
     triggers = diffRows(
-        current.triggers.map { Row(it.type, it.config.toStringMap()) },
-        proposed.triggers.map { Row(it.type, it.config.toStringMap()) },
+        current.triggers.map { Row(it.type, it.config) },
+        proposed.triggers.map { Row(it.type, it.config) },
     ),
     actions = diffRows(
-        current.actions.sortedBy { it.order }.map { Row(it.type, it.config.toStringMap()) },
-        proposed.actions.sortedBy { it.order }.map { Row(it.type, it.config.toStringMap()) },
+        current.actions.sortedBy { it.order }.map { Row(it.type, it.config) },
+        proposed.actions.sortedBy { it.order }.map { Row(it.type, it.config) },
     ),
 )
 
-private data class Row(val type: String, val config: Map<String, String>)
+private data class Row(val type: String, val config: JsonObject)
 
 private fun diffRows(current: List<Row>, proposed: List<Row>): List<FlowDiffRow> =
     pairChanges(lcsDiff(current, proposed))
@@ -155,6 +153,3 @@ private fun pairChanges(rows: List<FlowDiffRow>): List<FlowDiffRow> {
     }
     return result
 }
-
-private fun JsonObject.toStringMap(): Map<String, String> =
-    entries.associate { (k, v) -> k to ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) }

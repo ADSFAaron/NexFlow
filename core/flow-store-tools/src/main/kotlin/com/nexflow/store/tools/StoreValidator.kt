@@ -22,6 +22,7 @@ import com.nexflow.core.flowschema.FieldPolicy
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
+import com.nexflow.core.flowschema.requirementsFor
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -66,7 +67,7 @@ class StoreValidator(
         val problems = mutableListOf<String>()
         checkMeta(folder, meta, flow, base, problems)
 
-        FlowSchemaValidator.validate(flow).forEach { problems += "flow.json ${it.field}: ${it.message}" }
+        FlowSchemaValidator.validate(flow, catalog).forEach { problems += "flow.json ${it.field}: ${it.message}" }
 
         val steps = flow.triggers.mapIndexed { i, t -> Step("trigger", i, t.id, t.type, t.config) } +
             flow.conditions.mapIndexed { i, c -> Step("condition", i, c.id, c.type, c.config) } +
@@ -75,21 +76,10 @@ class StoreValidator(
         val entries = steps.associateWith { step -> catalogEntry(step) }
 
         steps.forEach { step ->
-            val entry = entries.getValue(step)
-            if (entry == null) {
-                problems += "${step.where}: unknown ${step.kind} type"
-                return@forEach
-            }
+            if (entries.getValue(step) == null) return@forEach
             step.config.forEach { (key, value) ->
                 val text = value.text()
                 val isSetup = Triple(step.kind, step.id, key) in setupTargets
-                val keyEntry = entry.keys[key]
-                if (keyEntry == null) {
-                    problems += "${step.where}.$key: not a setting of ${step.type}"
-                    return@forEach
-                }
-                // Blank is "not set", which every control allows; the editor saves it that way too.
-                if (!isSetup && text.isNotBlank()) checkValue(step, key, text, keyEntry, entry, problems)
                 if (FieldPolicy.isPersonal(key)) {
                     when {
                         isSetup -> Unit
@@ -105,15 +95,11 @@ class StoreValidator(
         checkTaint(flow, steps, problems)
         checkGlobals(flow, steps, problems)
 
-        val used = steps.mapNotNull { step -> entries.getValue(step)?.let { step to it } }
+        val requirements = catalog.requirementsFor(flow)
         return Report(
             problems = problems,
-            minAppVersion = used.flatMap { (step, entry) ->
-                listOf(entry.since) + step.config.keys.mapNotNull { entry.keys[it]?.since }
-            }.maxWithOrNull(VERSION_ORDER) ?: "0",
-            flavors = used.map { it.second.flavors.toSet() }
-                .fold(setOf("github", "play")) { acc, f -> acc intersect f }
-                .sorted(),
+            minAppVersion = requirements.minAppVersion,
+            flavors = requirements.flavors,
             risks = flow.actions.map { it.type }.filter { it in HIGH_RISK }.distinct().sorted(),
         )
     }
@@ -178,33 +164,6 @@ class StoreValidator(
                 .forEach { problems += "$where.label: missing for language $it" }
         }
         return targets
-    }
-
-    private fun checkValue(
-        step: Step,
-        key: String,
-        text: String,
-        keyEntry: FlowCatalog.KeyEntry,
-        stepEntry: FlowCatalog.StepEntry,
-        problems: MutableList<String>,
-    ) {
-        val where = "${step.where}.$key"
-        keyEntry.values?.let { allowed ->
-            if (text !in allowed) problems += "$where: \"$text\" is not one of $allowed"
-        }
-        val min = keyEntry.min
-        val max = keyEntry.max
-        if (min != null && max != null) {
-            val n = text.toIntOrNull()
-            if (n == null || n !in min..max) problems += "$where: must be a whole number in $min..$max"
-        }
-        keyEntry.unitRanges?.let { ranges ->
-            val unitKey = stepEntry.keys.entries.firstOrNull { it.value.input == "Unit" }?.key
-            val unit = unitKey?.let { step.config[it]?.text() } ?: ranges.keys.first()
-            val range = ranges[unit] ?: return@let
-            val n = text.toIntOrNull()
-            if (n == null || n !in range[0]..range[1]) problems += "$where: must be a whole number in ${range[0]}..${range[1]} ($unit)"
-        }
     }
 
     /**
@@ -314,15 +273,6 @@ class StoreValidator(
             "SEND_SMS", "CALL_PHONE", "HTTP_REQUEST", "LAUNCH_SHORTCUT",
             "SIMULATE_TAP", "SIMULATE_SWIPE", "WRITE_FILE", "SET_WALLPAPER",
         )
-
-        /** "1.10.0" after "1.9.2". */
-        val VERSION_ORDER: Comparator<String> = Comparator { a, b ->
-            val x = a.split('.').map { it.toIntOrNull() ?: 0 }
-            val y = b.split('.').map { it.toIntOrNull() ?: 0 }
-            (0 until maxOf(x.size, y.size)).asSequence()
-                .map { (x.getOrElse(it) { 0 }).compareTo(y.getOrElse(it) { 0 }) }
-                .firstOrNull { it != 0 } ?: 0
-        }
 
         /** Not loopback, private, link-local, carrier-grade NAT, or a bare IPv6 literal. */
         fun isPublicHost(host: String): Boolean {

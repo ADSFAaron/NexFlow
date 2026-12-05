@@ -15,6 +15,7 @@
  */
 package com.nexflow.shortcut
 
+import android.os.BadParcelableException
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -26,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.lifecycle.lifecycleScope
+import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.service.FlowExecutionService
 import com.nexflow.ui.menu.MenuPickerBridge
 import com.nexflow.ui.menu.MenuPickerSheet
@@ -34,6 +36,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * What a home-screen (or long-press) shortcut opens: it runs the flow and shows nothing —
@@ -47,7 +51,9 @@ import java.util.UUID
  * While no menu is pending the window is flagged not-touchable and not-focusable, so the
  * launcher underneath stays fully usable; the flags are cleared only for the sheet itself.
  */
+@AndroidEntryPoint
 class ShortcutRunActivity : ComponentActivity() {
+    @Inject lateinit var repository: FlowRepository
 
     private var resumed by mutableStateOf(false)
     private var runToken: String? = null
@@ -59,19 +65,41 @@ class ShortcutRunActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val flowId = intent?.getStringExtra(FlowExecutionService.EXTRA_FLOW_ID)
-        if (flowId == null) {
+        setPassThrough(true)
+        val payload = try {
+            intent?.takeIf { it.action == FlowExecutionService.ACTION_RUN_FLOW }
+                ?.getStringExtra(FlowExecutionService.EXTRA_FLOW_ID)?.takeIf { it.length <= 100 }?.let { id ->
+                    id to intent.getStringExtra(ShortcutApproval.EXTRA_PROOF)
+                }
+        } catch (_: BadParcelableException) {
+            null
+        }
+        if (payload == null) {
             finish()
             return
         }
+        val (flowId, proof) = payload
+        lifecycleScope.launch {
+            val flow = repository.getById(flowId)
+            val approved = flow?.schemaVersion == 1 ||
+                flow?.schemaVersion == 2 && ShortcutApproval.allows(
+                    this@ShortcutRunActivity, flowId, proof,
+                )
+            if (approved && !isFinishing) {
+                hostRun(flowId, savedInstanceState)
+            } else {
+                finish()
+            }
+        }
+    }
 
+    private fun hostRun(flowId: String, savedInstanceState: Bundle?) {
         // Launchers rank their shortcut suggestions by this. Only on a real tap: a recreated
         // instance is the same tap coming back.
         if (savedInstanceState == null) {
             runCatching { ShortcutManagerCompat.reportShortcutUsed(this, PinShortcutHelper.shortcutId(flowId)) }
         }
 
-        setPassThrough(true)
         MenuPickerBridge.attachHost()
         attachedAsHost = true
 

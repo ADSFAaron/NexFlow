@@ -161,12 +161,57 @@ class NexFlowDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate5To6_keepsExistingFlowsAndLogs() {
+        helper.createDatabase(TEST_DB, 5).use { db ->
+            db.insertV1Flow(id = "flow-g", name = "Existing Flow")
+            db.execSQL(
+                "INSERT INTO execution_logs " +
+                    "(id, flow_id, triggered_at, status, error_message, execution_duration_ms) " +
+                    "VALUES ('log-3', 'flow-g', 1700000000000, 'SUCCESS', NULL, 9)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 6, true).use { db ->
+            db.query("SELECT name, schema_version, enabled, metadata_json FROM flows WHERE id = 'flow-g'").use { c ->
+                assertEquals(1, c.count)
+                c.moveToFirst()
+                assertEquals("Existing Flow", c.getString(0))
+                assertEquals(1, c.getInt(1))
+                assertEquals(1, c.getInt(2))
+                assertNull(c.getString(3))
+            }
+            db.query("SELECT execution_duration_ms FROM execution_logs WHERE id = 'log-3'").use { c ->
+                assertEquals(1, c.count)
+                c.moveToFirst()
+                assertEquals(9, c.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrate6To7_addsJournalWithoutChangingFlows() {
+        helper.createDatabase(TEST_DB, 6).use { db ->
+            db.insertV1Flow(id = "flow-journal", name = "Saved before journal")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 7, true).use { db ->
+            db.query("SELECT name FROM flows WHERE id = 'flow-journal'").use { c ->
+                c.moveToFirst()
+                assertEquals("Saved before journal", c.getString(0))
+            }
+            db.query("SELECT count(*) FROM run_journal").use { c ->
+                c.moveToFirst()
+                assertEquals(0, c.getInt(0))
+            }
+        }
+    }
+
     /**
      * The upgrade path an actual user takes: 1.0 installed, every later release applied in one
      * go. Chained AutoMigrations can validate individually and still break in sequence.
      */
     @Test
-    fun migrateAllFrom1To5_preservesUserData() {
+    fun migrateAllFrom1To7_preservesUserData() {
         helper.createDatabase(TEST_DB, 1).use { db ->
             db.insertV1Flow(id = "flow-e", name = "Work mode")
             db.execSQL(
@@ -200,7 +245,7 @@ class NexFlowDatabaseMigrationTest {
             db.openHelper.readableDatabase
                 .query("SELECT current_value FROM variables WHERE id = 'var-1'").use { c ->
                     c.moveToFirst()
-                    assertEquals("a flow's variable state must survive four upgrades", "15", c.getString(0))
+                    assertEquals("a flow's variable state must survive the upgrade chain", "15", c.getString(0))
                 }
             db.openHelper.readableDatabase
                 .query("SELECT execution_duration_ms FROM execution_logs WHERE id = 'log-1'").use { c ->
@@ -249,6 +294,6 @@ class NexFlowDatabaseMigrationTest {
 
     private companion object {
         const val TEST_DB = "nexflow-migration-test.db"
-        const val LATEST_VERSION = 5
+        const val LATEST_VERSION = 7
     }
 }

@@ -55,6 +55,21 @@ class StoreValidatorTest {
     }
 
     @Test
+    fun `minimum reader version includes both file format and features`() {
+        val catalog = Fixtures.catalog
+        val formatVersion = catalog.formatSince.getValue(2)
+        val flow = flow(actions = listOf(action("TOAST", "message" to "hi"))).copy(schemaVersion = 2)
+        assertEquals("1.8.0", formatVersion)
+        assertEquals(formatVersion, check(flow).minAppVersion)
+
+        val toast = catalog.actions.getValue("TOAST")
+        val newer = toast.copy(keys = toast.keys + ("message" to toast.keys.getValue("message").copy(since = "1.10.0")))
+        val report = StoreValidator(catalog.copy(actions = catalog.actions + ("TOAST" to newer)))
+            .check("morning", meta(), flow)
+        assertEquals("1.10.0", report.minAppVersion)
+    }
+
+    @Test
     fun `flavors narrow to where every step runs, and risky actions are listed`() {
         val report = check(
             flow(actions = listOf(action("SEND_SMS", "message" to "hi"))),
@@ -225,17 +240,17 @@ class StoreValidatorTest {
 
     @Nested
     inner class Catalog {
-        @Test fun `an unknown action type fails`() = assertFails(check(flow(actions = listOf(action("TELEPORT")))), "unknown action type")
+        @Test fun `an unknown action type fails`() = assertFails(check(flow(actions = listOf(action("TELEPORT")))), "Unknown action: TELEPORT")
 
         @Test fun `an unknown setting fails`() =
-            assertFails(check(flow(actions = listOf(action("TOAST", "colour" to "red")))), "not a setting of TOAST")
+            assertFails(check(flow(actions = listOf(action("TOAST", "colour" to "red")))), "unknown key \"colour\" for TOAST")
 
         @Test fun `a value outside its dropdown fails`() =
-            assertFails(check(flow(triggers = listOf(trigger("TIME", "time" to "07:30", "repeat" to "SOMETIMES")))), "is not one of")
+            assertFails(check(flow(triggers = listOf(trigger("TIME", "time" to "07:30", "repeat" to "SOMETIMES")))), "invalid value")
 
         @Test fun `conditions are checked too`() = assertFails(
             check(flow(conditions = listOf(condition("BATTERY_LEVEL", "direction" to "SIDEWAYS", "level" to "20")))),
-            "is not one of",
+            "invalid value",
         )
 
         @Test fun `a flow must arrive switched off`() = assertFails(check(flow().copy(enabled = true)), "must be false")

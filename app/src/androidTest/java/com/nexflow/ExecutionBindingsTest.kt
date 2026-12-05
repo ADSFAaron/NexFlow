@@ -21,6 +21,7 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.ConditionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.trigger.TriggerHandler
+import com.nexflow.core.flowschema.FlowCatalog
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.Assert.assertEquals
@@ -57,12 +58,21 @@ class ExecutionBindingsTest {
         ActionType.IF_BLOCK, ActionType.ELSE_BLOCK, ActionType.END_IF,
         ActionType.REPEAT_BLOCK, ActionType.END_REPEAT, ActionType.SET_VARIABLE,
         // SHOW_MENU has an executor; MENU_CASE/END_MENU are control-flow markers (FlowInterpreter).
-        ActionType.MENU_CASE, ActionType.END_MENU,
+        ActionType.MENU_CASE, ActionType.END_MENU, ActionType.TEXT_TRANSFORM,
     )
 
     @Before
     fun setUp() {
         hiltRule.inject()
+    }
+
+    @Test
+    fun packagedCatalogMatchesThisFlavor() {
+        val catalog = FlowCatalog.bundled
+        val actions = catalog.actions.filterValues { BuildConfig.FLAVOR in it.flavors }.keys
+        val triggers = catalog.triggers.filterValues { BuildConfig.FLAVOR in it.flavors }.keys
+        assertEquals((ActionType.entries - FlavorFeatures.hiddenActionTypes).map { it.name }.toSet(), actions)
+        assertEquals((TriggerType.entries - FlavorFeatures.hiddenTriggerTypes).map { it.name }.toSet(), triggers)
     }
 
     @Test
@@ -87,7 +97,8 @@ class ExecutionBindingsTest {
         )
         val missing = ActionType.entries
             .filter { it !in interpreterHandled }
-            .filter { it !in FlavorFeatures.hiddenActionTypes } // SMS/Call absent in play flavor
+            .filter { it !in FlavorFeatures.hiddenActionTypes ||
+                BuildConfig.FLAVOR == "github" && it in FlavorGates.TYPED_ACTIONS }
             .filter { it !in supported.toSet() }
         assertTrue("Action types without an executor: $missing", missing.isEmpty())
     }

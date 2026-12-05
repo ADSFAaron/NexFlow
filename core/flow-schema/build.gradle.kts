@@ -22,6 +22,14 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
+tasks.processResources {
+    from(rootProject.file("docs/flow-catalog.json")) {
+        into("com/nexflow/core/flowschema")
+    }
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
+    // GuideExamplesTest checks the agent guide and its example files: an edit there must rerun it.
+    inputs.dir(rootProject.file("docs/ui-automation")).withPathSensitivity(PathSensitivity.RELATIVE)
 }

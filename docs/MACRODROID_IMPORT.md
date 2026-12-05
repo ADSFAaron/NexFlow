@@ -70,7 +70,7 @@ NexFlow 可以讀 MacroDroid 匯出的檔案，盡力轉成 NexFlow 的流程。
 
 ## 已知轉不過來的東西
 
-這些**一定會出現在匯入警告裡**，不會靜默消失：
+匯入以單一巨集為單位。以下項目若造成設定或行為無法轉換，匯入結果會列出巨集名稱與原因；同檔案內其他可完整轉換的巨集仍會匯入，預設停用。
 
 | 項目 | 為什麼 |
 |------|--------|
@@ -83,14 +83,13 @@ NexFlow 可以讀 MacroDroid 匯出的檔案，盡力轉成 NexFlow 的流程。
 | 「排除」條件（SMS／通知的 exclude） | NexFlow 只有比對，沒有排除 |
 | 每個項目自己的 `m_constraintList` | NexFlow 的條件是整個流程層級的 |
 
-`SIMULATE_TAP` / `SIMULATE_SWIPE` 會照常匯入（座標值得留下），但**只有 GitHub 版能執行** ——
-Play 版依平台政策移除了執行器，所以匯入時一律附上警告，執行時會失敗並在執行記錄寫明原因。
+只有 GitHub 版可匯入能完整轉換的點擊與滑動巨集。Play 版會在匯入階段列出此版本無法執行的動作。
 
 ## 加一個新對照要做什麼
 
 1. 從上面兩個來源查出 class 名稱與欄位名稱
 2. `MdrToFlowConverter.kt` 的 `TRIGGER_TYPE_MAP` / `ACTION_TYPE_MAP` / `CONDITION_TYPE_MAP` 加一筆
 3. `MdrOptionMappers.kt` 的 `BY_CLASS` 加一筆設定對照（只加類型不加設定的話，
-   匯入後欄位是空的，轉換器會在警告裡直說）
+   有未轉換的設定會使該巨集被拒絕）
 4. `MdrToFlowConverterTest` 加測試：型別正確、而且**設定欄位的 key 是 NexFlow 的 key、值也對**
 5. `./gradlew :core:macrodroid-compat:test`

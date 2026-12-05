@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nexflow.R
+import com.nexflow.executor.OpenAppActionExecutor
 import com.nexflow.executor.VolumeActionExecutor
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.executor.NotificationActionExecutor
@@ -79,7 +80,7 @@ val ActionType.category: ActionCategory
     get() = when (this) {
         ActionType.IF_BLOCK, ActionType.ELSE_BLOCK, ActionType.END_IF,
         ActionType.REPEAT_BLOCK, ActionType.END_REPEAT,
-        ActionType.DELAY, ActionType.SET_VARIABLE,
+        ActionType.DELAY, ActionType.SET_VARIABLE, ActionType.TEXT_TRANSFORM,
         ActionType.SHOW_MENU, ActionType.MENU_CASE, ActionType.END_MENU,
         -> ActionCategory.CONTROL_FLOW
 
@@ -88,7 +89,10 @@ val ActionType.category: ActionCategory
 
         ActionType.VOLUME_ADJUST, ActionType.BRIGHTNESS_ADJUST,
         ActionType.DND_TOGGLE, ActionType.SCREENSHOT, ActionType.SET_WALLPAPER,
-        ActionType.SIMULATE_TAP, ActionType.SIMULATE_SWIPE, ActionType.SPEAKERPHONE,
+        ActionType.SIMULATE_TAP, ActionType.SIMULATE_SWIPE, ActionType.SPEAKERPHONE, ActionType.UI_TAP,
+        ActionType.UI_QUERY, ActionType.UI_WAIT, ActionType.UI_ASSERT, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED,
+        ActionType.UI_SCROLL_TO, ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE,
+        ActionType.UI_GLOBAL_ACTION, ActionType.UI_WAIT_FOR_USER,
         -> ActionCategory.DEVICE
 
         ActionType.SEND_SMS, ActionType.CALL_PHONE,
@@ -243,7 +247,14 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
     )
     ActionType.OPEN_APP -> ActionInfo(
         context.getString(R.string.act_open_app_label), Icons.Outlined.TravelExplore, context.getString(R.string.act_open_app_desc),
-        listOf(ConfigField.AppPicker("package_name", context.getString(R.string.cfg_app))),
+        listOf(
+            ConfigField.AppPicker("package_name", context.getString(R.string.cfg_app)),
+            ConfigField.Toggle(
+                OpenAppActionExecutor.KEY_FRESH_START,
+                context.getString(R.string.cfg_fresh_start),
+                context.getString(R.string.cfg_fresh_start_desc),
+            ),
+        ),
     )
     ActionType.LAUNCH_SHORTCUT -> ActionInfo(
         context.getString(R.string.act_launch_shortcut_label), Icons.Outlined.AppShortcut, context.getString(R.string.act_launch_shortcut_desc),
@@ -401,6 +412,28 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
             ),
         ),
     )
+    ActionType.UI_TAP -> ActionInfo(
+        context.getString(R.string.act_ui_tap_label), Icons.Outlined.TouchApp,
+        context.getString(R.string.act_ui_tap_desc), emptyList(),
+    )
+    ActionType.UI_QUERY, ActionType.UI_WAIT, ActionType.UI_ASSERT, ActionType.TEXT_TRANSFORM,
+    ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_SCROLL_TO,
+    ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE, ActionType.UI_GLOBAL_ACTION, ActionType.UI_WAIT_FOR_USER -> {
+        val title = context.getString(when (this) {
+            ActionType.UI_QUERY -> R.string.act_ui_query_label
+            ActionType.UI_WAIT -> R.string.act_ui_wait_label
+            ActionType.UI_ASSERT -> R.string.act_ui_assert_label
+            ActionType.UI_SET_TEXT -> R.string.act_ui_set_text_label
+            ActionType.UI_SET_CHECKED -> R.string.act_ui_set_checked_label
+            ActionType.UI_SCROLL_TO -> R.string.act_ui_scroll_to_label
+            ActionType.UI_LONG_PRESS -> R.string.act_ui_long_press_label
+            ActionType.UI_GESTURE -> R.string.act_ui_gesture_label
+            ActionType.UI_GLOBAL_ACTION -> R.string.act_ui_global_action_label
+            ActionType.UI_WAIT_FOR_USER -> R.string.act_ui_wait_for_user_label
+            else -> R.string.act_text_transform_label
+        })
+        ActionInfo(title, Icons.Outlined.TouchApp, title, emptyList())
+    }
     ActionType.SIMULATE_SWIPE -> ActionInfo(
         context.getString(R.string.act_swipe_label), Icons.Outlined.Swipe,
         context.getString(R.string.act_swipe_desc),
@@ -566,6 +599,9 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
     ActionType.SHARE -> config["text"]?.take(40) ?: context.getString(R.string.sum_no_text)
     ActionType.SCREENSHOT -> context.getString(R.string.sum_take_screenshot)
     ActionType.SIMULATE_TAP -> "(${config["x"] ?: "?"}, ${config["y"] ?: "?"})"
+    ActionType.UI_TAP, ActionType.UI_QUERY, ActionType.UI_WAIT, ActionType.UI_ASSERT,
+    ActionType.TEXT_TRANSFORM, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_SCROLL_TO,
+    ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE, ActionType.UI_GLOBAL_ACTION, ActionType.UI_WAIT_FOR_USER -> info(context).label
     ActionType.SIMULATE_SWIPE ->
         "(${config["x1"] ?: "?"}, ${config["y1"] ?: "?"}) → (${config["x2"] ?: "?"}, ${config["y2"] ?: "?"})"
     ActionType.SPEAKERPHONE -> context.getString(

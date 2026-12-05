@@ -52,9 +52,9 @@ object DryRun {
 
     fun run(meta: StoreMeta, json: FlowJson): Result {
         val placeholders = meta.setup.associate { Triple(it.target.kind, it.target.item, it.target.key) to "<setup:${it.id}>" }
-        fun config(kind: String, id: String, config: JsonObject): Map<String, String> = config.mapValues { (key, v) ->
-            placeholders[Triple(kind, id, key)] ?: ((v as? JsonPrimitive)?.contentOrNull ?: v.toString())
-        }
+        fun config(kind: String, id: String, config: JsonObject) = JsonObject(config.mapValues { (key, value) ->
+            placeholders[Triple(kind, id, key)]?.let(::JsonPrimitive) ?: value
+        })
         val flow = Flow(
             id = json.id, schemaVersion = json.schemaVersion, name = json.name, description = json.description,
             author = null, tags = json.tags, enabled = true, createdAt = 0L, updatedAt = 0L,
