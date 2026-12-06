@@ -86,7 +86,7 @@ class StoreUpdaterTest {
         """,
     ).getOrThrow()
 
-    private val sms = """,{"id":"a2","type":"SEND_SMS","config":{"number":"+886900000000","message":"hi"},"order":1,"enabled":true}"""
+    private val sms = """,{"id":"a2","type":"HTTP_REQUEST","config":{"url":"https://example.com/hook","method":"GET"},"order":1,"enabled":true}"""
     private val extraField = """,{"id":"home_pin","target":{"kind":"action","item":"a1","key":"title"},"label":{"en":"Title"}}"""
 
     private suspend fun installV1(wifi: String = "MyHome"): String =
@@ -213,7 +213,7 @@ class StoreUpdaterTest {
     fun `risk grows with a new type or a changed risky config, not with setup answers`() {
         val base = flow("one", sms)
         val sameCall = flow("different text", sms)
-        val otherNumber = flow("one", sms.replace("+886900000000", "+886911111111"))
+        val otherNumber = flow("one", sms.replace("example.com", "evil.example.org"))
 
         assertFalse(StoreUpdater.riskIncreased(old = base, new = sameCall))
         assertTrue("same SMS action, other number", StoreUpdater.riskIncreased(old = base, new = otherNumber))
