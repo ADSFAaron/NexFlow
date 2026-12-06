@@ -80,6 +80,7 @@ apksigner verify --print-certs app-github-release.apk | grep SHA-256   # 選用�
 | **動作** | 通知／Toast／朗讀、Wi‑Fi／藍牙／勿擾／音量／亮度、媒體控制、截圖、桌布、HTTP、開網址、剪貼簿、寫檔、分享、開 App／捷徑、簡訊／撥號、延遲、If／Repeat／選單／變數 |
 | **畫面操作**（GitHub 版） | 錄製、點擊／長按／滑動、填字、切換開關、等待／確認畫面、讀取文字、文字辨識（OCR）與圖片比對 |
 | **其他入口** | 桌面小工具、快速設定圖塊、桌面捷徑 |
+| **流程商店** | 瀏覽、安裝、更新大家投稿的現成流程，也能投稿自己的（[說明](docs/FLOW_STORE.md)）；目錄有簽章、安裝後預設停用 |
 | **匯入／匯出** | `.flow`（[格式](docs/FLOW_SCHEMA.md)）、MacroDroid（[對照](docs/MACRODROID_IMPORT.md)）；匯入的流程一律先停用 |
 
 <details>

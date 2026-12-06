@@ -9,56 +9,78 @@
 
 ---
 
-# 上架用：1.7.3（versionCode 15）
+# 上架用：1.10.0（草稿，尚未決定要不要上 Play）
 
-Play 上目前是 1.7.2（2026-11-13 上架），所以這次只寫 1.7.2 之後的變更：
+Play 上目前是 1.7.2，所以這次要涵蓋 1.7.2 之後的全部變更：1.7.3 的修正、1.9.0 與 1.10.0 的**流程商店**。
 
-- **App 更新後自動恢復執行**（PR #41）。這個廣播送給更新後的新版本，所以從 1.7.2 更新到 1.7.3 的那一次就會生效。
-- **匯入檢查**（PR #40，商店 CLI 一起帶進來的 App 端修正）：格式錯誤的檔案直接拒絕；這個版本跑不了的步驟在匯入結果逐項列出。
-- **Data safety、無障礙聲明都不用動**：傳出的資料與無障礙用途都沒有變。
+**上架前要你決定／確認的事**（我不能代你決定）：
+
+1. **Play 的使用者產生內容（UGC）政策。** 商店讓使用者安裝別人投稿的流程，政策要求 App 內有檢舉管道。目前的檢舉是打開 GitHub 的表單（需要 GitHub 帳號），DESIGN.md 的「風險（待確認）」記著這件事。要嘛確認這樣合規，要嘛補一個免帳號的管道，要嘛 play 版先不放商店。
+2. **Data safety。** 商店只**下載**公開檔案、不傳任何使用者資料，我判斷表單不用改；但 App 現在多了一個會連網的功能，請你在 Play Console 對照最新的 [PRIVACY.md §1.4](../PRIVACY.md) 確認。
+3. **play 版商店的內容。** 商店目錄裡有些流程用到 play 版沒有的動作（簡訊、撥號等），play 版的列表會標示「這個版本無法使用」並且不能安裝，這是預期行為。
 
 ---
 
-## 繁體中文（zh-TW） — 119 字元
+## 繁體中文（zh-TW） — 215 字元
 
 ```
+【新功能】流程商店
+• 「流程 → ＋ → 從商店取得」：瀏覽大家投稿的現成流程，看過說明與風險後一鍵安裝（安裝後預設停用）
+• 流程有新版時打開商店就能更新；你改過的流程不會被覆蓋，也能一鍵還原上一版
+• 可以把自己的流程投稿到商店，個人資料（Wi-Fi 名稱、電話、金鑰）會自動拿掉
+• 被判定為惡意的流程會自動停用並通知你
+
 【修正】
-• App 更新後，自動化會自己恢復執行，不必再打開 App 一次
-• 匯入格式錯誤的流程檔時會直接拒絕，並列出哪裡不對，不會再留下半套的流程
-• 匯入的流程如果有這個版本無法執行的步驟，匯入結果會逐項標出，點一下就能跳過去修改
+• App 更新後，自動化會自己恢復執行
+• 匯入格式錯誤的流程檔時會直接拒絕並列出原因
 ```
 
 ---
 
-## English（en-US） — 303 字元
+## English（en-US） — 472 字元
 
 ```
+NEW: Flow Store
+• Flows > + > Get from the store: browse flows shared by others and install in one tap (they start switched off)
+• Update from the store; flows you edited are never overwritten, and you can restore the previous version
+• Submit your own flows; personal data is removed for you
+• Flows reported as malicious are switched off automatically
+
 FIXED
-• Automation now restarts by itself after an app update, no need to open NexFlow
-• Importing a malformed flow file is refused with a list of what's wrong, instead of saving a half-broken flow
-• Imported steps this version can't run are listed in the import result; tap one to jump to it and fix it
+• Automation restarts by itself after an app update
+• Malformed flow files are refused, with the reasons listed
 ```
 
 ---
 
-## 日本語（ja-JP） — 138 字元
+## 日本語（ja-JP） — 297 字元
 
 ```
+【新機能】フローストア
+• 「フロー → ＋ → ストアから入手」：みんなが投稿したフローを閲覧し、内容とリスクを確認してワンタップでインストール（インストール直後は無効）
+• 新しいバージョンはストアを開くと更新できます。自分で編集したフローは上書きされず、前のバージョンに戻すこともできます
+• 自分のフローを投稿できます。Wi-Fi 名・電話番号・キーなどの個人情報は自動的に取り除かれます
+• 悪意があると判断されたフローは自動で無効になり、通知されます
+
 【修正】
-・アプリの更新後、自動化が自動で再開されます（アプリを開き直す必要はありません）
-・形式が正しくないフローファイルは取り込まず、問題のある箇所を一覧で表示します
-・このバージョンで実行できないステップは取り込み結果に表示され、タップするとその行に移動して修正できます
+• アプリの更新後、自動化が自動で再開されます
+• 形式が正しくないフローファイルは取り込まず、理由を一覧で表示します
 ```
 
 ---
 
-## 简体中文（zh-CN） — 120 字元
+## 简体中文（zh-CN） — 216 字元
 
 ```
+【新功能】流程商店
+• “流程 → ＋ → 从商店获取”：浏览大家投稿的现成流程，看过说明与风险后一键安装（安装后默认停用）
+• 流程有新版时打开商店就能更新；你改过的流程不会被覆盖，也能一键还原上一版
+• 可以把自己的流程投稿到商店，个人资料（Wi-Fi 名称、电话、密钥）会自动去掉
+• 被判定为恶意的流程会自动停用并通知你
+
 【修正】
-• App 更新后，自动化会自己恢复运行，不必再打开 App 一次
-• 导入格式错误的流程文件时会直接拒绝，并列出哪里不对，不会再留下残缺的流程
-• 导入的流程如果有这个版本无法执行的步骤，导入结果会逐项标出，点一下即可跳过去修改
+• App 更新后，自动化会自己恢复运行
+• 导入格式错误的流程文件时会直接拒绝并列出原因
 ```
 
 ---
@@ -66,6 +88,7 @@ FIXED
 # 附註
 
 這份檔案只留「下一次要貼進 Play 的那一版」。舊版文案保留在 git 記錄裡：
+`git show 7a01e2d:docs/play-release-notes.md`（1.7.3，尚未上 Play）、
 `git show c150b83:docs/play-release-notes.md`（1.7.2，Play 從 1.7.0 直接跳上來的那一版）、
 `git show dc484f1:docs/play-release-notes.md`（1.7.0）、
 `git show 4054922:docs/play-release-notes.md`（1.6.0）、
