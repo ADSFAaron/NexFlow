@@ -30,8 +30,8 @@ android {
         applicationId = "com.adsf.nexflow"
         minSdk = 30
         targetSdk = 37
-        versionCode = 16
-        versionName = "1.8.0"
+        versionCode = 17
+        versionName = "1.9.0"
 
         testInstrumentationRunner = "com.nexflow.HiltTestRunner"
         manifestPlaceholders["nexflowAppLabel"] = "@string/app_name"
