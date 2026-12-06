@@ -67,6 +67,8 @@ import com.nexflow.ui.settings.SettingsScreen
 import com.nexflow.ui.store.StoreDetailScreen
 import com.nexflow.ui.store.StoreDetailViewModel
 import com.nexflow.ui.store.StoreScreen
+import com.nexflow.ui.store.StoreSubmitScreen
+import com.nexflow.ui.store.StoreSubmitViewModel
 
 sealed class Screen(
     val route: String,
@@ -214,7 +216,14 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
                 },
                 // The original stays on the back stack, so Back from a copy returns to it.
                 onOpenFlow = { flowId -> navController.navigate(flowRoute(flowId, focusItemId = null)) },
+                onSubmitToStore = {
+                    val flowId = entry.arguments?.getString("flowId") ?: return@FlowDetailScreen
+                    navController.navigate("flows/$flowId/submit")
+                },
             )
+        }
+        composable("flows/{${StoreSubmitViewModel.ARG_FLOW_ID}}/submit") {
+            StoreSubmitScreen(onBack = { navController.popBackStack() })
         }
         composable("about") {
             AboutScreen(onBack = { navController.popBackStack() })

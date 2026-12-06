@@ -37,6 +37,7 @@ import com.nexflow.permissions.PermissionSetup
 import com.nexflow.permissions.PermissionSetupManager
 import com.nexflow.permissions.PermissionSetupResult
 import com.nexflow.data.FlowAssetStore
+import com.nexflow.data.FlowExportDocument
 import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.bindUiTap
 import com.nexflow.data.retargetWait
@@ -47,10 +48,8 @@ import com.nexflow.data.local.entity.StoreInstallEntity
 import com.nexflow.data.store.StoreRevocationChecker
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.store.StoreUpdater
-import com.nexflow.data.toFlowJson
 import com.nexflow.data.validateV2Edit
 import com.nexflow.core.flowschema.FlowJson
-import com.nexflow.core.flowschema.GlobalVariableJson
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.service.FlowEngine
 import com.nexflow.service.RunningFlow
@@ -61,7 +60,6 @@ import com.nexflow.trigger.OnceTrigger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
 import com.nexflow.data.saveRunAnswers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -525,37 +523,7 @@ class FlowDetailViewModel @Inject constructor(
         val f = flow.value ?: return null
         // A store flow's secrets (tokens) are the user's own; the recipient fills in theirs.
         val mask = storeSecrets?.maskFor(f.id) ?: SecretMask.NONE
-        return f.toFlowJson().let { json ->
-            // An asked-for value is the user's own answer (a plate, a name): the recipient gets the
-            // question, not this device's answer.
-            json.copy(variables = json.variables.map { v ->
-                if (v.askOnRun && v.type == "STRING") v.copy(defaultValue = JsonPrimitive("")) else v
-            })
-        }.copy(
-            // Declare the globals this flow uses so it still runs after import elsewhere;
-            // only the declaration travels, never this device's live value.
-            globalVariables = referencedGlobals(f).map { g ->
-                GlobalVariableJson(g.name, g.type.name, g.defaultValue)
-            },
-        ).let { mask.blank(it) }
-    }
-
-    /** Globals named by a `{{g:x}}` reference or a `g:x` SET_VARIABLE target anywhere in [f]. */
-    private fun referencedGlobals(f: Flow): List<GlobalVariable> {
-        val text = (f.actions.flatMap { it.config.values } + f.triggers.flatMap { it.config.values } +
-            f.conditions.flatMap { it.config.values }).joinToString("\n")
-        val referenced = GLOBAL_REF_REGEX.findAll(text).map { it.groupValues[1].trim() }.toMutableSet()
-        f.actions.flatMap {
-            when (it.type) {
-                ActionType.SET_VARIABLE -> listOfNotNull(it.config["variable_name"] ?: it.config["name"])
-                ActionType.TEXT_TRANSFORM -> listOfNotNull(it.config["output_variable"])
-                ActionType.UI_QUERY -> listOfNotNull(it.config["output_variable"], it.config["status_variable"])
-                else -> emptyList()
-            }
-        }
-            .filter { it.startsWith(FlowInterpreter.GLOBAL_PREFIX) }
-            .forEach { referenced += it.removePrefix(FlowInterpreter.GLOBAL_PREFIX) }
-        return globalVariables.value.filter { it.name in referenced }
+        return FlowExportDocument.of(f, globalVariables.value, mask)
     }
 
     private fun edit(transform: Flow.() -> Flow) {
@@ -588,10 +556,5 @@ class FlowDetailViewModel @Inject constructor(
             repository.save(updated)
             shortcutSyncManager.refreshShortcut(updated)
         }
-    }
-
-    private companion object {
-        // Both braces are escaped explicitly — an unescaped `}}` trips some Android regex engines.
-        val GLOBAL_REF_REGEX = Regex("""\{\{${FlowInterpreter.GLOBAL_PREFIX}([^}]+)\}\}""")
     }
 }

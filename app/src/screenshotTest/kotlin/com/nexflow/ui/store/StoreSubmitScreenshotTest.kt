@@ -1,0 +1,116 @@
+/*
+ * Copyright 2026 NexFlow Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.nexflow.ui.store
+
+import androidx.compose.runtime.Composable
+import com.android.tools.screenshot.PreviewTest
+import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.StoreExport
+import com.nexflow.core.flowschema.StoreJson
+import com.nexflow.core.flowschema.StoreMeta
+import com.nexflow.store.tools.SubmissionBuilder
+import com.nexflow.ui.LocaleThemePreviews
+import com.nexflow.ui.theme.NexFlowTheme
+
+/**
+ * The three steps of "Submit to the store", plus the review that is refused. The longest texts
+ * are the intro, the public-issue notice and the problem lines, which is where a translation
+ * would clip.
+ */
+private fun field(key: String, value: String, type: String, ask: Boolean = true, secret: Boolean = false) = SubmitField(
+    StoreExport.Candidate("trigger", "t-$key", key, value, type, secretByDefault = secret),
+    askInstaller = ask,
+    secret = secret,
+)
+
+private val fields = listOf(
+    field("ssid", "Aaron-Home-5G", "WIFI"),
+    field("headers", "Authorization: Bearer sk-live-123456", "HTTP_REQUEST", secret = true),
+    field("number", "+886912345678", "SEND_SMS", ask = false),
+)
+
+private val base = StoreSubmitState(
+    loaded = true,
+    flowName = "Home arrival",
+    fields = fields,
+    slug = "home-arrival",
+    language = "en",
+    title = "Home arrival",
+    description = "Tells someone I am home when my phone joins the Wi-Fi.",
+    tags = "home, wifi",
+)
+
+private val submission = StoreExport.Submission(
+    meta = StoreJson.json.decodeFromString(
+        StoreMeta.serializer(),
+        """{"slug":"home-arrival","version":1,"languages":{"en":{"title":"Home arrival"}},
+            "setup":[{"id":"ssid","target":{"kind":"trigger","item":"t1","key":"ssid"},"label":{"en":"Ssid"}},
+                     {"id":"headers","target":{"kind":"action","item":"a1","key":"headers"},"label":{"en":"Headers"},"secret":true}]}""",
+    ),
+    flow = FlowSerializer.decode(
+        """{"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"","tags":[],
+            "enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",
+            "triggers":[{"id":"t1","type":"MANUAL","config":{}}],"trigger_logic":"ANY","conditions":[],
+            "actions":[],"variables":[]}""",
+    ).getOrThrow(),
+)
+
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun StoreSubmitFields() {
+    NexFlowTheme(dynamicColor = false) { StoreSubmitContent(base, onBack = {}, onNext = {}) }
+}
+
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun StoreSubmitDetails() {
+    NexFlowTheme(dynamicColor = false) {
+        StoreSubmitContent(base.copy(step = SubmitStep.DETAILS), onBack = {}, onNext = {})
+    }
+}
+
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun StoreSubmitReviewReady() {
+    NexFlowTheme(dynamicColor = false) {
+        StoreSubmitContent(
+            base.copy(step = SubmitStep.REVIEW, built = SubmissionBuilder.Built(submission, emptyList(), listOf("HTTP_REQUEST", "SEND_SMS"))),
+            onBack = {}, onNext = {},
+        )
+    }
+}
+
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun StoreSubmitReviewRefused() {
+    NexFlowTheme(dynamicColor = false) {
+        StoreSubmitContent(
+            base.copy(
+                step = SubmitStep.REVIEW,
+                built = SubmissionBuilder.Built(
+                    submission,
+                    listOf("action[0] (SEND_SMS).number: personal data must be empty or a setup field"),
+                    emptyList(),
+                ),
+            ),
+            onBack = {}, onNext = {},
+        )
+    }
+}

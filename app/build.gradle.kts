@@ -181,6 +181,8 @@ dependencies {
     // Core modules
     implementation(project(":core:automation"))
     implementation(project(":core:flow-schema"))
+    // The store's own validator, so the submission wizard checks with the rules the store's CI runs.
+    implementation(project(":core:flow-store-tools"))
     implementation(project(":core:macrodroid-compat"))
 
     // Bundled OCR models for the GitHub accessibility runtime.
