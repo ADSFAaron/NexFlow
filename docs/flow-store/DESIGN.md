@@ -35,7 +35,8 @@
 | P3a #22 `NetworkModule`＋`FlowStoreClient` | 完成 | Ed25519 用 Tink（`subtle.Ed25519Verify`）；快取在 `filesDir/flow_store/<網址 hash>/`；`StoreListing` 處理版本／flavor 與語系 |
 | P3b #23–#29 畫面、安裝、遮蔽、字串 | 完成（#46、#47、#48 已合併，實機驗證過） | 列表、詳情、安裝器；`setup` 欄位可標 `optional`（留白沿用作者的值，詳情頁與商店網站都標「選填」）；安裝後流程名稱與描述換成使用者 App 語言的商店文字；安裝後返回回到商店列表；機密值遮蔽（`store_installs.secret_ids`，v8 尚未發版所以直接加欄）；刪除時一併刪變數（復原會補回安裝紀錄）；debug 版 `dev_store_url`／`dev_store_key.pem`；`store-compat.yml`；列表、離線、詳情各 8 張截圖。**下架橫幅屬於 P4**，P3b 沒有這個 UI，截圖也未含。機密值只遮 4 字元以上，更短的值不遮 |
 | P4 #30–#34 更新、還原、下架 | 完成（#51 已合併；尚未實機驗證） | 更新只在開商店時；改過的流程不覆寫；風險變多會先停用；還原可來回；下架檢查只在 MainActivity 前景、每 6 小時一次，不在 Application.onCreate。DB v9。更新畫面只顯示版本號，更新說明等商店 issue #14 |
-| P5 #35–#37、P6 #38、P7 #44 | 未開始 | |
+| P5 #35–#37 匯出到商店（投稿精靈） | 程式完成，PR 待合併；**尚未實機投稿**（和商店 #5 一起驗） | 流程頁溢出選單「投稿到商店」（只有 v1 流程）；三步：個資欄位 → 標題／說明／代號／標籤 → 本機檢查與輸出。輸出是投稿包 `{flow, meta}`，複製到剪貼簿並開啟預填代號與語言的商店表單，或存成檔案 |
+| P6 #38、P7 #44 | 未開始 | |
 
 ---
 
@@ -337,6 +338,16 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 
 - 精靈：偵測個資欄位並預設改成 setup、token 類標 secret → 填 metadata → 本機先驗證一次。
 - 輸出：投稿包複製到剪貼簿並開啟 issue 表單，或存成檔案。
+
+**實作**
+- **核心**（`core/flow-schema` 的 `StoreExport`）：`candidates(export)` 列出每個個資值（步驟、key、目前的值、預設是否 secret）；`fromExport(…, choices)` 依 `Choice(moveToSetup, secret)` 轉換，沒指定的用預設，所以 CLI 的 `from-export` 行為不變。
+- **驗證與輸出**（`core/flow-store-tools` 的 `SubmissionBuilder`）：`build` 跑和商店 CI 相同的 `StoreValidator` 與 `DryRun`；`packageText` 輸出 `{flow, meta}`，就是商店表單 Flow 欄位接受的投稿包。App 直接依賴這個模組。本機看不到的只有「slug 是否已被別人用或已下架」，那由 CI 擋。
+- **匯出文件**：`FlowExportDocument` 由一般匯出與投稿共用（`ask on run` 的答案清空、商店流程的 secret 遮蔽、只宣告用到的全域變數），所以不會多出一條洩漏路徑。
+- **App**：`StoreSubmitViewModel`／`StoreSubmitScreen`，route `flows/{flowId}/submit`；每一步用 `StoreSubmitContent` 無狀態 composable，方便測試與截圖。
+- **關掉「由安裝的人填」**：值會留在投稿裡，檢查一定不過（個資 key 只能空白或在 setup），所以不會有人不小心公開自己的值；畫面上直接警告。
+- **數字 id → UUID**：MacroDroid 匯入的流程，步驟 id 是數字，商店要求 UUID。`SubmissionBuilder.prepare` 以流程 id 與舊 id 雜湊出固定的 v4 格式 UUID（同一份流程重複投稿得到相同結果）。**要先 `prepare` 再取 `candidates`**：選擇是用步驟 id 對應的，換 id 之後舊選擇會全部對不上（實作時踩到，有專門測試）。
+- **表單預填**：GitHub issue 表單的 `title` 參數是 issue 標題，不是表單裡 id 為 `title` 的欄位，所以只預填 `slug` 與 `language`；標題與說明已在投稿包裡。
+- **測試**：`SubmissionBuilderTest`（JVM：投稿包通過驗證、不含任何作者的值、秘密可選、保留個資會被拒、數字 id）、`StoreSubmitTest`（Robolectric：真實存下的流程走完三步、各步畫面）、4 個畫面 × 8 種組合的截圖。
 
 ### P6（NexFlow）：AI 助手先搜尋商店再產生流程 — [#38](https://github.com/ADSFAaron/NexFlow/issues/38)
 

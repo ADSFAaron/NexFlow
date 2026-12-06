@@ -270,6 +270,7 @@ fun FlowDetailScreen(
     onBack: () -> Unit,
     onEditWithAi: () -> Unit = {},
     onOpenFlow: (String) -> Unit = {},
+    onSubmitToStore: () -> Unit = {},
 ) {
     val flow by vm.flow.collectAsState()
 
@@ -290,7 +291,9 @@ fun FlowDetailScreen(
                 LoadingIndicator()
             }
         } else {
-            FlowDetailContent(f = loaded, vm = vm, onBack = onBack, onEditWithAi = onEditWithAi)
+            FlowDetailContent(
+                f = loaded, vm = vm, onBack = onBack, onEditWithAi = onEditWithAi, onSubmitToStore = onSubmitToStore,
+            )
         }
     }
 }
@@ -302,6 +305,7 @@ private fun FlowDetailContent(
     vm: FlowDetailViewModel,
     onBack: () -> Unit,
     onEditWithAi: () -> Unit,
+    onSubmitToStore: () -> Unit,
 ) {
     val locallyRunning by vm.isRunning.collectAsState()
     val legacyActionId by vm.currentActionId.collectAsState()
@@ -634,6 +638,16 @@ private fun FlowDetailContent(
                                 vm.duplicateFlow(copyName)
                             },
                         )
+                        // Only v1 flows: the store takes nothing else (docs/flow-store/DESIGN.md).
+                        if (f.schemaVersion == 1) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.store_submit_title)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onSubmitToStore()
+                                },
+                            )
+                        }
                         restorableVersion?.let { version ->
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.fd_store_restore, version)) },
