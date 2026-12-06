@@ -79,7 +79,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 
 #### JVM 單元 + Robolectric
 
-- `./gradlew :app:testGithubDebugUnitTest`（`:app` 有 flavor，`testDebugUnitTest` 會因名稱歧義失敗）
+- `./gradlew :app:testGithubDebugUnitTest --quiet --console=plain --warning-mode=none`（`:app` 有 flavor，`testDebugUnitTest` 會因名稱歧義失敗）
 - 新增 JVM 測試模組時，`testRuntimeOnly(libs.junit5.platform.launcher)` 不能漏，否則 Gradle 9 會報 `Failed to load JUnit Platform`
 - **Robolectric 與 Compose 測試是 JUnit 4，整個專案卻是 `useJUnitPlatform()`**：靠 `testRuntimeOnly(libs.junit5.vintage.engine)` 才跑得起來，漏了會「測試不見了但 build 成功」
 - `app/src/test/resources/robolectric.properties` 釘了 `sdk=36`（Robolectric 4.16 沒有 API 37 的 image）與 `application=android.app.Application`（避免每個測試都去啟動 `@HiltAndroidApp` 的 `NexFlowApplication`）。要注入的 Robolectric 測試自己標 `@Config(application = HiltTestApplication::class)`
@@ -321,3 +321,14 @@ viewModelScope.launch {
     finally { _isRunning.value = false }
 }
 ```
+
+---
+
+## Gradle 輸出精簡與省 Token 規則
+
+本專案的 `:app` 有 `github`／`play` 兩個 flavor，**裸的 `testDebugUnitTest`／`assembleDebug` 會因名稱歧義失敗**，所以固定指令一律指定 flavor（以 github 為準）：
+
+1. 單元測試：`./gradlew :app:testGithubDebugUnitTest --quiet --console=plain --warning-mode=none`
+2. 編譯檢查：`./gradlew :app:assembleGithubDebug --quiet --console=plain --warning-mode=none`
+3. 測試失敗時只看終端機輸出的 FAILED 測試名稱與前 15 行 Stack Trace，**禁止**讀取 `app/build/reports/` 下的完整報告。
+4. **嚴禁**掃描或讀取 `build/`、`.gradle/` 與 `app/build/generated/` 目錄。
