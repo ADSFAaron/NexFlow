@@ -1190,6 +1190,17 @@
     <string name="store_update_modified_body">更新するとあなたの変更が上書きされるため、何も変更していません。新しいバージョンを別のコピーとして入れますか、それとも今のまま残しますか？</string>
     <string name="store_update_save_copy">新しいコピーとして保存</string>
     <string name="store_update_keep_mine">自分のものを残す</string>
+    <string name="store_revoked_title_malicious">安全でないため公開停止になったフロー</string>
+    <string name="store_revoked_text_malicious">ストアが「%1$s」を安全でないとして公開停止にしたため、オフにしました。</string>
+    <string name="store_revoked_title_broken">問題が報告されたフロー</string>
+    <string name="store_revoked_text_broken">ストアから「%1$s」が正しく動作しないと報告されています。まだオンのままです。</string>
+    <string name="fd_store_revoked_malicious">ストアがこのフローを安全でないとして公開停止にしたため、オフにしました。内容を理解している場合のみオンに戻してください。</string>
+    <string name="fd_store_revoked_broken">ストアから、このフローが正しく動作しないと報告されています。</string>
+    <string name="fd_store_reenable_title">公開停止のフローをオンにしますか？</string>
+    <string name="fd_store_reenable_body">ストアはこのフローを安全でないとして公開停止にしました。内容を理解している場合のみオンにしてください。</string>
+    <string name="fd_store_reenable_confirm">それでもオンにする</string>
+    <string name="fd_store_restore">バージョン %1$d に戻す</string>
+    <string name="fd_store_restored">バージョン %1$d に戻しました。</string>
     <string name="store_install_missing">先にすべての項目を入力してください。</string>
     <string name="store_install_variable">これらの項目には {{変数}} ではなく値を入力してください。</string>
     <string name="store_install_invalid">このフローはこの端末にインストールできません：%1$s</string>

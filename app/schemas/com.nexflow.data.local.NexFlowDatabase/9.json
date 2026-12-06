@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 9,
-    "identityHash": "4e18ec6e6c912bf86e65192a75f2ef08",
+    "identityHash": "786c33f920513334567fdbef3accf1a9",
     "entities": [
       {
         "tableName": "flows",
@@ -646,7 +646,7 @@
       },
       {
         "tableName": "store_installs",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`flow_id` TEXT NOT NULL, `slug` TEXT NOT NULL, `install_seq` INTEGER NOT NULL, `version` INTEGER NOT NULL, `setup_values` TEXT NOT NULL, `secret_ids` TEXT NOT NULL DEFAULT '[]', `content_fingerprint` TEXT NOT NULL, `setup_targets` TEXT NOT NULL DEFAULT '[]', `previous_flow_json` TEXT, `installed_at` INTEGER NOT NULL, `revoked_handled` INTEGER NOT NULL, PRIMARY KEY(`flow_id`), FOREIGN KEY(`flow_id`) REFERENCES `flows`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`flow_id` TEXT NOT NULL, `slug` TEXT NOT NULL, `install_seq` INTEGER NOT NULL, `version` INTEGER NOT NULL, `setup_values` TEXT NOT NULL, `secret_ids` TEXT NOT NULL DEFAULT '[]', `content_fingerprint` TEXT NOT NULL, `setup_targets` TEXT NOT NULL DEFAULT '[]', `previous_flow_json` TEXT, `installed_at` INTEGER NOT NULL, `revoked_handled` INTEGER NOT NULL, `revoked_reason` TEXT, PRIMARY KEY(`flow_id`), FOREIGN KEY(`flow_id`) REFERENCES `flows`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "flowId",
@@ -714,6 +714,11 @@
             "columnName": "revoked_handled",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "revokedReason",
+            "columnName": "revoked_reason",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -750,7 +755,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4e18ec6e6c912bf86e65192a75f2ef08')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '786c33f920513334567fdbef3accf1a9')"
     ]
   }
 }

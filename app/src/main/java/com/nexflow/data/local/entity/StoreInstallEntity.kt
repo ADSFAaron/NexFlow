@@ -68,4 +68,9 @@ data class StoreInstallEntity(
     @ColumnInfo(name = "installed_at") val installedAt: Long,
     /** Set once a revocation of [slug] has been acted on, so it is not acted on again (P4). */
     @ColumnInfo(name = "revoked_handled") val revokedHandled: Boolean = false,
+    /**
+     * Why the store withdrew [slug] (`malicious` or `broken`), kept so the flow's page can keep
+     * saying so after the notification is gone. Null while the flow has not been withdrawn.
+     */
+    @ColumnInfo(name = "revoked_reason") val revokedReason: String? = null,
 )

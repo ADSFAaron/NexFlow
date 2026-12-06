@@ -1222,6 +1222,17 @@
     <string name="store_update_modified_body">An update would overwrite your changes, so nothing was touched. Install the new version as a separate copy, or keep yours?</string>
     <string name="store_update_save_copy">Save as new copy</string>
     <string name="store_update_keep_mine">Keep mine</string>
+    <string name="store_revoked_title_malicious">Flow withdrawn as unsafe</string>
+    <string name="store_revoked_text_malicious">The store withdrew “%1$s” as unsafe, so it was switched off.</string>
+    <string name="store_revoked_title_broken">Flow reported as broken</string>
+    <string name="store_revoked_text_broken">The store reports that “%1$s” does not work properly. It is still on.</string>
+    <string name="fd_store_revoked_malicious">The store withdrew this flow as unsafe and it was switched off. Turn it back on only if you know what it does.</string>
+    <string name="fd_store_revoked_broken">The store reports that this flow does not work properly.</string>
+    <string name="fd_store_reenable_title">Turn on a withdrawn flow?</string>
+    <string name="fd_store_reenable_body">The store withdrew this flow as unsafe. Turn it on only if you know what it does.</string>
+    <string name="fd_store_reenable_confirm">Turn on anyway</string>
+    <string name="fd_store_restore">Restore version %1$d</string>
+    <string name="fd_store_restored">Restored version %1$d.</string>
     <string name="store_install_missing">Fill in every field first.</string>
     <string name="store_install_variable">These fields take a value, not a {{variable}}.</string>
     <string name="store_install_invalid">This flow can\'t be installed on this phone: %1$s</string>

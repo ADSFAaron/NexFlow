@@ -62,7 +62,8 @@ import com.nexflow.data.local.entity.VariableEntity
         AutoMigration(from = 6, to = 7),
         // v8 adds store_installs (Flow Store P3): a new table, so still auto-migratable.
         AutoMigration(from = 7, to = 8),
-        // v9 adds store_installs.setup_targets (Flow Store P4): a new column with a default.
+        // v9 adds store_installs.setup_targets and revoked_reason (Flow Store P4): new columns,
+        // one with a default and one nullable.
         AutoMigration(from = 8, to = 9),
     ],
 )

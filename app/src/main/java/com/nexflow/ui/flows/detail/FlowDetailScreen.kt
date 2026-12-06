@@ -451,6 +451,20 @@ private fun FlowDetailContent(
     LaunchedEffect(vm) {
         vm.permissionReminder.collect { permissionReminder = it }
     }
+    val restorableVersion by vm.restorableVersion.collectAsState()
+    val revokedReason by vm.revokedReason.collectAsState()
+    val confirmReenable by vm.confirmReenable.collectAsState()
+    if (confirmReenable) {
+        ReenableWithdrawnDialog(
+            onConfirm = { vm.setEnabled(true, confirmed = true) },
+            onDismiss = vm::dismissReenable,
+        )
+    }
+    LaunchedEffect(vm, resources) {
+        vm.restored.collect { version ->
+            snackbarHostState.showSnackbar(resources.getString(R.string.fd_store_restored, version))
+        }
+    }
     // A run the flow's own conditions held back has no visible effect otherwise.
     val skippedMessage = stringResource(R.string.fd_flow_skipped)
     LaunchedEffect(vm) {
@@ -620,6 +634,15 @@ private fun FlowDetailContent(
                                 vm.duplicateFlow(copyName)
                             },
                         )
+                        restorableVersion?.let { version ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.fd_store_restore, version)) },
+                                onClick = {
+                                    menuOpen = false
+                                    vm.restoreStoreVersion()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.fd_pin_shortcut)) },
                             leadingIcon = {
@@ -665,6 +688,10 @@ private fun FlowDetailContent(
             contentPadding = innerPadding,
             modifier = Modifier.fillMaxSize(),
         ) {
+
+            revokedReason?.let { reason ->
+                item(key = "store_revoked") { StoreRevokedBanner(reason) }
+            }
 
             if (control?.phase == RunPhase.WAITING_USER && !control.reason.isNullOrBlank()) {
                 item {

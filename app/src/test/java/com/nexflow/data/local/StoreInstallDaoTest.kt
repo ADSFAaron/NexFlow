@@ -84,10 +84,12 @@ class StoreInstallDaoTest {
         db.storeInstallDao().upsert(install("b", "bad-flow", seq = 2))
         db.storeInstallDao().upsert(install("c", "good-flow", seq = 1))
 
-        db.storeInstallDao().markRevokedHandled("bad-flow")
+        db.storeInstallDao().markRevoked("bad-flow", "malicious")
 
         assertEquals(listOf(true, true), db.storeInstallDao().findBySlug("bad-flow").map { it.revokedHandled })
+        assertEquals(listOf("malicious", "malicious"), db.storeInstallDao().findBySlug("bad-flow").map { it.revokedReason })
         assertEquals(false, db.storeInstallDao().find("c")!!.revokedHandled)
+        assertEquals(null, db.storeInstallDao().find("c")!!.revokedReason)
     }
 
     private fun flow(id: String, name: String) = FlowEntity(

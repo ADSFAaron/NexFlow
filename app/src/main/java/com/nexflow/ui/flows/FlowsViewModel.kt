@@ -149,6 +149,12 @@ class FlowsViewModel @Inject constructor(
             // missing-permission SecurityException would crash the app. Guide the user to grant
             // first; the DB stays disabled so the Switch reverts to off. Disabling is never blocked.
             if (enabled) {
+                // A flow the store withdrew as unsafe is switched on from its own page, where
+                // the banner says why and the user has to confirm.
+                if (storeCleanup.isWithdrawnAsUnsafe(id)) {
+                    _navigateToFlow.emit(id)
+                    return@launch
+                }
                 val flow = repository.getById(id) ?: return@launch
                 val missing = permissionChecker.missingPermissions(flow)
                 if (missing.isNotEmpty()) {

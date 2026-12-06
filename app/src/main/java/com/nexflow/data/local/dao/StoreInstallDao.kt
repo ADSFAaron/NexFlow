@@ -29,6 +29,9 @@ interface StoreInstallDao {
     @Query("SELECT * FROM store_installs WHERE flow_id = :flowId")
     suspend fun find(flowId: String): StoreInstallEntity?
 
+    @Query("SELECT * FROM store_installs")
+    suspend fun all(): List<StoreInstallEntity>
+
     @Query("SELECT * FROM store_installs WHERE slug = :slug ORDER BY install_seq")
     suspend fun findBySlug(slug: String): List<StoreInstallEntity>
 
@@ -44,6 +47,7 @@ interface StoreInstallDao {
     @Query("SELECT COALESCE(MAX(install_seq), 0) FROM store_installs WHERE slug = :slug")
     suspend fun maxInstallSeq(slug: String): Int
 
-    @Query("UPDATE store_installs SET revoked_handled = 1 WHERE slug = :slug")
-    suspend fun markRevokedHandled(slug: String)
+    /** Records that the store withdrew [slug] and the user has been told, so it is not acted on twice. */
+    @Query("UPDATE store_installs SET revoked_handled = 1, revoked_reason = :reason WHERE slug = :slug")
+    suspend fun markRevoked(slug: String, reason: String)
 }

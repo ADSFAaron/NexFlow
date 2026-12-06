@@ -43,6 +43,7 @@ import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.data.FLOW_PACK_MIME
 import com.nexflow.data.acceptsV2Drafts
+import com.nexflow.data.store.StoreRevocationChecker
 import com.nexflow.event.ImportEventSource
 import com.nexflow.event.ImportPayload
 import com.nexflow.event.NfcReaderMode
@@ -66,6 +67,7 @@ import javax.inject.Inject
 class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var repository: FlowRepository
+    @Inject lateinit var storeRevocations: StoreRevocationChecker
 
     private var nfcAdapter: NfcAdapter? = null
 
@@ -73,6 +75,11 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         observeReaderModeNeed()
+        // Only while the app is in front, never from a background process start: the app makes
+        // no network request nobody is looking at. The checker itself rate-limits to every 6 hours.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { storeRevocations.checkIfDue() }
+        }
         // Respect the persistent master switch: if the user stopped the automation
         // service, opening the app must not silently restart it.
         if (ServiceEnabledPrefs.get(this)) {

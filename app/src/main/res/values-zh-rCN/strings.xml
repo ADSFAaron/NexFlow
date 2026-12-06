@@ -1190,6 +1190,17 @@
     <string name="store_update_modified_body">更新会盖掉你的修改，所以没有动它。要把新版另存成新的一份，还是保留你的版本？</string>
     <string name="store_update_save_copy">另存为新副本</string>
     <string name="store_update_keep_mine">保留我的版本</string>
+    <string name="store_revoked_title_malicious">流程已因不安全而下架</string>
+    <string name="store_revoked_text_malicious">商店把“%1$s”列为不安全并下架，已先为你关闭。</string>
+    <string name="store_revoked_title_broken">流程被反馈有问题</string>
+    <string name="store_revoked_text_broken">商店反馈“%1$s”无法正常运行，目前仍处于开启状态。</string>
+    <string name="fd_store_revoked_malicious">商店已因不安全而下架这个流程，并已关闭。除非你清楚它在做什么，否则请不要再开启。</string>
+    <string name="fd_store_revoked_broken">商店反馈这个流程无法正常运行。</string>
+    <string name="fd_store_reenable_title">要开启已下架的流程吗？</string>
+    <string name="fd_store_reenable_body">商店已因不安全而下架这个流程。除非你清楚它在做什么，否则请不要开启。</string>
+    <string name="fd_store_reenable_confirm">仍要开启</string>
+    <string name="fd_store_restore">还原为第 %1$d 版</string>
+    <string name="fd_store_restored">已还原为第 %1$d 版。</string>
     <string name="store_install_missing">请先填写所有字段。</string>
     <string name="store_install_variable">这些字段要填实际的值，不能用 {{变量}}。</string>
     <string name="store_install_invalid">这个流程无法安装在这部手机：%1$s</string>

@@ -42,7 +42,11 @@ import com.nexflow.data.bindUiTap
 import com.nexflow.data.retargetWait
 import com.nexflow.data.applyTypedActionEdit
 import com.nexflow.data.store.SecretMask
+import com.nexflow.data.local.dao.StoreInstallDao
+import com.nexflow.data.local.entity.StoreInstallEntity
+import com.nexflow.data.store.StoreRevocationChecker
 import com.nexflow.data.store.StoreSecrets
+import com.nexflow.data.store.StoreUpdater
 import com.nexflow.data.toFlowJson
 import com.nexflow.data.validateV2Edit
 import com.nexflow.core.flowschema.FlowJson
@@ -70,6 +74,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -86,6 +91,8 @@ class FlowDetailViewModel @Inject constructor(
     private val shortcutSyncManager: ShortcutSyncManager,
     private val assetStore: FlowAssetStore? = null,
     private val storeSecrets: StoreSecrets? = null,
+    private val storeUpdater: StoreUpdater? = null,
+    storeInstalls: StoreInstallDao? = null,
 ) : ViewModel() {
 
     private val flowId: String = checkNotNull(savedStateHandle["flowId"])
@@ -316,7 +323,51 @@ class FlowDetailViewModel @Inject constructor(
         }
     }
 
-    fun setEnabled(enabled: Boolean) {
+    /** Where this flow came from in the store; null for a flow the user made or imported. */
+    private val storeInstall: StateFlow<StoreInstallEntity?> =
+        (storeInstalls?.observeAll() ?: flowOf(emptyList()))
+            .map { rows -> rows.find { it.flowId == flowId } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The store version "restore" would go back to, or null when there is nothing to restore. */
+    val restorableVersion: StateFlow<Int?> = storeInstall
+        .map { install -> install?.let(StoreUpdater::previousVersion) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** `malicious` or `broken` once the store withdrew this flow, for the banner on its page. */
+    val revokedReason: StateFlow<String?> = storeInstall
+        .map { it?.revokedReason }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _restored = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+
+    /** The store version a restore just put back, to say so. */
+    val restored: SharedFlow<Int> = _restored.asSharedFlow()
+
+    fun restoreStoreVersion() {
+        val updater = storeUpdater ?: return
+        viewModelScope.launch {
+            val result = updater.restore(flowId)
+            if (result is StoreUpdater.RestoreResult.Restored) _restored.emit(result.version)
+        }
+    }
+
+    private val _confirmReenable = MutableStateFlow(false)
+
+    /** True while the user is being asked whether to switch a withdrawn flow back on. */
+    val confirmReenable: StateFlow<Boolean> = _confirmReenable.asStateFlow()
+
+    fun dismissReenable() {
+        _confirmReenable.value = false
+    }
+
+    /** @param confirmed the user already agreed to switch on a flow the store withdrew as unsafe. */
+    fun setEnabled(enabled: Boolean, confirmed: Boolean = false) {
+        if (enabled && !confirmed && revokedReason.value == StoreRevocationChecker.MALICIOUS) {
+            _confirmReenable.value = true
+            return
+        }
+        _confirmReenable.value = false
         viewModelScope.launch {
             // Block enabling while required permissions are missing — otherwise the engine
             // would subscribe the trigger and crash with a SecurityException. Guide the user
