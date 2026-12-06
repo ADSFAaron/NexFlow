@@ -127,6 +127,76 @@ class StoreDetailContentTest {
         rule.onNodeWithText("• " + text(R.string.store_risk_host, "api.telegram.org")).performScrollTo()
     }
 
+    private val newField = meta.setup.single().copy(id = "chat", label = mapOf("en" to "Chat id"), secret = false)
+    private var updated = mutableListOf<String>()
+    private var asCopy = mutableListOf<String>()
+    private var dismissed = 0
+
+    private fun showUpdates(state: StoreDetailState, updates: List<CopyUpdate>) = rule.setContent {
+        StoreDetailContent(
+            slug = entry.slug, state = state, installedCopies = updates.size,
+            onBack = {}, onRetry = {}, onSetupValue = { _, _ -> }, onInstall = {},
+            updates = updates, onUpdate = { updated += it }, onInstallAsNewCopy = { asCopy += it },
+            onDismissNotice = { dismissed++ },
+        )
+    }
+
+    @Test
+    fun `an old copy offers an update that names the versions`() {
+        showUpdates(loaded(), listOf(CopyUpdate("f1", "My notify", 2, emptyList())))
+        rule.onNodeWithText(text(R.string.store_update_copy, "My notify", 2, 3)).performScrollTo()
+        rule.onNodeWithText(text(R.string.store_update_action)).performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf("f1"), updated)
+    }
+
+    @Test
+    fun `a field the new version added has to be answered before updating`() {
+        val copy = CopyUpdate("f1", "My notify", 2, listOf(newField))
+        showUpdates(loaded(), listOf(copy))
+        rule.onNodeWithText(text(R.string.store_update_action)).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `once the new field is answered the update can go ahead`() {
+        val copy = CopyUpdate("f1", "My notify", 2, listOf(newField))
+        showUpdates(loaded(mapOf("chat" to "42")), listOf(copy))
+        rule.onNodeWithText(text(R.string.store_update_action)).performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf("f1"), updated)
+    }
+
+    @Test
+    fun `no old copy means no update section`() {
+        showUpdates(loaded(), emptyList())
+        rule.onNodeWithText(text(R.string.store_update_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a copy the user changed asks before anything is installed`() {
+        showUpdates(loaded().copy(notice = UpdateNotice.Modified("f1")), listOf(CopyUpdate("f1", "My notify", 2, emptyList())))
+
+        rule.onNodeWithText(text(R.string.store_update_modified_title)).assertExists()
+        rule.onNodeWithText(text(R.string.store_update_save_copy)).performClick()
+
+        assertEquals(listOf("f1"), asCopy)
+        assertEquals("the question is closed", 1, dismissed)
+        assertEquals("nothing was updated in place", emptyList<String>(), updated)
+    }
+
+    @Test
+    fun `keeping mine installs nothing`() {
+        showUpdates(loaded().copy(notice = UpdateNotice.Modified("f1")), listOf(CopyUpdate("f1", "My notify", 2, emptyList())))
+        rule.onNodeWithText(text(R.string.store_update_keep_mine)).performClick()
+        assertEquals(emptyList<String>(), asCopy)
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun `an update that was switched off for more risk says so`() {
+        showUpdates(loaded().copy(notice = UpdateNotice.Updated(3, disabledForRisk = true)), emptyList())
+        rule.onNodeWithText(text(R.string.store_update_done, 3)).performScrollTo()
+        rule.onNodeWithText(text(R.string.store_update_disabled_risk)).performScrollTo()
+    }
+
     @Test
     fun `the report link opens the store's form with the flow filled in`() {
         val intent = reportIntent("telegram-notify", 3)

@@ -88,6 +88,7 @@ fun StoreDetailScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val copies by vm.installedCopies.collectAsStateWithLifecycle()
+    val updates by vm.updates.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.installed.collect(onInstalled) }
     val locale = LocalConfiguration.current.locales[0]
     StoreDetailContent(
@@ -98,6 +99,10 @@ fun StoreDetailScreen(
         onRetry = vm::load,
         onSetupValue = vm::setSetupValue,
         onInstall = { vm.install(locale) },
+        updates = updates,
+        onUpdate = { vm.update(it, locale) },
+        onInstallAsNewCopy = { vm.installAsNewCopy(it, locale) },
+        onDismissNotice = vm::dismissNotice,
     )
 }
 
@@ -111,6 +116,10 @@ internal fun StoreDetailContent(
     onRetry: () -> Unit,
     onSetupValue: (id: String, value: String) -> Unit,
     onInstall: () -> Unit,
+    updates: List<CopyUpdate> = emptyList(),
+    onUpdate: (flowId: String) -> Unit = {},
+    onInstallAsNewCopy: (flowId: String) -> Unit = {},
+    onDismissNotice: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -208,6 +217,15 @@ internal fun StoreDetailContent(
                 Section(stringResource(R.string.store_permissions_title), state.missingPermissions)
             }
 
+            UpdateSection(
+                updates = updates,
+                state = state,
+                storeVersion = entry.version,
+                locale = locale,
+                onEditField = { editing = it },
+                onUpdate = onUpdate,
+            )
+
             val meta = state.meta
             if (meta != null && meta.setup.isNotEmpty()) {
                 Text(stringResource(R.string.store_setup_title), style = MaterialTheme.typography.titleMedium)
@@ -252,6 +270,13 @@ internal fun StoreDetailContent(
         }
     }
 
+    (state.notice as? UpdateNotice.Modified)?.let { modified ->
+        ModifiedCopyDialog(
+            onSaveCopy = { onDismissNotice(); onInstallAsNewCopy(modified.flowId) },
+            onKeepMine = onDismissNotice,
+        )
+    }
+
     if (confirmAgain) {
         AlertDialog(
             onDismissRequest = { confirmAgain = false },
@@ -292,9 +317,9 @@ private fun Section(title: String, lines: List<String>) {
     }
 }
 
-private const val SECRET_MASK = "••••••"
+internal const val SECRET_MASK = "••••••"
 
-private fun setupLabel(field: SetupField, locale: Locale): String {
+internal fun setupLabel(field: SetupField, locale: Locale): String {
     val order = listOf(StoreListing.storeLanguage(locale)) + com.nexflow.core.flowschema.StoreJson.LANGUAGES + field.label.keys.sorted()
     return order.firstNotNullOfOrNull { field.label[it] } ?: field.id
 }
@@ -343,7 +368,7 @@ private fun riskLines(context: Context, risks: List<String>, flow: FlowJson?): L
 }
 
 @Composable
-private fun installErrorText(error: StoreInstallError): String = when (error) {
+internal fun installErrorText(error: StoreInstallError): String = when (error) {
     is StoreInstallError.MissingSetup -> stringResource(R.string.store_install_missing)
     is StoreInstallError.VariableInSetup -> stringResource(R.string.store_install_variable)
     is StoreInstallError.Invalid -> stringResource(R.string.store_install_invalid, error.problems.first())

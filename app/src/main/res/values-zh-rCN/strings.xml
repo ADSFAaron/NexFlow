@@ -1179,6 +1179,17 @@
     <string name="store_installing">安装中…</string>
     <string name="store_install_again_title">要再装一份吗？</string>
     <string name="store_install_again_body">这个流程已经安装过。再装的那一份会有自己的设置和全局变量。</string>
+    <string name="store_update_title">有新版本</string>
+    <string name="store_update_copy">%1$s · v%2$d → v%3$d</string>
+    <string name="store_update_action">更新</string>
+    <string name="store_updating">更新中…</string>
+    <string name="store_update_new_fields">新版多了需要你填写的字段：</string>
+    <string name="store_update_done">已更新到第 %d 版。</string>
+    <string name="store_update_disabled_risk">新版比旧版多做了一些事，流程已先停用。确认内容后，再到流程列表开启。</string>
+    <string name="store_update_modified_title">这份流程你改过</string>
+    <string name="store_update_modified_body">更新会盖掉你的修改，所以没有动它。要把新版另存成新的一份，还是保留你的版本？</string>
+    <string name="store_update_save_copy">另存为新副本</string>
+    <string name="store_update_keep_mine">保留我的版本</string>
     <string name="store_install_missing">请先填写所有字段。</string>
     <string name="store_install_variable">这些字段要填实际的值，不能用 {{变量}}。</string>
     <string name="store_install_invalid">这个流程无法安装在这部手机：%1$s</string>

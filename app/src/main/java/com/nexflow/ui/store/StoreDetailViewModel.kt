@@ -20,6 +20,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexflow.BuildConfig
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreIndex
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.data.local.dao.StoreInstallDao
@@ -30,6 +32,7 @@ import com.nexflow.data.store.StoreInstallError
 import com.nexflow.data.store.StoreInstaller
 import com.nexflow.data.store.StoreListing
 import com.nexflow.data.store.StoreProblem
+import com.nexflow.data.store.StoreUpdater
 import com.nexflow.data.toDomain
 import com.nexflow.permissions.FlowPermissionChecker
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,12 +43,32 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
 import javax.inject.Inject
+
+/** One installed copy of this flow that is behind the store's version. */
+data class CopyUpdate(
+    val flowId: String,
+    val name: String,
+    val installedVersion: Int,
+    /** Setup fields the new version added; the user answers them before updating. */
+    val newFields: List<SetupField>,
+)
+
+/** What the last update attempt came to. */
+sealed interface UpdateNotice {
+    /** @param disabledForRisk the new version does more than the old one, so the flow was switched off. */
+    data class Updated(val version: Int, val disabledForRisk: Boolean) : UpdateNotice
+
+    /** The user changed this copy; it was left alone and they choose what to do. */
+    data class Modified(val flowId: String) : UpdateNotice
+    data class Failed(val error: StoreInstallError) : UpdateNotice
+}
 
 /** Everything the detail page shows. Null fields are still loading or failed (see [problem]). */
 data class StoreDetailState(
@@ -63,6 +86,9 @@ data class StoreDetailState(
     val setupValues: Map<String, String> = emptyMap(),
     val installing: Boolean = false,
     val installError: StoreInstallError? = null,
+    /** The copy being updated right now. */
+    val updating: String? = null,
+    val notice: UpdateNotice? = null,
 ) {
     val canInstall: Boolean
         get() = meta != null && flow != null && compatibility == StoreCompatibility.OK && !installing &&
@@ -74,8 +100,10 @@ class StoreDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val client: FlowStoreClient,
     private val installer: StoreInstaller,
+    private val updater: StoreUpdater,
     private val permissions: FlowPermissionChecker,
-    installDao: StoreInstallDao,
+    private val installDao: StoreInstallDao,
+    flows: FlowRepository,
 ) : ViewModel() {
     val slug: String = checkNotNull(savedStateHandle[ARG_SLUG])
 
@@ -86,6 +114,17 @@ class StoreDetailViewModel @Inject constructor(
     val installedCopies: StateFlow<Int> = installDao.observeAll()
         .map { all -> all.count { it.slug == slug } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Copies of this flow older than the store's version, once the store's page has loaded. */
+    val updates: StateFlow<List<CopyUpdate>> = combine(installDao.observeAll(), flows.observeAll(), _state) { installs, all, st ->
+        val entry = st.entry
+        val meta = st.meta
+        if (entry == null || meta == null) emptyList() else installs
+            .filter { it.slug == slug && it.version < entry.version }
+            .map { i ->
+                CopyUpdate(i.flowId, all.find { it.id == i.flowId }?.name ?: slug, i.version, StoreUpdater.newFields(i, meta))
+            }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _installed = MutableSharedFlow<String>(extraBufferCapacity = 1)
     /** The new flow's id, once installed: the screen opens it. */
@@ -143,6 +182,47 @@ class StoreDetailViewModel @Inject constructor(
             }
         }
     }
+
+    /** Updates one copy in place. A copy the user changed is not touched; see [UpdateNotice.Modified]. */
+    fun update(flowId: String, locale: Locale) {
+        val current = _state.value
+        val meta = current.meta ?: return
+        val flow = current.flow ?: return
+        val copy = updates.value.find { it.flowId == flowId } ?: return
+        if (current.updating != null || !copy.newFields.all { it.optional || !current.setupValues[it.id].isNullOrBlank() }) return
+        viewModelScope.launch {
+            _state.update { it.copy(updating = flowId, notice = null) }
+            val answers = current.setupValues.filterKeys { id -> copy.newFields.any { it.id == id } }
+            val notice = when (val r = updater.update(flowId, meta, flow, answers, StoreListing.text(meta.languages, locale)?.text)) {
+                is StoreUpdater.UpdateResult.Updated -> UpdateNotice.Updated(meta.version, r.disabledForRisk)
+                StoreUpdater.UpdateResult.Modified -> UpdateNotice.Modified(flowId)
+                is StoreUpdater.UpdateResult.Refused -> UpdateNotice.Failed(r.error)
+                StoreUpdater.UpdateResult.NotInstalled -> null
+            }
+            _state.update { it.copy(updating = null, notice = notice) }
+        }
+    }
+
+    /** For a copy the user changed: installs the new version as a separate copy, with the old copy's answers. */
+    fun installAsNewCopy(flowId: String, locale: Locale) {
+        val current = _state.value
+        val meta = current.meta ?: return
+        val flow = current.flow ?: return
+        viewModelScope.launch {
+            val old = installDao.find(flowId)?.let { StoreUpdater.setupValuesOf(it) }.orEmpty()
+            _state.update { it.copy(updating = flowId, notice = null) }
+            when (val r = installer.install(meta, flow, old + current.setupValues, StoreListing.text(meta.languages, locale)?.text)) {
+                is StoreInstaller.Result.Installed -> {
+                    _state.update { it.copy(updating = null) }
+                    _installed.tryEmit(r.flowId)
+                }
+                is StoreInstaller.Result.Refused ->
+                    _state.update { it.copy(updating = null, notice = UpdateNotice.Failed(r.error)) }
+            }
+        }
+    }
+
+    fun dismissNotice() = _state.update { it.copy(notice = null) }
 
     companion object {
         const val ARG_SLUG = "slug"

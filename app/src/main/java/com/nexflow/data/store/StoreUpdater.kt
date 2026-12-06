@@ -206,6 +206,9 @@ class StoreUpdater @Inject constructor(
         private fun decodeValues(json: String): Map<String, String> =
             runCatching { StoreJson.json.decodeFromString(SETUP_VALUES, json) }.getOrDefault(emptyMap())
 
+        /** The answers the user gave when this copy was installed (or last updated). */
+        fun setupValuesOf(install: StoreInstallEntity): Map<String, String> = decodeValues(install.setupValues)
+
         private fun targetsOf(install: StoreInstallEntity): List<SetupField.Target> =
             runCatching { StoreJson.json.decodeFromString(StoreInstaller.TARGETS, install.setupTargets) }
                 .getOrDefault(emptyList())
