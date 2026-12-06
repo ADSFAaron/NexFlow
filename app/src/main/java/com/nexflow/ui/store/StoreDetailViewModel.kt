@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 /** Everything the detail page shows. Null fields are still loading or failed (see [problem]). */
@@ -125,14 +126,15 @@ class StoreDetailViewModel @Inject constructor(
         _state.update { it.copy(setupValues = it.setupValues + (id to value), installError = null) }
     }
 
-    fun install() {
+    /** @param locale the app's language, which picks the title and description the new flow is named with. */
+    fun install(locale: Locale) {
         val current = _state.value
         val meta = current.meta ?: return
         val flow = current.flow ?: return
         if (!current.canInstall) return
         viewModelScope.launch {
             _state.update { it.copy(installing = true, installError = null) }
-            when (val result = installer.install(meta, flow, current.setupValues)) {
+            when (val result = installer.install(meta, flow, current.setupValues, StoreListing.text(meta.languages, locale)?.text)) {
                 is StoreInstaller.Result.Installed -> {
                     _state.update { it.copy(installing = false) }
                     _installed.tryEmit(result.flowId)

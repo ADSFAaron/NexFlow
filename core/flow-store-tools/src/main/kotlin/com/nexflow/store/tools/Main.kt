@@ -309,7 +309,7 @@ class Cli(private val out: (String) -> Unit) {
             File(it).writeText(StoreJson.json.encodeToString(ListSerializer(SetupField.serializer()), submission.meta.setup) + "\n")
         }
         out("wrote flows/$slug with ${submission.meta.setup.size} setup field(s)")
-        submission.meta.setup.forEach { out("  setup ${it.id}: ${it.target.kind} ${it.target.item} ${it.target.key}${if (it.secret) " (secret)" else ""}") }
+        submission.meta.setup.forEach { out("  setup ${it.id}: ${it.target.kind} ${it.target.item} ${it.target.key}${if (it.secret) " (secret)" else ""}${if (it.optional) " (optional)" else ""}") }
         return 0
     }
 

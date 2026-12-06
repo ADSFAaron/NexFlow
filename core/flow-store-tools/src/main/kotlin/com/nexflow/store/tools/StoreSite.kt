@@ -85,7 +85,7 @@ object StoreSite {
         val languages = StoreJson.LANGUAGES.filter { it in meta.languages } + meta.languages.keys.filter { it !in StoreJson.LANGUAGES }
         val (firstLang, first) = preferred(meta.languages)
         val setupLabels = meta.setup.associate { s ->
-            Triple(s.target.kind, s.target.item, s.target.key) to (preferredLabel(s.label) + if (s.secret) " (secret)" else "")
+            Triple(s.target.kind, s.target.item, s.target.key) to (preferredLabel(s.label) + (if (s.secret) " (secret)" else "") + (if (s.optional) " (optional)" else ""))
         }
 
         val body = buildString {
@@ -110,7 +110,7 @@ object StoreSite {
 
             if (meta.setup.isNotEmpty()) {
                 append("<h2>You fill in when installing</h2>\n<ul>\n")
-                meta.setup.forEach { append("<li>${esc(preferredLabel(it.label))}${if (it.secret) " <span class=\"badge\">secret</span>" else ""}</li>\n") }
+                meta.setup.forEach { append("<li>${esc(preferredLabel(it.label))}${if (it.secret) " <span class=\"badge\">secret</span>" else ""}${if (it.optional) " <span class=\"badge\">optional</span>" else ""}</li>\n") }
                 append("</ul>\n")
             }
 
