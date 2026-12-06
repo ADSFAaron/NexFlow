@@ -269,10 +269,7 @@ class StoreValidator(
         private const val HTTP_STATUS = "__http_status__"
 
         /** Actions that cost money, send data off the phone, act for the user, or write files. */
-        val HIGH_RISK = setOf(
-            "SEND_SMS", "CALL_PHONE", "HTTP_REQUEST", "LAUNCH_SHORTCUT",
-            "SIMULATE_TAP", "SIMULATE_SWIPE", "WRITE_FILE", "SET_WALLPAPER",
-        )
+        val HIGH_RISK = com.nexflow.core.flowschema.StoreRisk.HIGH_RISK
 
         /** Not loopback, private, link-local, carrier-grade NAT, or a bare IPv6 literal. */
         fun isPublicHost(host: String): Boolean {

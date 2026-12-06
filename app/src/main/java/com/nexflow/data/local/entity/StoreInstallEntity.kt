@@ -54,9 +54,23 @@ data class StoreInstallEntity(
      * flow tells whether the user changed it beyond the setup values (P4 updates only unmodified flows).
      */
     @ColumnInfo(name = "content_fingerprint") val contentFingerprint: String,
-    /** The flow before the last store update, for "restore vN" (P4). Null until one happens. */
+    /**
+     * JSON array of the setup targets (`kind`, `item`, `key`) this copy was installed with. The
+     * fingerprint blanks exactly these, and the store's meta only describes the *latest* version,
+     * so an update has to remember the old version's targets itself.
+     */
+    @ColumnInfo(name = "setup_targets", defaultValue = "'[]'") val setupTargets: String = "[]",
+    /**
+     * The state before the last store update or restore, as a `StoreUpdater.Snapshot` JSON, for
+     * "restore vN" (P4). Null until one happens.
+     */
     @ColumnInfo(name = "previous_flow_json") val previousFlowJson: String? = null,
     @ColumnInfo(name = "installed_at") val installedAt: Long,
     /** Set once a revocation of [slug] has been acted on, so it is not acted on again (P4). */
     @ColumnInfo(name = "revoked_handled") val revokedHandled: Boolean = false,
+    /**
+     * Why the store withdrew [slug] (`malicious` or `broken`), kept so the flow's page can keep
+     * saying so after the notification is gone. Null while the flow has not been withdrawn.
+     */
+    @ColumnInfo(name = "revoked_reason") val revokedReason: String? = null,
 )

@@ -30,6 +30,7 @@ import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.entity.StoreInstallEntity
 import com.nexflow.data.toDomain
+import com.nexflow.data.toFlowJson
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -120,7 +121,9 @@ class StoreInstaller @Inject constructor(
                 version = meta.version,
                 setupValues = StoreJson.json.encodeToString(SETUP_VALUES, setupValues.filterKeys { id -> meta.setup.any { it.id == id } }),
                 secretIds = StoreJson.json.encodeToString(SECRET_IDS, meta.setup.filter { it.secret }.map { it.id }),
-                contentFingerprint = fingerprint(prepared.flow, meta.setup),
+                // The same path an update later takes on the stored flow, so the two compare equal.
+                contentFingerprint = fingerprint(domain.toFlowJson(), meta.setup),
+                setupTargets = StoreJson.json.encodeToString(TARGETS, meta.setup.map { it.target }),
                 installedAt = System.currentTimeMillis(),
             ),
         )
@@ -134,7 +137,8 @@ class StoreInstaller @Inject constructor(
 
     companion object {
         private val SETUP_VALUES = MapSerializer(String.serializer(), String.serializer())
-        private val SECRET_IDS = ListSerializer(String.serializer())
+        val SECRET_IDS = ListSerializer(String.serializer())
+        val TARGETS = ListSerializer(SetupField.Target.serializer())
 
         /** Keys whose whole value names a variable to write, as SET_VARIABLE and HTTP_REQUEST store it. */
         private val VARIABLE_TARGET_KEYS = setOf("variable_name", "name", "response_var")
@@ -228,17 +232,28 @@ class StoreInstaller @Inject constructor(
          * device state (id, on/off, timestamps). Comparing it later says whether the user changed
          * the flow itself, which decides whether an update may replace it (P4).
          */
-        fun fingerprint(flow: FlowJson, setup: List<SetupField>): String {
-            val blank = setup.map { Triple(it.target.kind, it.target.item, it.target.key) }.toSet()
+        fun fingerprint(flow: FlowJson, setup: List<SetupField>): String = fingerprintOf(flow, setup.map { it.target })
+
+        /** [fingerprint] for targets remembered from an earlier install, whose meta is no longer around. */
+        fun fingerprintOf(flow: FlowJson, targets: List<SetupField.Target>): String {
+            val normalized = blankSetup(flow, targets).copy(
+                id = "", enabled = false, createdAt = "", updatedAt = "",
+                // Which globals a flow declares is an export concern; the stored flow does not carry them.
+                globalVariables = emptyList(),
+            )
+            return sha256Hex(StoreJson.json.encodeToString(FlowJson.serializer(), normalized).toByteArray())
+        }
+
+        /** [flow] with every config field a setup target owns emptied, so setup answers do not count as changes. */
+        fun blankSetup(flow: FlowJson, targets: List<SetupField.Target>): FlowJson {
+            val blank = targets.map { Triple(it.kind, it.item, it.key) }.toSet()
             fun config(kind: String, id: String, config: JsonObject) =
                 JsonObject(config.mapValues { (key, value) -> if (Triple(kind, id, key) in blank) JsonPrimitive("") else value })
-            val normalized = flow.copy(
-                id = "", enabled = false, createdAt = "", updatedAt = "",
+            return flow.copy(
                 triggers = flow.triggers.map { it.copy(config = config("trigger", it.id, it.config)) },
                 conditions = flow.conditions.map { it.copy(config = config("condition", it.id, it.config)) },
                 actions = flow.actions.map { it.copy(config = config("action", it.id, it.config)) },
             )
-            return sha256Hex(StoreJson.json.encodeToString(FlowJson.serializer(), normalized).toByteArray())
         }
     }
 }

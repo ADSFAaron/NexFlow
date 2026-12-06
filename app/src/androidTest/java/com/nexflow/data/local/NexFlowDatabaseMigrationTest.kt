@@ -233,6 +233,26 @@ class NexFlowDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate8To9_keepsStoreInstallsAndAddsSetupTargets() {
+        helper.createDatabase(TEST_DB, 8).use { db ->
+            db.insertV1Flow(id = "flow-store", name = "Installed on 1.9.0")
+            db.execSQL(
+                "INSERT INTO store_installs " +
+                    "(flow_id, slug, install_seq, version, setup_values, secret_ids, content_fingerprint, " +
+                    "previous_flow_json, installed_at, revoked_handled) " +
+                    "VALUES ('flow-store', 'bedtime-quiet', 1, 2, '{}', '[]', 'abc', NULL, 1, 0)",
+            )
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 9, true).use { db ->
+            db.query("SELECT version, setup_targets FROM store_installs WHERE flow_id = 'flow-store'").use { c ->
+                c.moveToFirst()
+                assertEquals(2, c.getInt(0))
+                assertEquals("an install from before the column existed has no targets", "[]", c.getString(1))
+            }
+        }
+    }
+
     /**
      * The upgrade path an actual user takes: 1.0 installed, every later release applied in one
      * go. Chained AutoMigrations can validate individually and still break in sequence.
@@ -321,6 +341,6 @@ class NexFlowDatabaseMigrationTest {
 
     private companion object {
         const val TEST_DB = "nexflow-migration-test.db"
-        const val LATEST_VERSION = 8
+        const val LATEST_VERSION = 9
     }
 }

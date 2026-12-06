@@ -57,6 +57,10 @@ class StoreCleanup @Inject constructor(
      */
     suspend fun recordOf(flowId: String): StoreInstallEntity? = installs.find(flowId)
 
+    /** True when the store withdrew [flowId] as unsafe: switching it back on needs the confirmation on its page. */
+    suspend fun isWithdrawnAsUnsafe(flowId: String): Boolean =
+        installs.find(flowId)?.revokedReason == StoreRevocationChecker.MALICIOUS
+
     suspend fun restoreRecord(record: StoreInstallEntity) = installs.upsert(record)
 
     suspend fun delete(variables: List<GlobalVariable>) = variables.forEach { globals.delete(it.name) }
