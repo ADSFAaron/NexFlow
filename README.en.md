@@ -82,6 +82,7 @@ apksigner verify --print-certs app-github-release.apk | grep SHA-256   # optiona
 | **Actions** | Notification/toast/speech, Wi‑Fi/Bluetooth/DND/volume/brightness, media control, screenshot, wallpaper, HTTP, open URL, clipboard, write file, share, open app/shortcut, SMS/call, delay, If/Repeat/menu/variables |
 | **Screen actions** (GitHub) | Recording, tap/long press/swipe, type text, set switches, wait for/check the screen, read text, OCR and image matching |
 | **Shortcuts** | Home-screen widgets, Quick Settings tile, pinned shortcuts |
+| **Flow Store** | Browse, install and update ready-made flows others have shared, or submit your own ([details](docs/FLOW_STORE.md), in Traditional Chinese); the catalog is signed and installed flows start switched off |
 | **Import/export** | `.flow` ([format](docs/FLOW_SCHEMA.md)), MacroDroid ([mapping](docs/MACRODROID_IMPORT.md)); imported flows always start disabled |
 
 <details>
