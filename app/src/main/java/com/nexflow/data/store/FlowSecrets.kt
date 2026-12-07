@@ -33,15 +33,19 @@ import kotlinx.serialization.json.JsonPrimitive
  * or an SSID is private but not a credential, and hiding it would stop the AI from editing it.
  *
  * A value containing `{{variable}}` is not a secret itself, the variable it names is.
+ *
+ * [maskFor] with `includePersonal` also takes phone numbers and contacts (the AI chat's "hide
+ * phone numbers" setting). The execution log does not: a number there is what the user wants to see.
  */
 @Singleton
 class FlowSecrets @Inject constructor(private val store: StoreSecrets) {
 
-    suspend fun maskFor(flow: Flow): SecretMask = store.maskFor(flow.id) + derive(flow)
+    suspend fun maskFor(flow: Flow, includePersonal: Boolean = false): SecretMask =
+        store.maskFor(flow.id) + derive(flow, includePersonal)
 
     companion object {
         /** Mask of the credentials found in [flow] itself. */
-        fun derive(flow: Flow): SecretMask {
+        fun derive(flow: Flow, includePersonal: Boolean = false): SecretMask {
             val found = linkedSetOf<String>()
             val steps: List<ConfiguredStep> = flow.triggers + flow.conditions + flow.actions
             for (step in steps) {
@@ -50,6 +54,7 @@ class FlowSecrets @Inject constructor(private val store: StoreSecrets) {
                     when {
                         key in FieldPolicy.SECRET -> found += headerValues(text)
                         key in URL_KEYS -> found += urlSecrets(text)
+                        includePersonal && key in PERSONAL_KEYS -> found += text
                     }
                 }
             }
@@ -81,6 +86,9 @@ class FlowSecrets @Inject constructor(private val store: StoreSecrets) {
                 .joinToString("") { "%02x".format(it) }.let { "auto_$it" }
 
         private val URL_KEYS = setOf("url", "tap_url")
+
+        /** Not coordinates: a number such as 25.04 would also be found inside other numbers. */
+        private val PERSONAL_KEYS = setOf("number", "contact")
         private val USERINFO = Regex("""^[A-Za-z][A-Za-z0-9+.\-]*://([^/?#@]*)@""")
         private val QUERY_PARAM = Regex("""[?&]([^=&#]+)=([^&#]*)""")
         private val PARAM_NAME = Regex(

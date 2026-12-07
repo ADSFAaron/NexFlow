@@ -28,6 +28,7 @@ import com.nexflow.ai.GeminiContent
 import com.nexflow.data.store.FlowSecrets
 import com.nexflow.data.store.SecretMask
 import com.nexflow.data.toFlowJson
+import com.nexflow.prefs.AiPrefs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.ZoneId
@@ -159,7 +160,7 @@ class AiChatSession @Inject constructor(
             // The model never sees a flow's secrets (a store flow's setup answers, or a token in a
             // header or URL); it sees a placeholder it can echo back, and AiChatViewModel puts the
             // real value back when the revision is kept.
-            val mask = flowSecrets?.maskFor(flow) ?: SecretMask.NONE
+            val mask = flowSecrets?.maskFor(flow, includePersonal = AiPrefs.hidesPersonal(context)) ?: SecretMask.NONE
             secretMask = mask
             baselineFlow.value = mask.hide(flow.toFlowJson())
 

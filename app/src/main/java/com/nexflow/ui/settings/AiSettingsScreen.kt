@@ -87,6 +87,7 @@ import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.SettingsGroup
 import com.nexflow.ui.common.SettingsItem
 import com.nexflow.ui.common.SettingsRadioItem
+import com.nexflow.ui.common.SettingsSwitchItem
 import com.nexflow.ui.common.SettingsTopAppBar
 import com.nexflow.ui.common.inContainerColors
 import kotlinx.coroutines.delay
@@ -104,6 +105,7 @@ internal data class AiSettingsState(
     val customUrl: String?,
     val customKeySet: Boolean,
     val customModel: String?,
+    val hidePersonal: Boolean = true,
 ) {
     /** Whether the assistant can run with the selected service — same rule as AiPrefs.isConfigured. */
     val configured: Boolean
@@ -120,6 +122,7 @@ internal data class AiSettingsState(
             customUrl = AiPrefs.getCustomBaseUrl(context),
             customKeySet = AiPrefs.getCustomApiKey(context) != null,
             customModel = AiPrefs.getCustomModel(context),
+            hidePersonal = AiPrefs.hidesPersonal(context),
         )
     }
 }
@@ -196,6 +199,10 @@ fun AiSettingsScreen(
                 state = AiSettingsState.read(context)
             },
             onEdit = { editing = it },
+            onHidePersonal = { hide ->
+                AiPrefs.setHidesPersonal(context, hide)
+                state = AiSettingsState.read(context)
+            },
             onPickGeminiModel = { showModelSheet = true },
             onGetGeminiKey = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, GEMINI_KEY_URL.toUri())) }
@@ -214,6 +221,7 @@ internal fun AiSettingsContent(
     onEdit: (AiField) -> Unit,
     onPickGeminiModel: () -> Unit,
     onGetGeminiKey: () -> Unit,
+    onHidePersonal: (Boolean) -> Unit = {},
 ) {
     val unset = stringResource(R.string.settings_ai_value_unset)
     LazyColumn(contentPadding = contentPadding) {
@@ -314,6 +322,22 @@ internal fun AiSettingsContent(
                             onClick = { onEdit(AiField.CUSTOM_MODEL) },
                         )
                     }
+                }
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = stringResource(R.string.settings_ai_section_privacy),
+                footer = stringResource(R.string.settings_ai_hide_personal_desc),
+            ) {
+                item { shapes ->
+                    SettingsSwitchItem(
+                        shapes = shapes,
+                        title = stringResource(R.string.settings_ai_hide_personal),
+                        checked = state.hidePersonal,
+                        onCheckedChange = onHidePersonal,
+                    )
                 }
             }
         }

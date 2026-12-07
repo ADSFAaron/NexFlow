@@ -151,6 +151,9 @@
     <string name="settings_ai_model_load_failed">无法加载模型列表</string>
     <string name="settings_ai_provider">AI 服务</string>
     <string name="settings_ai_section_service">服务</string>
+    <string name="settings_ai_section_privacy">隐私</string>
+    <string name="settings_ai_hide_personal">隐藏电话号码与联系人</string>
+    <string name="settings_ai_hide_personal_desc">密码、令牌和密钥一律会隐藏。开启后，流程里的号码与联系人也会在发送前换成占位符，助手看不到也改不了；你对其余部分的修改仍会保留。</string>
     <string name="settings_ai_value_unset">未设置</string>
     <string name="settings_ai_not_configured">尚未设置 — AI 助手需要先设置</string>
     <!-- "Google Gemini · gemini-3.5-flash": the service in use and its model -->
@@ -195,8 +198,8 @@
     <string name="ai_start_over_desc_flow">清除这段对话，重新开始编辑这个流程</string>
     <string name="ai_editing_flow_intro">我已载入“%1$s”。告诉我你想怎么调整 — 例如新增一个步骤、改时间,或换成打开另一个 App。</string>
     <string name="ai_disclosure_title">发送之前</string>
-    <string name="ai_disclosure_gemini">你的消息，以及正在编辑的流程（步骤与设置），会发送到 Google 的 Gemini 服务来生成回复。\n\n请求头、网址和变量里的密码、令牌和密钥会自动隐藏。其他内容，例如电话号码、消息文字，以及你在这里输入的文字，都会原样发送。\n\n使用 Gemini 的免费方案时，Google 可能把收到的内容用于改进产品，也可能由人员阅读。请不要发送机密信息。使用 Gemini 须年满 18 岁。</string>
-    <string name="ai_disclosure_custom">你的消息，以及正在编辑的流程（步骤与设置），会发送到你设置的服务 %1$s 来生成回复。\n\n请求头、网址和变量里的密码、令牌和密钥会自动隐藏。其他内容，例如电话号码、消息文字，以及你在这里输入的文字，都会原样发送。</string>
+    <string name="ai_disclosure_gemini">你的消息，以及正在编辑的流程（步骤与设置），会发送到 Google 的 Gemini 服务来生成回复。\n\n请求头、网址和变量里的密码、令牌和密钥会自动隐藏。电话号码与联系人也会隐藏（可在 AI 设置中关闭）。其他内容，例如消息文字，以及你在这里输入的文字，都会原样发送。\n\n使用 Gemini 的免费方案时，Google 可能把收到的内容用于改进产品，也可能由人员阅读。请不要发送机密信息。使用 Gemini 须年满 18 岁。</string>
+    <string name="ai_disclosure_custom">你的消息，以及正在编辑的流程（步骤与设置），会发送到你设置的服务 %1$s 来生成回复。\n\n请求头、网址和变量里的密码、令牌和密钥会自动隐藏。电话号码与联系人也会隐藏（可在 AI 设置中关闭）。其他内容，例如消息文字，以及你在这里输入的文字，都会原样发送。</string>
     <string name="ai_disclosure_accept">同意并发送</string>
     <string name="ai_update_flow">更新流程</string>
     <string name="ai_save_flow">保存流程</string>

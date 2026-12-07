@@ -151,6 +151,9 @@
     <string name="settings_ai_model_load_failed">モデル一覧を読み込めませんでした</string>
     <string name="settings_ai_provider">AI サービス</string>
     <string name="settings_ai_section_service">サービス</string>
+    <string name="settings_ai_section_privacy">プライバシー</string>
+    <string name="settings_ai_hide_personal">電話番号と連絡先を隠す</string>
+    <string name="settings_ai_hide_personal_desc">パスワード、トークン、キーは常に隠されます。オンにすると、フロー内の番号と連絡先も送信前にプレースホルダーに置き換えられ、アシスタントは読めず、変更もできません。それ以外の部分の変更は保持されます。</string>
     <string name="settings_ai_value_unset">未設定</string>
     <string name="settings_ai_not_configured">未設定 — AI アシスタントを使うには設定が必要です</string>
     <!-- "Google Gemini · gemini-3.5-flash": the service in use and its model -->
@@ -195,8 +198,8 @@
     <string name="ai_start_over_desc_flow">この会話を消去して、このフローの編集を最初からやり直す</string>
     <string name="ai_editing_flow_intro">「%1$s」を読み込みました。変更したい内容を教えてください — 例えばステップの追加、時刻の変更、開くアプリの変更などです。</string>
     <string name="ai_disclosure_title">送信する前に</string>
-    <string name="ai_disclosure_gemini">あなたのメッセージと、編集中のフロー（ステップと設定）が、返信を作成するために Google の Gemini サービスへ送信されます。\n\nヘッダー、URL、変数に含まれるパスワード、トークン、キーは自動的に隠されます。それ以外、たとえば電話番号、メッセージの本文、ここで入力した文字はそのまま送信されます。\n\nGemini の無料プランでは、Google が受け取った内容を製品の改善に使うことがあり、人が読む場合もあります。機密情報は送らないでください。Gemini の利用には 18 歳以上である必要があります。</string>
-    <string name="ai_disclosure_custom">あなたのメッセージと、編集中のフロー（ステップと設定）が、返信を作成するために設定したサービス %1$s へ送信されます。\n\nヘッダー、URL、変数に含まれるパスワード、トークン、キーは自動的に隠されます。それ以外、たとえば電話番号、メッセージの本文、ここで入力した文字はそのまま送信されます。</string>
+    <string name="ai_disclosure_gemini">あなたのメッセージと、編集中のフロー（ステップと設定）が、返信を作成するために Google の Gemini サービスへ送信されます。\n\nヘッダー、URL、変数に含まれるパスワード、トークン、キーは自動的に隠されます。電話番号と連絡先も、AI 設定でオフにしない限り隠されます。それ以外、たとえばメッセージの本文、ここで入力した文字はそのまま送信されます。\n\nGemini の無料プランでは、Google が受け取った内容を製品の改善に使うことがあり、人が読む場合もあります。機密情報は送らないでください。Gemini の利用には 18 歳以上である必要があります。</string>
+    <string name="ai_disclosure_custom">あなたのメッセージと、編集中のフロー（ステップと設定）が、返信を作成するために設定したサービス %1$s へ送信されます。\n\nヘッダー、URL、変数に含まれるパスワード、トークン、キーは自動的に隠されます。電話番号と連絡先も、AI 設定でオフにしない限り隠されます。それ以外、たとえばメッセージの本文、ここで入力した文字はそのまま送信されます。</string>
     <string name="ai_disclosure_accept">同意して送信</string>
     <string name="ai_update_flow">フローを更新</string>
     <string name="ai_save_flow">フローを保存</string>

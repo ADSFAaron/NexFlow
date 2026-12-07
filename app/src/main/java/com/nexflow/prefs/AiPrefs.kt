@@ -33,6 +33,7 @@ object AiPrefs {
     private const val KEY_CUSTOM_API_KEY = "custom_api_key"
     private const val KEY_CUSTOM_MODEL = "custom_model"
     private const val KEY_DISCLOSED_SERVICE = "disclosed_service"
+    private const val KEY_HIDE_PERSONAL = "hide_personal"
 
     const val DEFAULT_MODEL = "gemini-3.5-flash"
 
@@ -113,6 +114,13 @@ object AiPrefs {
     /** The domain a custom endpoint points at, or null when none is set. */
     fun customHost(baseUrl: String?): String? =
         baseUrl?.let { runCatching { java.net.URI(it).host }.getOrNull() ?: it }
+
+    /** Whether phone numbers and contacts in a flow are hidden from the assistant. On unless turned off. */
+    fun hidesPersonal(context: Context): Boolean = prefs(context).getBoolean(KEY_HIDE_PERSONAL, true)
+
+    fun setHidesPersonal(context: Context, hide: Boolean) {
+        prefs(context).edit { putBoolean(KEY_HIDE_PERSONAL, hide) }
+    }
 
     /** Whether the user has seen the disclosure for the service that is selected now. */
     fun hasSeenDisclosure(context: Context): Boolean =

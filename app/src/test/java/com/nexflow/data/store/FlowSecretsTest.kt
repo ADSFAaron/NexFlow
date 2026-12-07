@@ -108,6 +108,23 @@ class FlowSecretsTest {
     }
 
     @Test
+    fun `phone numbers and contacts are hidden only when asked, and coordinates never`() {
+        val f = flow(
+            listOf(
+                Action("s", ActionType.SEND_SMS, mapOf("number" to "+886912345678", "message" to "hi"), 0, true),
+                Action("c", ActionType.TOAST, mapOf("contact" to "Alice Chen", "lat" to "25.0478"), 1, true),
+            ),
+        )
+        val text = "+886912345678 Alice Chen 25.0478"
+
+        assertEquals(text, FlowSecrets.derive(f).hide(text))
+
+        val hidden = FlowSecrets.derive(f, includePersonal = true).hide(text)
+        assertTrue("+886912345678" !in hidden && "Alice Chen" !in hidden, hidden)
+        assertTrue("25.0478" in hidden, hidden)
+    }
+
+    @Test
     fun `a store flow's secrets and the ones found in it are both hidden`() {
         val stored = SecretMask(mapOf("wifi" to "MyHomeNetwork"))
         val secrets = FlowSecrets(mockk<StoreSecrets> { coEvery { maskFor("f") } returns stored })
