@@ -96,10 +96,10 @@ Gemini 的**未付費方案**可能由人工審閱輸入內容，Google 也要�
 
 | 事項 | 位置 | 為什麼 |
 |---|---|---|
-| 投稿表單的勾選文字改成「有權依 CC0 釋出」、「了解審核前就會公開」、「同意服務條款與 MODERATION.md」 | 商店 repo 的 `.github/ISSUE_TEMPLATE/submit-flow.yml` | 目前寫的是「have the right to share it」，與 `TERMS.md` B.3 不一致 |
-| App 內的投稿精靈在送出前顯示投稿條款 | `StoreSubmitScreen` | `TERMS.md` 第 1 節第 2 項承諾「使用前提供條款」，目前只在 GitHub 表單上 |
-| 評估 Google Play 的 UGC 政策要求（App 內檢舉、封鎖使用者、投稿前接受規則） | Play 版本 | 目前檢舉與投稿都只透過 GitHub，Play 審查時有風險 |
+| 投稿表單的勾選文字改成「有權依 CC0 釋出」、「了解審核前就會公開」、「同意服務條款與 MODERATION.md」 | 商店 repo 的 `.github/ISSUE_TEMPLATE/submit-flow.yml` | 目前寫的是「have the right to share it」，與 `TERMS.md` B.3 不一致。已開 [nexflow-flow-store#17](https://github.com/ADSFAaron/nexflow-flow-store/issues/17) |
+| App 內的投稿精靈在送出前顯示投稿條款 | `StoreSubmitScreen` | `TERMS.md` 第 1 節第 2 項承諾「使用前提供條款」，目前只在 GitHub 表單上（#17 修好後即符合）。**暫緩**，與 Play UGC 一起處理 |
+| 評估 Google Play 的 UGC 政策要求（App 內檢舉、封鎖使用者、投稿前接受規則） | Play 版本 | 目前檢舉與投稿都只透過 GitHub，Play 審查時有風險。**暫緩**：play 版商店近期不上線（2026-12-07） |
 | 「關於」頁的頭像改成內建資源 | `AboutScreen.DEVELOPER_AVATAR_URL` | 可以移除一項對 GitHub 的連線，`PRIVACY.md` 第 3 節就能少一列 |
-| 「關於」頁依 App 語言連到 `PRIVACY.en.md` / `TERMS.en.md` | `AboutScreen` 第 79～80 行 | 目前只連中文版 |
+| ✅ 「關於」頁依 App 語言連到 `PRIVACY.en.md` / `TERMS.en.md` | `ui/about/LegalLinks.kt` | 已完成：中文連中文版，其他語言連英文版；`LegalLinksTest` 也檢查連到的檔案確實存在 |
 | 錄製流程與 UI 自動化進入發行版前，更新 `PRIVACY.md` A.7，並重新提交 Play 的無障礙聲明 | `feature/recording-to-flow-v2` | 發行版的無障礙設定目前沒有 `canRetrieveWindowContent`，政策只寫到這個程度 |
 | AI 金鑰改用加密儲存（Android Keystore） | `AiPrefs` | 政策目前照實寫「未另行加密」；改了之後可以把這句拿掉 |
