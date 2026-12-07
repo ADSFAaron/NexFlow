@@ -108,6 +108,27 @@ class SubmissionBuilderTest {
     }
 
     @Test
+    fun `the author words what the installer is asked, and a blank label falls back to the key`() {
+        val targets = StoreExport.candidates(export).associate { it.key to it.target }
+
+        val built = builder.build(
+            export,
+            draft(
+                mapOf(
+                    targets.getValue("ssid") to StoreExport.Choice(label = "  Your home Wi-Fi name "),
+                    targets.getValue("number") to StoreExport.Choice(label = "   "),
+                ),
+            ),
+        )
+
+        assertEquals(emptyList<String>(), built.problems)
+        val labels = built.submission.meta.setup.associate { it.id to it.label.getValue("en") }
+        assertEquals("Your home Wi-Fi name", labels["ssid"])
+        assertEquals("Number", labels["number"])
+        assertEquals("Headers", labels["headers"])
+    }
+
+    @Test
     fun `keeping a personal value in the flow is refused, so it can never be submitted by accident`() {
         val ssid = StoreExport.candidates(export).first { it.key == "ssid" }.target
 

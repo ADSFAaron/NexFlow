@@ -1238,6 +1238,7 @@
     <string name="store_submit_fields_intro">These values look like yours. Switched on, a value is cleared from the submission and asked of whoever installs the flow.</string>
     <string name="store_submit_fields_none">Nothing in this flow looks personal.</string>
     <string name="store_submit_ask">Ask whoever installs</string>
+    <string name="store_submit_label">What to ask the installer</string>
     <string name="store_submit_secret">Hide it (token or key)</string>
     <string name="store_submit_keep_warning">This value would be public for everyone to read, so the store will refuse it.</string>
     <string name="store_submit_language">Language of the text below</string>
