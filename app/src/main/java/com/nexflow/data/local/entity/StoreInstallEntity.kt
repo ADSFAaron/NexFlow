@@ -58,8 +58,12 @@ data class StoreInstallEntity(
      * JSON array of the setup targets (`kind`, `item`, `key`) this copy was installed with. The
      * fingerprint blanks exactly these, and the store's meta only describes the *latest* version,
      * so an update has to remember the old version's targets itself.
+     *
+     * Null for a copy installed before this was recorded (1.9.0): the targets are unknown, which is
+     * not the same as `[]` (a flow with nothing to fill in). The updater then works them out from
+     * the store's current meta.
      */
-    @ColumnInfo(name = "setup_targets", defaultValue = "'[]'") val setupTargets: String = "[]",
+    @ColumnInfo(name = "setup_targets") val setupTargets: String? = null,
     /**
      * The state before the last store update or restore, as a `StoreUpdater.Snapshot` JSON, for
      * "restore vN" (P4). Null until one happens.

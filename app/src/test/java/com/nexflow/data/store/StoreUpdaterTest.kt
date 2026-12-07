@@ -124,6 +124,26 @@ class StoreUpdaterTest {
     }
 
     @Test
+    fun `a copy installed before targets were recorded updates when untouched and is protected when edited`() = runBlocking {
+        // 1.9.0 did not record the setup targets. Its row reads as null, which must not make every
+        // filled-in copy look edited, or no copy installed by 1.9.0 could ever be updated.
+        val untouched = installV1()
+        db.storeInstallDao().upsert(db.storeInstallDao().find(untouched)!!.copy(setupTargets = null))
+        val edited = installV1(wifi = "Other")
+        db.storeInstallDao().upsert(db.storeInstallDao().find(edited)!!.copy(setupTargets = null))
+        flows.updateExisting(edited) { f ->
+            f.copy(actions = f.actions.map { it.copy(configJson = JsonObject(it.configJson + ("message" to JsonPrimitive("mine")))) })
+        }
+
+        assertTrue(updater.update(untouched, meta(2), flow("two")) is StoreUpdater.UpdateResult.Updated)
+        assertEquals("MyHome", flows.getById(untouched)!!.triggers.single().config["ssid"])
+        assertEquals("the update records the targets it learned", false, db.storeInstallDao().find(untouched)!!.setupTargets == null)
+
+        assertEquals(StoreUpdater.UpdateResult.Modified, updater.update(edited, meta(2), flow("two")))
+        assertEquals("mine", flows.getById(edited)!!.actions.single().config["message"])
+    }
+
+    @Test
     fun `a flow the user edited is left exactly as it is`() = runBlocking {
         val id = installV1()
         flows.updateExisting(id) { f ->
