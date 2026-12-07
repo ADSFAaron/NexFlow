@@ -43,6 +43,13 @@ object FieldPolicy {
     )
 
     /**
+     * Keys whose value is a credential by nature (`Name: value` lines of HTTP headers, where API
+     * tokens live). The store export marks them secret by default, and the AI chat hides them
+     * before a flow is sent anywhere.
+     */
+    val SECRET: Set<String> = setOf("headers")
+
+    /**
      * Where data from outside the phone (an SMS body, a notification's text, an HTTP reply) must
      * not flow: it would let a stranger choose what runs, who is called, where data goes, or which
      * variable is overwritten.

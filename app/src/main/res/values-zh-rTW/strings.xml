@@ -194,6 +194,10 @@
     <string name="ai_start_over_desc">清除這段對話</string>
     <string name="ai_start_over_desc_flow">清除這段對話，重新開始編輯這個流程</string>
     <string name="ai_editing_flow_intro">我已載入「%1$s」。告訴我你想怎麼調整 — 例如新增一個步驟、改時間,或換成開啟另一個 App。</string>
+    <string name="ai_disclosure_title">送出之前</string>
+    <string name="ai_disclosure_gemini">你的訊息，以及正在編輯的流程（步驟與設定），會送到 Google 的 Gemini 服務來產生回覆。\n\n標頭、網址與變數裡的密碼、權杖和金鑰會自動遮住。其他內容，例如電話號碼、訊息文字，以及你在這裡輸入的字，都會照原樣送出。\n\n使用 Gemini 的免費方案時，Google 可能把收到的內容用來改善產品，也可能由人員閱讀。請不要送出機密資訊。使用 Gemini 須年滿 18 歲。</string>
+    <string name="ai_disclosure_custom">你的訊息，以及正在編輯的流程（步驟與設定），會送到你設定的服務 %1$s 來產生回覆。\n\n標頭、網址與變數裡的密碼、權杖和金鑰會自動遮住。其他內容，例如電話號碼、訊息文字，以及你在這裡輸入的字，都會照原樣送出。</string>
+    <string name="ai_disclosure_accept">同意並送出</string>
     <string name="ai_update_flow">更新流程</string>
     <string name="ai_save_flow">儲存流程</string>
     <string name="ai_flow_saved">已儲存</string>

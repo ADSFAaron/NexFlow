@@ -199,6 +199,10 @@
     <string name="ai_start_over_desc">Clear this conversation</string>
     <string name="ai_start_over_desc_flow">Clear this conversation and start editing this flow afresh</string>
     <string name="ai_editing_flow_intro">I\'ve loaded \"%1$s\". Tell me what you\'d like to change — for example add a step, change a time, or swap the app it opens.</string>
+    <string name="ai_disclosure_title">Before you send this</string>
+    <string name="ai_disclosure_gemini">Your messages, and the flow you are editing (its steps and settings), are sent to Google\'s Gemini service to write a reply.\n\nPasswords, tokens and keys in headers, web addresses and variables are hidden automatically. Everything else, such as phone numbers, message text and what you type here, is sent as it is.\n\nOn Gemini\'s free tier, Google may use what it receives to improve its products, and people may read it. Do not send anything confidential. Gemini requires you to be 18 or older.</string>
+    <string name="ai_disclosure_custom">Your messages, and the flow you are editing (its steps and settings), are sent to %1$s, the service you set up, to write a reply.\n\nPasswords, tokens and keys in headers, web addresses and variables are hidden automatically. Everything else, such as phone numbers, message text and what you type here, is sent as it is.</string>
+    <string name="ai_disclosure_accept">Agree and send</string>
     <string name="ai_update_flow">Update flow</string>
     <string name="ai_save_flow">Save flow</string>
     <string name="ai_flow_saved">Saved</string>

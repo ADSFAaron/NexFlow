@@ -32,6 +32,7 @@ object AiPrefs {
     private const val KEY_CUSTOM_BASE_URL = "custom_base_url"
     private const val KEY_CUSTOM_API_KEY = "custom_api_key"
     private const val KEY_CUSTOM_MODEL = "custom_model"
+    private const val KEY_DISCLOSED_SERVICE = "disclosed_service"
 
     const val DEFAULT_MODEL = "gemini-3.5-flash"
 
@@ -98,6 +99,28 @@ object AiPrefs {
     fun isConfigured(context: Context): Boolean = when (getProvider(context)) {
         AiProvider.GEMINI -> getApiKey(context) != null
         AiProvider.CUSTOM -> getCustomEndpoint(context) != null
+    }
+
+    /**
+     * Who the selected service is, for telling the user where their messages go and for noticing
+     * when that changes: `gemini`, or `custom:<host>` for an own endpoint.
+     */
+    fun serviceId(context: Context): String = when (getProvider(context)) {
+        AiProvider.GEMINI -> "gemini"
+        AiProvider.CUSTOM -> "custom:" + (customHost(getCustomBaseUrl(context)) ?: "")
+    }
+
+    /** The domain a custom endpoint points at, or null when none is set. */
+    fun customHost(baseUrl: String?): String? =
+        baseUrl?.let { runCatching { java.net.URI(it).host }.getOrNull() ?: it }
+
+    /** Whether the user has seen the disclosure for the service that is selected now. */
+    fun hasSeenDisclosure(context: Context): Boolean =
+        prefs(context).getString(KEY_DISCLOSED_SERVICE, null) == serviceId(context)
+
+    /** Remembers the disclosure was accepted for the selected service; another service asks again. */
+    fun markDisclosureSeen(context: Context) {
+        prefs(context).edit { putString(KEY_DISCLOSED_SERVICE, serviceId(context)) }
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

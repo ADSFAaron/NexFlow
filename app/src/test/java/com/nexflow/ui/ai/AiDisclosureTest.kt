@@ -1,0 +1,136 @@
+/*
+ * Copyright 2026 NexFlow Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.nexflow.ui.ai
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nexflow.R
+import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.prefs.AiPrefs
+import com.nexflow.prefs.AiProvider
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The notice before the first message goes to a service: shown once, again when the service
+ * changes, and a declined one leaves the message unsent. It is an AlertDialog, so Robolectric
+ * and not a screenshot.
+ */
+@RunWith(AndroidJUnit4::class)
+class AiDisclosureTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val session = mockk<AiChatSession>(relaxed = true).also {
+        io.mockk.every { it.messages } returns MutableStateFlow(emptyList())
+        io.mockk.every { it.isThinking } returns MutableStateFlow(false)
+        io.mockk.every { it.thinkingStep } returns MutableStateFlow(null)
+        io.mockk.every { it.streamingText } returns MutableStateFlow(null)
+        io.mockk.every { it.editingFlow } returns MutableStateFlow(null)
+        io.mockk.every { it.baselineFlow } returns MutableStateFlow(null)
+        io.mockk.every { it.draft } returns MutableStateFlow("")
+        io.mockk.every { it.pendingImages } returns MutableStateFlow(emptyList())
+        io.mockk.every { it.conversationId } returns MutableStateFlow(0)
+    }
+
+    private fun viewModel() = AiChatViewModel(SavedStateHandle(), session, mockk<FlowRepository>(relaxed = true), context)
+
+    @Test
+    fun `the first message waits for the user to agree, and then goes`() {
+        AiPrefs.setApiKey(context, "AIza-test-key")
+        val vm = viewModel()
+
+        vm.sendMessage("hello")
+
+        assertEquals(AiDisclosure.Gemini, vm.disclosure.value)
+        verify(exactly = 0) { session.send(any()) }
+
+        vm.acceptDisclosure()
+
+        assertNull(vm.disclosure.value)
+        verify(exactly = 1) { session.send("hello") }
+    }
+
+    @Test
+    fun `once agreed it does not ask again`() {
+        AiPrefs.setApiKey(context, "AIza-test-key")
+        val vm = viewModel()
+        vm.sendMessage("one")
+        vm.acceptDisclosure()
+
+        vm.sendMessage("two")
+
+        assertNull(vm.disclosure.value)
+        verify { session.send("two") }
+    }
+
+    @Test
+    fun `declining sends nothing and the next message asks again`() {
+        AiPrefs.setApiKey(context, "AIza-test-key")
+        val vm = viewModel()
+        vm.sendMessage("hello")
+
+        vm.declineDisclosure()
+
+        assertNull(vm.disclosure.value)
+        verify(exactly = 0) { session.send(any()) }
+        vm.sendMessage("hello")
+        assertEquals(AiDisclosure.Gemini, vm.disclosure.value)
+    }
+
+    @Test
+    fun `another service or another address is asked about again`() {
+        AiPrefs.setApiKey(context, "AIza-test-key")
+        val vm = viewModel()
+        vm.sendMessage("a")
+        vm.acceptDisclosure()
+
+        AiPrefs.setProvider(context, AiProvider.CUSTOM)
+        AiPrefs.setCustomBaseUrl(context, "https://llm.example.com/v1")
+        vm.sendMessage("b")
+        assertEquals(AiDisclosure.Custom("llm.example.com"), vm.disclosure.value)
+        vm.acceptDisclosure()
+
+        AiPrefs.setCustomBaseUrl(context, "https://other.example.org/v1")
+        vm.sendMessage("c")
+        assertEquals(AiDisclosure.Custom("other.example.org"), vm.disclosure.value)
+    }
+
+    @Test
+    fun `the dialog names the service and answers through its buttons`() {
+        var accepted = false
+        rule.setContent {
+            AiDisclosureDialog(AiDisclosure.Custom("llm.example.com"), onAccept = { accepted = true }, onDecline = {})
+        }
+
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_title)).assertExists()
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_custom, "llm.example.com")).assertExists()
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_accept)).performClick()
+        assertTrue(accepted)
+    }
+}
