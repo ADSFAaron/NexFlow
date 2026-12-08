@@ -27,6 +27,7 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
+import com.nexflow.data.store.FlowSecrets
 import com.nexflow.data.store.SecretMask
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.nfc.NfcBackgroundDispatch
@@ -77,7 +78,7 @@ class FlowEngineSecretsTest {
         coEvery { repository.getById("f1") } returns flow
         val prefs = mockk<android.content.SharedPreferences> { every { getBoolean(any(), any()) } returns false }
         val context = mockk<android.content.Context> { every { getSharedPreferences(any(), any()) } returns prefs }
-        val secrets = mockk<StoreSecrets> { coEvery { maskFor("f1") } returns mask }
+        val secrets = FlowSecrets(mockk<StoreSecrets> { coEvery { maskFor("f1") } returns mask })
         val engine = FlowEngine(
             repository = repository,
             globalVariableRepository = mockk<GlobalVariableRepository>(relaxed = true),
@@ -87,7 +88,7 @@ class FlowEngineSecretsTest {
             timeTriggerScheduler = mockk<TimeTriggerScheduler>(relaxed = true),
             nfcBackgroundDispatch = mockk<NfcBackgroundDispatch>(relaxed = true),
             context = context,
-            storeSecrets = secrets,
+            flowSecrets = secrets,
         )
         val logged = slot<ExecutionLog>()
         val steps = slot<List<ExecutionStep>>()

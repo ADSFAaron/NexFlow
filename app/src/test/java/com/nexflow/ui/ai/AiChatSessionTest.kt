@@ -32,6 +32,9 @@ import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.data.local.dao.AiConversationDao
 import com.nexflow.data.local.entity.AiConversationEntity
+import com.nexflow.ai.GeminiContent
+import com.nexflow.ai.GeminiPart
+import com.nexflow.data.store.FlowSecrets
 import com.nexflow.data.store.SecretMask
 import com.nexflow.data.store.StoreSecrets
 import io.mockk.coEvery
@@ -131,12 +134,12 @@ class AiChatSessionTest {
     )
 
     private fun newSession(secrets: StoreSecrets? = null, orchestrator: AiChatOrchestrator = newOrchestrator()) = AiChatSession(
+        flowSecrets = FlowSecrets(secrets ?: mockk { coEvery { maskFor(any()) } returns SecretMask.NONE }),
         orchestrator = orchestrator,
         flowRepository = flows,
         store = store,
         images = images,
         context = context,
-        storeSecrets = secrets,
     )
 
     private fun stored(text: String, tokens: Int = 100) = StoredConversation(
@@ -191,6 +194,52 @@ class AiChatSessionTest {
         assertTrue(token !in toModel, "the model saw the secret: $toModel")
         assertTrue("⟦secret:key⟧" in toModel)
         assertTrue(token !in session.baselineFlow.value.toString())
+    }
+
+    private fun headerFlow(id: String, token: String) = flow(id, "Plain").copy(
+        actions = listOf(
+            Action("a0", ActionType.HTTP_REQUEST, mapOf("url" to "https://x.test/", "headers" to "Authorization: Bearer $token"), 0, true),
+        ),
+    )
+
+    @Test
+    fun `the model is shown a placeholder for a token in a flow the user wrote themselves`() {
+        val token = "sk-live-12345"
+        coEvery { flows.getById("p") } returns headerFlow("p", token)
+        val orchestrator = newOrchestrator()
+        val session = newSession(orchestrator = orchestrator)
+
+        session.startFlowEdit("p")
+
+        eventually("the baseline") { session.baselineFlow.value != null }
+        eventually("the context") { orchestrator.exportHistory().isNotEmpty() }
+        val toModel = orchestrator.exportHistory().toString()
+        assertTrue(token !in toModel, "the model saw the token: $toModel")
+        assertTrue(token !in session.baselineFlow.value.toString())
+        // And what the model echoes back is turned into the real token again on save.
+        val echoed = session.secretMask.hide("Authorization: Bearer $token")
+        assertEquals("Authorization: Bearer $token", session.secretMask.restore(echoed))
+    }
+
+    @Test
+    fun `a conversation stored with the real token in its history is hidden when it is resumed`() {
+        val token = "sk-live-12345"
+        coEvery { flows.getById("p") } returns headerFlow("p", token)
+        runBlocking {
+            store.save(
+                "p",
+                stored("old").copy(
+                    history = listOf(GeminiContent(role = "user", parts = listOf(GeminiPart(text = "headers: Authorization: Bearer $token")))),
+                ),
+            )
+        }
+        val orchestrator = newOrchestrator()
+        val session = newSession(orchestrator = orchestrator)
+
+        session.startFlowEdit("p")
+
+        eventually("the history") { orchestrator.exportHistory().isNotEmpty() }
+        assertTrue(token !in orchestrator.exportHistory().toString(), "the resumed history still held the token")
     }
 
     @Test

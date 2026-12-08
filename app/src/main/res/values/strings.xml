@@ -154,6 +154,9 @@
     <string name="settings_ai_model_load_failed">Couldn\'t load the model list</string>
     <string name="settings_ai_provider">AI service</string>
     <string name="settings_ai_section_service">Service</string>
+    <string name="settings_ai_section_privacy">Privacy</string>
+    <string name="settings_ai_hide_personal">Hide phone numbers and contacts</string>
+    <string name="settings_ai_hide_personal_desc">Passwords, tokens and keys are always hidden. With this on, the numbers and contacts in a flow are replaced by a placeholder before it is sent, so the assistant cannot read or change them; your changes to the rest of the flow are kept.</string>
     <string name="settings_ai_value_unset">Not set</string>
     <string name="settings_ai_not_configured">Not set up — the AI assistant needs this</string>
     <!-- "Google Gemini · gemini-3.5-flash": the service in use and its model -->
@@ -199,6 +202,10 @@
     <string name="ai_start_over_desc">Clear this conversation</string>
     <string name="ai_start_over_desc_flow">Clear this conversation and start editing this flow afresh</string>
     <string name="ai_editing_flow_intro">I\'ve loaded \"%1$s\". Tell me what you\'d like to change — for example add a step, change a time, or swap the app it opens.</string>
+    <string name="ai_disclosure_title">Before you send this</string>
+    <string name="ai_disclosure_gemini">Your messages, and the flow you are editing (its steps and settings), are sent to Google\'s Gemini service to write a reply.\n\nPasswords, tokens and keys in headers, web addresses and variables are hidden automatically. Phone numbers and contacts are hidden too, unless you turn that off in the AI settings. Everything else, such as message text and what you type here, is sent as it is.\n\nOn Gemini\'s free tier, Google may use what it receives to improve its products, and people may read it. Do not send anything confidential. Gemini requires you to be 18 or older.</string>
+    <string name="ai_disclosure_custom">Your messages, and the flow you are editing (its steps and settings), are sent to %1$s, the service you set up, to write a reply.\n\nPasswords, tokens and keys in headers, web addresses and variables are hidden automatically. Phone numbers and contacts are hidden too, unless you turn that off in the AI settings. Everything else, such as message text and what you type here, is sent as it is.</string>
+    <string name="ai_disclosure_accept">Agree and send</string>
     <string name="ai_update_flow">Update flow</string>
     <string name="ai_save_flow">Save flow</string>
     <string name="ai_flow_saved">Saved</string>

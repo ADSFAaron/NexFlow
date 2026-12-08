@@ -23,10 +23,9 @@ import androidx.lifecycle.viewModelScope
 import com.nexflow.ai.AiChatOrchestrator
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.flowschema.FlowJson
-import com.nexflow.data.store.SecretMask
-import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.toDomain
 import com.nexflow.prefs.AiPrefs
+import com.nexflow.prefs.AiProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -38,6 +37,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -108,6 +108,12 @@ data class ChatUiState(
     val baselineFlow: FlowJson? = null,
 )
 
+/** Where the user's messages are about to go, for the notice before the first one is sent there. */
+sealed interface AiDisclosure {
+    data object Gemini : AiDisclosure
+    data class Custom(val host: String) : AiDisclosure
+}
+
 /** Thin screen adapter over [AiChatSession]; the conversation itself outlives this ViewModel. */
 @HiltViewModel
 class AiChatViewModel @Inject constructor(
@@ -115,7 +121,6 @@ class AiChatViewModel @Inject constructor(
     private val session: AiChatSession,
     private val repository: FlowRepository,
     @param:ApplicationContext private val context: Context,
-    private val storeSecrets: StoreSecrets? = null,
 ) : ViewModel() {
 
     private val apiKeyMissing = MutableStateFlow(!AiPrefs.isConfigured(context))
@@ -188,7 +193,42 @@ class AiChatViewModel @Inject constructor(
         session.draft.value = text
     }
 
-    fun sendMessage(text: String) = session.send(text)
+    /**
+     * What the first message to a service has to be told before it is sent. Null when nothing is
+     * waiting on the user. The message itself waits in [pendingSend].
+     */
+    private val _disclosure = MutableStateFlow<AiDisclosure?>(null)
+    val disclosure: StateFlow<AiDisclosure?> = _disclosure.asStateFlow()
+    private var pendingSend: (() -> Unit)? = null
+
+    /** Runs [send] now, or after the user has accepted where this service sends their data. */
+    private fun afterDisclosure(send: () -> Unit) {
+        if (AiPrefs.hasSeenDisclosure(context)) {
+            send()
+            return
+        }
+        pendingSend = send
+        _disclosure.value = when (AiPrefs.getProvider(context)) {
+            AiProvider.GEMINI -> AiDisclosure.Gemini
+            AiProvider.CUSTOM -> AiDisclosure.Custom(AiPrefs.customHost(AiPrefs.getCustomBaseUrl(context)) ?: "")
+        }
+    }
+
+    fun acceptDisclosure() {
+        AiPrefs.markDisclosureSeen(context)
+        val send = pendingSend
+        pendingSend = null
+        _disclosure.value = null
+        send?.invoke()
+    }
+
+    /** The message stays in the box, unsent. */
+    fun declineDisclosure() {
+        pendingSend = null
+        _disclosure.value = null
+    }
+
+    fun sendMessage(text: String) = afterDisclosure { session.send(text) }
 
     fun attachImages(uris: List<Uri>) = session.attachImages(uris)
 
@@ -199,7 +239,7 @@ class AiChatViewModel @Inject constructor(
     /** Stop the running turn. Nothing half-generated is kept in the model's history. */
     fun stop() = session.stop()
 
-    fun retry(errorMessageId: String) = session.retry(errorMessageId)
+    fun retry(errorMessageId: String) = afterDisclosure { session.retry(errorMessageId) }
 
     fun newChat() = session.newChat()
 
@@ -215,9 +255,8 @@ class AiChatViewModel @Inject constructor(
             val flowId = session.savedFlowId ?: message.flow.id
             // Mirrors the import path: AI-generated flows land disabled; enabling routes
             // through the existing missing-permission wizard.
-            // The chat showed placeholders for a store flow's secrets; the saved flow gets them back.
-            val mask = storeSecrets?.maskFor(flowId) ?: SecretMask.NONE
-            repository.save(mask.restore(message.flow.copy(id = flowId)).toDomain(forceDisabled = true))
+            // The chat showed placeholders for the flow's secrets; the saved flow gets them back.
+            repository.save(session.secretMask.restore(message.flow.copy(id = flowId)).toDomain(forceDisabled = true))
             session.markSaved(message.id, flowId)
             if (wasEditing) {
                 // Editing is iterative — "change this, look, change that again". Navigating away

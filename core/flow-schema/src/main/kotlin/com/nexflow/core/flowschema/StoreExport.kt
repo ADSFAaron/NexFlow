@@ -126,5 +126,5 @@ object StoreExport {
     private fun textOf(value: kotlinx.serialization.json.JsonElement): String =
         (value as? JsonPrimitive)?.contentOrNull ?: value.toString()
 
-    private val SECRET_KEYS = setOf("headers")
+    private val SECRET_KEYS = FieldPolicy.SECRET
 }
