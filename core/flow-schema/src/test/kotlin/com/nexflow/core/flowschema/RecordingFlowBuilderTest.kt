@@ -27,7 +27,7 @@ class RecordingFlowBuilderTest {
 
     private fun build(steps: List<RecordedStep>, taken: Set<String> = emptySet()): FlowJson {
         var n = 0
-        return RecordingFlowBuilder.build(steps, "flow", "錄製", "2026-12-02T08:00:00Z", "1.8.0", taken) { "id${n++}" }
+        return RecordingFlowBuilder.build(steps, "flow", "錄製", "2026-12-02T08:00:00Z", taken) { "id${n++}" }
     }
 
     // The parking site as recorded on the phone: web elements expose their HTML ids, and the
@@ -88,6 +88,18 @@ class RecordingFlowBuilderTest {
         ))
         // App in front and the target: nothing about the page.
         assertEquals(2, lastWait(flow).size)
+    }
+
+    // Regression: the recording used to declare the running app's version as min_app_version, so it
+    // only validated while that version happened to equal the schema's own minimum (1.8.0).
+    @Test
+    fun `a recording validates on any app version at or above the minimum`() {
+        val flow = build(parking)
+        for (version in listOf("1.8.0", "1.9.0", "1.10.0", "2.0.0")) {
+            val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = version, expectedVersion = 2)
+                .filter { it.isError }
+            assertEquals(emptyList<ValidationError>(), errors, version)
+        }
     }
 
     @Test
