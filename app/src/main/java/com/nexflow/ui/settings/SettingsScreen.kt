@@ -71,6 +71,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.nexflow.permissions.EnabledServices
 import com.nexflow.prefs.LogRetentionOption
 import com.nexflow.prefs.LogRetentionPrefs
 import kotlinx.coroutines.launch
@@ -716,13 +717,9 @@ private fun Context.notificationsGranted(): Boolean =
         true
     }
 
-private fun Context.accessibilityGranted(): Boolean =
-    Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-        ?.contains(packageName) ?: false
+private fun Context.accessibilityGranted(): Boolean = EnabledServices.accessibilityEnabled(this)
 
-private fun Context.notificationListenerGranted(): Boolean =
-    Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        ?.contains(packageName) ?: false
+private fun Context.notificationListenerGranted(): Boolean = EnabledServices.notificationListenerEnabled(this)
 
 private fun Context.writeSecureSettingsGranted(): Boolean =
     checkPermission("android.permission.WRITE_SECURE_SETTINGS", Process.myPid(), Process.myUid()) ==
