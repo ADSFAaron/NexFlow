@@ -21,7 +21,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.nexflow.R
 import com.nexflow.core.automation.model.ActionType
@@ -241,15 +240,9 @@ class FlowPermissionChecker @Inject constructor(
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             granted(Manifest.permission.BLUETOOTH_CONNECT)
 
-    private fun accessibilityEnabled(): Boolean =
-        Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        )?.contains(context.packageName) ?: false
+    private fun accessibilityEnabled(): Boolean = EnabledServices.accessibilityEnabled(context)
 
-    private fun notificationListenerEnabled(): Boolean =
-        NotificationManagerCompat.getEnabledListenerPackages(context)
-            .contains(context.packageName)
+    private fun notificationListenerEnabled(): Boolean = EnabledServices.notificationListenerEnabled(context)
 
     private fun dndAccessGranted(): Boolean {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

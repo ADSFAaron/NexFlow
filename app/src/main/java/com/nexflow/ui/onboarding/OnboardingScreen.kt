@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.nexflow.R
+import com.nexflow.permissions.EnabledServices
 import com.nexflow.ui.common.PermissionStatusIcon
 import kotlinx.coroutines.launch
 
@@ -194,13 +195,9 @@ private fun OnboardingInfoPage(icon: ImageVector, title: String, body: String) {
 private fun OnboardingPermissionsPage() {
     val context = LocalContext.current
 
-    fun accessibilityEnabled(): Boolean =
-        Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?.contains(context.packageName) ?: false
+    fun accessibilityEnabled(): Boolean = EnabledServices.accessibilityEnabled(context)
 
-    fun notifListenerEnabled(): Boolean =
-        Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-            ?.contains(context.packageName) ?: false
+    fun notifListenerEnabled(): Boolean = EnabledServices.notificationListenerEnabled(context)
 
     fun notifPermGranted(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
