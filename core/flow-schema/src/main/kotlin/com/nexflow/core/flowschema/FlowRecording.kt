@@ -132,7 +132,6 @@ object RecordingFlowBuilder {
         id: String,
         name: String,
         nowIso: String,
-        appVersion: String,
         takenVariables: Set<String> = emptySet(),
         newId: () -> String,
     ): FlowJson {
@@ -250,7 +249,7 @@ object RecordingFlowBuilder {
             }
         }
 
-        return FlowJson(
+        val draft = FlowJson(
             schemaVersion = 2,
             id = id,
             name = name,
@@ -264,10 +263,13 @@ object RecordingFlowBuilder {
             conditions = emptyList(),
             actions = actions,
             variables = variables,
-            requirements = FlowRequirements(appVersion, listOf("github"), listOf("ui.foreground", "ui.nodes")),
+            requirements = null,
             execution = FlowExecution(allowedPackages = packages.toList()),
             assets = emptyList(),
         )
+        // The validator requires the declared requirements to equal the ones the catalog derives.
+        // The running app's version is not part of that: it is only a lower bound to check against.
+        return draft.copy(requirements = FlowCatalog.bundled.requirementsFor(draft))
     }
 
     /**

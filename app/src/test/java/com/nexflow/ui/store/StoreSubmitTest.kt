@@ -148,6 +148,17 @@ class StoreSubmitTest {
     }
 
     @Test
+    fun `a label the author wrote reaches the package`() {
+        val vm = viewModel(saveFlow())
+        vm.setLabel(vm.state.value.fields.first { it.candidate.key == "ssid" }.candidate.target, "Your home Wi-Fi name")
+
+        vm.review()
+
+        val setup = vm.state.value.built!!.submission.meta.setup
+        assertEquals("Your home Wi-Fi name", setup.first { it.id == "ssid" }.label.values.single())
+    }
+
+    @Test
     fun `leaving a personal value in the flow stops the package from being produced`() {
         val vm = viewModel(saveFlow())
         vm.setAsk(vm.state.value.fields.first { it.candidate.key == "ssid" }.candidate.target, false)

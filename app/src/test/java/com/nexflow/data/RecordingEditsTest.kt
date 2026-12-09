@@ -41,7 +41,7 @@ class RecordingEditsTest {
     private fun uuid() = "00000000-0000-4000-8000-%012d".format(n++)
 
     private fun recorded(steps: List<RecordedStep>, taken: Set<String> = emptySet()) =
-        RecordingFlowBuilder.build(steps, uuid(), "r", "2026-12-02T08:00:00Z", "1.8.0", taken, ::uuid)
+        RecordingFlowBuilder.build(steps, uuid(), "r", "2026-12-02T08:00:00Z", taken, ::uuid)
 
     private val parking: Flow = recorded(listOf(
         RecordedStep.Start(chrome, "https://example.com/"),

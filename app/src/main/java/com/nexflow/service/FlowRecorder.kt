@@ -276,7 +276,7 @@ class FlowRecorder @Inject constructor(
                 R.string.recording_flow_name,
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date()),
             ),
-            Instant.now().toString(), BuildConfig.VERSION_NAME, takenVariables,
+            Instant.now().toString(), takenVariables,
         ) { UUID.randomUUID().toString() }
 
     /** @return the new flow's id. */

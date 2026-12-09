@@ -52,7 +52,7 @@ class TargetTextTest {
                 ),
                 RecordedStep.SetText(settings, RecordedNode(resourceId = "$settings:id/name", hint = "Name"), "Pixel"),
             ),
-            "00000000-0000-4000-8000-000000000000", "r", "2026-12-04T00:00:00Z", "1.8.0",
+            "00000000-0000-4000-8000-000000000000", "r", "2026-12-04T00:00:00Z",
         ) { "00000000-0000-4000-8000-%012d".format(++n) }.toDomain()
     }
 

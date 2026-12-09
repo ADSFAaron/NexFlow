@@ -52,7 +52,10 @@ object StoreExport {
      * What to do with one [Candidate]. [moveToSetup] = false leaves the value in the flow, which
      * `validate` will then refuse; the wizard shows that, so the author sees why.
      */
-    data class Choice(val moveToSetup: Boolean = true, val secret: Boolean = false)
+    data class Choice(val moveToSetup: Boolean = true, val secret: Boolean = false, val label: String? = null)
+
+    /** What the installer is asked for a field, until the author words it better: the key, spaced out. */
+    fun defaultLabel(key: String): String = key.replace('_', ' ').replaceFirstChar(Char::uppercase)
 
     /** Every personal, non-empty value in [export], in the order [fromExport] numbers them. */
     fun candidates(export: FlowJson): List<Candidate> {
@@ -99,7 +102,7 @@ object StoreExport {
                 setup += SetupField(
                     id = if (n == 1) key else "${key}_$n",
                     target = target,
-                    label = mapOf(language to key.replace('_', ' ').replaceFirstChar(Char::uppercase)),
+                    label = mapOf(language to (choice.label?.trim()?.takeIf { it.isNotEmpty() } ?: defaultLabel(key))),
                     secret = choice.secret,
                 )
                 JsonPrimitive("")

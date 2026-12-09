@@ -1213,6 +1213,7 @@
     <string name="store_submit_fields_intro">次の値はあなた個人のものに見えます。オンにすると投稿から消され、インストールする人が入力します。</string>
     <string name="store_submit_fields_none">このフローに個人的に見える値はありません。</string>
     <string name="store_submit_ask">インストールする人に入力してもらう</string>
+    <string name="store_submit_label">インストールする人への質問</string>
     <string name="store_submit_secret">内容を隠す（トークンやキー）</string>
     <string name="store_submit_keep_warning">この値は誰でも読める形で公開されるため、ストアは受け付けません。</string>
     <string name="store_submit_language">下の文章の言語</string>

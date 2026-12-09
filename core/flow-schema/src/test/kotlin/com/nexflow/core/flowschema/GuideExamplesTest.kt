@@ -49,7 +49,7 @@ class GuideExamplesTest {
                 ),
                 RecordedStep.Tap(settings, RecordedNode(resourceId = "com.android.settings:id/button4", text = "分享")),
             ),
-            "5f0c2a8e-3b1d-4c7a-9e2f-0a1b2c3d4e5f", "分享目前的 Wi‑Fi", "2026-12-05T09:00:00Z", "1.8.0",
+            "5f0c2a8e-3b1d-4c7a-9e2f-0a1b2c3d4e5f", "分享目前的 Wi‑Fi", "2026-12-05T09:00:00Z",
         ) { "5f0c2a8e-3b1d-4c7a-9e2f-%012d".format(++n) }
     }
 

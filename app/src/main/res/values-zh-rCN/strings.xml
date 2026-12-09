@@ -1213,6 +1213,7 @@
     <string name="store_submit_fields_intro">下列值看起来是你个人的。开启后，投稿内容会清掉它，改由安装的人自己填写。</string>
     <string name="store_submit_fields_none">这个流程里没有看起来属于个人的值。</string>
     <string name="store_submit_ask">由安装的人填写</string>
+    <string name="store_submit_label">要问安装的人什么</string>
     <string name="store_submit_secret">隐藏内容（密钥、token）</string>
     <string name="store_submit_keep_warning">这个值会公开让所有人看到，所以商店会拒收。</string>
     <string name="store_submit_language">下方文字使用的语言</string>

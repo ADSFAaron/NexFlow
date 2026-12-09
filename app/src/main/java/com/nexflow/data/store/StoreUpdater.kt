@@ -78,7 +78,7 @@ class StoreUpdater @Inject constructor(
         val setupValues: Map<String, String>,
         val secretIds: String,
         val fingerprint: String,
-        val setupTargets: String,
+        val setupTargets: String? = null,
     )
 
     /** True when the user changed [flowId] beyond its setup answers. Null when it is not a store flow. */
@@ -98,9 +98,9 @@ class StoreUpdater @Inject constructor(
     ): UpdateResult {
         val install = installs.find(flowId) ?: return UpdateResult.NotInstalled
         val current = flows.getById(flowId) ?: return UpdateResult.NotInstalled
-        if (isModified(install, current)) return UpdateResult.Modified
+        if (isModified(install, current, meta)) return UpdateResult.Modified
 
-        val oldTargets = targetsOf(install)
+        val oldTargets = targetsOf(install) ?: legacyTargets(install, meta)
         val stored = decodeValues(install.setupValues)
         val values = stored.filterKeys { id -> meta.setup.any { it.id == id } } + newSetupValues
         val prepared = when (val p = StoreInstaller.prepare(meta, flow, values, install.installSeq, flowId, text)) {
@@ -188,8 +188,23 @@ class StoreUpdater @Inject constructor(
         return RestoreResult.Restored(flowId, snapshot.version)
     }
 
-    private fun isModified(install: StoreInstallEntity, current: AutomationFlow): Boolean =
-        StoreInstaller.fingerprintOf(current.toFlowJson(), targetsOf(install)) != install.contentFingerprint
+    /**
+     * Whether [current] differs from what [install] recorded. A copy installed by 1.9.0 recorded no
+     * targets, so they come from [meta] (the same setup ids point at the same fields). That 1.9.0
+     * hash also covered the flow's declared globals, which the stored flow no longer carries, so a
+     * copy of a flow that declares globals still reads as modified. That only ever means "ask
+     * first", never "overwrite".
+     */
+    private fun isModified(install: StoreInstallEntity, current: AutomationFlow, meta: StoreMeta? = null): Boolean {
+        val targets = targetsOf(install) ?: meta?.let { legacyTargets(install, it) } ?: emptyList()
+        return StoreInstaller.fingerprintOf(current.toFlowJson(), targets) != install.contentFingerprint
+    }
+
+    /** The targets of the setup fields this copy was answered for, found in the store's current [meta]. */
+    private fun legacyTargets(install: StoreInstallEntity, meta: StoreMeta): List<SetupField.Target> {
+        val answered = decodeValues(install.setupValues).keys
+        return meta.setup.filter { it.id in answered }.map { it.target }
+    }
 
     private fun snapshotOf(install: StoreInstallEntity, current: AutomationFlow) = Snapshot(
         version = install.version,
@@ -209,9 +224,11 @@ class StoreUpdater @Inject constructor(
         /** The answers the user gave when this copy was installed (or last updated). */
         fun setupValuesOf(install: StoreInstallEntity): Map<String, String> = decodeValues(install.setupValues)
 
-        private fun targetsOf(install: StoreInstallEntity): List<SetupField.Target> =
-            runCatching { StoreJson.json.decodeFromString(StoreInstaller.TARGETS, install.setupTargets) }
-                .getOrDefault(emptyList())
+        /** Null when the copy predates the column and the targets are unknown. */
+        private fun targetsOf(install: StoreInstallEntity): List<SetupField.Target>? =
+            install.setupTargets?.let {
+                runCatching { StoreJson.json.decodeFromString(StoreInstaller.TARGETS, it) }.getOrNull()
+            }
 
         private fun snapshotOrNull(install: StoreInstallEntity): Snapshot? =
             install.previousFlowJson?.let {

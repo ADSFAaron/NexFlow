@@ -95,6 +95,8 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -642,6 +644,7 @@ private fun FlowDetailContent(
                         if (f.schemaVersion == 1) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.store_submit_title)) },
+                                leadingIcon = { Icon(Icons.Outlined.Publish, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
                                     onSubmitToStore()
@@ -651,6 +654,7 @@ private fun FlowDetailContent(
                         restorableVersion?.let { version ->
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.fd_store_restore, version)) },
+                                leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
                                     vm.restoreStoreVersion()

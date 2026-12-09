@@ -68,7 +68,7 @@ class RecordedFlowStorageTest {
                 RecordedStep.SetText(chrome, RecordedNode(resourceId = "PlateNumber", hint = "輸入車牌號碼"), "ABC-1234"),
                 RecordedStep.Tap(chrome, RecordedNode(resourceId = "NextButton", text = "下一步")),
             ),
-            uuid(), "r", "2026-12-02T08:00:00Z", "1.8.0", emptySet(), ::uuid,
+            uuid(), "r", "2026-12-02T08:00:00Z", emptySet(), ::uuid,
         )
         assertTrue(repository.insertIfAbsent(json.toDomain()))
 
