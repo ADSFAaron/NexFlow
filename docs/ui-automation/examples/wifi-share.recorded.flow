@@ -299,6 +299,5 @@
         "allowed_packages": [
             "com.android.settings"
         ]
-    },
-    "assets": []
+    }
 }

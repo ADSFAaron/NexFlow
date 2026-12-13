@@ -54,7 +54,7 @@ class RecordedFlowStorageTest {
         db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).allowMainThreadQueries().build()
         repository = FlowRepositoryImpl(
             db, db.flowDao(), db.executionLogDao(), db.executionStepDao(),
-            FlowSerializer.CURRENT_SCHEMA_VERSION, includeV2Drafts = true,
+            storesV2 = true,
         )
     }
 

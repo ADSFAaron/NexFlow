@@ -36,7 +36,6 @@ import com.nexflow.permissions.PermissionReminder
 import com.nexflow.permissions.PermissionSetup
 import com.nexflow.permissions.PermissionSetupManager
 import com.nexflow.permissions.PermissionSetupResult
-import com.nexflow.data.FlowAssetStore
 import com.nexflow.data.FlowExportDocument
 import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.bindUiTap
@@ -91,7 +90,6 @@ class FlowDetailViewModel @Inject constructor(
     private val flowEngine: FlowEngine,
     private val permissionChecker: FlowPermissionChecker,
     private val shortcutSyncManager: ShortcutSyncManager,
-    private val assetStore: FlowAssetStore? = null,
     private val storeSecrets: StoreSecrets? = null,
     private val storeUpdater: StoreUpdater? = null,
     storeInstalls: StoreInstallDao? = null,
@@ -513,14 +511,8 @@ class FlowDetailViewModel @Inject constructor(
         return withContext(Dispatchers.IO) {
             if (!directory.isDirectory) directory.mkdirs()
             check(directory.isDirectory) { "Could not open export directory" }
-            if (document.assets.orEmpty().isEmpty()) {
-                File(directory, "$fileName.flow").apply {
-                    writeText(Json { prettyPrint = true }.encodeToString(document))
-                }
-            } else {
-                File(directory, "$fileName.flowpack").also {
-                    checkNotNull(assetStore).writePack(it, document)
-                }
+            File(directory, "$fileName.flow").apply {
+                writeText(Json { prettyPrint = true }.encodeToString(document))
             }
         }
     }

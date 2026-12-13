@@ -215,7 +215,6 @@ class FlowEngineRunningStateTest {
             metadata = FlowMetadata(
                 FlowRequirements("1.8.0", listOf("github"), listOf("ui.nodes")),
                 FlowExecution(allowedPackages = listOf(app)),
-                emptyList(),
             ),
         )
         val repository = mockk<FlowRepository>(relaxed = true)

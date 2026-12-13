@@ -82,7 +82,6 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
         metadata = if (schemaVersion == 2) FlowMetadata(
             requirements = requireNotNull(requirements),
             execution = requireNotNull(execution),
-            assets = requireNotNull(assets),
             source = source,
         ) else null,
         variables = variables.map { vj ->
@@ -132,7 +131,6 @@ fun AutomationFlow.toFlowJson(): FlowJson = FlowJson(
     variables = variables.map { it.toVariableJson(schemaVersion) },
     requirements = metadata?.requirements,
     execution = metadata?.execution,
-    assets = metadata?.assets,
     source = metadata?.source,
 )
 

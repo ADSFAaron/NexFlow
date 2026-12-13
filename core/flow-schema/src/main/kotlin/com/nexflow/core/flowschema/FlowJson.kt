@@ -52,7 +52,6 @@ data class FlowJson(
     @SerialName("global_variables") val globalVariables: List<GlobalVariableJson> = emptyList(),
     val requirements: FlowRequirements? = null,
     val execution: FlowExecution? = null,
-    val assets: List<FlowAsset>? = null,
     val source: FlowSource? = null,
 )
 

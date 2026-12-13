@@ -33,8 +33,6 @@ import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.FlowDocumentTooLarge
-import com.nexflow.core.flowschema.NexArchiveKind
-import com.nexflow.core.flowschema.VerifiedNexArchive
 import com.nexflow.core.flowschema.InvalidFlowDocumentEncoding
 import com.nexflow.core.flowschema.ImportItemKind
 import com.nexflow.core.flowschema.ImportWarning
@@ -43,11 +41,9 @@ import com.nexflow.core.flowschema.UnsupportedFlowSchemaVersion
 import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.core.macrodroid.MdrToFlowConverter
 import com.nexflow.core.macrodroid.parser.MdrParser
-import com.nexflow.data.FlowAssetStore
-import com.nexflow.data.acceptsV2Imports
+import com.nexflow.data.supportsV2Flows
 import com.nexflow.data.toDomain
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,7 +70,6 @@ data class RejectedMacro(
 data class ImportResult(
     val imported: Int = 0,
     val warnings: List<ImportWarning> = emptyList(),
-    val error: String? = null,
     /** `field: message` for each schema error that made the file unsafe to store; nothing was saved. */
     val rejected: List<String> = emptyList(),
     /** The steps those errors are in — what a user who did not write the file can recognise. */
@@ -83,7 +78,7 @@ data class ImportResult(
     @StringRes val readError: Int? = null,
     val readErrorDetail: String? = null,
 ) {
-    val failed: Boolean get() = error != null || readError != null || rejected.isNotEmpty() ||
+    val failed: Boolean get() = readError != null || rejected.isNotEmpty() ||
         (imported == 0 && rejectedMacros.isNotEmpty())
 }
 
@@ -91,18 +86,11 @@ data class ImportResult(
 class ImportViewModel internal constructor(
     private val repository: FlowRepository,
     private val globalVariableRepository: GlobalVariableRepository,
-    private val formatVersion: Int,
-    private val includeV2Drafts: Boolean = false,
-    private val assetStore: FlowAssetStore? = null,
+    /** Whether this build can store a `schema_version: 2` flow; the file itself says which it is. */
+    private val acceptsV2: Boolean,
 ) : ViewModel() {
-    @Inject constructor(
-        repository: FlowRepository,
-        globalVariableRepository: GlobalVariableRepository,
-        assetStore: FlowAssetStore,
-    ) : this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Imports, assetStore)
-
-    internal constructor(repository: FlowRepository, globalVariableRepository: GlobalVariableRepository) :
-        this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Imports)
+    @Inject constructor(repository: FlowRepository, globalVariableRepository: GlobalVariableRepository) :
+        this(repository, globalVariableRepository, supportsV2Flows)
 
     private val _result = MutableStateFlow<ImportResult?>(null)
     val result: StateFlow<ImportResult?> = _result.asStateFlow()
@@ -110,12 +98,12 @@ class ImportViewModel internal constructor(
     fun importMdr(content: String) {
         viewModelScope.launch {
             val root = MdrParser.parse(content).getOrElse { e ->
-                _result.update { ImportResult(error = "Parse failed: ${e.message}") }
+                parseFailure(e)
                 return@launch
             }
 
             if (root.macros.isEmpty() && root.rejected.isEmpty()) {
-                _result.update { ImportResult(error = "No macros found in this MacroDroid file") }
+                readFailure(R.string.flows_import_no_macros)
                 return@launch
             }
 
@@ -130,7 +118,8 @@ class ImportViewModel internal constructor(
                 val flow = conversion.flow
                 val conversionIssues = conversion.warnings.filterNot { it.code == ImportWarnings.TAP_SWIPE_GITHUB_ONLY }
                 val validationErrors = FlowSchemaValidator.validate(
-                    flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME, expectedVersion = formatVersion,
+                    flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME,
+                    expectedVersion = flow.schemaVersion,
                 )
                     .filter { it.isError }
                 if (conversionIssues.isNotEmpty() || validationErrors.isNotEmpty()) {
@@ -149,22 +138,22 @@ class ImportViewModel internal constructor(
 
     fun importFlowJson(content: String) {
         viewModelScope.launch {
-            val flowJson = FlowSerializer.decodeForVersion(content, formatVersion).recoverCatching { error ->
-                if (!includeV2Drafts || error !is UnsupportedFlowSchemaVersion || error.actualVersion != 2) throw error
-                FlowSerializer.decodeForVersion(content, expectedVersion = 2).getOrThrow()
-            }.getOrElse { e ->
-                _result.update { ImportResult(error = "Parse failed: ${e.message}") }
+            // The file says which version it is. A build that cannot store v2 reads only v1, so a
+            // v2 file is named as such before anything in its body is looked at.
+            val decoded = if (acceptsV2) FlowSerializer.decodeAnyVersion(content) else FlowSerializer.decode(content)
+            val flowJson = decoded.getOrElse { e ->
+                if (e is UnsupportedFlowSchemaVersion && e.actualVersion == 2) {
+                    readFailure(R.string.flows_import_v2_unsupported)
+                } else {
+                    parseFailure(e)
+                }
                 return@launch
             }
             importDecodedFlow(flowJson)
         }
     }
 
-    private suspend fun importDecodedFlow(flowJson: FlowJson, archive: VerifiedNexArchive? = null) {
-        if (archive == null && flowJson.assets.orEmpty().isNotEmpty()) {
-            readFailure(R.string.flows_import_assets_required)
-            return
-        }
+    private suspend fun importDecodedFlow(flowJson: FlowJson) {
 
         fun warning(code: String, vararg args: String, itemKind: ImportItemKind? = null, itemId: String? = null) =
             ImportWarning(code, args.toList(), flowJson.id, flowJson.name, itemKind, itemId)
@@ -203,7 +192,7 @@ class ImportViewModel internal constructor(
             warnings += reconcileGlobals(flowJson).map { (code, name) -> warning(code, name) }
             insertImported(domain)
         }
-        val id = if (archive == null) persist() else checkNotNull(assetStore).importPack(archive, persist)
+        val id = persist()
         _result.update { ImportResult(imported = 1, warnings = warnings.map { it.copy(flowId = id) }) }
     }
 
@@ -269,12 +258,8 @@ class ImportViewModel internal constructor(
                     require(uri.scheme == ContentResolver.SCHEME_CONTENT)
                     val stream = resolver.openInputStream(uri) ?: throw IOException("No stream")
                     stream.buffered().use { input ->
-                        if (input.isZip()) {
-                            importArchive(input)
-                            null
-                        } else {
-                            FlowSerializer.readDocument(input)
-                        }
+                        // The one file format is .flow; a zip (an old .flowpack, a diagnostic) is not one.
+                        if (input.isZip()) null else FlowSerializer.readDocument(input)
                     }
                 }
             } catch (_: FlowDocumentTooLarge) {
@@ -293,7 +278,7 @@ class ImportViewModel internal constructor(
                 readFailure(R.string.flows_import_file_unreadable)
                 return@launch
             }
-            if (content != null) importAuto(content)
+            if (content == null) readFailure(R.string.flows_import_archive_unsupported) else importAuto(content)
         }
     }
 
@@ -304,30 +289,16 @@ class ImportViewModel internal constructor(
         return zip
     }
 
-    private suspend fun importArchive(input: BufferedInputStream) {
-        val store = assetStore
-        if (store == null || !(includeV2Drafts || formatVersion == 2)) {
-            readFailure(R.string.flows_import_pack_unavailable)
-            return
-        }
-        try {
-            store.open(input).use { archive ->
-                if (archive.manifest.kind == NexArchiveKind.FLOW_PACK) {
-                    importDecodedFlow(checkNotNull(archive.flow), archive)
-                } else {
-                    readFailure(R.string.flows_import_pack_required)
-                }
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            _result.value = ImportResult(readError = R.string.flows_import_pack_invalid,
-                readErrorDetail = error.message.orEmpty().take(400))
-        }
-    }
-
     private fun readFailure(@StringRes reason: Int) {
         _result.value = ImportResult(readError = reason)
+    }
+
+    /** The decoder's own wording is English and technical, so it is shown as the detail only. */
+    private fun parseFailure(error: Throwable) {
+        _result.value = ImportResult(
+            readError = R.string.flows_import_parse_failed,
+            readErrorDetail = error.message.orEmpty().take(400),
+        )
     }
 
     /**
@@ -346,7 +317,7 @@ class ImportViewModel internal constructor(
                 readFailure(R.string.flows_import_file_too_large)
                 return@launch
             } catch (error: IllegalArgumentException) {
-                _result.value = ImportResult(error = error.message)
+                parseFailure(error)
                 return@launch
             }
             if (macroDroid) importMdr(content) else importFlowJson(content)

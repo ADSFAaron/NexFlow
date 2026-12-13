@@ -76,7 +76,7 @@ class StoreSubmitTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val app = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(app, NexFlowDatabase::class.java).allowMainThreadQueries().build()
-        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), FlowSerializer.CURRENT_SCHEMA_VERSION, false)
+        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), false)
     }
 
     @After

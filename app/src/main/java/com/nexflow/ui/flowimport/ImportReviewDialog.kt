@@ -133,7 +133,6 @@ fun ImportReviewDialog(
                         if (result.readErrorDetail != null) stringResource(result.readError, result.readErrorDetail)
                         else stringResource(result.readError),
                     )
-                    result.error != null -> Text(result.error)
 
                     result.rejected.isNotEmpty() -> {
                         Text(stringResource(R.string.iw_schema_error))

@@ -174,7 +174,6 @@ class UiTapExecutorTest {
         metadata = FlowMetadata(
             requirements = FlowRequirements("1.8.0", listOf("github"), listOf("ui.nodes")),
             execution = FlowExecution(allowedPackages = listOf(app)),
-            assets = emptyList(),
         ),
     )
 

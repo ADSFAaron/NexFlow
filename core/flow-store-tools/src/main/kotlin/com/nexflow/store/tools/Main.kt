@@ -21,8 +21,6 @@ import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.FlowSchemaV2
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.NexArchive
-import com.nexflow.core.flowschema.NexArchiveKind
-import com.nexflow.core.flowschema.NexArchiveSource
 import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -55,12 +53,8 @@ private const val USAGE = """flow-store-tools <command> [options]
                Print the Flow v2 JSON Schema draft. App and Store still use their current format.
   validate-v2  --flow FILE [--flavor github|play] [--app-version VERSION] [--capabilities FILE]
                Validate one v2 flow against the shared contract. Prints JSON Pointers.
-  pack-v2      --flow FILE [--assets-root DIR] --out FILE
-               Package one Flow v2 document and the assets declared by it.
-  verify-pack  --pack FILE
-               Check the manifest, sizes, SHA-256, Flow v2 schema, and declared assets.
   verify-evidence --archive FILE
-               Check a demonstration or diagnostic archive and the frozen Flow revision.
+               Check a run diagnostic archive (.nexdiag.zip) and the frozen Flow revision.
   from-export  --export FILE --slug SLUG --lang LANG --repo DIR [--json FILE]
                Turn a NexFlow .flow export into flows/SLUG/{flow.json,meta.json}, personal
                values moved to setup fields. --json lists those fields: each one had a value in
@@ -85,9 +79,7 @@ class Cli(private val out: (String) -> Unit) {
                 "build-index" -> buildIndex(options)
                 "schema-v2" -> printSchemaV2(options)
                 "validate-v2" -> validateV2(options)
-                "pack-v2" -> packV2(options)
-                "verify-pack" -> verifyArchive(File(options.require("pack")), evidence = false)
-                "verify-evidence" -> verifyArchive(File(options.require("archive")), evidence = true)
+                "verify-evidence" -> verifyArchive(File(options.require("archive")))
                 "from-export" -> fromExport(options)
                 else -> usage()
             }
@@ -151,49 +143,15 @@ class Cli(private val out: (String) -> Unit) {
             .joinToString("/", prefix = "/") { it.replace("~", "~0") }
     }
 
-    private fun packV2(options: Map<String, String>): Int {
-        val source = File(options.require("flow")).canonicalFile
-        val destination = File(options.require("out")).canonicalFile
-        val flow = FlowSerializer.decodeForVersion(
-            source.inputStream().use(FlowSerializer::readDocument), expectedVersion = 2,
-        ).getOrThrow()
-        val errors = FlowSchemaValidator.validate(flow, expectedVersion = 2).filter { it.isError }
-        require(errors.isEmpty()) { errors.joinToString("\n") { "${it.field}: ${it.message}" } }
-
-        val assetsRoot = (options["assets-root"]?.let(::File) ?: source.parentFile).canonicalFile
-        val inputs = buildMap {
-            put("flow.json", NexArchiveSource(source, "application/json"))
-            flow.assets.orEmpty().forEach { asset ->
-                val image = File(assetsRoot, asset.path).canonicalFile
-                require(image.toPath().startsWith(assetsRoot.toPath())) { "Asset path escapes --assets-root" }
-                put(asset.path, NexArchiveSource(image, asset.mimeType))
-            }
-        }
-        require(inputs.values.none { it.file == destination }) { "--out must be separate from the input files" }
-        NexArchive.write(destination, NexArchiveKind.FLOW_PACK, inputs)
-        out("ok ${flow.id} (${inputs.size - 1} assets)")
-        return 0
-    }
-
-    private fun verifyArchive(file: File, evidence: Boolean): Int {
+    private fun verifyArchive(file: File): Int {
         val staging = Files.createTempDirectory("nexflow-verify-").toFile()
         try {
             NexArchive.verify(file, staging).use { verified ->
-                val kind = verified.manifest.kind
-                if (!evidence) {
-                    require(kind == NexArchiveKind.FLOW_PACK) { "Expected a flowpack manifest" }
-                    val flow = checkNotNull(verified.flow)
-                    out("ok ${flow.id} (${flow.assets.orEmpty().size} assets)")
-                } else {
-                    require(kind != NexArchiveKind.FLOW_PACK) { "Expected a demonstration or diagnostic manifest" }
-                    if (kind == NexArchiveKind.DIAGNOSTIC) {
-                        val summary = verified.file("run.json").inputStream().use(FlowSerializer::readDocument)
-                        val revision = StoreJson.json.parseToJsonElement(summary).jsonObject["flow_revision"]?.jsonPrimitive?.content
-                        val frozen = verified.manifest.files.single { it.path == verified.manifest.flowPath }
-                        require(revision == frozen.sha256) { "Frozen Flow revision does not match run.json" }
-                    }
-                    out("ok ${kind.name.lowercase()} (${verified.manifest.files.size} files)")
-                }
+                val summary = verified.file("run.json").inputStream().use(FlowSerializer::readDocument)
+                val revision = StoreJson.json.parseToJsonElement(summary).jsonObject["flow_revision"]?.jsonPrimitive?.content
+                val frozen = verified.manifest.files.single { it.path == verified.manifest.flowPath }
+                require(revision == frozen.sha256) { "Frozen Flow revision does not match run.json" }
+                out("ok ${verified.manifest.kind.name.lowercase()} (${verified.manifest.files.size} files)")
             }
         } finally {
             staging.deleteRecursively()

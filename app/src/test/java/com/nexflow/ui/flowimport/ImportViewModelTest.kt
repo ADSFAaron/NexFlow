@@ -25,7 +25,6 @@ import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ActionOrigin
 import com.nexflow.core.flowschema.BindingStatus
-import com.nexflow.core.flowschema.FlowAsset
 import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowRequirements
@@ -46,8 +45,11 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -107,12 +109,29 @@ class ImportViewModelTest {
 
     @Test
     fun `an importer that keeps no v2 flows rejects v2 before decoding its actions`() {
-        val v1Only = ImportViewModel(flows, globals, formatVersion = 1, includeV2Drafts = false)
+        val v1Only = ImportViewModel(flows, globals, acceptsV2 = false)
         v1Only.importFlowJson("""{"schema_version":2,"actions":false}""")
 
-        assertTrue(v1Only.result.value!!.error.orEmpty().contains("unsupported version 2, expected 1"))
+        assertEquals(R.string.flows_import_v2_unsupported, v1Only.result.value!!.readError)
         assertTrue(saved.isEmpty())
         coVerify(exactly = 0) { globals.save(any(), any()) }
+    }
+
+    @Test
+    fun `the schema_version in the file, not the build, picks v1 or v2`() {
+        val v2 = FlowSerializer.decode(file()).getOrThrow().copy(
+            schemaVersion = 2,
+            requirements = FlowRequirements("1.8.0", listOf("github", "play"), emptyList()),
+            execution = FlowExecution(),
+        )
+        for (acceptsV2 in listOf(true, false)) {
+            val importer = ImportViewModel(flows, globals, acceptsV2 = acceptsV2)
+            importer.importFlowJson(file())
+            assertEquals(1, importer.result.value!!.imported, "a v1 file imports whether or not v2 does")
+        }
+        val noV2 = ImportViewModel(flows, globals, acceptsV2 = false)
+        noV2.importFlowJson(FlowSerializer.encode(v2))
+        assertEquals(R.string.flows_import_v2_unsupported, noV2.result.value!!.readError)
     }
 
     @Test
@@ -121,7 +140,6 @@ class ImportViewModelTest {
             schemaVersion = 2,
             requirements = FlowRequirements("1.8.0", listOf(BuildConfig.FLAVOR), emptyList()),
             execution = FlowExecution(),
-            assets = emptyList(),
         )
         val importer = ImportViewModel(flows, globals)
         importer.importFlowJson(FlowSerializer.encode(v2))
@@ -129,27 +147,35 @@ class ImportViewModelTest {
         // Only the github flavor can run a v2 flow, so only it stores one; play says so instead.
         val result = importer.result.value!!
         if (BuildConfig.FLAVOR == "github") {
-            assertEquals(1, result.imported, "${result.error} ${result.rejected}")
+            assertEquals(1, result.imported, "${result.readErrorDetail} ${result.rejected}")
         } else {
-            assertTrue(result.error.orEmpty().contains("unsupported version 2"), "${result.error}")
+            assertEquals(R.string.flows_import_v2_unsupported, result.readError)
             assertTrue(saved.isEmpty())
         }
     }
 
     @Test
-    fun `a standalone v2 file declaring assets is not saved and creates no globals`() {
+    fun `a v2 file declaring image assets is refused, and an empty assets list is still read`() {
         val v2 = FlowSerializer.decode(file()).getOrThrow().copy(
             schemaVersion = 2,
             requirements = FlowRequirements("1.8.0", listOf(BuildConfig.FLAVOR), emptyList()),
             execution = FlowExecution(),
-            assets = listOf(FlowAsset("icon", "assets/icon.png", "image/png", "0".repeat(64), 1, 1)),
         )
-        val draftImporter = ImportViewModel(flows, globals, formatVersion = 1, includeV2Drafts = true)
-        draftImporter.importFlowJson(FlowSerializer.encode(v2))
+        fun withAssets(assets: JsonArray): String = JsonObject(
+            Json.parseToJsonElement(FlowSerializer.encode(v2)).jsonObject + ("assets" to assets),
+        ).toString()
 
-        assertEquals(R.string.flows_import_assets_required, draftImporter.result.value!!.readError)
+        val refused = ImportViewModel(flows, globals, acceptsV2 = true)
+        refused.importFlowJson(withAssets(JsonArray(listOf(JsonObject(mapOf("id" to JsonPrimitive("icon")))))))
+        assertEquals(R.string.flows_import_parse_failed, refused.result.value!!.readError)
+        assertTrue(refused.result.value!!.readErrorDetail.orEmpty().contains("image templates"))
         assertTrue(saved.isEmpty())
         coVerify(exactly = 0) { globals.save(any(), any()) }
+
+        // Flows exported before the templates were removed wrote `"assets": []`.
+        val legacy = ImportViewModel(flows, globals, acceptsV2 = true)
+        legacy.importFlowJson(withAssets(JsonArray(emptyList())))
+        assertEquals(1, legacy.result.value!!.imported)
     }
 
     @Test
@@ -251,9 +277,8 @@ class ImportViewModelTest {
             actions = listOf(first, second),
             requirements = FlowRequirements("1.8.0", listOf(BuildConfig.FLAVOR), emptyList()),
             execution = FlowExecution(),
-            assets = emptyList(),
         )
-        val importer = ImportViewModel(flows, globals, formatVersion = 1, includeV2Drafts = true)
+        val importer = ImportViewModel(flows, globals, acceptsV2 = true)
         importer.importFlowJson(FlowSerializer.encode(v2))
         val initial = checkNotNull(importer.result.value)
         val pending = initial.warnings.filter { it.code == ImportWarnings.NEEDS_BINDING }

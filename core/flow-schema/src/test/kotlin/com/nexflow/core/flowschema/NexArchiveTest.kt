@@ -22,49 +22,50 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.awt.image.BufferedImage
 import java.io.File
-import java.security.MessageDigest
-import javax.imageio.ImageIO
 import java.nio.file.Path
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import javax.imageio.ImageIO
 
+/** The one archive NexFlow still writes is the run diagnostic; flows are plain `.flow` files. */
 class NexArchiveTest {
     @TempDir lateinit var temp: Path
 
     @Test
-    fun `flowpack round trips a disabled draft and cleans its staging`() {
-        val source = flowFixture()
-        val destination = temp.resolve("fixture.flowpack").toFile()
-        val manifest = NexArchive.write(destination, NexArchiveKind.FLOW_PACK,
-            mapOf("flow.json" to NexArchiveSource(source, "application/json")))
+    fun `diagnostic round trips and cleans its staging`() {
+        val destination = temp.resolve("run.nexdiag.zip").toFile()
+        val manifest = NexArchive.write(destination, NexArchiveKind.DIAGNOSTIC, diagnostic())
         val staging = temp.resolve("staging").toFile().apply { mkdir() }
-        destination.inputStream().use { stream ->
-            NexArchive.read(stream, staging).use { verified ->
-                assertFalse(verified.flow!!.enabled)
-                assertEquals(manifest, verified.manifest)
-                assertEquals(source.readText(), verified.file("flow.json").readText())
-            }
+
+        NexArchive.verify(destination, staging).use { verified ->
+            assertFalse(verified.flow.enabled)
+            assertEquals(manifest, verified.manifest)
+            assertEquals(2, verified.flow.schemaVersion)
+            assertEquals("""{"flow_revision":"x"}""", verified.file("run.json").readText())
         }
         assertEquals(emptyList<String>(), staging.list()?.toList())
     }
 
     @Test
+    fun `a v1 flow is accepted as the frozen flow`() {
+        val flow = FlowSerializer.decodeAnyVersion(flowFixture().readText()).getOrThrow()
+        val v1 = flow.copy(schemaVersion = 1, requirements = null, execution = null, source = null,
+            actions = emptyList())
+        val frozen = temp.resolve("v1.json").toFile().apply { writeText(FlowSerializer.encode(v1)) }
+        val destination = temp.resolve("v1.nexdiag.zip").toFile()
+        NexArchive.write(destination, NexArchiveKind.DIAGNOSTIC, diagnostic(frozen))
+
+        NexArchive.verify(destination, temp.toFile()).use { assertEquals(1, it.flow.schemaVersion) }
+    }
+
+    @Test
     fun `mismatched hash does not publish any staged payload`() {
-        val original = temp.resolve("original.flowpack").toFile()
-        val source = flowFixture()
-        NexArchive.write(original, NexArchiveKind.FLOW_PACK, mapOf("flow.json" to NexArchiveSource(source, "application/json")))
-        val tampered = temp.resolve("corrupt.flowpack").toFile()
-        ZipFile(original).use { input ->
-            ZipOutputStream(tampered.outputStream()).use { output ->
-                for (entry in input.entries().toList()) {
-                    output.putNextEntry(ZipEntry(entry.name))
-                    val data = input.getInputStream(entry).use { it.readBytes() }
-                    if (entry.name == "flow.json") data[data.lastIndex] = ' '.code.toByte()
-                    output.write(data)
-                    output.closeEntry()
-                }
-            }
+        val original = temp.resolve("original.nexdiag.zip").toFile()
+        NexArchive.write(original, NexArchiveKind.DIAGNOSTIC, diagnostic())
+        val tampered = rewrite(original, "tampered.zip") { name, data ->
+            if (name == "run.json") data[data.lastIndex] = ' '.code.toByte()
+            data
         }
         val staging = temp.resolve("stage").toFile().apply { mkdir() }
         assertThrows(IllegalArgumentException::class.java) { NexArchive.verify(tampered, staging) }
@@ -72,55 +73,63 @@ class NexArchiveTest {
     }
 
     @Test
+    fun `an archive of any other kind is refused`() {
+        val original = temp.resolve("original.nexdiag.zip").toFile()
+        NexArchive.write(original, NexArchiveKind.DIAGNOSTIC, diagnostic())
+        for (retired in listOf("flowpack", "nexdemo")) {
+            val renamed = rewrite(original, "$retired.zip") { name, data ->
+                if (name == "manifest.json") String(data).replace("nexdiag", retired).toByteArray() else data
+            }
+            assertThrows(Exception::class.java, { NexArchive.verify(renamed, temp.toFile()) }, retired)
+        }
+    }
+
+    @Test
     fun `writing an invalid bundle preserves a previously published destination`() {
-        val destination = temp.resolve("existing.flowpack").toFile().apply { writeText("existing") }
-        val source = flowFixture()
+        val destination = temp.resolve("existing.nexdiag.zip").toFile().apply { writeText("existing") }
         assertThrows(IllegalArgumentException::class.java) {
-            NexArchive.write(destination, NexArchiveKind.FLOW_PACK, mapOf(
-                "flow.json" to NexArchiveSource(source, "application/json"),
-                "assets/invalid.zip" to NexArchiveSource(source, "image/png"),
-            ))
+            NexArchive.write(destination, NexArchiveKind.DIAGNOSTIC,
+                diagnostic() + ("screenshots/invalid.zip" to NexArchiveSource(flowFixture(), "image/png")))
         }
         assertEquals("existing", destination.readText())
     }
 
     @Test
-    fun `demo bundle retains its distinct kind`() {
-        val session = temp.resolve("session.json").toFile().apply { writeText("""{"session":"fixture"}""") }
-        val events = temp.resolve("events.jsonl").toFile().apply { writeText("""{"type":"mark"}""" + "\n") }
-        val bundle = temp.resolve("demo.nexdemo.zip").toFile()
-        NexArchive.write(bundle, NexArchiveKind.DEMONSTRATION, mapOf(
-            "session.json" to NexArchiveSource(session, "application/json"),
-            "events.jsonl" to NexArchiveSource(events, "application/x-ndjson"),
-        ))
-        NexArchive.verify(bundle, temp.toFile()).use {
-            assertEquals(NexArchiveKind.DEMONSTRATION, it.manifest.kind)
-            assertEquals(null, it.flow)
+    fun `screenshots must be real images`() {
+        val image = temp.resolve("shot.png").toFile()
+        ImageIO.write(BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", image)
+        NexArchive.write(temp.resolve("ok.nexdiag.zip").toFile(), NexArchiveKind.DIAGNOSTIC,
+            diagnostic() + ("screenshots/shot.png" to NexArchiveSource(image, "image/png")))
+
+        val fake = temp.resolve("fake.png").toFile().apply { writeText("not an image") }
+        assertThrows(IllegalArgumentException::class.java) {
+            NexArchive.write(temp.resolve("bad.nexdiag.zip").toFile(), NexArchiveKind.DIAGNOSTIC,
+                diagnostic() + ("screenshots/fake.png" to NexArchiveSource(fake, "image/png")))
         }
     }
 
-    @Test
-    fun `flowpack validates declared dimensions against the actual image`() {
-        val image = temp.resolve("template.png").toFile()
-        ImageIO.write(BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", image)
-        val hash = MessageDigest.getInstance("SHA-256").digest(image.readBytes())
-            .joinToString("") { "%02x".format(it.toInt() and 255) }
-        val asset = FlowAsset("template", "assets/template.png", "image/png", hash, 8, 8)
-        val source = flowFixture()
-        val flow = FlowSerializer.decodeForVersion(source.readText(), 2).getOrThrow()
-        val destination = temp.resolve("asset.flowpack").toFile()
+    private fun diagnostic(flow: File = flowFixture()): Map<String, NexArchiveSource> {
+        val run = temp.resolve("run.json").toFile().apply { writeText("""{"flow_revision":"x"}""") }
+        val steps = temp.resolve("steps.jsonl").toFile().apply { writeText("""{"seq":1}""" + "\n") }
+        return mapOf(
+            "flow.json" to NexArchiveSource(flow, "application/json"),
+            "run.json" to NexArchiveSource(run, "application/json"),
+            "steps.jsonl" to NexArchiveSource(steps, "application/x-ndjson"),
+        )
+    }
 
-        fun pack(width: Int) {
-            source.writeText(FlowSerializer.encode(flow.copy(assets = listOf(asset.copy(width = width)))))
-            NexArchive.write(destination, NexArchiveKind.FLOW_PACK, mapOf(
-                "flow.json" to NexArchiveSource(source, "application/json"),
-                asset.path to NexArchiveSource(image, asset.mimeType),
-            ))
+    private fun rewrite(source: File, name: String, change: (String, ByteArray) -> ByteArray): File {
+        val target = temp.resolve(name).toFile()
+        ZipFile(source).use { input ->
+            ZipOutputStream(target.outputStream()).use { output ->
+                for (entry in input.entries().toList()) {
+                    output.putNextEntry(ZipEntry(entry.name))
+                    output.write(change(entry.name, input.getInputStream(entry).use { it.readBytes() }))
+                    output.closeEntry()
+                }
+            }
         }
-        pack(8)
-        val verified = destination.readBytes()
-        assertThrows(IllegalArgumentException::class.java) { pack(9) }
-        assertEquals(verified.toList(), destination.readBytes().toList())
+        return target
     }
 
     private fun flowFixture(): File = temp.resolve("flow.json").toFile().apply {

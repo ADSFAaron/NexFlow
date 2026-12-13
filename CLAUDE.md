@@ -259,6 +259,13 @@ ActionExecutor (interface)
 
 **失敗與略過的原因一律用 `LogText.of("代碼", 參數…)`，不要寫英文句子**：紀錄存代碼，`ui/logs/LogMessages` 在顯示時依 App 語言組字。新代碼要在四個 `strings.xml` 加 `logmsg_<代碼>` 並登記到 `LogMessages.SPECS`——`LogMessagesTest` 會掃原始碼，漏了就失敗。包住例外用 `failureFrom(代碼, e)`（已經是代碼的訊息會原樣傳出，不會被包第二層）；要補前置資訊（例如 URL）用 `LogText.prefixed`，不要把一則訊息當成另一則的參數。
 
+### 匯入與檔案格式
+
+- **流程只有一種檔案：`.flow`（JSON）**。匯入入口只有檔案選擇器與外部開啟／分享，MacroDroid `.mdr` 另走轉換器。`.flowpack`、`.nexdemo`、圖片素材與圖片比對（IMAGE locator）已全數移除；選到 zip 會回「不支援」。`.nexdiag.zip` 只匯出（給外部 AI 診斷），App 不匯入。
+- **v1 或 v2 只由檔案裡的 `schema_version` 決定**（`FlowSerializer.decodeAnyVersion`）。這個 build 能不能存 v2 只有一個開關：`supportsV2Flows`（github 版為真、play 版為假）。匯入、儲存、能力檔（`deviceFlowCapabilities`）都讀它——不要再為「這個 build 收不收 v2」另外加旗標或建構子參數。
+- 舊匯出檔的 `"assets": []` 與 Room 裡舊列的 `assets` 仍要讀得進來（匯入端剝掉、DB 端 `ignoreUnknownKeys`），非空的 `assets` 一律拒絕。
+- 依 flavor 結果不同的測試要自己分支（`BuildConfig.FLAVOR`），並列進 ci.yml 的 play `--tests` 清單。
+
 ### 特殊權限需求
 
 | 功能 | 需要使用者手動開啟 |
