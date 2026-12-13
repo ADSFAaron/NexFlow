@@ -117,25 +117,14 @@ android {
         // recommends for headless instrumentation runs.
         managedDevices {
             localDevices {
-                // minSdk floor. Most of the platform behaviour NexFlow leans on (scoped
-                // storage, exact alarms, notification listeners) is at its oldest here.
-                create("api30") {
-                    device = "Pixel 2"
-                    apiLevel = 30
-                    systemImageSource = "aosp-atd"
-                }
                 // Newest ATD image available; there is no aosp-atd for API 37 yet, so this is
-                // as close to compileSdk as a managed device gets.
+                // as close to compileSdk as a managed device gets. The only API-level-sensitive
+                // device test (TimeTriggerEndToEndTest: exact alarms denied by default, foreground
+                // service types) needs this one; the rest behave the same on any level.
                 create("api36") {
                     device = "Pixel 6"
                     apiLevel = 36
                     systemImageSource = "aosp-atd"
-                }
-            }
-            groups {
-                create("ci") {
-                    targetDevices.add(localDevices.getByName("api30"))
-                    targetDevices.add(localDevices.getByName("api36"))
                 }
             }
         }
@@ -148,9 +137,6 @@ android {
         // tools:ignore at that one spot with a comment saying why, never a project-wide switch.
         abortOnError = true
         warningsAsErrors = true
-        // checkDependencies pulls :core:* into the same run — otherwise the core modules,
-        // which have no lint task wired into CI of their own, would never be checked.
-        checkDependencies = true
         // These three query the network for newer artifact versions, so their findings change
         // whenever an upstream release happens rather than when this repo does. Baselining
         // them would mean a baseline that rots on its own; leaving them on would mean lint

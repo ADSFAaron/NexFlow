@@ -21,6 +21,7 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.flowschema.FlowSerializer
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
@@ -29,8 +30,12 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** What counts as a secret in a flow the user wrote, with no store install record to say so. */
+/**
+ * What counts as a secret in a flow the user wrote, with no store install record to say so —
+ * and how a [SecretMask] built from those secrets rewrites text for each audience.
+ */
 class FlowSecretsTest {
+    private val tokenMask = SecretMask(mapOf("token" to "sk-live-12345"))
 
     private fun flow(actions: List<Action> = emptyList(), variables: List<Variable> = emptyList()) = Flow(
         id = "f", schemaVersion = 1, name = "n", description = "", author = null,
@@ -136,5 +141,67 @@ class FlowSecretsTest {
         val out = mask.hide(text)
         assertFalse("MyHomeNetwork" in out || "sk-live-12345" in out, out)
         assertEquals(text, mask.restore(out))
+    }
+
+    // ---- SecretMask itself ----
+
+    @Test
+    fun `each audience gets its own replacement`() {
+        val text = "Authorization: Bearer sk-live-12345"
+        assertEquals("Authorization: Bearer ", tokenMask.blank(text))
+        assertEquals("Authorization: Bearer ••••••", tokenMask.log(text))
+        assertEquals("Authorization: Bearer ⟦secret:token⟧", tokenMask.hide(text))
+    }
+
+    @Test
+    fun `what the AI echoes back becomes the real value again`() {
+        val shown = tokenMask.hide("Bearer sk-live-12345")
+        assertEquals("Bearer sk-live-12345", tokenMask.restore(shown))
+    }
+
+    @Test
+    fun `a value is found as JSON writes it too`() {
+        val tricky = SecretMask(mapOf("k" to "pa\"ss\\word"))
+        val encodedConfig = """{"headers":"X: pa\"ss\\word"}"""
+        assertFalse("pa\\\"ss" in tricky.hide(encodedConfig))
+        assertTrue("⟦secret:k⟧" in tricky.hide(encodedConfig))
+    }
+
+    @Test
+    fun `a value too short to mask safely is left alone`() {
+        assertEquals("a b c", SecretMask(mapOf("x" to "b")).log("a b c"))
+    }
+
+    @Test
+    fun `no secrets changes nothing`() {
+        assertTrue(SecretMask.NONE.isEmpty)
+        assertEquals("anything", SecretMask.NONE.log("anything"))
+    }
+
+    @Test
+    fun `a whole flow is cleaned in every field and comes back unchanged`() {
+        val flow = FlowSerializer.decode(
+            """
+            {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"",
+             "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",
+             "triggers":[],"trigger_logic":"ANY","conditions":[],
+             "actions":[{"id":"a1","type":"HTTP_REQUEST","config":{"url":"https://x.test/sk-live-12345","headers":"Authorization: Bearer sk-live-12345"},"order":0,"enabled":true}],
+             "variables":[],"global_variables":[]}
+            """,
+        ).getOrThrow()
+
+        val blanked = tokenMask.blank(flow)
+        assertFalse("sk-live-12345" in blanked.toString())
+        val hidden = tokenMask.hide(flow)
+        assertFalse("sk-live-12345" in hidden.toString())
+        assertEquals(flow, tokenMask.restore(hidden))
+    }
+
+    @Test
+    fun `stored setup is read into a mask, and broken storage means no mask`() {
+        val mask = StoreSecrets.maskOf("""{"token":"sk-live-12345","wifi":"MyHome"}""", """["token"]""")
+        assertEquals("a ••••••", mask.log("a sk-live-12345"))
+        assertEquals("a MyHome", mask.log("a MyHome")) // not declared secret
+        assertTrue(StoreSecrets.maskOf("not json", "[]").isEmpty)
     }
 }

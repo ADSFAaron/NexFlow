@@ -75,11 +75,12 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 | JVM 單元 | `*/src/test`（純 Kotlin） | `:app:testGithubDebugUnitTest` 等 | 沒有 Android 相依的邏輯 |
 | Robolectric | `app/src/test`（`@RunWith(AndroidJUnit4::class)`） | 同上 | 要 Android runtime／字串資源／Compose，但不要實機 |
 | 截圖 | `app/src/screenshotTest` | `validateGithubDebugScreenshotTest` | 版面、翻譯長度、深淺色 |
-| Instrumented | `app/src/androidTest` | `api30GithubDebugAndroidTest` | 只有真 Android 才有的東西（Hilt 全圖、Room migration） |
+| Instrumented | `app/src/androidTest` | `api36GithubDebugAndroidTest` | 只有真 Android 才有的東西（Hilt 全圖、Room migration） |
 
 #### JVM 單元 + Robolectric
 
 - `./gradlew :app:testGithubDebugUnitTest --quiet --console=plain --warning-mode=none`（`:app` 有 flavor，`testDebugUnitTest` 會因名稱歧義失敗）
+- **CI 只把 github flavor 的測試完整跑一遍**；play 只跑「結果會隨 flavor 改變」的測試（`ci.yml` 的 `--tests` 清單：`ImportViewModelTest`、`AiCatalogTest`、`RecordedFlowStorageTest`），其餘測試的參數與 flavor 無關、結果相同，不跑第二遍。**新增依 `BuildConfig.FLAVOR`／`FlavorFeatures` 分支的測試，要加進那份清單**；play 的編譯是否過由這一步一併把關
 - 新增 JVM 測試模組時，`testRuntimeOnly(libs.junit5.platform.launcher)` 不能漏，否則 Gradle 9 會報 `Failed to load JUnit Platform`
 - **Robolectric 與 Compose 測試是 JUnit 4，整個專案卻是 `useJUnitPlatform()`**：靠 `testRuntimeOnly(libs.junit5.vintage.engine)` 才跑得起來，漏了會「測試不見了但 build 成功」
 - `app/src/test/resources/robolectric.properties` 釘了 `sdk=36`（Robolectric 4.16 沒有 API 37 的 image）與 `application=android.app.Application`（避免每個測試都去啟動 `@HiltAndroidApp` 的 `NexFlowApplication`）。要注入的 Robolectric 測試自己標 `@Config(application = HiltTestApplication::class)`
@@ -97,7 +98,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 
 #### 截圖測試（Compose Preview Screenshot Testing）
 
-- 8 種組合 = 4 語系（en / zh-rTW / zh-rCN / ja）× 深淺色，定義在 `app/src/screenshotTest/.../LocaleThemePreviews.kt`
+- 每個預覽 2 種組合，定義在 `app/src/screenshotTest/.../LocaleThemePreviews.kt`：`ja · light`（日文是最長的翻譯，抓截字／換行；zh-TW／zh-CN 比英文短，不會在日文沒事的地方溢出）與 `en · dark`（預設語系 + 深色對比）。某個語系少翻一個字串是 `LogMessagesTest` 的事，不是截圖的
 - 參考圖在 `app/src/screenshotTestGithubDebug/reference/`，**要進 repo**。UI 改動是有意的就重跑 `./gradlew :app:updateGithubDebugScreenshotTest` 並一起 commit
 - 只維護 github flavor 的參考圖；被截圖的 composable 都與 flavor 無關，`validatePlayDebugScreenshotTest` 沒有參考圖可比
 - 預覽用 `NexFlowTheme(dynamicColor = false)`——動態色會讓不同機器算出不同顏色，圖就永遠對不起來
@@ -110,10 +111,10 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 - CI 與無實機時用 Gradle Managed Device，模擬器由 Gradle 自己下載開機：
 
   ```bash
-  ./gradlew :app:api30GithubDebugAndroidTest        # minSdk 底線，aosp-atd
   ./gradlew :app:api36GithubDebugAndroidTest        # 目前最新的 aosp-atd（沒有 API 37 的）
-  ./gradlew :app:ciGroupGithubDebugAndroidTest      # 兩台都跑
   ```
+
+  只留這一台：唯一對 API 版本敏感的 `TimeTriggerEndToEndTest`（精確鬧鐘預設拒絕、前景服務型別、背景啟動被拒）需要它；其餘測試（Hilt 全圖、Room migration）在任一版結果相同。`PhoneNodeTapTest` 要實機加 `-PphysicalUiTest`，CI 上一律 skip
 
 - **執行前必須關閉系統動畫**（用實機時），否則 Compose 文字輸入測試會因 Espresso 等不到 idle 而逾時：
 
@@ -128,8 +129,8 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 
 #### Lint
 
-- `./gradlew :app:lintGithubDebug :app:lintPlayDebug`，CI 會擋
-- `checkDependencies = true`，所以 `:core:*` 也一起被檢查
+- `./gradlew :app:lintGithubDebug`，CI 會擋。只跑 github：它是 play 程式碼的超集合，play 端由出 AAB 時的 `lintVitalPlayRelease` 把關
+- `:core:*` 是純 Kotlin JVM 模組、沒套 lint plugin，所以**不會**被 lint 檢查（沒有 `checkDependencies`）
 - **沒有 baseline，警告也算錯誤（`warningsAsErrors = true`）**：專案在 2026-11-13 清到零，任何新問題都會擋。確定是刻意的就在那一處加 `@SuppressLint`／`tools:ignore` 並寫明原因，不要關整個檢查、也不要再生一份 baseline
 - lint 看不懂抽到別的函式裡的權限檢查（`MissingPermission`），也看不到 `runCatching` 接住的 `SecurityException`；檢查確實存在時在該變數上 `@SuppressLint` 並註明是誰檢查的
 - `NewerVersionAvailable` / `GradleDependency` / `AndroidGradlePluginVersion` 已停用：它們要連網、而且會隨上游發版自己變動

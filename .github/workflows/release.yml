@@ -1,8 +1,9 @@
 name: Release APK
 
-# 每次 push 到 master 都會跑單元測試；
+# 每次 push 到 master 都會檢查 versionName；
 # 只有當 app/build.gradle.kts 的 versionName 變成一個「還沒有對應 tag」的新版本時，
-# 才會簽章打包 github flavor 的 release APK，建立 tag 並發佈 GitHub Release。
+# 才會跑單元測試、簽章打包 github flavor 的 release APK，建立 tag 並發佈 GitHub Release。
+# 沒有要發版時什麼都不跑：進 master 的變更已經過 ci.yml（PR 階段）的完整檢查。
 on:
   push:
     branches: [master]
@@ -35,7 +36,7 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "tag v$VERSION 已存在 → 只跑測試，不發佈"
+            echo "tag v$VERSION 已存在 → 不發佈（測試已由 ci.yml 在 PR 階段跑過）"
             echo "release=false" >> "$GITHUB_OUTPUT"
           else
             echo "偵測到新版本 $VERSION → 測試通過後發佈"
@@ -44,12 +45,14 @@ jobs:
           echo "### versionName: \`$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up JDK 21
+        if: steps.ver.outputs.release == 'true'
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Set up Android SDK
+        if: steps.ver.outputs.release == 'true'
         uses: android-actions/setup-android@v4
         with:
           # - compileSdk 37 對應的套件 id 是 android-37.0（Android 17），不是 android-37；
@@ -61,18 +64,22 @@ jobs:
           packages: 'platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358'
 
       - name: Set up Gradle
+        if: steps.ver.outputs.release == 'true'
         uses: gradle/actions/setup-gradle@v4
 
+      # 與 ci.yml 的 github 單元測試是同一組指令。
       - name: 單元測試
+        if: steps.ver.outputs.release == 'true'
         run: >
           ./gradlew
           :app:testGithubDebugUnitTest
           :core:automation:test
           :core:flow-schema:test
           :core:macrodroid-compat:test
+          :core:flow-store-tools:test
 
       - name: 上傳測試報告（失敗時）
-        if: failure()
+        if: failure() && steps.ver.outputs.release == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
