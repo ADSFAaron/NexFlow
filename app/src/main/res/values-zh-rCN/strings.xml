@@ -295,6 +295,7 @@
     <string name="recording_overlay_idle">打开 App，照平常操作一次</string>
     <string name="recording_overlay_bind">点一下这一步要用的元素</string>
     <string name="recording_overlay_tap">点击“%1$s”</string>
+    <string name="recording_overlay_long_press">长按“%1$s”</string>
     <string name="recording_overlay_text">填写“%1$s”</string>
     <string name="recording_overlay_switch_on">开启“%1$s”</string>
     <string name="recording_overlay_switch_off">关闭“%1$s”</string>
@@ -302,6 +303,9 @@
     <string name="recording_overlay_stop">停止录制</string>
     <string name="recording_flow_name">录制 %1$s</string>
     <string name="recording_failed">录制内容无法保存。</string>
+    <plurals name="recording_unbound">
+        <item quantity="other">有 %d 步没录到目标，点该步骤补选。</item>
+    </plurals>
     <string name="fd_var_ask_on_run">执行时询问</string>
     <string name="fd_var_ask_on_run_hint">每次手动执行前先询问这个值。分享流程时会清空。</string>
     <string name="fd_var_prompt">提问文字</string>

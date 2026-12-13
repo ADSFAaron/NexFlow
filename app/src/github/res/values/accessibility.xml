@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The github build also records and replays taps on other apps, so it says more than the
+     shared text in main/. Same string name: the flavor's copy wins. Kept to short bullets: it is
+     shown in a dialog and in system Settings. -->
+<resources>
+    <string name="accessibility_service_description">NexFlow uses this service to:\n• Tap, swipe and long-press for your flows\n• Note what you tap or type while recording (element ID and label)\n• Detect the foreground app for \"App Launched\" triggers\n• Capture the screen for screenshot actions\n\nPasswords are never recorded. Everything stays on your device. Runs only after you turn it on.</string>
+</resources>

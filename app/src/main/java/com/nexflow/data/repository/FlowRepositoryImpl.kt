@@ -36,7 +36,7 @@ import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.data.FlowAssetStore
-import com.nexflow.data.acceptsV2Drafts
+import com.nexflow.data.storesRecordedFlows
 import com.nexflow.data.toActionJson
 import com.nexflow.data.toDomainAction
 import com.nexflow.data.toVariableJson
@@ -73,10 +73,10 @@ class FlowRepositoryImpl internal constructor(
         logDao: ExecutionLogDao,
         stepDao: ExecutionStepDao,
         assetStore: FlowAssetStore,
-    ) : this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts, assetStore)
+    ) : this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, storesRecordedFlows, assetStore)
 
     internal constructor(db: NexFlowDatabase, flowDao: FlowDao, logDao: ExecutionLogDao, stepDao: ExecutionStepDao) :
-        this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts)
+        this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, storesRecordedFlows)
 
     private val json = Json
 

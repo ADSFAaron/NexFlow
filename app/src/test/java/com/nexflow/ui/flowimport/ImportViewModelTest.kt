@@ -106,12 +106,34 @@ class ImportViewModelTest {
     )
 
     @Test
-    fun `the regular import rejects v2 before decoding its actions`() {
-        vm.importFlowJson("""{"schema_version":2,"actions":false}""")
+    fun `an importer that keeps no v2 flows rejects v2 before decoding its actions`() {
+        val v1Only = ImportViewModel(flows, globals, formatVersion = 1, includeV2Drafts = false)
+        v1Only.importFlowJson("""{"schema_version":2,"actions":false}""")
 
-        assertTrue(vm.result.value!!.error.orEmpty().contains("unsupported version 2, expected 1"))
+        assertTrue(v1Only.result.value!!.error.orEmpty().contains("unsupported version 2, expected 1"))
         assertTrue(saved.isEmpty())
         coVerify(exactly = 0) { globals.save(any(), any()) }
+    }
+
+    @Test
+    fun `the build's own importer takes a v2 file wherever it can store one`() {
+        val v2 = FlowSerializer.decode(file()).getOrThrow().copy(
+            schemaVersion = 2,
+            requirements = FlowRequirements("1.8.0", listOf(BuildConfig.FLAVOR), emptyList()),
+            execution = FlowExecution(),
+            assets = emptyList(),
+        )
+        val importer = ImportViewModel(flows, globals)
+        importer.importFlowJson(FlowSerializer.encode(v2))
+
+        // Only the github flavor can run a v2 flow, so only it stores one; play says so instead.
+        val result = importer.result.value!!
+        if (BuildConfig.FLAVOR == "github") {
+            assertEquals(1, result.imported, "${result.error} ${result.rejected}")
+        } else {
+            assertTrue(result.error.orEmpty().contains("unsupported version 2"), "${result.error}")
+            assertTrue(saved.isEmpty())
+        }
     }
 
     @Test

@@ -377,11 +377,20 @@ private fun FlowDetailContent(
             }
         } else null
     }
+    val failedText = stringResource(R.string.recording_failed)
+    val appliedText = stringResource(R.string.recording_applied)
+    val unboundText = pluralStringResource(R.plurals.recording_unbound, recording.unbound, recording.unbound)
     LaunchedEffect(recording.savedFlowId, recording.failed) {
         if (recording.newFlow || recording.savedFlowId != f.id && !recording.failed) return@LaunchedEffect
+        val unbound = recording.unbound
+        val failed = recording.failed
         recorder.consumeSaved()
-        val message = if (recording.failed) R.string.recording_failed else R.string.recording_applied
-        android.widget.Toast.makeText(recordContext, message, android.widget.Toast.LENGTH_SHORT).show()
+        val text = when {
+            failed -> failedText
+            unbound > 0 -> unboundText
+            else -> appliedText
+        }
+        android.widget.Toast.makeText(recordContext, text, android.widget.Toast.LENGTH_LONG).show()
     }
     // Outside the dialog: closing it must not cancel saving the answers and starting the run.
     val askScope = rememberCoroutineScope()
@@ -1229,8 +1238,8 @@ private fun FlowDetailContent(
                 val deleteAction: () -> Unit = {
                     pendingConfig = null
                     if (action != null) {
-                        vm.removeAction(action.id)
-                        showDeletedSnackbar(action.type.info(context).label) { vm.restoreAction(action) }
+                        val removed = vm.removeAction(action.id)
+                        showDeletedSnackbar(action.type.info(context).label) { vm.restoreActions(removed) }
                     }
                 }
                 when {

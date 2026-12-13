@@ -42,7 +42,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.data.FLOW_PACK_MIME
-import com.nexflow.data.acceptsV2Drafts
+import com.nexflow.data.acceptsV2Imports
 import com.nexflow.data.store.StoreRevocationChecker
 import com.nexflow.event.ImportEventSource
 import com.nexflow.event.ImportPayload
@@ -207,7 +207,7 @@ class MainActivity : AppCompatActivity() {
                 Intent.ACTION_VIEW -> intent.data?.contentDocument()
                 Intent.ACTION_SEND -> {
                     val isPack = intent.type == FLOW_PACK_MIME || intent.type == "application/zip"
-                    if (isPack && !acceptsV2Drafts || !isPack && intent.type !in setOf("application/json", "text/plain")) {
+                    if (isPack && !acceptsV2Imports || !isPack && intent.type !in setOf("application/json", "text/plain")) {
                         return
                     }
                     val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
