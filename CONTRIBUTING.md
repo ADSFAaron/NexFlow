@@ -97,15 +97,16 @@ play    → 上架 Google Play，依平台政策移除上述功能與權限
 ./gradlew :app:updateGithubDebugScreenshotTest     # UI 是有意改的：重產參考圖並一起 commit
 ```
 
-4 語系 × 深淺色共 8 種組合，參考圖在 `app/src/screenshotTestGithubDebug/reference/`。預覽一律用
+每個預覽 2 種組合（日文淺色抓最長翻譯的截字、英文深色抓深色對比），參考圖在 `app/src/screenshotTestGithubDebug/reference/`。預覽一律用
 `NexFlowTheme(dynamicColor = false)`；`AlertDialog` 截不到（layoutlib 下是獨立 window），對話框請用 Robolectric 驗。
 
 ### Lint
 
 ```bash
-./gradlew :app:lintGithubDebug :app:lintPlayDebug
+./gradlew :app:lintGithubDebug
 ```
 
+只跑 github flavor（它是 play 的超集合；play 端由出 AAB 時的 `lintVitalPlayRelease` 把關）。
 沒有 baseline，警告也算錯誤：任何 lint 問題都會讓 CI 失敗。確定是刻意的，就在那一處加 `@SuppressLint`／`tools:ignore` 並寫明原因，不要關掉整個檢查。
 
 ### 裝置 instrumented 測試
@@ -128,9 +129,7 @@ adb shell settings put global animator_duration_scale 1.0
 沒有實機時用 Gradle Managed Device（CI 也是這樣跑），模擬器由 Gradle 自己下載開機：
 
 ```bash
-./gradlew :app:api30GithubDebugAndroidTest     # minSdk 底線
 ./gradlew :app:api36GithubDebugAndroidTest     # Android 12 以後的背景限制（精確鬧鐘、背景啟動服務）
-./gradlew :app:ciGroupGithubDebugAndroidTest   # 兩台都跑
 ```
 
 instrumented 測試使用 `com.nexflow.HiltTestRunner`（HiltTestApplication），新的 Hilt 測試標上 `@HiltAndroidTest` 即可。

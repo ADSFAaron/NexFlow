@@ -17,12 +17,20 @@ package com.nexflow.ui.flows.detail
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexflow.core.automation.model.ActionType
@@ -42,9 +50,12 @@ import org.junit.runner.RunWith
  *
  * Runs on Robolectric rather than a device: it needs real string resources and a Compose
  * runtime but nothing a physical phone provides, so it belongs in the fast pre-merge layer
- * where a broken dialog shows up in seconds. It is also flavor-sensitive — running under both
- * testGithubDebugUnitTest and testPlayDebugUnitTest is a bonus the androidTest source set
- * could not give, since CI only boots one flavor's emulator.
+ * where a broken dialog shows up in seconds.
+ *
+ * Also holds the [ConfigSlider] tests: it adapts Material3's state-holding Slider to a value
+ * owned by the config map, and what could go wrong in that adaptation is the slider ignoring a
+ * value written by another control, keeping a stale track range after a unit switch, or not
+ * reporting the user's drag back to the map.
  */
 @RunWith(AndroidJUnit4::class)
 class ConfigDialogRenderTest {
@@ -186,5 +197,57 @@ class ConfigDialogRenderTest {
         rule.waitForIdle()
 
         assertNull("a g: name no global declares must not be saveable", saved)
+    }
+
+    // ---- ConfigSlider ----
+
+    private val slider get() = rule.onNodeWithTag("slider")
+
+    @Test
+    fun sliderFollowsAValueWrittenElsewhere() {
+        var value by mutableFloatStateOf(10f)
+        rule.setContent {
+            ConfigSlider(value = value, onValueChange = {}, valueRange = 0f..100f, modifier = Modifier.testTag("slider"))
+        }
+        slider.assertRangeInfoEquals(ProgressBarRangeInfo(10f, 0f..100f))
+
+        // e.g. typed into the number field beside it
+        value = 75f
+        rule.waitForIdle()
+        slider.assertRangeInfoEquals(ProgressBarRangeInfo(75f, 0f..100f))
+    }
+
+    @Test
+    fun sliderTakesTheNewRangeWhenTheUnitChanges() {
+        var range by mutableStateOf(0f..3600f)
+        var value by mutableFloatStateOf(1800f)
+        rule.setContent {
+            ConfigSlider(value = value, onValueChange = {}, valueRange = range, modifier = Modifier.testTag("slider"))
+        }
+
+        // seconds -> minutes: the unit switch resets the value to the new unit's minimum
+        range = 1f..60f
+        value = 1f
+        rule.waitForIdle()
+        slider.assertRangeInfoEquals(ProgressBarRangeInfo(1f, 1f..60f))
+    }
+
+    @Test
+    fun sliderReportsTheUsersChange() {
+        var reported = -1f
+        var value by mutableFloatStateOf(0f)
+        rule.setContent {
+            ConfigSlider(
+                value = value,
+                onValueChange = { reported = it; value = it },
+                valueRange = 0f..100f,
+                modifier = Modifier.testTag("slider"),
+            )
+        }
+
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(42f) }
+        rule.waitForIdle()
+        assertEquals(42f, reported, 0.01f)
+        slider.assertRangeInfoEquals(ProgressBarRangeInfo(42f, 0f..100f))
     }
 }

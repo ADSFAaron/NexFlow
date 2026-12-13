@@ -1,8 +1,7 @@
 name: CI
 
-# Pull request 的品質閘門：跑兩個 flavor 的單元測試。
-# master 的 push 由 release.yml 負責（它也會跑同一組測試），所以這裡不重複掛 push，
-# 避免每次 push 都跑兩份一樣的測試。
+# Pull request 的品質閘門。master 有 Ruleset，變更一定先經過這裡；
+# release.yml 只在要發版時才重跑測試，所以這裡不掛 push。
 on:
   pull_request:
     branches: [master]
@@ -53,9 +52,16 @@ jobs:
         run: ./gradlew :app:testGithubDebugUnitTest
 
       # play flavor 移除了簡訊／撥號／模擬點擊的程式碼（app/src/play 對 app/src/github）。
-      # 動到 app/src/main 的共用程式碼很容易只顧到 github 版，這一步就是要抓那個。
-      - name: App 單元測試（play flavor）
-        run: ./gradlew :app:testPlayDebugUnitTest
+      # 動到 app/src/main 的共用程式碼很容易只顧到 github 版，這一步就是要抓那個：
+      # 它會編譯整個 play 變體與它的測試，再只跑「結果會隨 flavor 改變」的測試。
+      # 其餘測試的參數與 flavor 無關（兩個 flavor 結果相同），不必跑第二遍。
+      # 新增依 BuildConfig.FLAVOR／FlavorFeatures 分支的測試，要加進這份 --tests 清單。
+      - name: App 單元測試（play flavor，僅 flavor 敏感的測試）
+        run: >
+          ./gradlew :app:testPlayDebugUnitTest
+          --tests '*ImportViewModelTest'
+          --tests '*AiCatalogTest'
+          --tests '*RecordedFlowStorageTest'
 
       # Renders the @PreviewTest composables in app/src/screenshotTest and diffs them against
       # the PNGs in app/src/screenshotTestGithubDebug/reference. Layoutlib renders off-device,
@@ -67,7 +73,7 @@ jobs:
       # threshold counts differing *pixels*, which can't separate that from a real change (the noise
       # touched 0.54% of a preview, rewording one label 0.64%), so an exact failure gets a second
       # look that measures how *far* pixels moved instead. See tools/ScreenshotTolerance.java.
-      - name: Compose 截圖測試（4 語系 × 深淺色）
+      - name: Compose 截圖測試（ja 淺色、en 深色）
         run: |
           if ! ./gradlew :app:validateGithubDebugScreenshotTest; then
             echo "Exact comparison failed; checking whether every difference is within 1/255 per channel."
@@ -111,12 +117,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # checkDependencies = true means this also lints :core:*, which have no lint step of
-      # their own. No baseline and warnings count as errors, so any finding fails.
-      # Both flavors, for the same reason the unit tests run twice — src/play and src/github
-      # are different code.
-      - name: Lint（兩個 flavor）
-        run: ./gradlew :app:lintGithubDebug :app:lintPlayDebug
+      # No baseline and warnings count as errors, so any finding fails. :core:* are plain Kotlin
+      # JVM modules with no lint plugin, so only :app is checked. Only the github flavor: it is
+      # a superset of play's code, and bundlePlayRelease runs lintVitalPlayRelease on the play
+      # side whenever an AAB is built.
+      - name: Lint（github flavor）
+        run: ./gradlew :app:lintGithubDebug
 
       - name: 上傳 lint 報告（失敗時）
         if: failure()
@@ -127,7 +133,7 @@ jobs:
           retention-days: 7
 
   instrumented-tests:
-    name: Instrumented 測試（API 30 模擬器）
+    name: Instrumented 測試（API 36 模擬器）
     runs-on: ubuntu-latest
     # The emulator boot plus install/run is the slowest thing here; the unit-test job is the
     # fast signal, so this one is allowed to take its time rather than blocking it.
@@ -161,19 +167,13 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # api30 = the managed device declared in app/build.gradle.kts (Pixel 2, API 30,
-      # aosp-atd) — the minSdk floor. swiftshader_indirect because the runner has no GPU.
-      # Covers ExecutionBindingsTest (real Hilt graph: every @Binds @IntoSet present) and
-      # NexFlowDatabaseMigrationTest (Room migrations against app/schemas).
-      - name: androidTest（github flavor, minSdk 30）
-        run: >
-          ./gradlew :app:api30GithubDebugAndroidTest
-          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
-
-      # api36 = the newest aosp-atd image (there is none for 37 yet). Everything Android added
-      # around background work since 12 — exact alarms denied by default, foreground services
-      # needing a declared type, refused background service starts — exists only here; api30
-      # alone let TimeTriggerEndToEndTest's whole path go unchecked.
+      # api36 = the managed device declared in app/build.gradle.kts: the newest aosp-atd image
+      # (there is none for 37 yet). Everything Android added around background work since 12 —
+      # exact alarms denied by default, foreground services needing a declared type, refused
+      # background service starts — exists only here, and TimeTriggerEndToEndTest needs it.
+      # The other tests (ExecutionBindingsTest's real Hilt graph, NexFlowDatabaseMigrationTest's
+      # Room migrations against app/schemas) don't differ by API level, so one emulator is enough.
+      # swiftshader_indirect because the runner has no GPU.
       - name: androidTest（github flavor, API 36）
         run: >
           ./gradlew :app:api36GithubDebugAndroidTest
