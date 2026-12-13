@@ -15,11 +15,13 @@
  */
 package com.nexflow.store.tools
 
-import com.nexflow.core.flowschema.DemonstrationSession
 import com.nexflow.core.flowschema.FlowCapabilities
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.NexArchive
+import com.nexflow.core.flowschema.NexArchiveKind
+import com.nexflow.core.flowschema.NexArchiveSource
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreBundle
 import com.nexflow.core.flowschema.StoreIndex
@@ -34,6 +36,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.security.MessageDigest
 
 /** The commands end to end, on a store repo laid out in a temp dir. */
 class CliTest {
@@ -53,14 +56,11 @@ class CliTest {
     }
 
     @Test
-    fun `v2 commands validate compatibility and round trip a package`() {
+    fun `validate-v2 checks the file against the build and the device capabilities`() {
         val fixture = File("../flow-schema/src/test/resources/flows/v2-ui-tap-needs-binding.flow").canonicalFile
-        val destination = File(tmp, "sample.flowpack")
         assertEquals(0, cli("validate-v2", "--flow", fixture.path, "--flavor", "github", "--app-version", "1.8.0"))
         assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--flavor", "play"))
         assertTrue(output.any { "/requirements/flavors" in it }, "$output")
-        assertEquals(0, cli("pack-v2", "--flow", fixture.path, "--out", destination.path), "$output")
-        assertEquals(0, cli("verify-pack", "--pack", destination.path), "$output")
 
         val caps = FlowCapabilities("1.8.0", "github", 31, 2, listOf(1, 2), listOf("UI_TAP"),
             listOf("NODE", "POINT"), listOf("ui.foreground", "ui.gestures", "ui.nodes"),
@@ -82,13 +82,29 @@ class CliTest {
     }
 
     @Test
-    fun `evidence verification accepts a demo and rejects it as an executable package`() {
-        val path = File(tmp, "evidence.nexdemo.zip")
-        DemonstrationSession(setOf("com.nexflow.fixture"), 0).stop(10).writeArchive(path)
+    fun `verify-evidence accepts a diagnostic whose run names the frozen flow`() {
+        val fixture = File("../flow-schema/src/test/resources/flows/v2-ui-tap-needs-binding.flow").canonicalFile
+        val revision = MessageDigest.getInstance("SHA-256").digest(fixture.readBytes())
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        val run = File(tmp, "run.json").apply { writeText("""{"flow_revision":"$revision"}""") }
+        val steps = File(tmp, "steps.jsonl").apply { writeText("""{"seq":1}""" + "\n") }
+        val path = File(tmp, "evidence.nexdiag.zip")
+        NexArchive.write(path, NexArchiveKind.DIAGNOSTIC, mapOf(
+            "flow.json" to NexArchiveSource(fixture, "application/json"),
+            "run.json" to NexArchiveSource(run, "application/json"),
+            "steps.jsonl" to NexArchiveSource(steps, "application/x-ndjson"),
+        ))
 
         assertEquals(0, cli("verify-evidence", "--archive", path.path), "$output")
-        assertTrue(output.any { it == "ok demonstration (2 files)" }, "$output")
-        assertEquals(2, cli("verify-pack", "--pack", path.path))
+        assertTrue(output.any { it == "ok diagnostic (3 files)" }, "$output")
+
+        run.writeText("""{"flow_revision":"other"}""")
+        NexArchive.write(path, NexArchiveKind.DIAGNOSTIC, mapOf(
+            "flow.json" to NexArchiveSource(fixture, "application/json"),
+            "run.json" to NexArchiveSource(run, "application/json"),
+            "steps.jsonl" to NexArchiveSource(steps, "application/x-ndjson"),
+        ))
+        assertEquals(2, cli("verify-evidence", "--archive", path.path))
     }
 
     @Test

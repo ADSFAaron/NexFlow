@@ -47,7 +47,7 @@ class ExecutionJournalTest {
     @Test
     fun restartDistinguishesInterruptedRunsFromUncertainDispatch() = runBlocking {
         withDatabase { db ->
-            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), formatVersion = 2)
+            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), storesV2 = true)
             val flow = fixture()
             repo.save(flow)
             val second = flow.copy(id = "other-flow")
@@ -77,7 +77,7 @@ class ExecutionJournalTest {
     @Test
     fun stepEvidenceKeepsTheHeadAndTailAndClearsKnownDispatches() = runBlocking {
         withDatabase { db ->
-            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), formatVersion = 2)
+            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), storesV2 = true)
             val flow = fixture()
             repo.save(flow)
             val run = RunContext(flow)
@@ -103,7 +103,7 @@ class ExecutionJournalTest {
     @Test
     fun diagnosticUsesTheFrozenFlowAndExcludesRuntimeErrorArguments() = runBlocking {
         withDatabase { db ->
-            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), formatVersion = 2)
+            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), storesV2 = true)
             val flow = fixture()
             repo.save(flow)
             val journal = ExecutionJournal(db)
@@ -124,7 +124,7 @@ class ExecutionJournalTest {
                 snapshot.write(file)
                 NexArchive.verify(file, root).use { verified ->
                     assertEquals(NexArchiveKind.DIAGNOSTIC, verified.manifest.kind)
-                    assertEquals(flow.name, verified.flow?.name)
+                    assertEquals(flow.name, verified.flow.name)
                     assertEquals(snapshot.entries.getValue("flow.json"), verified.file("flow.json").readText())
                     val runJson = verified.file("run.json").readText()
                     val steps = verified.file("steps.jsonl").readText()

@@ -54,7 +54,6 @@ class FlowJsonMapperTest {
             actions = initial.actions.map { it.copy(origin = ActionOrigin(bindingStatus = BindingStatus.NEEDS_BINDING)) },
             requirements = FlowRequirements("1.8.0", listOf("github"), listOf("ui.foreground", "ui.gestures")),
             execution = FlowExecution(allowedPackages = listOf("com.example.target")),
-            assets = emptyList(),
         ).toDomain()
         val original = flow.actions.single()
         val config = """{"duration_ms":750,"target":{"primary":{"kind":"NODE","package_name":"com.example.target","resource_id":"com.example.target:id/submit"}}}"""

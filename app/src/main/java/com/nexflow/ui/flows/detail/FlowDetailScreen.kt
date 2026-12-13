@@ -225,7 +225,6 @@ import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.trigger.TriggerVariables
 import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.TargetSpec
-import com.nexflow.data.FLOW_PACK_MIME
 import com.nexflow.data.uiTapConfig
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.service.AllTriggersGate
@@ -556,7 +555,7 @@ private fun FlowDetailContent(
                 val file = vm.exportFile(File(context.cacheDir, "flow_exports"), safeName) ?: return@launch
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                 val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = if (file.extension == "flowpack") FLOW_PACK_MIME else "application/json"
+                    type = "application/json"
                     putExtra(Intent.EXTRA_STREAM, uri)
                     putExtra(Intent.EXTRA_SUBJECT, file.name)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

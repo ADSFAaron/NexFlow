@@ -382,7 +382,7 @@ class TypedUiStepsTest {
         createdAt = 0, updatedAt = 0, triggers = emptyList(), triggerLogic = TriggerLogic.ANY,
         conditions = emptyList(), actions = actions, variables = variables,
         metadata = FlowMetadata(FlowRequirements("1.8.0", listOf("github"), emptyList()),
-            FlowExecution(allowedPackages = listOf(app)), emptyList()),
+            FlowExecution(allowedPackages = listOf(app))),
     )
 
     private fun screen(matches: Int): UiResult<ScreenSnapshot> {

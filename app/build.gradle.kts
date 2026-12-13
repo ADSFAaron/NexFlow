@@ -174,7 +174,6 @@ dependencies {
     // Bundled OCR models for the GitHub accessibility runtime.
     add("githubImplementation", "com.google.mlkit:text-recognition:16.0.1")
     add("githubImplementation", "com.google.mlkit:text-recognition-chinese:16.0.1")
-    add("githubImplementation", "org.opencv:opencv:4.13.0")
 
     // AndroidX Core
     implementation(libs.androidx.core.ktx)

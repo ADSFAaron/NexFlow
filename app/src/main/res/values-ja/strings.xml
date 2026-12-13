@@ -1060,7 +1060,6 @@
     <string name="logmsg_sms_failed">SMS の送信に失敗しました：%1$s</string>
     <string name="logmsg_json_root">応答</string>
     <string name="logmsg_json_where">「%1$s」</string>
-    <string name="flows_import_assets_required">このフローには素材を含むフローパックが必要です。</string>
     <string name="fd_tap_target_title">タップ対象を設定</string>
     <string name="fd_tap_target_app">対象アプリ</string>
     <string name="fd_tap_target_id">リソース ID</string>
@@ -1077,7 +1076,6 @@
     <string name="tgt_id">ID %1$s</string>
     <string name="tgt_unnamed">名前のない要素</string>
     <string name="tgt_ocr">画面上の文字 %1$s</string>
-    <string name="tgt_image">画像テンプレート</string>
     <string name="tgt_point">座標 (%1$s, %2$s)</string>
     <string name="tgt_fallback">%1$s。見つからなければ%2$s</string>
     <string name="tgt_more">%1$s（+%2$d）</string>
@@ -1125,9 +1123,10 @@
     <string name="fd_typed_policy">ステップポリシー（任意の JSON）</string>
     <string name="fd_typed_complete_binding">対象の設定を完了にする</string>
     <string name="fd_typed_save_failed">このステップを保存できませんでした。</string>
-    <string name="flows_import_pack_unavailable">このアプリビルドはフローパックのインポートに対応していません。</string>
-    <string name="flows_import_pack_invalid">フローパックをインポートできませんでした（%1$s）。</string>
-    <string name="flows_import_pack_required">フローをインポートする場合はフローパックを選択してください。</string>
+    <string name="flows_import_v2_unsupported">このフローは他のアプリの画面を操作するため、このバージョンの NexFlow では実行できません。GitHub 版でインポートしてください。</string>
+    <string name="flows_import_parse_failed">このファイルは有効なフローではありません（%1$s）。</string>
+    <string name="flows_import_archive_unsupported">zip やフローパックのインポートには対応していません。.flow ファイルを選択してください。</string>
+    <string name="flows_import_no_macros">この MacroDroid ファイルにマクロが見つかりませんでした。</string>
     <string name="fd_export_failed">このフローをエクスポートできませんでした。</string>
     <string name="act_ui_scroll_to_label">対象までスクロール</string>
     <string name="act_ui_long_press_label">対象を長押し</string>

@@ -20,7 +20,6 @@ import kotlinx.serialization.json.JsonNull
 private val packageNamePattern = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)*")
 private val versionPattern = Regex("[0-9]+\\.[0-9]+\\.[0-9]+")
 private val sha256Pattern = Regex("[0-9a-f]{64}")
-private val assetPathPattern = Regex("assets/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 
 /** Validates the structured portions of a Flow. The wire-format gate remains in FlowSerializer. */
 internal data class ExecutionContract(
@@ -39,8 +38,6 @@ private class ExecutionValidation(private val flow: FlowJson) {
     private val capabilities = mutableSetOf<String>()
     private val locators = mutableListOf<LocatorUse>()
     private val allowedPackages = flow.execution?.allowedPackages.orEmpty().toSet()
-    private val assets = flow.assets.orEmpty()
-    private val assetIds = assets.mapTo(hashSetOf(), FlowAsset::id)
 
     fun inspect(): ExecutionContract {
         validate()
@@ -51,7 +48,6 @@ private class ExecutionValidation(private val flow: FlowJson) {
         if (flow.schemaVersion == 1) {
             check(flow.requirements == null, "requirements", "Requires schema 2")
             check(flow.execution == null, "execution", "Requires schema 2")
-            check(flow.assets == null, "assets", "Requires schema 2")
             check(flow.source == null, "source", "Requires schema 2")
             flow.actions.forEachIndexed { index, action ->
                 check(action.policy == null, "actions[$index].policy", "Requires schema 2")
@@ -83,27 +79,11 @@ private class ExecutionValidation(private val flow: FlowJson) {
                 check(packageNamePattern.matches(name), "execution.allowed_packages[$index]", "Invalid Android package name")
             }
         }
-        check(flow.assets != null, "assets", "Required")
-        validateAssets()
         flow.source?.let { source ->
             source.geometry?.let { geometry(it, "source.geometry") }
             source.videoSha256?.let { check(sha256Pattern.matches(it), "source.video_sha256", "Expected lowercase SHA-256") }
         }
         flow.actions.forEachIndexed { index, action -> action(action, "actions[$index]") }
-    }
-
-    private fun validateAssets() {
-        unique(assets.map(FlowAsset::id), "assets.id")
-        unique(assets.map(FlowAsset::path), "assets.path")
-        assets.forEachIndexed { index, asset ->
-            val path = "assets[$index]"
-            check(asset.id.isNotBlank(), "$path.id", "Required")
-            check(assetPathPattern.matches(asset.path), "$path.path", "Expected a relative file under assets/")
-            check(asset.mimeType in setOf("image/png", "image/jpeg", "image/webp"), "$path.mime_type", "Unsupported image type")
-            check(sha256Pattern.matches(asset.sha256), "$path.sha256", "Expected lowercase SHA-256")
-            range(asset.width.toLong(), 8L..2048L, "$path.width")
-            range(asset.height.toLong(), 8L..2048L, "$path.height")
-        }
     }
 
     private fun action(action: ActionJson, path: String) {
@@ -292,7 +272,6 @@ private class ExecutionValidation(private val flow: FlowJson) {
         val type = when (locator) {
             is Locator.Node -> "NODE"
             is Locator.Ocr -> "OCR"
-            is Locator.Image -> "IMAGE"
             is Locator.Point -> "POINT"
         }
         locators += LocatorUse(type, locator.window, path)
@@ -310,16 +289,6 @@ private class ExecutionValidation(private val flow: FlowJson) {
                     sameWindow(it, locator.packageName, locator.window, "$path.anchor")
                     node(it, "$path.anchor", 0)
                 }
-            }
-            is Locator.Image -> {
-                capabilities += "ui.screenshot"
-                capabilities += "ui.template"
-                check(locator.assetId in assetIds, "$path.asset_id", "Undeclared image asset")
-                check(locator.scales.size in 1..10 && locator.scales.all { it.isFinite() && it > 0.0 },
-                    "$path.scales", "Expected 1 to 10 positive scales")
-                check(locator.threshold in 0.0..1.0, "$path.threshold", "Must be between 0 and 1")
-                check(locator.minScoreGap in 0.0..1.0, "$path.min_score_gap", "Must be between 0 and 1")
-                locator.roi?.let { region(it, "$path.roi") }
             }
             is Locator.Point -> {
                 geometry(locator.sourceGeometry, "$path.source_geometry")

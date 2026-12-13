@@ -27,7 +27,6 @@ import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.flowschema.ActionPolicy
 import com.nexflow.core.flowschema.EvidencePolicy
 import com.nexflow.core.flowschema.FailurePolicy
-import com.nexflow.core.flowschema.FlowAsset
 import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.WindowKind
@@ -51,10 +50,6 @@ fun interface UiTextReader {
     suspend fun resolve(snapshot: ScreenSnapshot, target: TargetSpec): UiResult<RecognizedUiText>
 }
 
-fun interface UiImageReader {
-    suspend fun resolve(snapshot: ScreenSnapshot, target: TargetSpec, assets: List<FlowAsset>): UiResult<UiBounds>
-}
-
 fun interface UiRegionReader {
     /** Returns fingerprints for all requested regions, in order, from one verified frame. */
     suspend fun read(snapshot: ScreenSnapshot, regions: List<Region>): UiResult<List<String>>
@@ -66,7 +61,6 @@ class NodeReadExecutor(
     private val driver: UiNodeDriver,
     private val clock: TimeSource = TimeSource.Monotonic,
     private val textReader: UiTextReader? = null,
-    private val imageReader: UiImageReader? = null,
     private val regionReader: UiRegionReader? = null,
 ) : ActionPreflight {
     init {
@@ -141,7 +135,7 @@ class NodeReadExecutor(
             val truth = when {
                 predicate is UiPredicate.RegionStable -> continue
                 predicate.supportedIn(app) -> snapshot.evaluate(listOf(predicate), app)
-                else -> evaluateVisual(flow, snapshot, predicate as UiPredicate.ForTarget)
+                else -> evaluateVisual(snapshot, predicate as UiPredicate.ForTarget)
             }
             if (truth == Truth.FALSE) return Truth.FALSE
             if (truth == Truth.UNKNOWN) unknown = true
@@ -149,11 +143,10 @@ class NodeReadExecutor(
         return if (unknown) Truth.UNKNOWN else Truth.TRUE
     }
 
-    private suspend fun evaluateVisual(flow: Flow, snapshot: ScreenSnapshot, predicate: UiPredicate.ForTarget): Truth {
+    private suspend fun evaluateVisual(snapshot: ScreenSnapshot, predicate: UiPredicate.ForTarget): Truth {
         val target = predicate.target
         val result = when (target.primary) {
             is Locator.Ocr -> textReader?.resolve(snapshot, target)
-            is Locator.Image -> imageReader?.resolve(snapshot, target, checkNotNull(flow.metadata).assets)
             else -> null
         }
         return when (result) {
@@ -185,10 +178,7 @@ class NodeReadExecutor(
         val target = predicate.target
         return when (predicate) {
             is UiPredicate.TargetPresent, is UiPredicate.TargetAbsent ->
-                supportsOcr(target, app) || imageReader != null &&
-                    (listOf(target.primary) + target.alternatives).all {
-                        it is Locator.Image && it.packageName == app && it.window == WindowKind.APP
-                    }
+                supportsOcr(target, app)
             is UiPredicate.TextEquals -> supportsOcr(target, app)
             else -> false
         }

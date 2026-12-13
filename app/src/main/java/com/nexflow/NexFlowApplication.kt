@@ -19,7 +19,6 @@ import android.app.Application
 import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import com.nexflow.data.FlowAssetStore
 import com.nexflow.service.ExecutionJournal
 import com.nexflow.work.LogPrunerWorker
 import dagger.hilt.android.HiltAndroidApp
@@ -28,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -35,7 +35,6 @@ class NexFlowApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var executionJournal: ExecutionJournal
-    @Inject lateinit var flowAssetStore: FlowAssetStore
 
     private val startup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -51,7 +50,9 @@ class NexFlowApplication : Application(), Configuration.Provider {
         startup.launch {
             try {
                 executionJournal.reconcile()
-                flowAssetStore.reconcile()
+                // Image templates arrived only through flowpack imports, which no longer exist.
+                File(filesDir, "flow_assets").deleteRecursively()
+                File(cacheDir, "flow_imports").deleteRecursively()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

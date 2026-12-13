@@ -23,7 +23,6 @@ import kotlinx.serialization.Serializable
 data class FlowMetadata(
     val requirements: FlowRequirements,
     val execution: FlowExecution,
-    val assets: List<FlowAsset>,
     val source: FlowSource? = null,
 )
 
@@ -38,16 +37,6 @@ data class FlowExecution(
 
 @Serializable
 enum class UiSession { AUTO }
-
-@Serializable
-data class FlowAsset(
-    val id: String,
-    val path: String,
-    @SerialName("mime_type") val mimeType: String,
-    val sha256: String,
-    val width: Int,
-    val height: Int,
-)
 
 @Serializable
 data class FlowSource(

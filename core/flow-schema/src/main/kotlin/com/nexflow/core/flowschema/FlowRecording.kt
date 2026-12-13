@@ -295,7 +295,6 @@ object RecordingFlowBuilder {
             variables = variables,
             requirements = null,
             execution = FlowExecution(allowedPackages = packages.toList()),
-            assets = emptyList(),
         )
         // The validator requires the declared requirements to equal the ones the catalog derives.
         // The running app's version is not part of that: it is only a lower bound to check against.
