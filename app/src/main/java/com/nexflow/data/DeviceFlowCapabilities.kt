@@ -22,7 +22,7 @@ import com.nexflow.core.flowschema.FlowCapabilities
 import com.nexflow.core.flowschema.FlowCatalog
 
 internal fun deviceFlowCapabilities(): FlowCapabilities {
-    val acceptsTypes = acceptsV2Drafts
+    val acceptsTypes = supportsV2Flows
     return FlowCapabilities(
         appVersion = BuildConfig.VERSION_NAME,
         flavor = BuildConfig.FLAVOR,
@@ -30,18 +30,17 @@ internal fun deviceFlowCapabilities(): FlowCapabilities {
         currentSchema = if (acceptsTypes) 2 else 1,
         acceptedSchemas = if (acceptsTypes) listOf(1, 2) else listOf(1),
         typedActions = if (acceptsTypes) FlavorGates.TYPED_ACTIONS.map { it.name }.sorted() else emptyList(),
-        typedLocators = if (acceptsTypes) listOf("NODE", "POINT", "OCR", "IMAGE") else emptyList(),
+        typedLocators = if (acceptsTypes) listOf("NODE", "POINT", "OCR") else emptyList(),
         typedCapabilities = if (acceptsTypes) listOf(
             "ui.foreground", "ui.gestures", "ui.global_actions", "ui.nodes",
-            "ui.screenshot", "ui.ocr.latin", "ui.ocr.zh", "ui.template",
+            "ui.screenshot", "ui.ocr.latin", "ui.ocr.zh",
         ) else emptyList(),
         typedWindowTypes = if (acceptsTypes) listOf("APP") else emptyList(),
         actionCatalog = FlowCatalog.bundled,
         typedLocatorsByAction = if (acceptsTypes) FlavorGates.TYPED_ACTIONS.associate { action ->
             action.name to when (action.name) {
                 "UI_TAP" -> listOf("NODE", "POINT")
-                "UI_QUERY" -> listOf("NODE", "OCR")
-                "UI_WAIT", "UI_ASSERT" -> listOf("NODE", "OCR", "IMAGE")
+                "UI_QUERY", "UI_WAIT", "UI_ASSERT" -> listOf("NODE", "OCR")
                 "TEXT_TRANSFORM" -> emptyList()
                 else -> listOf("NODE")
             }

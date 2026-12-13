@@ -80,7 +80,7 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 
 - Xperia XQ-AT52（API 31）的 NexFlow UI Test 以一般匯入器讀入 v2 `.flow`。匯入審查的「前往修正」開啟原動作的設定，輸入資源 ID 或完整文字後可儲存。目標 App 取自檔案的允許清單，草稿維持停用。
 - Xperia 的 10 項 instrumentation 全數通過。測試實際操作匯入審查和編輯器，確認無定位值時無法儲存。保存後重新由 Room 讀取並核對原 actionId、執行條件、設定及停用狀態，切回測試畫面以 FlowEngine 派送一次。日誌確認計數由 0 變 1，重跑受同一組條件阻擋。
-- 隔離版同時保留既有 v1 流程，方便在手機驗收。一般 GitHub／Play 發行入口與公開 Store 維持 v1，發行切換仍採單一 v2。獨立 `.flow` 若宣告必要素材，匯入器會提示需要流程包。
+- 流程只有一種檔案 `.flow`，由 `schema_version` 決定 v1 或 v2（唯一的開關是 `supportsV2Flows`：GitHub 版為真）。GitHub 版儲存、匯入並執行 v2；Play 版遇到 v2 檔會明說不支援。公開 Store 維持 v1。`.flowpack`、`.nexdemo`、圖片比對與素材保存已於匯入收斂時移除。
 - 核心模組測試、GitHub／Play App 單元測試、Lint 與 debug APK 建置皆通過。API 30／36 模擬器暫緩。
 - 校正畫面本輪支援指定前景 App 的 NODE 資源 ID 與精確文字。跨 App 選取、命中預覽、進階定位、其他 UI 動作及診斷匯出待交付。
 
@@ -89,7 +89,7 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 - Xperia XQ-AT52（API 31）Wi‑Fi ADB 的 15 項 instrumentation 全數通過。真實節點測試涵蓋 `UI_WAIT`、`UI_ASSERT`、`UI_QUERY`、`UI_SET_TEXT`、`UI_SET_CHECKED` 與 `TEXT_TRANSFORM`，包含空字串清除文字、讀回驗證和重跑時跳過已符合的動作。鎖屏時節點操作回報 `SCREEN_LOCKED`。
 - NODE 定位可比對父子關係及內容區域。查詢的確定缺席才可將 `exists` 寫為 false；歧義及未知保持輸出無效。文字轉數字保留精確十進位，拒絕格式錯誤或範圍。畫面缺席與暫時不可觀測在等待中分別處理。
 - v2 執行底層支援步驟邊界暫停、歸還螢幕使用權、恢復重新排隊及到期／取消。JVM 測試驗證等候的流程先取得螢幕，已暫停的流程恢復時遵守 FIFO。通知控制、離頁獨立生命週期及持久化重啟處理仍待串接。
-- `NexArchive` 共用 flowpack／nexdemo／nexdiag 的 manifest、路徑、檔案數、大小、SHA-256、影像尺寸和驗證後原子寫出。CLI 提供 `pack-v2` 與 `verify-pack`。App 素材保存、匯入交易、示範和診斷的錄製／預覽仍待接入。
+- `NexArchive` 只剩 nexdiag（診斷包，只匯出）的 manifest、路徑、檔案數、大小、SHA-256、影像尺寸和驗證後原子寫出。CLI 以 `verify-evidence` 檢查。
 
 ## Room 7 執行紀錄
 
@@ -99,8 +99,7 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 
 ## App 流程包往返與入口驗證
 
-- 隔離測試版的檔案選擇和外部 `content://` 開啟／分享支援 `.flowpack`。依實際 ZIP 格式和 manifest 驗證。流程與全域變數在同一個 Room 交易保存，已驗證素材以 SHA-256 儲存在 App 私有檔案。草稿匯入後停用。
-- 同檔重匯會另存流程並共用相同素材。保留素材供當次工作階段的復原功能使用；重新啟動時清理缺少流程引用的檔案。含素材的流程由編輯器匯出 `.flowpack`，純 JSON 流程匯出 `.flow`。
+- 檔案選擇和外部 `content://` 開啟／分享只收 `.flow`；選到 zip（含舊的 `.flowpack`）會明說不支援。流程由編輯器匯出為 `.flow`。App 啟動時清掉舊版匯入 flowpack 留下的素材目錄。
 - v2 主畫面的外部 Intent 只能接收文件。由 App 建立的桌面捷徑使用與流程 ID 綁定的憑證。開啟與分享的 URI 都由同一匯入器驗證。
 - Xperia 的 18 項 instrumentation 通過，驗證內容 URI 匯入、原檔刪除後匯出、同檔重匯、交易回滾、復原及清理、MIME 路由和捷徑憑證。GitHub／Play 單元測試通過。
 
@@ -115,14 +114,14 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 - v2 從流程頁及流程清單手動啟動後由前景服務持有。執行中可在流程頁暫停或恢復。通知提供個別停止與停止所有執行，並顯示等待使用者的提示。
 - 除錯模式以 actionId 設斷點，保留迴圈 iteration，支援單步、執行到指定 actionId 及繼續。在步驟邊界歸還螢幕使用權，恢復時重新排隊。使用者等待時間另有截止期限。
 - Xperia 實機通過 26 項回歸，包含前景服務除錯與返回鍵兩項新增測試。前者依序在三次點擊前停止，最後取得成功日誌並確認每步只點擊一次。後者驗證等待時可釋出螢幕、恢復前重讀真實節點，然後只派送一次返回鍵並驗證畫面變更。
-- 「錄影 → AI 產生流程」已由手機上的錄製取代：無障礙事件直接帶有點擊元素的 ID 與文字，錄一次即產生可執行的 v2 流程（`FlowRecorder`、`RecordingFlowBuilder`）。舊的「準備操作示範」對話框與 `DemonstrationRecorder` 已移除；`.nexdemo` 檔案格式與 CLI 檢查仍留在 core，以後確定不用時一併刪除。
+- 「錄影 → AI 產生流程」已由手機上的錄製取代：無障礙事件直接帶有點擊元素的 ID 與文字，錄一次即產生可執行的 v2 流程（`FlowRecorder`、`RecordingFlowBuilder`）。舊的「準備操作示範」對話框與 `DemonstrationRecorder` 已移除，`.nexdemo` 格式與 CLI 檢查也已刪除。
 - 已有終止紀錄的 v2 流程可從執行詳情先預覽並匯出 `.nexdiag.zip`。包含當次凍結的 Flow、執行中止或結果未知等狀態、步驟摘要與錯誤代碼。步驟錯誤參數留在裝置上。Flow 保留當次設定和變數預設值，供使用者檢查。Xperia 的 15 項診斷、Room 與執行器綁定 instrumentation 通過。
 - 「設定 → 關於 → 匯出 Flow 能力清單」提供安裝版的 schema、flavor、支援的 typed action／locator／window 和共用 catalog。CLI 的 `validate-v2 --capabilities` 可直接使用此檔檢查目標版本與宣告能力。裝置權限和實際畫面仍由手機試跑確認。
 
 ## 截圖幾何與本地辨識
 
 - 記憶體截圖帶有顯示器 ID、尺寸、旋轉和 uptime。擷取前後幾何不同時，結果標為過期。辨識時另核對當前 App、無障礙連線世代、視窗和畫面 revision。
-- GitHub flavor 使用 bundled Latin／中文 ML Kit，`UI_QUERY` 可讀取 OCR 文字或是否存在。圖片以 OpenCV 灰階 `TM_CCOEFF_NORMED` 比對，檢查素材尺寸、變異、ROI、尺度與候選分差。`UI_WAIT` 和 `UI_ASSERT` 可用 OCR 及圖片作存在條件。Play flavor 的建置不含辨識依賴。
+- GitHub flavor 使用 bundled Latin／中文 ML Kit，`UI_QUERY` 可讀取 OCR 文字或是否存在。圖片比對（OpenCV）已移除。`UI_WAIT` 和 `UI_ASSERT` 可用 OCR 作存在條件。Play flavor 的建置不含辨識依賴。
 - 視覺解析目前接在查詢、等待與斷言。`UI_WAIT`、`UI_ASSERT` 的 `REGION_STABLE` 使用同一已驗證畫面計算所有 ROI 像素指紋，至少間隔 1 秒再比較。Xperia 通過兩張截圖、兩個 ROI 的斷言。JVM 驗證像素變動、穩定計時重設、失敗取圖、旋轉和逾時。視覺目標點擊、選取器預覽及原生循環效能驗收待完成。
 
 - 四個 core 模組與 GitHub／Play debug 單元測試通過，新增測試涵蓋模板分數／歧義和能力欄位相容性。GitHub／Play debug APK、GitHub release APK 與兩種 debug Lint 已通過建置。Xperia 通過四項指定測試，涵蓋繁中／英文 OCR、從流程包匯入圖片模板後在限定 ROI 內辨識、兩個同分候選的歧義拒絕、截圖幾何與資源釋放，以及固定測試畫面重設後 20 次各只派送一次點擊。同版 Xperia 隔離版完整回歸通過 30 項，包含節點與視覺操作、流程包、Room、DI 與捷徑驗證。
@@ -160,8 +159,8 @@ adb shell am instrument -w -r -e class com.nexflow.uiautomation.PhoneNodeTapTest
 | W05 查詢 | 85% | 前景 APP 的 NODE 支援關係、範圍、容器、等待／斷言和查詢。實機與 JVM 驗證歧義、缺席、未知及 invalid 輸出。其他視窗的查詢待完成。 |
 | W06 動作 | 80% | Xperia 已驗證點擊、改值、指定容器捲動、長按、雙 stroke 與座標點擊，另支援 TEXT_TRANSFORM。新增全域動作及等待使用者，實機驗證 BACK 與畫面重新檢查。其餘系統動作的裝置矩陣、進階定位、完整 policy 及移除舊別名待完成。 |
 | W07 OCR／圖片 | 75% | GitHub 版已接入 bundled OCR 查詢及 OCR／圖片存在條件。Xperia 通過繁中／英文辨識、模板 ROI 與同分歧義測試。區域像素穩定已接入等待與斷言。視覺點擊和長跑資源驗收待完成。 |
-| W08 Room／證據 | 70% | Room 7 支援凍結 Flow、執行階段、派送意圖與有限增量步驟。實機驗證升級、重啟復原及素材引用清理。v2 切換清理與執行證據儲存待實作。 |
-| W09 檔案契約 | 75% | 核心與 CLI 共用 ZIP 驗證和打包。已在隔離版實機驗證 `.flowpack` 匯入、素材交易與匯出。已接入示範事件包、獨立 MP4 匯出、文字診斷包與能力檔案。匯入更新的差異預覽與診斷影像遮罩待完成。 |
+| W08 Room／證據 | 70% | Room 7 支援凍結 Flow、執行階段、派送意圖與有限增量步驟。實機驗證升級與重啟復原。v2 切換清理與執行證據儲存待實作。 |
+| W09 檔案契約 | 75% | 核心與 CLI 共用診斷包的 ZIP 驗證。`.flowpack`、`.nexdemo` 已移除，流程一律是單一 `.flow`。已接入文字診斷包與能力檔案。匯入更新的差異預覽與診斷影像遮罩待完成。 |
 | W10 編輯器 | 60% | 已在隔離版實機驗證一般匯入、從審查開啟原步驟、基本 NODE 校正、保存與派送後的日誌 actionId。新增現有 v2 步驟的 JSON 編輯與儲存前驗證。步驟列以白話顯示目標（「等待「X」出現」「點「X」；找不到時改找…」）。點擊／切換／輸入步驟有比對方式編輯器（勾選、調順序、手動新增），改目標時前一個等待步驟跟著改。「在畫面上試找」以無障礙覆蓋層標出每種方式找到幾個、實際會點哪一個（Xperia 隔離版實機已驗：預覽框出已連線的 Wi‑Fi 列；只留「開頭為『已連線』」的分享流程 9 步全部成功）。等待步驟也用同一個編輯器。各動作的專用表單待實作。執行詳情已有文字診斷匯出。 |
 | W11 除錯器 | 75% | 共用 controller 已接入斷點、單步、執行到指定步驟與迴圈 iteration。Xperia 驗證前景服務維持執行。診斷文字已可預覽並選擇匯出。定位預覽已在編輯器提供（見 W10），影像證據編輯待完成。 |
 | W12 示範證據 | — | 改由手機錄製取代（見上方說明），不再產生示範證據。 |

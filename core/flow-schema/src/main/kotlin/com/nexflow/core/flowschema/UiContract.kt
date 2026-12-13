@@ -66,18 +66,6 @@ sealed interface Locator {
     ) : Locator
 
     @Serializable
-    @SerialName("IMAGE")
-    data class Image(
-        @SerialName("package_name") override val packageName: String,
-        @SerialName("asset_id") val assetId: String,
-        val scales: List<Double>,
-        override val window: WindowKind = WindowKind.APP,
-        val roi: Region? = null,
-        val threshold: Double = 0.90,
-        @SerialName("min_score_gap") val minScoreGap: Double = 0.05,
-    ) : Locator
-
-    @Serializable
     @SerialName("POINT")
     data class Point(
         @SerialName("package_name") override val packageName: String,

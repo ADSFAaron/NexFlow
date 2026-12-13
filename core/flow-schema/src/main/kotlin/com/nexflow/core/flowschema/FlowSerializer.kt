@@ -61,6 +61,23 @@ object FlowSerializer {
 
     fun decode(json: String): Result<FlowJson> = decodeForVersion(json, CURRENT_SCHEMA_VERSION)
 
+    /**
+     * Decodes a document by the `schema_version` it declares (1 or 2). Whether this build can
+     * *store* a v2 flow is the caller's decision; the file itself is the only thing read here.
+     */
+    fun decodeAnyVersion(json: String): Result<FlowJson> = runCatching {
+        checkDocumentBounds(json)
+        val root = Json.parseToJsonElement(json) as? JsonObject
+            ?: throw IllegalArgumentException("Expected a Flow JSON object")
+        val version = root["schema_version"] as? JsonPrimitive
+        require(version != null && !version.isString && version.intOrNull != null) {
+            "/schema_version: expected an integer"
+        }
+        val actual = checkNotNull(version.intOrNull)
+        if (actual != 1 && actual != 2) throw UnsupportedFlowSchemaVersion(actual, CURRENT_SCHEMA_VERSION)
+        decodeFlowObject(root, actual)
+    }
+
     /** Decodes a document under a single explicitly selected format. */
     fun decodeForVersion(json: String, expectedVersion: Int): Result<FlowJson> = runCatching {
         require(expectedVersion == 1 || expectedVersion == 2) { "Unsupported Flow format selection" }
@@ -98,7 +115,7 @@ class InvalidFlowDocumentEncoding(cause: CharacterCodingException) :
 /** Decodes the body after the caller checks the format version. */
 internal fun decodeFlowObject(root: JsonObject, version: Int): FlowJson {
     if (version == 1) {
-        for (key in listOf("requirements", "execution", "assets", "source")) {
+        for (key in listOf("requirements", "execution", "source")) {
             require(key !in root) { "/$key: requires schema 2" }
         }
         (root["actions"] as? JsonArray)?.forEachIndexed { index, value ->
@@ -108,8 +125,17 @@ internal fun decodeFlowObject(root: JsonObject, version: Int): FlowJson {
                 }
             }
         }
-    } else {
-        requireFlowJsonTypes(root, FlowJson.serializer().descriptor)
     }
-    return Json.decodeFromJsonElement<FlowJson>(root)
+    // Flows exported before image templates were removed carry `"assets": []`; that, and only
+    // that, is still read. Anything in it is a template this build can no longer match.
+    var body = root
+    if ("assets" in root) {
+        require((root["assets"] as? JsonArray)?.isEmpty() == true) {
+            "/assets: image templates are no longer supported"
+        }
+        body = JsonObject(root - "assets")
+    }
+    if (version == 2) requireFlowJsonTypes(body, FlowJson.serializer().descriptor)
+    else require("assets" !in root) { "/assets: requires schema 2" }
+    return Json.decodeFromJsonElement<FlowJson>(body)
 }

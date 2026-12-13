@@ -1060,7 +1060,6 @@
     <string name="logmsg_sms_failed">发送短信失败：%1$s</string>
     <string name="logmsg_json_root">响应</string>
     <string name="logmsg_json_where">「%1$s」</string>
-    <string name="flows_import_assets_required">此流程需要包含素材的流程包。</string>
     <string name="fd_tap_target_title">设置点击目标</string>
     <string name="fd_tap_target_app">目标应用</string>
     <string name="fd_tap_target_id">资源 ID</string>
@@ -1077,7 +1076,6 @@
     <string name="tgt_id">ID %1$s</string>
     <string name="tgt_unnamed">未命名的控件</string>
     <string name="tgt_ocr">屏幕文字 %1$s</string>
-    <string name="tgt_image">图片模板</string>
     <string name="tgt_point">坐标 (%1$s, %2$s)</string>
     <string name="tgt_fallback">%1$s；找不到时改找%2$s</string>
     <string name="tgt_more">%1$s（+%2$d）</string>
@@ -1125,9 +1123,10 @@
     <string name="fd_typed_policy">步骤条件（可选 JSON）</string>
     <string name="fd_typed_complete_binding">标记目标校准完成</string>
     <string name="fd_typed_save_failed">无法保存此步骤。</string>
-    <string name="flows_import_pack_unavailable">此应用版本不支持导入流程包。</string>
-    <string name="flows_import_pack_invalid">无法导入流程包（%1$s）。</string>
-    <string name="flows_import_pack_required">请选择流程包以导入流程。</string>
+    <string name="flows_import_v2_unsupported">此流程会操作其他应用的界面，此版本的 NexFlow 无法运行。请改用 GitHub 版导入。</string>
+    <string name="flows_import_parse_failed">此文件不是有效的流程（%1$s）。</string>
+    <string name="flows_import_archive_unsupported">不再支持导入 zip 或流程包文件。请选择 .flow 文件。</string>
+    <string name="flows_import_no_macros">此 MacroDroid 文件中没有任何宏。</string>
     <string name="fd_export_failed">无法导出此流程。</string>
     <string name="act_ui_scroll_to_label">滚动到目标</string>
     <string name="act_ui_long_press_label">长按目标</string>

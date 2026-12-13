@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "NexFlow Flow v2",
-  "description": "Wire shape. Also validate packages, bindings, assets, execution policies and capabilities using the Flow contract.",
+  "description": "Wire shape. Also validate packages, bindings, execution policies and capabilities using the Flow contract.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -1829,12 +1829,6 @@
     "execution": {
       "$ref": "#/$defs/com.nexflow.core.flowschema.FlowExecution"
     },
-    "assets": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/com.nexflow.core.flowschema.FlowAsset"
-      }
-    },
     "source": {
       "anyOf": [
         {
@@ -1861,8 +1855,7 @@
     "actions",
     "variables",
     "requirements",
-    "execution",
-    "assets"
+    "execution"
   ],
   "$defs": {
     "NODE": {
@@ -2110,38 +2103,6 @@
         }
       }
     },
-    "com.nexflow.core.flowschema.FlowAsset": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "path": {
-          "type": "string"
-        },
-        "mime_type": {
-          "type": "string"
-        },
-        "sha256": {
-          "type": "string"
-        },
-        "width": {
-          "type": "integer"
-        },
-        "height": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "path",
-        "mime_type",
-        "sha256",
-        "width",
-        "height"
-      ]
-    },
     "com.nexflow.core.flowschema.FlowExecution": {
       "type": "object",
       "additionalProperties": false,
@@ -2353,57 +2314,6 @@
     },
     "com.nexflow.core.flowschema.Locator": {
       "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "kind": {
-              "const": "IMAGE"
-            },
-            "package_name": {
-              "type": "string"
-            },
-            "asset_id": {
-              "type": "string"
-            },
-            "scales": {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            },
-            "window": {
-              "enum": [
-                "APP",
-                "DIALOG",
-                "IME",
-                "SYSTEM"
-              ]
-            },
-            "roi": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/com.nexflow.core.flowschema.Region"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "threshold": {
-              "type": "number"
-            },
-            "min_score_gap": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "kind",
-            "package_name",
-            "asset_id",
-            "scales"
-          ]
-        },
         {
           "type": "object",
           "additionalProperties": false,

@@ -50,7 +50,7 @@ class StoreInstallerTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).allowMainThreadQueries().build()
-        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), FlowSerializer.CURRENT_SCHEMA_VERSION, false)
+        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), false)
         globals = GlobalVariableRepositoryImpl(db.globalVariableDao())
         installer = StoreInstaller(flows, globals, db.storeInstallDao())
     }

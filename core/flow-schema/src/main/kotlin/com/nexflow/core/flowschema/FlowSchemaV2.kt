@@ -51,17 +51,16 @@ private class SchemaWriter(private val catalog: FlowCatalog) {
                 "schema_version" to obj("const" to JsonPrimitive(2)),
                 "requirements" to schema(FlowRequirements.serializer().descriptor),
                 "execution" to schema(FlowExecution.serializer().descriptor),
-                "assets" to arrayOfItems(schema(FlowAsset.serializer().descriptor)),
                 "triggers" to arrayOfItems(triggers),
                 "conditions" to arrayOfItems(conditions),
                 "actions" to arrayOfItems(actions),
             ),
-            required = setOf("requirements", "execution", "assets"),
+            required = setOf("requirements", "execution"),
         )
         return buildJsonObject {
             put("\$schema", "https://json-schema.org/draft/2020-12/schema")
             put("title", "NexFlow Flow v2")
-            put("description", "Wire shape. Also validate packages, bindings, assets, execution policies and capabilities using the Flow contract.")
+            put("description", "Wire shape. Also validate packages, bindings, execution policies and capabilities using the Flow contract.")
             flow.forEach { (key, value) -> put(key, value) }
             put("\$defs", JsonObject(definitions.toSortedMap()))
         }

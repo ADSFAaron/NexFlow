@@ -39,7 +39,6 @@ internal object TargetText {
     fun locator(context: Context, locator: Locator): String = when (locator) {
         is Locator.Node -> node(context, locator)
         is Locator.Ocr -> context.getString(R.string.tgt_ocr, match(context, locator.text))
-        is Locator.Image -> context.getString(R.string.tgt_image)
         is Locator.Point -> context.getString(R.string.tgt_point, fraction(locator.x), fraction(locator.y))
     }
 
