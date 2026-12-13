@@ -44,7 +44,7 @@ import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.core.macrodroid.MdrToFlowConverter
 import com.nexflow.core.macrodroid.parser.MdrParser
 import com.nexflow.data.FlowAssetStore
-import com.nexflow.data.acceptsV2Drafts
+import com.nexflow.data.acceptsV2Imports
 import com.nexflow.data.toDomain
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -99,10 +99,10 @@ class ImportViewModel internal constructor(
         repository: FlowRepository,
         globalVariableRepository: GlobalVariableRepository,
         assetStore: FlowAssetStore,
-    ) : this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts, assetStore)
+    ) : this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Imports, assetStore)
 
     internal constructor(repository: FlowRepository, globalVariableRepository: GlobalVariableRepository) :
-        this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts)
+        this(repository, globalVariableRepository, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Imports)
 
     private val _result = MutableStateFlow<ImportResult?>(null)
     val result: StateFlow<ImportResult?> = _result.asStateFlow()

@@ -67,6 +67,69 @@ class RecordingEditsTest {
         assertTrue("\"prompt\":\"輸入車牌號碼\"" in stored, stored)
     }
 
+    private val threeTaps: Flow = recorded(listOf(
+        RecordedStep.Start(chrome, open = false),
+        RecordedStep.Tap(chrome, RecordedNode(resourceId = "A", text = "Aa")),
+        RecordedStep.Tap(chrome, RecordedNode(resourceId = "B", text = "Bb")),
+        RecordedStep.Tap(chrome, RecordedNode(resourceId = "C", text = "Cc")),
+    )).toDomain()
+
+    private fun Flow.taps() = actions.sortedBy { it.order }.filter { it.type == ActionType.UI_TAP }
+
+    private fun Flow.shape() = actions.sortedBy { it.order }.map { it.type }
+
+    private fun Flow.waitTargets() = actions.sortedBy { it.order }.filter { it.type == ActionType.UI_WAIT }
+        .map { (it.waitTarget()?.primary as? Locator.Node)?.resourceId }
+
+    @Test
+    fun `deleting a recorded step deletes its wait, so no wait is left for a page that never comes`() {
+        val middle = threeTaps.taps()[1]
+        val edited = threeTaps.withoutStep(middle.id)
+        assertEquals(
+            listOf(ActionType.UI_WAIT, ActionType.UI_TAP, ActionType.UI_WAIT, ActionType.UI_TAP),
+            edited.shape(),
+        )
+        assertEquals(listOf("A", "C"), edited.waitTargets())
+        assertEquals(edited.actions.indices.toList(), edited.actions.sortedBy { it.order }.map { it.order })
+    }
+
+    @Test
+    fun `a wait whose step before it was deleted stops checking for what that step brought up`() {
+        val first = threeTaps.taps().first()
+        val edited = threeTaps.withoutStep(first.id)
+        val waits = edited.actions.sortedBy { it.order }.filter { it.type == ActionType.UI_WAIT }
+        assertEquals(2, waits.size)
+        waits.forEach { wait ->
+            val kinds = wait.policy!!.preconditions.map { it::class }
+            assertTrue(kinds.all { it == UiPredicate.AppForeground::class || it == UiPredicate.TargetPresent::class }, "$kinds")
+        }
+    }
+
+    @Test
+    fun `undoing a delete puts the step and its wait back where they were`() {
+        val middle = threeTaps.taps()[1]
+        val removed = threeTaps.stepWithGuard(middle.id)
+        assertEquals(2, removed.size)
+        val restored = threeTaps.withoutStep(middle.id).withSteps(removed)
+        assertEquals(threeTaps.shape(), restored.shape())
+        assertEquals(threeTaps.waitTargets(), restored.waitTargets())
+    }
+
+    @Test
+    fun `a wait follows the step it now stands in front of after reordering`() {
+        val sorted = threeTaps.actions.sortedBy { it.order }.toMutableList()
+        // Move the last tap (C) to the front, leaving every wait in front of a different step.
+        sorted.add(0, sorted.removeAt(sorted.lastIndex))
+        val reordered = threeTaps.copy(actions = sorted.mapIndexed { i, a -> a.copy(order = i) })
+        val edited = reordered.relaxWaitsMovedFrom(threeTaps)
+        val ordered = edited.actions.sortedBy { it.order }
+        ordered.forEachIndexed { i, action ->
+            if (action.type != ActionType.UI_WAIT) return@forEachIndexed
+            val next = ordered.getOrNull(i + 1)?.recordedTarget() ?: return@forEachIndexed
+            assertEquals(next, action.waitTarget(), "wait at $i")
+        }
+    }
+
     @Test
     fun `appended steps follow the last step and keep the flow valid`() {
         val more = recorded(

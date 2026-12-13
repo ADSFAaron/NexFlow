@@ -48,6 +48,52 @@ class RecordingFlowBuilderTest {
         RecordedStep.Tap(chrome, RecordedNode(resourceId = "NextButton", text = "下一步"), detailPage),
     )
 
+    private val line = "jp.naver.line.android"
+
+    private fun errors(flow: FlowJson) =
+        FlowSchemaValidator.validate(flow, flavor = "github", expectedVersion = 2).filter { it.isError }
+
+    @Test
+    fun `switching to another app brings it forward without restarting it`() {
+        val flow = build(listOf(
+            RecordedStep.Start(chrome, "https://example.com/"),
+            RecordedStep.Tap(chrome, RecordedNode(text = "Copy")),
+            RecordedStep.SwitchApp(line),
+            RecordedStep.Tap(line, RecordedNode(resourceId = "$line:id/send", text = "Send")),
+        ))
+        val open = flow.actions.single { it.type == "OPEN_APP" }
+        assertEquals(JsonPrimitive(line), open.config["package_name"])
+        assertEquals(JsonPrimitive(false), open.config["fresh_start"])
+        // The step after it waits for the app to be in front.
+        val next = flow.actions[flow.actions.indexOf(open) + 1]
+        assertEquals("UI_WAIT", next.type)
+        assertTrue(UiPredicate.AppForeground(line) in next.policy!!.preconditions)
+        assertTrue(errors(flow).isEmpty(), "${errors(flow)}")
+    }
+
+    @Test
+    fun `an app opened by a tap gets no step of its own`() {
+        val flow = build(listOf(
+            RecordedStep.Start(chrome, "https://example.com/"),
+            RecordedStep.Tap(chrome, RecordedNode(text = "Share")),
+            RecordedStep.Tap(line, RecordedNode(text = "Send")),
+        ))
+        assertEquals(0, flow.actions.count { it.type == "OPEN_APP" })
+    }
+
+    @Test
+    fun `a long press replays as one and asks for the gesture capability`() {
+        val flow = build(listOf(
+            RecordedStep.Start(chrome, "https://example.com/"),
+            RecordedStep.LongPress(chrome, RecordedNode(resourceId = "image", className = "android.widget.Image")),
+        ))
+        val press = flow.actions.last()
+        assertEquals("UI_LONG_PRESS", press.type)
+        assertEquals("UI_WAIT", flow.actions[flow.actions.lastIndex - 1].type)
+        assertTrue("ui.gestures" in flow.requirements!!.capabilities)
+        assertTrue(errors(flow).isEmpty(), "${errors(flow)}")
+    }
+
     private fun lastWait(flow: FlowJson) = flow.actions.last { it.type == "UI_WAIT" }.policy!!.preconditions
 
     private fun label(text: String) =

@@ -295,6 +295,7 @@
     <string name="recording_overlay_idle">アプリを開いて、いつもどおり一度操作してください</string>
     <string name="recording_overlay_bind">このステップで使う要素をタップ</string>
     <string name="recording_overlay_tap">「%1$s」をタップ</string>
+    <string name="recording_overlay_long_press">「%1$s」を長押し</string>
     <string name="recording_overlay_text">「%1$s」に入力</string>
     <string name="recording_overlay_switch_on">「%1$s」をオン</string>
     <string name="recording_overlay_switch_off">「%1$s」をオフ</string>
@@ -302,6 +303,9 @@
     <string name="recording_overlay_stop">記録を停止</string>
     <string name="recording_flow_name">記録 %1$s</string>
     <string name="recording_failed">記録を保存できませんでした。</string>
+    <plurals name="recording_unbound">
+        <item quantity="other">%d 件のステップで対象を取得できませんでした。タップして選択してください。</item>
+    </plurals>
     <string name="fd_var_ask_on_run">実行時に入力</string>
     <string name="fd_var_ask_on_run_hint">手動で実行するたびに先に値を入力します。フローを共有するときは空になります。</string>
     <string name="fd_var_prompt">質問</string>

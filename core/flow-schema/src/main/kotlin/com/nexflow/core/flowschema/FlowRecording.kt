@@ -81,6 +81,19 @@ sealed interface RecordedStep {
         val checked: Boolean,
         val screenTexts: List<String> = emptyList(),
     ) : RecordedStep
+
+    /** A press held long enough to open a menu: an image's "copy", a field's "paste". */
+    data class LongPress(
+        override val packageName: String,
+        val node: RecordedNode,
+        val screenTexts: List<String> = emptyList(),
+    ) : RecordedStep
+
+    /**
+     * The user went to another app on their own (home screen, recents, a gesture), not by tapping
+     * something that opened it. Replayed by bringing that app forward as it was left.
+     */
+    data class SwitchApp(override val packageName: String) : RecordedStep
 }
 
 /**
@@ -215,6 +228,23 @@ object RecordingFlowBuilder {
                     } else {
                         waitFor(step.packageName, target, step.screenTexts)
                         add("UI_TAP", encode(UiTapConfig(target, allowClickableAncestor = true)))
+                    }
+                }
+                is RecordedStep.SwitchApp -> {
+                    // Not fresh_start: the user's next touch is wherever they left that app.
+                    add("OPEN_APP", JsonObject(mapOf(
+                        "package_name" to JsonPrimitive(step.packageName),
+                        "fresh_start" to JsonPrimitive(false),
+                    )))
+                }
+                is RecordedStep.LongPress -> {
+                    packages += step.packageName
+                    val target = target(step.packageName, step.node, editable = false)
+                    if (target == null) {
+                        add("UI_LONG_PRESS", encode(UiLongPressConfig()), origin = pending())
+                    } else {
+                        waitFor(step.packageName, target, step.screenTexts)
+                        add("UI_LONG_PRESS", encode(UiLongPressConfig(target)))
                     }
                 }
                 is RecordedStep.SetChecked -> {

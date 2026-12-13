@@ -40,7 +40,11 @@ import com.nexflow.data.FlowAssetStore
 import com.nexflow.data.FlowExportDocument
 import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.bindUiTap
+import com.nexflow.data.relaxWaitsMovedFrom
 import com.nexflow.data.retargetWait
+import com.nexflow.data.stepWithGuard
+import com.nexflow.data.withSteps
+import com.nexflow.data.withoutStep
 import com.nexflow.data.applyTypedActionEdit
 import com.nexflow.data.store.SecretMask
 import com.nexflow.data.local.dao.StoreInstallDao
@@ -260,22 +264,22 @@ class FlowDetailViewModel @Inject constructor(
         copy(actions = actions.map { if (it.id == action.id) action else it })
     }
 
-    fun removeAction(id: String) = edit {
-        copy(
-            actions = actions.filter { it.id != id }
-                .mapIndexed { i, a -> a.copy(order = i) },
-        )
+    /**
+     * Deletes a step. A recorded step's wait goes with it, and the waits that stood next to them
+     * are relaxed, so the run does not stop at a page that the deleted step used to bring up.
+     * @return what was removed, for [restoreActions].
+     */
+    fun removeAction(id: String): List<Action> {
+        val removed = flow.value?.stepWithGuard(id).orEmpty()
+        edit { withoutStep(id) }
+        return removed
     }
 
     /**
-     * Re-inserts an action captured before [removeAction] at its original position —
+     * Re-inserts what [removeAction] returned at the original positions —
      * the undo path of the delete snackbar. Orders are re-normalised afterwards.
      */
-    fun restoreAction(action: Action) = edit {
-        val sorted = actions.sortedBy { it.order }.toMutableList()
-        sorted.add(action.order.coerceIn(0, sorted.size), action)
-        copy(actions = sorted.mapIndexed { i, a -> a.copy(order = i) })
-    }
+    fun restoreActions(actions: List<Action>) = edit { withSteps(actions) }
 
     /** Adds a new variable ([originalName] = null) or replaces the one named [originalName]. */
     fun saveVariable(originalName: String?, variable: Variable) = edit {
@@ -489,8 +493,10 @@ class FlowDetailViewModel @Inject constructor(
         val sorted = current.actions.sortedBy { it.order }.toMutableList()
         sorted.add(toIndex, sorted.removeAt(fromIndex))
         val reordered = sorted.mapIndexed { i, a -> a.copy(order = i) }
+        // A wait left in front of another step would hold for a page that never comes.
+        val moved = current.copy(actions = reordered).relaxWaitsMovedFrom(current)
         viewModelScope.launch {
-            repository.save(current.copy(actions = reordered, updatedAt = System.currentTimeMillis()))
+            repository.save(moved.copy(updatedAt = System.currentTimeMillis()))
         }
     }
 

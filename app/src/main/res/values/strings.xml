@@ -302,6 +302,7 @@
     <string name="recording_overlay_idle">Open the app and do the task once</string>
     <string name="recording_overlay_bind">Tap the element this step should use</string>
     <string name="recording_overlay_tap">Tap “%1$s”</string>
+    <string name="recording_overlay_long_press">Long-press “%1$s”</string>
     <string name="recording_overlay_text">Fill in “%1$s”</string>
     <string name="recording_overlay_switch_on">Turn on “%1$s”</string>
     <string name="recording_overlay_switch_off">Turn off “%1$s”</string>
@@ -309,6 +310,10 @@
     <string name="recording_overlay_stop">Stop recording</string>
     <string name="recording_flow_name">Recorded %1$s</string>
     <string name="recording_failed">The recording could not be saved.</string>
+    <plurals name="recording_unbound">
+        <item quantity="one">%d step wasn\'t captured. Tap it to pick its target.</item>
+        <item quantity="other">%d steps weren\'t captured. Tap them to pick their targets.</item>
+    </plurals>
     <string name="fd_var_ask_on_run">Ask when run</string>
     <string name="fd_var_ask_on_run_hint">Each manual run asks for the value first. Cleared when the flow is shared.</string>
     <string name="fd_var_prompt">Question</string>

@@ -15,7 +15,6 @@
     <string name="fixture_find_targets" translatable="false">Find targets</string>
     <string name="fixture_target_picker" translatable="false">Select a target</string>
     <string name="fixture_try_tap" translatable="false">Try node tap</string>
-    <string name="fixture_service_description" translatable="false">This debug service can read visible UI nodes on demand and send guarded clicks in the accessibility trial. It also supports NexFlow’s existing app launch triggers, gestures, and screenshots.</string>
     <string name="fixture_instructions" translatable="false">Enable the service for this test app, then find and select a target.</string>
     <string name="fixture_targets_found" translatable="false">Targets found: %1$d</string>
     <string name="fixture_dispatched" translatable="false">Click dispatched</string>
