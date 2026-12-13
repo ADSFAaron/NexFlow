@@ -134,6 +134,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -318,12 +319,18 @@ fun FlowsScreen(
     // A finished recording lands here: open the flow it produced so the user can review and run it.
     val recorder = remember(context) { FlowRecorder.from(context) }
     val recording by recorder.state.collectAsState()
+    val unboundText = pluralStringResource(R.plurals.recording_unbound, recording.unbound, recording.unbound)
     LaunchedEffect(recording.savedFlowId, recording.failed) {
         val saved = recording.savedFlowId
         if (saved == null && !recording.failed) return@LaunchedEffect
+        val unbound = recording.unbound
         recorder.consumeSaved()
-        if (saved != null) onFlowClick(saved, null)
-        else Toast.makeText(context, R.string.recording_failed, Toast.LENGTH_LONG).show()
+        if (saved != null) {
+            onFlowClick(saved, null)
+            if (unbound > 0) Toast.makeText(context, unboundText, Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(context, R.string.recording_failed, Toast.LENGTH_LONG).show()
+        }
     }
 
     val permissionSetup by vm.permissionSetup.collectAsState()

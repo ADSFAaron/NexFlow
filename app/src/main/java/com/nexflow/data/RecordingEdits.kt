@@ -103,6 +103,61 @@ internal fun Flow.retargetWait(actionId: String, target: TargetSpec): Flow {
 }
 
 /**
+ * A recorded step comes with a wait in front of it that holds the run until the page it needs is
+ * up. These keep that pairing through edits: a wait that is left in front of a different step, or
+ * after a different step, would otherwise hold for a page that never comes and stall the run.
+ */
+private fun List<Action>.waitNeighbours(): Map<String, Pair<String?, String?>> =
+    withIndex().filter { it.value.type == ActionType.UI_WAIT }.associate { (i, wait) ->
+        wait.id to (getOrNull(i - 1)?.id to getOrNull(i + 1)?.id)
+    }
+
+/** The step with the wait that guards it, which go together when it is deleted. */
+internal fun Flow.stepWithGuard(id: String): List<Action> {
+    val sorted = actions.sortedBy { it.order }
+    val index = sorted.indexOfFirst { it.id == id }
+    if (index < 0) return emptyList()
+    val guard = sorted.getOrNull(index - 1)?.takeIf { it.type == ActionType.UI_WAIT && sorted[index].type != ActionType.UI_WAIT }
+    return listOfNotNull(guard, sorted[index])
+}
+
+/** Deletes a step and its guard, then relaxes the waits whose neighbours changed. */
+internal fun Flow.withoutStep(id: String): Flow {
+    val dropped = stepWithGuard(id).map { it.id }.toSet()
+    val kept = actions.sortedBy { it.order }.filter { it.id !in dropped }
+    return copy(actions = kept.mapIndexed { i, a -> a.copy(order = i) }).relaxWaitsMovedFrom(this)
+}
+
+/** Puts back what [withoutStep] removed, each at the position it had. */
+internal fun Flow.withSteps(restored: List<Action>): Flow {
+    val sorted = actions.sortedBy { it.order }.toMutableList()
+    restored.sortedBy { it.order }.forEach { sorted.add(it.order.coerceIn(0, sorted.size), it) }
+    return copy(actions = sorted.mapIndexed { i, a -> a.copy(order = i) })
+}
+
+/**
+ * A wait whose neighbours differ from [before] holds only for what is still true wherever it now
+ * stands: the app in front, and the element of the step after it. The page check, which was
+ * about what the step before it brought up, is dropped.
+ */
+internal fun Flow.relaxWaitsMovedFrom(before: Flow): Flow {
+    val sorted = actions.sortedBy { it.order }
+    val was = before.actions.sortedBy { it.order }.waitNeighbours()
+    val moved = sorted.waitNeighbours().filter { (id, around) -> id in was && was[id] != around }
+    if (moved.isEmpty()) return this
+    return copy(actions = actions.map { action ->
+        val next = moved[action.id]?.second ?: return@map action
+        val policy = action.policy ?: return@map action
+        val target = actions.singleOrNull { it.id == next }?.recordedTarget()
+        val pkg = (target?.primary as? Locator.Node)?.packageName
+            ?: policy.preconditions.filterIsInstance<UiPredicate.AppForeground>().lastOrNull()?.packageName
+        action.copy(policy = policy.copy(
+            preconditions = listOfNotNull(pkg?.let(UiPredicate::AppForeground), target?.let(UiPredicate::TargetPresent)),
+        ))
+    })
+}
+
+/**
  * Points the wait right before [actionId] from [old] to [new]. A recorded step waits for its own
  * target first; left alone, that wait would keep looking for the element the step no longer uses
  * and the run would stall there.
