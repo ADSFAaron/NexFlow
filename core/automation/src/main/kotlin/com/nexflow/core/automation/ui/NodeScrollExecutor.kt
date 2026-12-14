@@ -51,8 +51,9 @@ class NodeScrollExecutor(private val driver: UiNodeDriver) : ActionPreflight {
         } catch (error: IllegalArgumentException) {
             return fail(error.message ?: "CONFIG")
         }
+        val lastRead = LastRead()
         return withTimeoutOrNull(step.policy.timeoutMs ?: 15_000) {
-            var current = driver.observe(step.app)
+            var current = driver.observe(step.app).also(lastRead::record)
             for (index in 0..step.maxScrolls) {
                 if (current is UiResult.Failed) return@withTimeoutOrNull fail(current.reason)
                 val screen = (current as UiResult.Available).value
@@ -88,7 +89,7 @@ class NodeScrollExecutor(private val driver: UiNodeDriver) : ActionPreflight {
                 var seenUnchanged = false
                 val progressed = withTimeoutOrNull(PROGRESS_TIMEOUT_MS) progress@{
                     while (true) {
-                        when (val observed = driver.observe(step.app)) {
+                        when (val observed = driver.observe(step.app).also(lastRead::record)) {
                             is UiResult.Available -> {
                                 val latest = observed.value
                                 if (!screen.identity.sameWindow(latest.identity)) return@progress null
@@ -112,7 +113,7 @@ class NodeScrollExecutor(private val driver: UiNodeDriver) : ActionPreflight {
                 run.finishStep()
             }
             fail("SCROLL_LIMIT")
-        } ?: if (run.pendingUiDispatch != null) uncertain(action) else fail("TIMEOUT")
+        } ?: if (run.pendingUiDispatch != null) uncertain(action) else driver.timedOut(lastRead)
     }
 
     private fun prepare(flow: Flow, action: Action): Prepared {

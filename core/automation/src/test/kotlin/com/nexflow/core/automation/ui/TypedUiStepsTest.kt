@@ -43,6 +43,7 @@ import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.TextOperation
 import com.nexflow.core.flowschema.TextTransformConfig
 import com.nexflow.core.flowschema.UiAssertConfig
+import com.nexflow.core.flowschema.UiLongPressConfig
 import com.nexflow.core.flowschema.UiPredicate
 import com.nexflow.core.flowschema.UiQueryConfig
 import com.nexflow.core.flowschema.UiWaitConfig
@@ -276,6 +277,91 @@ class TypedUiStepsTest {
         assertEquals(InterpreterResult.Success, result)
         assertEquals(2, calls)
         assertEquals(1, dispatched)
+    }
+
+    @Test
+    fun `a switch that is present but not yet usable is looked at again and toggled once`() = runTest {
+        var calls = 0
+        var dispatched = 0
+        var checked = false
+        val driver = object : UiNodeDriver {
+            override suspend fun observe(packageName: String): UiResult<ScreenSnapshot> {
+                val original = (screen(1) as UiResult.Available).value
+                return UiResult.Available(original.copy(nodes = original.nodes.map { it.copy(checked = checked) }))
+            }
+
+            override suspend fun perform(
+                snapshot: ScreenSnapshot, target: TargetSpec, command: NodeCommand,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<Unit> {
+                // Present, but disabled for the first two looks: nothing is sent to Android.
+                if (++calls <= 2) return UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+                onDispatchStarted()
+                dispatched++
+                checked = true
+                return UiResult.Available(Unit)
+            }
+
+            override suspend fun tap(
+                snapshot: ScreenSnapshot, target: TargetSpec, allowClickableAncestor: Boolean,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<TapDispatch> = error("Only the typed state change should dispatch")
+        }
+        val set = action(ActionType.UI_SET_CHECKED,
+            Json.encodeToJsonElement(UiSetCheckedConfig(true, target)), ActionPolicy(stableMs = 0))
+        val step = NodeMutationExecutor(ActionType.UI_SET_CHECKED, driver, testScheduler.timeSource)
+        assertEquals(InterpreterResult.Success,
+            FlowInterpreter(mapOf(ActionType.UI_SET_CHECKED to step)).execute(flow(listOf(set), emptyList())))
+        assertEquals(3, calls)
+        assertEquals(1, dispatched)
+    }
+
+    @Test
+    fun `a long press waits for its element to become usable, and says why if it never does`() = runTest {
+        val bounds = UiBounds(0, 0, 100, 100)
+        fun pressing(usableAfter: Int) = object : UiNodeDriver {
+            var looks = 0
+            var gestures = 0
+
+            override suspend fun observe(packageName: String): UiResult<ScreenSnapshot> {
+                val usable = ++looks > usableAfter
+                return UiResult.Available(ScreenSnapshot(
+                    ScreenIdentity(1, 0, 1, app, 0, 0, bounds, bounds, bounds), 0,
+                    listOf(UiNode(listOf(0), "price", "x", null, null, bounds, true, usable, false, null)),
+                ))
+            }
+
+            override suspend fun gesture(
+                snapshot: ScreenSnapshot, guard: TargetSpec, strokes: List<DisplayStroke>,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<Unit> {
+                onDispatchStarted()
+                gestures++
+                return UiResult.Available(Unit)
+            }
+
+            override suspend fun tap(
+                snapshot: ScreenSnapshot, target: TargetSpec, allowClickableAncestor: Boolean,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<TapDispatch> = error("Only the gesture should dispatch")
+        }
+        val press = action(ActionType.UI_LONG_PRESS, Json.encodeToJsonElement(UiLongPressConfig(target)), ActionPolicy())
+        suspend fun run(driver: UiNodeDriver) = FlowInterpreter(
+            mapOf(ActionType.UI_LONG_PRESS to UiGestureExecutor(ActionType.UI_LONG_PRESS, driver)),
+        ).execute(flow(listOf(press), emptyList()))
+
+        val recovers = pressing(usableAfter = 3)
+        assertEquals(InterpreterResult.Success, run(recovers))
+        assertEquals(4, recovers.looks)
+        assertEquals(1, recovers.gestures)
+
+        val never = pressing(usableAfter = Int.MAX_VALUE)
+        assertEquals(
+            InterpreterResult.Failure(LogText.of("ui_node_change_failed", UiFailure.TARGET_NOT_ACTIONABLE)),
+            run(never),
+        )
+        assertEquals(12, never.looks)
+        assertEquals(0, never.gestures)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

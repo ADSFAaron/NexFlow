@@ -99,7 +99,7 @@ class NodeReadExecutor(
                     Truth.FALSE -> failure("ASSERTION_FAILED")
                     Truth.UNKNOWN -> failure("OBSERVATION_UNKNOWN")
                 }
-            } ?: timedOut(lastRead)
+            } ?: driver.timedOut(lastRead)
             is UiWaitConfig -> withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
                 val expected = if (config.expectedResult) Truth.TRUE else Truth.FALSE
                 val interval = if (regionStability == null) 100L else VISUAL_SAMPLE_INTERVAL_MS
@@ -107,7 +107,7 @@ class NodeReadExecutor(
                     observePredicates(run.flow, app, policy.preconditions, regionStability, lastRead)
                 }
                 ActionResult.Success
-            } ?: timedOut(lastRead)
+            } ?: driver.timedOut(lastRead)
             else -> failure("CONFIG")
         }
     }
@@ -120,7 +120,7 @@ class NodeReadExecutor(
         lastRead: LastRead,
     ): Truth {
         val observed = driver.observe(app)
-        lastRead.outcome = (observed as? UiResult.Failed)?.reason?.name ?: NOT_MET
+        lastRead.record(observed)
         if (observed is UiResult.Failed && regionStability != null) {
             regionStability.reset()
             return Truth.UNKNOWN
@@ -333,21 +333,6 @@ class NodeReadExecutor(
     }
 
     private data class Prepared(val config: V2ActionConfig, val app: String, val policy: ActionPolicy)
-
-    /** How the most recent screen read ended: a [UiFailure] name, or [NOT_MET] for a read that worked. */
-    private class LastRead {
-        var outcome: String? = null
-    }
-
-    /**
-     * A wait that ran out of time is the failure people most need explained: was the app never in
-     * front, was the screen unreadable, or was it simply not showing the target. Who is in front is
-     * asked once, now, since [UiNodeDriver.observe] only reports that it was not the expected app.
-     */
-    private suspend fun timedOut(lastRead: LastRead): ActionResult.Failure {
-        val front = withTimeoutOrNull(FOREGROUND_LOOKUP_MS) { driver.foregroundPackage() }
-        return ActionResult.Failure(LogText.of("ui_read_timeout", front ?: "?", lastRead.outcome ?: "NONE"))
-    }
     private data class QueryValue(val value: String? = null, val status: String)
 
     private fun failure(reason: String) = ActionResult.Failure(LogText.of("ui_read_failed", reason))
@@ -355,7 +340,5 @@ class NodeReadExecutor(
     private companion object {
         const val DEFAULT_TIMEOUT_MS = 10_000L
         const val VISUAL_SAMPLE_INTERVAL_MS = 1_000L
-        const val FOREGROUND_LOOKUP_MS = 1_000L
-        const val NOT_MET = "NOT_MET"
     }
 }

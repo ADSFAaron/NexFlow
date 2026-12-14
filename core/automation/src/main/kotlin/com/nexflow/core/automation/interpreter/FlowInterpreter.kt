@@ -41,6 +41,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import com.nexflow.core.automation.LogText
 import com.nexflow.core.flowschema.BindingStatus
+import com.nexflow.core.flowschema.UiPredicates
 
 /**
  * One action's outcome as the interpreter sees it, before a run has an id to file it under.
@@ -187,9 +188,14 @@ class FlowInterpreter(
     /** Renders an interpolated config for the log; `null` unless the user opted into detail. */
     private fun StepSink.configOf(action: Action): String? =
         if (recordResolvedConfig) {
-            action.config.entries
+            // A wait or check has no config of its own: what it waits for is in its conditions.
+            val waitsFor = action.policy?.preconditions
+                ?.takeIf { it.isNotEmpty() && (action.type == ActionType.UI_WAIT || action.type == ActionType.UI_ASSERT) }
+                ?.let { "$PRECONDITIONS_KEY: ${UiPredicates.encode(it)}" }
+            (action.config.entries
                 .filter { it.value.isNotBlank() }
-                .joinToString("\n") { (k, v) -> "$k: $v" }
+                .map { (k, v) -> "$k: $v" } + listOfNotNull(waitsFor))
+                .joinToString("\n")
                 .takeIf { it.isNotEmpty() }
         } else {
             null
@@ -654,6 +660,9 @@ class FlowInterpreter(
         // Tokens for StepReport.note. The UI turns these into localized text at render time, so a
         // log written in one language still reads correctly after the user switches to another.
         // The two carrying an argument keep the trailing colon in the constant.
+        /** The line of a wait's logged config that holds its conditions; the run log reads it back. */
+        const val PRECONDITIONS_KEY = "preconditions"
+
         const val NOTE_DISABLED = "disabled"
         const val NOTE_IF_TRUE = "if_true"
         const val NOTE_IF_FALSE = "if_false"

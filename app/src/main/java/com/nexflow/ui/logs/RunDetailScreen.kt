@@ -498,6 +498,16 @@ private fun StepRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // What the step was doing — which element, which wait — before how it ended.
+                    val subject = remember(step) { UiStepSubject.of(context, step) }
+                    if (subject != null) {
+                        Text(
+                            subject,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     val note = noteText(context, step, row.repeatRounds)
                     if (note != null) {
                         Text(
@@ -601,6 +611,7 @@ internal fun transcriptOf(context: Context, detail: RunDetail): String = buildSt
         appendLine()
         // noteText needs the row's round count, which only the repeat header has; the raw token
         // is honest here and keeps the transcript free of a second flattening pass.
+        UiStepSubject.of(context, step)?.let { appendLine("$indent    $it") }
         step.note?.let { appendLine("$indent    [$it]") }
         LogMessages.render(context, step.errorMessage)?.let { appendLine("$indent    $it") }
         step.resolvedConfig?.lineSequence()?.forEach { appendLine("$indent    $it") }

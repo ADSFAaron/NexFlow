@@ -60,8 +60,12 @@ class NodeMutationExecutor(
             return failure(error.message ?: "CONFIG")
         }
         var latest: Truth? = null
+        val lastRead = LastRead()
+        // A field that is present but not yet editable, or a switch not yet enabled, is looked at
+        // again before anything is sent; see [awaitActionable].
+        suspend fun attempt() = awaitActionable(run) { changeOnce(run, action, step).also(lastRead::record) }
         val result = withTimeoutOrNull(step.policy.timeoutMs ?: 10_000) {
-            var result = changeOnce(run, action, step)
+            var result = attempt()
             // Churn before the platform call is safe to re-observe. No replay is allowed once
             // Android received the state-changing request.
             var remaining = 5
@@ -69,7 +73,7 @@ class NodeMutationExecutor(
                 run.pendingUiDispatch == null && remaining-- > 0
             ) {
                 delay(80)
-                result = changeOnce(run, action, step)
+                result = attempt()
             }
             if (result is UiResult.Failed) return@withTimeoutOrNull dispatchFailure(result, action)
             if (!(result as UiResult.Available).value) {
@@ -82,7 +86,7 @@ class NodeMutationExecutor(
             ActionResult.Completed(NOTE_NODE_STATE_VERIFIED)
         }
         return result ?: when {
-            run.pendingUiDispatch == null -> failure("TIMEOUT")
+            run.pendingUiDispatch == null -> driver.timedOut(lastRead)
             latest == Truth.FALSE -> failure("POSTCONDITION_FAILED")
             else -> uncertain(action)
         }
