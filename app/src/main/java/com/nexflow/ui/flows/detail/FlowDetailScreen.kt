@@ -86,6 +86,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -124,6 +125,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -1416,8 +1418,16 @@ private fun FlowControlsBar(
                     }
                 }
                 if (runPhase == RunPhase.RUNNING || runPhase == RunPhase.PAUSED || runPhase == RunPhase.WAITING_USER) {
-                    val label = if (runPhase == RunPhase.RUNNING) R.string.run_control_pause else R.string.run_control_resume
-                    TextButton(onClick = onPauseOrResume) { Text(stringResource(label)) }
+                    val pausing = runPhase == RunPhase.RUNNING
+                    // An icon like the stop button beside it; the word is what a screen reader says.
+                    FilledTonalIconButton(onClick = onPauseOrResume) {
+                        Icon(
+                            imageVector = if (pausing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(
+                                if (pausing) R.string.run_control_pause else R.string.run_control_resume,
+                            ),
+                        )
+                    }
                 }
                 Spacer(Modifier.width(4.dp))
                 // The icon already crossfades; animate the container/content colors on the
