@@ -126,6 +126,15 @@ class UiTapExecutorTest {
     }
 
     @Test
+    fun `a window that is briefly not the active one is looked at again`() = runTest {
+        // Raising a web field's keyboard or autofill list takes the active window for a moment.
+        val driver = FakeDriver(wrongWindowLooks = 4)
+        assertEquals(InterpreterResult.Success, execute(driver, listOf(action())))
+        assertEquals(5, driver.attempts)
+        assertEquals(1, driver.dispatches)
+    }
+
+    @Test
     fun `tap never retries if Android may have received the request`() = runTest {
         val driver = FakeDriver(staleAfter = true)
         val step = action()
@@ -232,6 +241,8 @@ class UiTapExecutorTest {
         private val notActionableLooks: Int = 0,
         /** The first this-many taps find the screen changed under them before anything is sent. */
         private val staleLooks: Int = 0,
+        /** The first this-many taps find another window active. */
+        private val wrongWindowLooks: Int = 0,
     ) : UiNodeDriver {
         var dispatches = 0
         var attempts = 0
@@ -265,6 +276,7 @@ class UiTapExecutorTest {
             attempts++
             if (staleBefore && attempts == 1) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
             if (attempts <= staleLooks) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+            if (attempts <= wrongWindowLooks) return UiResult.Failed(UiFailure.WRONG_WINDOW)
             if (attempts <= notActionableLooks) return UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
             if (!acceptsFreshSnapshot(fresh)) return UiResult.Failed(UiFailure.PRECONDITION_FAILED)
             onDispatchStarted()
