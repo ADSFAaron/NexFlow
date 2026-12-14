@@ -92,6 +92,11 @@ class AndroidUiNodeDriver @Inject constructor(
             capture(connection, packageName, currentCoroutineContext())
         }
 
+    override suspend fun foregroundPackage(): String? = withContext(Dispatchers.IO) {
+        val connection = active.get() ?: return@withContext null
+        connection.service.rootInActiveWindow?.useNode { it.packageName?.toString() }
+    }
+
     override suspend fun tap(
         snapshot: ScreenSnapshot,
         target: TargetSpec,

@@ -138,7 +138,33 @@ class TypedUiStepsTest {
         )
         val result = FlowInterpreter(mapOf(ActionType.UI_WAIT to NodeReadExecutor(ActionType.UI_WAIT, driver, testScheduler.timeSource)))
             .execute(flow(listOf(wait), emptyList()))
-        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_failed", "TIMEOUT")), result)
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_timeout", "?", "SERVICE_DISCONNECTED")), result)
+    }
+
+    @Test
+    fun `a wait that times out names the app that was in front instead`() = runTest {
+        val driver = TestDriver(listOf(UiResult.Failed(UiFailure.WRONG_WINDOW)), foreground = "com.other.app")
+        val wait = action(
+            ActionType.UI_WAIT,
+            Json.encodeToJsonElement(UiWaitConfig()),
+            ActionPolicy(preconditions = listOf(present), timeoutMs = 300, stableMs = 0),
+        )
+        val result = FlowInterpreter(mapOf(ActionType.UI_WAIT to NodeReadExecutor(ActionType.UI_WAIT, driver, testScheduler.timeSource)))
+            .execute(flow(listOf(wait), emptyList()))
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_timeout", "com.other.app", "WRONG_WINDOW")), result)
+    }
+
+    @Test
+    fun `a wait on the right app that never sees its target says the screen was read`() = runTest {
+        val driver = TestDriver(listOf(screen(0)), foreground = app)
+        val wait = action(
+            ActionType.UI_WAIT,
+            Json.encodeToJsonElement(UiWaitConfig()),
+            ActionPolicy(preconditions = listOf(present), timeoutMs = 300, stableMs = 0),
+        )
+        val result = FlowInterpreter(mapOf(ActionType.UI_WAIT to NodeReadExecutor(ActionType.UI_WAIT, driver, testScheduler.timeSource)))
+            .execute(flow(listOf(wait), emptyList()))
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_timeout", app, "NOT_MET")), result)
     }
 
     @Test
@@ -329,7 +355,7 @@ class TypedUiStepsTest {
         val wait = action(ActionType.UI_WAIT, Json.encodeToJsonElement(UiWaitConfig(expectedResult = false)),
             ActionPolicy(timeoutMs = 4_500, stableMs = 0,
                 preconditions = listOf(UiPredicate.RegionStable(app, Region(0.0, 0.0, 0.5, 0.5)))))
-        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_failed", "TIMEOUT")),
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_timeout", "?", "NOT_MET")),
             FlowInterpreter(mapOf(ActionType.UI_WAIT to executor)).execute(flow(listOf(wait), emptyList())))
         assertEquals(5, reads)
     }
@@ -396,10 +422,13 @@ class TypedUiStepsTest {
     private class TestDriver(
         private val results: List<UiResult<ScreenSnapshot>>,
         private val commandResult: UiResult<Unit>? = null,
+        private val foreground: String? = null,
     ) : UiNodeDriver {
         val commands = mutableListOf<NodeCommand>()
         var observations = 0
             private set
+
+        override suspend fun foregroundPackage() = foreground
 
         override suspend fun observe(packageName: String) = results[minOf(observations++, results.lastIndex)]
 

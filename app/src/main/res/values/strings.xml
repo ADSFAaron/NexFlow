@@ -1144,6 +1144,7 @@
     <string name="act_ui_assert_label">Assert screen</string>
     <string name="act_text_transform_label">Transform text</string>
     <string name="logmsg_ui_read_failed">Screen check failed (%1$s)</string>
+    <string name="logmsg_ui_read_timeout">Timed out waiting for the screen. App in front: %1$s; last screen read: %2$s</string>
     <string name="logmsg_text_transform_failed">Text transformation failed (%1$s)</string>
     <string name="logmsg_output_unavailable">Output variable %1$s is unavailable</string>
     <string name="act_ui_set_text_label">Set field text</string>

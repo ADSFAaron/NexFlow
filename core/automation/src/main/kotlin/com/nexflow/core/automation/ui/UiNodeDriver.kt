@@ -101,6 +101,13 @@ data class DisplayStroke(val points: List<GesturePoint>, val startMs: Long, val 
 interface UiNodeDriver {
     suspend fun observe(packageName: String): UiResult<ScreenSnapshot>
 
+    /**
+     * Which app owns the active window right now, or null when none can be read (no service, a
+     * secure or locked screen). [observe] only says the wrong app is in front, not which one; a
+     * wait that times out uses this to say what it was looking at instead.
+     */
+    suspend fun foregroundPackage(): String? = null
+
     suspend fun tap(
         snapshot: ScreenSnapshot,
         target: TargetSpec,

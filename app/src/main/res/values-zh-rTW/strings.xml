@@ -1111,6 +1111,7 @@
     <string name="act_ui_assert_label">檢查畫面條件</string>
     <string name="act_text_transform_label">轉換文字</string>
     <string name="logmsg_ui_read_failed">畫面檢查失敗（%1$s）</string>
+    <string name="logmsg_ui_read_timeout">等待畫面逾時。目前在前景的 App：%1$s；最後一次讀取畫面：%2$s</string>
     <string name="logmsg_text_transform_failed">文字轉換失敗（%1$s）</string>
     <string name="logmsg_output_unavailable">輸出變數 %1$s 無法使用</string>
     <string name="act_ui_set_text_label">設定欄位文字</string>

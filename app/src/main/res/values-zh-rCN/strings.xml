@@ -1111,6 +1111,7 @@
     <string name="act_ui_assert_label">检查屏幕条件</string>
     <string name="act_text_transform_label">转换文字</string>
     <string name="logmsg_ui_read_failed">屏幕检查失败（%1$s）</string>
+    <string name="logmsg_ui_read_timeout">等待屏幕超时。当前在前台的应用：%1$s；最后一次读取屏幕：%2$s</string>
     <string name="logmsg_text_transform_failed">文字转换失败（%1$s）</string>
     <string name="logmsg_output_unavailable">输出变量 %1$s 不可用</string>
     <string name="act_ui_set_text_label">设置输入框文字</string>

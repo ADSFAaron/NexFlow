@@ -1111,6 +1111,7 @@
     <string name="act_ui_assert_label">画面の条件を確認</string>
     <string name="act_text_transform_label">テキストを変換</string>
     <string name="logmsg_ui_read_failed">画面の確認に失敗しました（%1$s）</string>
+    <string name="logmsg_ui_read_timeout">画面の待機がタイムアウトしました。前面のアプリ：%1$s／最後の画面読み取り：%2$s</string>
     <string name="logmsg_text_transform_failed">テキストの変換に失敗しました（%1$s）</string>
     <string name="logmsg_output_unavailable">出力変数 %1$s を使用できません</string>
     <string name="act_ui_set_text_label">フィールドの文字を設定</string>

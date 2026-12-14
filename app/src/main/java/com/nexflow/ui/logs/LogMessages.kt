@@ -58,6 +58,7 @@ object LogMessages {
         "ui_tap_unsupported" to Spec(R.string.logmsg_ui_tap_unsupported),
         "ui_tap_failed" to Spec(R.string.logmsg_ui_tap_failed),
         "ui_read_failed" to Spec(R.string.logmsg_ui_read_failed),
+        "ui_read_timeout" to Spec(R.string.logmsg_ui_read_timeout),
         "ui_node_change_failed" to Spec(R.string.logmsg_ui_node_change_failed),
         "ui_node_outcome_unknown" to Spec(R.string.logmsg_ui_node_outcome_unknown),
         "text_transform_failed" to Spec(R.string.logmsg_text_transform_failed),
