@@ -1157,7 +1157,7 @@
     <string name="fd_typed_complete_binding">Mark target binding complete</string>
     <string name="fd_typed_save_failed">Could not save this step.</string>
     <string name="flows_import_v2_unsupported">This flow records taps on other apps, which this version of NexFlow cannot run. Use the GitHub version to import it.</string>
-    <string name="flows_import_parse_failed">This file is not a valid flow (%1$s).</string>
+    <string name="flows_import_parse_failed">This file is not a valid flow.</string>
     <string name="flows_import_archive_unsupported">Zip and flowpack files can no longer be imported. Choose a .flow file.</string>
     <string name="flows_import_no_macros">No macros were found in this MacroDroid file.</string>
     <string name="fd_export_failed">Could not export this flow.</string>

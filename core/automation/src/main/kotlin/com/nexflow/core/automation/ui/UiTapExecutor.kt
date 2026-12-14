@@ -70,7 +70,33 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
         }
     }
 
+    /**
+     * A recorded tap is preceded by a wait that only proves the node is *present*; a tap also needs
+     * it visible, enabled and clickable (itself or an ancestor). A page that has just drawn its
+     * text, or a button that is still enabling, passes the first and not yet the second, and the
+     * same step then succeeds a moment later. Nothing has been sent to Android in that case, so
+     * looking again is safe; the last answer is reported if the target never becomes actionable.
+     */
     private suspend fun dispatchWithFreshSnapshot(
+        run: RunContext,
+        action: Action,
+        app: String,
+        config: UiTapConfig,
+        target: TargetSpec,
+        policy: ActionPolicy,
+    ): UiResult<*> {
+        var looks = 1
+        while (true) {
+            val result = dispatchOnce(run, action, app, config, target, policy)
+            val waitable = result is UiResult.Failed && result.reason == UiFailure.TARGET_NOT_ACTIONABLE &&
+                run.pendingUiDispatch == null
+            if (!waitable || looks >= ACTIONABLE_LOOKS) return result
+            looks++
+            delay(ACTIONABLE_POLL_MS)
+        }
+    }
+
+    private suspend fun dispatchOnce(
         run: RunContext,
         action: Action,
         app: String,
@@ -195,6 +221,9 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
         const val UNKNOWN_RESULT = "ui_tap_outcome_unknown"
         private const val DEFAULT_TIMEOUT_MS = 10_000L
         private const val MAX_OBSERVATIONS = 3
+        /** 12 looks, 250 ms apart: about three seconds for a target that is present to become tappable. */
+        private const val ACTIONABLE_LOOKS = 12
+        private const val ACTIONABLE_POLL_MS = 250L
     }
 }
 

@@ -1124,7 +1124,7 @@
     <string name="fd_typed_complete_binding">対象の設定を完了にする</string>
     <string name="fd_typed_save_failed">このステップを保存できませんでした。</string>
     <string name="flows_import_v2_unsupported">このフローは他のアプリの画面を操作するため、このバージョンの NexFlow では実行できません。GitHub 版でインポートしてください。</string>
-    <string name="flows_import_parse_failed">このファイルは有効なフローではありません（%1$s）。</string>
+    <string name="flows_import_parse_failed">このファイルは有効なフローではありません。</string>
     <string name="flows_import_archive_unsupported">zip やフローパックのインポートには対応していません。.flow ファイルを選択してください。</string>
     <string name="flows_import_no_macros">この MacroDroid ファイルにマクロが見つかりませんでした。</string>
     <string name="fd_export_failed">このフローをエクスポートできませんでした。</string>

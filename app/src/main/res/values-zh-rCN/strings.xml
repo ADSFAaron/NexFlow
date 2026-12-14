@@ -1124,7 +1124,7 @@
     <string name="fd_typed_complete_binding">标记目标校准完成</string>
     <string name="fd_typed_save_failed">无法保存此步骤。</string>
     <string name="flows_import_v2_unsupported">此流程会操作其他应用的界面，此版本的 NexFlow 无法运行。请改用 GitHub 版导入。</string>
-    <string name="flows_import_parse_failed">此文件不是有效的流程（%1$s）。</string>
+    <string name="flows_import_parse_failed">此文件不是有效的流程。</string>
     <string name="flows_import_archive_unsupported">不再支持导入 zip 或流程包文件。请选择 .flow 文件。</string>
     <string name="flows_import_no_macros">此 MacroDroid 文件中没有任何宏。</string>
     <string name="fd_export_failed">无法导出此流程。</string>
