@@ -28,6 +28,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A wait proves a node is *present*; acting on it also needs it visible, enabled and clickable.
  * A page that has just drawn its text, or a button that is still enabling, passes the first and
  * not yet the second, and the same step succeeds a moment later.
+ *
+ * A screen that never stops redrawing (a banner rotating, a spinner, a feed loading) does the
+ * same from the other side: every content-change event retires the snapshot a step is about to
+ * act on, so the look-then-act window can lose the race several times in a row before it wins.
  */
 
 /** 12 looks, 250 ms apart: about three seconds for a target that is present to become usable. */
@@ -35,19 +39,22 @@ private const val ACTIONABLE_LOOKS = 12
 private const val ACTIONABLE_POLL_MS = 250L
 private const val FOREGROUND_LOOKUP_MS = 1_000L
 
+private val RETRYABLE_BEFORE_DISPATCH = setOf(UiFailure.TARGET_NOT_ACTIONABLE, UiFailure.STALE_SNAPSHOT)
+
 /** [LastRead.outcome] for a screen that was read fine but did not show what the step needed. */
 internal const val READ_NOT_MET = "NOT_MET"
 
 /**
- * Runs [attempt] again while it reports [UiFailure.TARGET_NOT_ACTIONABLE], up to three seconds,
- * and only while nothing has been sent to Android: after that, looking again could repeat an
- * action. The last answer is returned if the target never becomes usable.
+ * Runs [attempt] again while it reports [UiFailure.TARGET_NOT_ACTIONABLE] or
+ * [UiFailure.STALE_SNAPSHOT], up to three seconds, and only while nothing has been sent to
+ * Android: after that, looking again could repeat an action. The last answer is returned if the
+ * target never becomes usable or the screen never holds still.
  */
 internal suspend fun <T> awaitActionable(run: RunContext, attempt: suspend () -> UiResult<T>): UiResult<T> {
     var looks = 1
     while (true) {
         val result = attempt()
-        val waitable = result is UiResult.Failed && result.reason == UiFailure.TARGET_NOT_ACTIONABLE &&
+        val waitable = result is UiResult.Failed && result.reason in RETRYABLE_BEFORE_DISPATCH &&
             run.pendingUiDispatch == null
         if (!waitable || looks >= ACTIONABLE_LOOKS) return result
         looks++
