@@ -182,6 +182,16 @@ object PickedSuggestion {
 object RecordingFlowBuilder {
     const val WAIT_MS = 20_000L
     const val HUMAN_CHECK_WAIT_MS = 180_000L
+
+    /**
+     * How long a web page's target must stay present before the step acts on it. A page draws a
+     * button before its handlers are attached, and a script that runs on a tap may still be
+     * working on the last one; the engine's usual 200 ms is for native screens, which are ready
+     * when drawn.
+     */
+    const val WEB_STABLE_MS = 600L
+
+    val BROWSER_PACKAGES = setOf("com.android.chrome", "com.chrome.beta", "com.chrome.dev")
     private const val MAX_PROMPT = 100
     private const val MAX_LABEL = 40
 
@@ -277,6 +287,7 @@ object RecordingFlowBuilder {
                     UiPredicate.AppForeground(pkg), verified, pageCheck(pkg, target, texts), UiPredicate.TargetPresent(target),
                 ),
                 timeoutMs = waitMs,
+                stableMs = WEB_STABLE_MS.takeIf { pkg in BROWSER_PACKAGES },
             ))
             waitMs = WAIT_MS
             humanCheck = null

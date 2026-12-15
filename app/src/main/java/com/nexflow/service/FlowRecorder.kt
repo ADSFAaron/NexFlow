@@ -641,7 +641,7 @@ class FlowRecorder @Inject constructor(
         private const val MAX_SCREEN_NODES = 800
         private const val SCREEN_REFRESH_MS = 400L
         private const val MAX_SCREEN_TEXTS = 80
-        private val BROWSERS = setOf("com.android.chrome", "com.chrome.beta", "com.chrome.dev")
+        private val BROWSERS = RecordingFlowBuilder.BROWSER_PACKAGES
         private val BROWSER_TOOLBAR_PREFIXES = listOf(
             "url_bar", "location_bar", "toolbar", "control_container", "tab_switcher", "tab_strip",
             "menu_button", "home_button", "bottom_toolbar", "bottom_container", "search_box",
