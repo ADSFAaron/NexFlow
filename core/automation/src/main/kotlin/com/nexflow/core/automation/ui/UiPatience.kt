@@ -18,6 +18,7 @@ package com.nexflow.core.automation.ui
 import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.execution.RunContext
 import com.nexflow.core.automation.executor.ActionResult
+import com.nexflow.core.flowschema.TargetSpec
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -36,12 +37,19 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A browser does it a third way: focusing a web field raises the keyboard or an autofill list,
  * and for a moment the page's window is not the active one ([UiFailure.WRONG_WINDOW]) before it
  * is again. The wait steps already ride that out; the acting steps now do too.
+ *
+ * And a page longer than the screen has its target present but scrolled out of view
+ * ([UiNode.visible] false). The recording did not keep the scroll the user made, so the step
+ * asks the page to bring the target into view itself ([revealTarget]) while it waits.
  */
 
 /** 12 looks, 250 ms apart: about three seconds for a target that is present to become usable. */
 private const val ACTIONABLE_LOOKS = 12
 private const val ACTIONABLE_POLL_MS = 250L
 private const val FOREGROUND_LOOKUP_MS = 1_000L
+
+/** [revealTarget] reads the screen again, so it runs on the first failed look and every fourth after. */
+private const val REVEAL_EVERY = 4
 
 private val RETRYABLE_BEFORE_DISPATCH = setOf(
     UiFailure.TARGET_NOT_ACTIONABLE, UiFailure.STALE_SNAPSHOT, UiFailure.WRONG_WINDOW,
@@ -55,17 +63,42 @@ internal const val READ_NOT_MET = "NOT_MET"
  * and only while nothing has been sent to Android: after that, looking again could repeat an
  * action. The last answer is returned if the target never becomes usable, the screen never holds
  * still, or the app never comes back to the front.
+ *
+ * [reveal] runs now and then between looks when the target was found but is not usable, to
+ * bring it into view; it must not send anything that changes the app's state.
  */
-internal suspend fun <T> awaitActionable(run: RunContext, attempt: suspend () -> UiResult<T>): UiResult<T> {
+internal suspend fun <T> awaitActionable(
+    run: RunContext,
+    reveal: (suspend () -> Unit)? = null,
+    attempt: suspend () -> UiResult<T>,
+): UiResult<T> {
     var looks = 1
     while (true) {
         val result = attempt()
         val waitable = result is UiResult.Failed && result.reason in RETRYABLE_BEFORE_DISPATCH &&
             run.pendingUiDispatch == null
         if (!waitable || looks >= ACTIONABLE_LOOKS) return result
+        if (reveal != null && result.reason == UiFailure.TARGET_NOT_ACTIONABLE && (looks - 1) % REVEAL_EVERY == 0) reveal()
         looks++
         delay(ACTIONABLE_POLL_MS)
     }
+}
+
+/**
+ * Asks the app to scroll [target] into view when it is on the page but outside the visible part
+ * of it. Scrolling a page is not a change to it, so this is neither logged as a dispatch nor
+ * counted as one: the run may still look again and act. Failure is ignored — the next look
+ * reports whatever is still wrong.
+ */
+internal suspend fun UiNodeDriver.revealTarget(
+    app: String,
+    target: TargetSpec,
+    accepts: (ScreenSnapshot) -> Boolean,
+) {
+    val snapshot = (observe(app) as? UiResult.Available)?.value ?: return
+    val match = (NodeSelector.resolve(snapshot, target) as? UiResult.Available)?.value ?: return
+    if (match.node.visible) return
+    perform(snapshot, target, NodeCommand.ShowOnScreen, accepts, onDispatchStarted = {})
 }
 
 /** How the most recent screen read ended: a [UiFailure] name, or [READ_NOT_MET] for a read that worked. */

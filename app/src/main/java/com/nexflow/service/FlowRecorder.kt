@@ -29,6 +29,7 @@ import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.RecordedNode
 import com.nexflow.core.flowschema.RecordedStep
 import com.nexflow.core.flowschema.RecordingFlowBuilder
+import com.nexflow.core.flowschema.RepeatedTap
 import com.nexflow.data.appendRecording
 import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.toDomain
@@ -100,6 +101,8 @@ class FlowRecorder @Inject constructor(
     private var lastScreen: List<String> = emptyList()
     private var lastScreenPackage: String? = null
     private var lastScreenAt = 0L
+    // When the last kept tap happened, to tell a repeat of it from a new one; see [RepeatedTap].
+    private var lastTapAt = 0L
     private val switches = AppSwitchTracker()
 
     @Synchronized
@@ -127,6 +130,7 @@ class FlowRecorder @Inject constructor(
         lastScreen = emptyList()
         lastScreenPackage = null
         lastScreenAt = 0L
+        lastTapAt = 0L
         switches.reset()
         ignored = ignoredPackages(service)
         mutableState.value = State(available = true, recording = true)
@@ -257,8 +261,14 @@ class FlowRecorder @Inject constructor(
                     if (switch != null) {
                         // A switch, or a row that toggles one: record the state it was set to.
                         steps += RecordedStep.SetChecked(pkg, switchNode(switch, source), switch.isOn(), texts)
+                    } else if (RepeatedTap.isRepeat(steps.lastOrNull(), lastTapAt, pkg, node, texts, event.eventTime)) {
+                        // Same element, same page, moments later: a double tap or an impatient
+                        // tap on a button that is still working. Replayed, it would act twice.
+                        Log.d(TAG, "repeated tap dropped")
+                        return
                     } else {
                         steps += RecordedStep.Tap(pkg, node, texts)
+                        lastTapAt = event.eventTime
                     }
                 }
             }

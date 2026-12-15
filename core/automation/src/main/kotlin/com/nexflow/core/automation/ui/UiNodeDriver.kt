@@ -93,6 +93,9 @@ sealed interface NodeCommand {
     data class SetText(val text: String) : NodeCommand
     data object ToggleChecked : NodeCommand
     data class Scroll(val direction: ScrollDirection) : NodeCommand
+
+    /** Asks the app to scroll the node into view. Changes where the page is, not what it holds. */
+    data object ShowOnScreen : NodeCommand
 }
 
 data class DisplayStroke(val points: List<GesturePoint>, val startMs: Long, val durationMs: Long)

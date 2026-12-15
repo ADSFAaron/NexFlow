@@ -63,7 +63,9 @@ class NodeMutationExecutor(
         val lastRead = LastRead()
         // A field that is present but not yet editable, or a switch not yet enabled, is looked at
         // again before anything is sent; see [awaitActionable].
-        suspend fun attempt() = awaitActionable(run) { changeOnce(run, action, step).also(lastRead::record) }
+        suspend fun attempt() = awaitActionable(run, reveal = {
+            driver.revealTarget(step.app, step.target) { it.accepts(step.policy.preconditions, step.app) }
+        }) { changeOnce(run, action, step).also(lastRead::record) }
         val result = withTimeoutOrNull(step.policy.timeoutMs ?: 10_000) {
             var result = attempt()
             // Churn before the platform call is safe to re-observe. No replay is allowed once
@@ -205,7 +207,7 @@ class NodeMutationExecutor(
             val equals = when (command) {
                 is NodeCommand.SetText -> node.text?.let { it == command.text }
                 NodeCommand.ToggleChecked -> node.checked?.let { it == checked }
-                NodeCommand.Focus, is NodeCommand.Scroll -> null
+                NodeCommand.Focus, NodeCommand.ShowOnScreen, is NodeCommand.Scroll -> null
             }
             return when (equals) {
                 true -> Truth.TRUE

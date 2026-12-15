@@ -54,7 +54,9 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
 
         val result = withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
             // A recorded tap follows a wait that only proved the node is present; see [awaitActionable].
-            val tapped = awaitActionable(run) {
+            val tapped = awaitActionable(run, reveal = {
+                driver.revealTarget(app, target) { it.accepts(policy.preconditions, app) }
+            }) {
                 dispatchWithFreshSnapshot(run, action, app, config, target, policy).also(lastRead::record)
             }
             if (tapped is UiResult.Failed) {

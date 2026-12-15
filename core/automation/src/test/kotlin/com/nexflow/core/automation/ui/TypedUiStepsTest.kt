@@ -352,6 +352,9 @@ class TypedUiStepsTest {
 
         val recovers = pressing(usableAfter = 3)
         assertEquals(InterpreterResult.Success, run(recovers))
+        // `looks` counts screen reads. The first failed look is followed by one more, to see
+        // whether the element is merely scrolled out of view (it is not: it is visible, just not
+        // enabled yet), so the fourth read is the third look.
         assertEquals(4, recovers.looks)
         assertEquals(1, recovers.gestures)
 
@@ -360,7 +363,7 @@ class TypedUiStepsTest {
             InterpreterResult.Failure(LogText.of("ui_node_change_failed", UiFailure.TARGET_NOT_ACTIONABLE)),
             run(never),
         )
-        assertEquals(12, never.looks)
+        assertEquals(12 + 3, never.looks)
         assertEquals(0, never.gestures)
     }
 

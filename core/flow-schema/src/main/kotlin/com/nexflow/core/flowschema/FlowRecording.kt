@@ -97,6 +97,38 @@ sealed interface RecordedStep {
 }
 
 /**
+ * A second tap on the same element while the page is still answering the first (a button that
+ * shows a spinner, a double click) is one intent, not two: replayed, it would submit twice, and
+ * its own wait is satisfied at once by the button the first tap has not yet replaced.
+ *
+ * Someone who does want the same tap again waits [WINDOW_MS] before it. The window counts from
+ * the last tap that was kept, so a burst never stretches it.
+ */
+object RepeatedTap {
+    const val WINDOW_MS = 2_000L
+
+    /**
+     * @param previous the step recorded last, taken at [previousAt] (uptime, ms)
+     * @param texts the page's labels now. The same page is shown with more or fewer labels
+     * while it loads, so one set holding the other counts; two different pages that share a
+     * button ("Next" in a wizard) do not.
+     */
+    fun isRepeat(
+        previous: RecordedStep?,
+        previousAt: Long,
+        packageName: String,
+        node: RecordedNode,
+        texts: List<String>,
+        at: Long,
+    ): Boolean {
+        if (previous !is RecordedStep.Tap || previous.packageName != packageName || previous.node != node) return false
+        if (at - previousAt !in 0 until WINDOW_MS) return false
+        val before = previous.screenTexts
+        return before.isEmpty() || texts.isEmpty() || before.containsAll(texts) || texts.containsAll(before)
+    }
+}
+
+/**
  * Turns an on-device recording into a runnable Flow v2 draft. The device already knows each
  * element's ID, so the result needs no AI and no manual calibration for elements that have one.
  *

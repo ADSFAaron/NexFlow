@@ -63,7 +63,9 @@ class UiGestureExecutor(
         val lastRead = LastRead()
         val result = withTimeoutOrNull(step.policy.timeoutMs ?: (step.durationMs + 10_000)) {
             // The element the gesture is anchored to may be present before it is usable; see [awaitActionable].
-            val located = awaitActionable(run) {
+            val located = awaitActionable(run, reveal = {
+                driver.revealTarget(step.app, step.guard) { it.accepts(step.policy.preconditions, step.app) }
+            }) {
                 when (val observed = driver.observe(step.app)) {
                     is UiResult.Failed -> observed
                     is UiResult.Available -> {
