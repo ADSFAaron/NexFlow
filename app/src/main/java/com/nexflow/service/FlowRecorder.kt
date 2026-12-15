@@ -29,7 +29,9 @@ import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.RecordedNode
 import com.nexflow.core.flowschema.RecordedStep
 import com.nexflow.core.flowschema.RecordingFlowBuilder
+import com.nexflow.core.flowschema.PickedSuggestion
 import com.nexflow.core.flowschema.RepeatedTap
+import com.nexflow.core.flowschema.sameField
 import com.nexflow.data.appendRecording
 import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.toDomain
@@ -289,6 +291,10 @@ class FlowRecorder @Inject constructor(
                 // One entry per field, holding what it ended up as — not one per keystroke.
                 if (last is RecordedStep.SetText && last.packageName == pkg && last.node.sameField(node)) {
                     steps[steps.lastIndex] = last.copy(text = text)
+                } else if (PickedSuggestion.merge(steps, lastTapAt, pkg, node, text, event.eventTime)) {
+                    // The field was filled by choosing a suggestion under it (autofill): that tap
+                    // is not a step of its own, and the field is still one input.
+                    Log.d(TAG, "suggestion pick folded into its field")
                 } else {
                     steps += RecordedStep.SetText(pkg, node.copy(text = null), text, texts)
                 }
@@ -623,10 +629,6 @@ class FlowRecorder @Inject constructor(
         className = className?.toString(),
         hint = hintText?.toString()?.takeIf { it.isNotBlank() },
     )
-
-    private fun RecordedNode.sameField(other: RecordedNode) =
-        if (resourceId != null || other.resourceId != null) resourceId == other.resourceId
-        else className == other.className
 
     @EntryPoint
     @InstallIn(SingletonComponent::class)

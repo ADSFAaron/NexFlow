@@ -128,6 +128,49 @@ object RepeatedTap {
     }
 }
 
+/** Whether two recorded nodes are the same input: by ID when either has one, else by class. */
+fun RecordedNode.sameField(other: RecordedNode): Boolean =
+    if (resourceId != null || other.resourceId != null) resourceId == other.resourceId
+    else className == other.className
+
+/**
+ * Choosing a suggestion under an input (a browser's autofill list, a search box's completions)
+ * fills the field and is seen twice: as a tap on the suggestion, then as the field's new text.
+ * Kept as recorded, the flow types a value, taps whatever the list offered that day, and types
+ * again — two variables for one field, and a tap that needs the list to be there.
+ *
+ * What the field ended up holding is the step; the tap that produced it is dropped. A tap is
+ * taken for a pick when the field's text changes within [WINDOW_MS] of it, right after the
+ * field's own step.
+ */
+object PickedSuggestion {
+    const val WINDOW_MS = 2_000L
+
+    /**
+     * Folds a pick into [steps] when [text] is the field [node]'s new content at [at].
+     * @param lastTapAt when the tap at the end of [steps] happened (uptime, ms)
+     * @return whether it was a pick; [steps] is unchanged if not
+     */
+    fun merge(
+        steps: MutableList<RecordedStep>,
+        lastTapAt: Long,
+        packageName: String,
+        node: RecordedNode,
+        text: String,
+        at: Long,
+    ): Boolean {
+        val tap = steps.lastOrNull() as? RecordedStep.Tap ?: return false
+        val field = steps.getOrNull(steps.lastIndex - 1) as? RecordedStep.SetText ?: return false
+        if (tap.packageName != packageName || field.packageName != packageName || !field.node.sameField(node)) return false
+        if (at - lastTapAt !in 0 until WINDOW_MS) return false
+        steps.removeAt(steps.lastIndex)
+        // The field's own step may have been made before its label was known.
+        val kept = if (field.node.hint != null) field.node else node.copy(text = null)
+        steps[steps.lastIndex] = field.copy(node = kept, text = text)
+        return true
+    }
+}
+
 /**
  * Turns an on-device recording into a runnable Flow v2 draft. The device already knows each
  * element's ID, so the result needs no AI and no manual calibration for elements that have one.
