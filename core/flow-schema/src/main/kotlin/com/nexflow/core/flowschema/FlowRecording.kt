@@ -234,13 +234,23 @@ object RecordingFlowBuilder {
         val screenAtTarget = mutableMapOf<Locator, List<String>>()
 
         /**
+         * "The same element" for `pageCheck`: an element with an ID is that ID however its label
+         * was read. The same "NextButton" is a text on one page and a row with a title on the
+         * next, which makes two different locators for one button on two pages.
+         */
+        fun elementKey(primary: Locator): Locator {
+            val node = primary as? Locator.Node
+            return if (node?.resourceId != null) Locator.Node(node.packageName, resourceId = node.resourceId) else primary
+        }
+
+        /**
          * Two pages can share an element (both have a "NextButton"): waiting for it would let the
          * flow act on the page it is leaving. For a target used before, also wait for a label the
          * new page has and neither the page where that target was last used nor the one just
          * before had — or, failing that, for one of that earlier page's labels to disappear.
          */
         fun pageCheck(pkg: String, target: TargetSpec, texts: List<String>): UiPredicate? {
-            val earlier = screenAtTarget.put(target.primary, texts)
+            val earlier = screenAtTarget.put(elementKey(target.primary), texts)
             val before = previousTexts.orEmpty()
             previousTexts = texts
             // Without both screens there is nothing to compare; guessing could wait forever.
