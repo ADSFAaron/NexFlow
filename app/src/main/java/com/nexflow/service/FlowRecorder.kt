@@ -101,6 +101,8 @@ class FlowRecorder @Inject constructor(
     private var lastScreen: List<String> = emptyList()
     private var lastScreenPackage: String? = null
     private var lastScreenAt = 0L
+    // Whether that screen was the browser's tab switcher, whose cards are not part of any page.
+    private var lastScreenInTabSwitcher = false
     // When the last kept tap happened, to tell a repeat of it from a new one; see [RepeatedTap].
     private var lastTapAt = 0L
     private val switches = AppSwitchTracker()
@@ -130,6 +132,7 @@ class FlowRecorder @Inject constructor(
         lastScreen = emptyList()
         lastScreenPackage = null
         lastScreenAt = 0L
+        lastScreenInTabSwitcher = false
         lastTapAt = 0L
         switches.reset()
         ignored = ignoredPackages(service)
@@ -201,6 +204,12 @@ class FlowRecorder @Inject constructor(
         // no longer readable, but the event still names its class and carries its texts.
         val rawSource: AccessibilityNodeInfo? = event.source
         if (rawSource?.isPassword == true || event.isPassword) return
+        // Picking a tab in the browser's tab switcher is how the user got to the page, not part of
+        // it: a replay opens the address itself, and would wait for a tab card that is not there.
+        // The card may already be gone when the event arrives, so the last screen counts too.
+        if (pkg in BROWSERS &&
+            (rawSource?.let(::insideTabSwitcher) == true || lastScreenInTabSwitcher && lastScreenPackage == pkg)
+        ) return
         // Some apps (LINE's friend picker) report a tapped row as the whole screen's root. Its
         // first label is then the header's "Back", and any switch in it is the first on the page:
         // neither says what was tapped, so only the event's own texts are used.
@@ -521,11 +530,35 @@ class FlowRecorder @Inject constructor(
     /** Keeps [lastScreen] current while the screen changes, at most every [SCREEN_REFRESH_MS]. */
     private fun refreshScreen(service: AccessibilityService, pkg: String, at: Long) {
         if (pkg == lastScreenPackage && at - lastScreenAt < SCREEN_REFRESH_MS) return
-        val texts = screenTexts(service, pkg)
-        if (texts.isEmpty()) return
+        val switcher = pkg in BROWSERS &&
+            service.rootInActiveWindow?.findAccessibilityNodeInfosByViewId(BrowserTabSwitcher.probeId(pkg))
+                .orEmpty().isNotEmpty()
+        lastScreenInTabSwitcher = switcher
+        // The other tabs' titles are not this flow's page, and must not end up in what it keeps.
+        val texts = if (switcher) emptyList() else screenTexts(service, pkg)
+        if (texts.isEmpty()) {
+            if (switcher) {
+                lastScreen = emptyList()
+                lastScreenPackage = pkg
+                lastScreenAt = at
+            }
+            return
+        }
         lastScreen = texts
         lastScreenPackage = pkg
         lastScreenAt = at
+    }
+
+    /** Whether [node] sits in the browser's tab switcher: some ancestor is one of its own views. */
+    private fun insideTabSwitcher(node: AccessibilityNodeInfo): Boolean {
+        var current: AccessibilityNodeInfo? = node
+        var hops = 0
+        while (current != null && hops < 12) {
+            if (BrowserTabSwitcher.isSwitcherView(node.packageName?.toString().orEmpty(), current.viewIdResourceName)) return true
+            current = current.parent
+            hops++
+        }
+        return false
     }
 
     /** The first label inside [row], in reading order: a list row's title, a button's caption. */
