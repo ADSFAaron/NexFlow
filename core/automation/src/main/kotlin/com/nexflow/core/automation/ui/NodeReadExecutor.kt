@@ -85,28 +85,29 @@ class NodeReadExecutor(
         val (config, app, policy) = prepared
         val regions = policy.preconditions.filterIsInstance<UiPredicate.RegionStable>().map { it.roi }.distinct()
         val regionStability = regionReader?.takeIf { regions.isNotEmpty() }?.let { RegionStability(it, regions) }
+        val lastRead = LastRead()
         return when (config) {
             is UiQueryConfig -> query(run, variables, config, app, policy)
             UiAssertConfig -> withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
-                val initial = observePredicates(run.flow, app, policy.preconditions, regionStability)
+                val initial = observePredicates(run.flow, app, policy.preconditions, regionStability, lastRead)
                 val observed = if (regionStability?.hasBaseline == true) {
                     delay(VISUAL_SAMPLE_INTERVAL_MS)
-                    observePredicates(run.flow, app, policy.preconditions, regionStability)
+                    observePredicates(run.flow, app, policy.preconditions, regionStability, lastRead)
                 } else initial
                 when (observed) {
                     Truth.TRUE -> ActionResult.Success
                     Truth.FALSE -> failure("ASSERTION_FAILED")
                     Truth.UNKNOWN -> failure("OBSERVATION_UNKNOWN")
                 }
-            } ?: failure("TIMEOUT")
+            } ?: driver.timedOut(lastRead)
             is UiWaitConfig -> withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
                 val expected = if (config.expectedResult) Truth.TRUE else Truth.FALSE
                 val interval = if (regionStability == null) 100L else VISUAL_SAMPLE_INTERVAL_MS
                 awaitStableTruth(expected, policy.stabilityWindowMs(isAssertion = false), clock, interval) {
-                    observePredicates(run.flow, app, policy.preconditions, regionStability)
+                    observePredicates(run.flow, app, policy.preconditions, regionStability, lastRead)
                 }
                 ActionResult.Success
-            } ?: failure("TIMEOUT")
+            } ?: driver.timedOut(lastRead)
             else -> failure("CONFIG")
         }
     }
@@ -116,8 +117,10 @@ class NodeReadExecutor(
         app: String,
         predicates: List<UiPredicate>,
         regionStability: RegionStability?,
+        lastRead: LastRead,
     ): Truth {
         val observed = driver.observe(app)
+        lastRead.record(observed)
         if (observed is UiResult.Failed && regionStability != null) {
             regionStability.reset()
             return Truth.UNKNOWN

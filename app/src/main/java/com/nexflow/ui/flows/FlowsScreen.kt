@@ -447,7 +447,9 @@ fun FlowsScreen(
                 state = listState,
                 contentPadding = PaddingValues(
                     start = innerPadding.calculateStartPadding(layoutDirection),
-                    top = innerPadding.calculateTopPadding(),
+                    // A step below the large title, so the first card (or the service-off banner)
+                    // does not sit against it.
+                    top = innerPadding.calculateTopPadding() + 8.dp,
                     end = innerPadding.calculateEndPadding(layoutDirection) +
                         if (compactHeight) FabGutter else 0.dp,
                     bottom = innerPadding.calculateBottomPadding(),

@@ -29,6 +29,9 @@ import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.RecordedNode
 import com.nexflow.core.flowschema.RecordedStep
 import com.nexflow.core.flowschema.RecordingFlowBuilder
+import com.nexflow.core.flowschema.PickedSuggestion
+import com.nexflow.core.flowschema.RepeatedTap
+import com.nexflow.core.flowschema.sameField
 import com.nexflow.data.appendRecording
 import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.toDomain
@@ -100,6 +103,10 @@ class FlowRecorder @Inject constructor(
     private var lastScreen: List<String> = emptyList()
     private var lastScreenPackage: String? = null
     private var lastScreenAt = 0L
+    // Whether that screen was the browser's tab switcher, whose cards are not part of any page.
+    private var lastScreenInTabSwitcher = false
+    // When the last kept tap happened, to tell a repeat of it from a new one; see [RepeatedTap].
+    private var lastTapAt = 0L
     private val switches = AppSwitchTracker()
 
     @Synchronized
@@ -127,6 +134,8 @@ class FlowRecorder @Inject constructor(
         lastScreen = emptyList()
         lastScreenPackage = null
         lastScreenAt = 0L
+        lastScreenInTabSwitcher = false
+        lastTapAt = 0L
         switches.reset()
         ignored = ignoredPackages(service)
         mutableState.value = State(available = true, recording = true)
@@ -197,6 +206,12 @@ class FlowRecorder @Inject constructor(
         // no longer readable, but the event still names its class and carries its texts.
         val rawSource: AccessibilityNodeInfo? = event.source
         if (rawSource?.isPassword == true || event.isPassword) return
+        // Picking a tab in the browser's tab switcher is how the user got to the page, not part of
+        // it: a replay opens the address itself, and would wait for a tab card that is not there.
+        // The card may already be gone when the event arrives, so the last screen counts too.
+        if (pkg in BROWSERS &&
+            (rawSource?.let(::insideTabSwitcher) == true || lastScreenInTabSwitcher && lastScreenPackage == pkg)
+        ) return
         // Some apps (LINE's friend picker) report a tapped row as the whole screen's root. Its
         // first label is then the header's "Back", and any switch in it is the first on the page:
         // neither says what was tapped, so only the event's own texts are used.
@@ -257,8 +272,14 @@ class FlowRecorder @Inject constructor(
                     if (switch != null) {
                         // A switch, or a row that toggles one: record the state it was set to.
                         steps += RecordedStep.SetChecked(pkg, switchNode(switch, source), switch.isOn(), texts)
+                    } else if (RepeatedTap.isRepeat(steps.lastOrNull(), lastTapAt, pkg, node, texts, event.eventTime)) {
+                        // Same element, same page, moments later: a double tap or an impatient
+                        // tap on a button that is still working. Replayed, it would act twice.
+                        Log.d(TAG, "repeated tap dropped")
+                        return
                     } else {
                         steps += RecordedStep.Tap(pkg, node, texts)
+                        lastTapAt = event.eventTime
                     }
                 }
             }
@@ -270,6 +291,10 @@ class FlowRecorder @Inject constructor(
                 // One entry per field, holding what it ended up as — not one per keystroke.
                 if (last is RecordedStep.SetText && last.packageName == pkg && last.node.sameField(node)) {
                     steps[steps.lastIndex] = last.copy(text = text)
+                } else if (PickedSuggestion.merge(steps, lastTapAt, pkg, node, text, event.eventTime)) {
+                    // The field was filled by choosing a suggestion under it (autofill): that tap
+                    // is not a step of its own, and the field is still one input.
+                    Log.d(TAG, "suggestion pick folded into its field")
                 } else {
                     steps += RecordedStep.SetText(pkg, node.copy(text = null), text, texts)
                 }
@@ -511,11 +536,35 @@ class FlowRecorder @Inject constructor(
     /** Keeps [lastScreen] current while the screen changes, at most every [SCREEN_REFRESH_MS]. */
     private fun refreshScreen(service: AccessibilityService, pkg: String, at: Long) {
         if (pkg == lastScreenPackage && at - lastScreenAt < SCREEN_REFRESH_MS) return
-        val texts = screenTexts(service, pkg)
-        if (texts.isEmpty()) return
+        val switcher = pkg in BROWSERS &&
+            service.rootInActiveWindow?.findAccessibilityNodeInfosByViewId(BrowserTabSwitcher.probeId(pkg))
+                .orEmpty().isNotEmpty()
+        lastScreenInTabSwitcher = switcher
+        // The other tabs' titles are not this flow's page, and must not end up in what it keeps.
+        val texts = if (switcher) emptyList() else screenTexts(service, pkg)
+        if (texts.isEmpty()) {
+            if (switcher) {
+                lastScreen = emptyList()
+                lastScreenPackage = pkg
+                lastScreenAt = at
+            }
+            return
+        }
         lastScreen = texts
         lastScreenPackage = pkg
         lastScreenAt = at
+    }
+
+    /** Whether [node] sits in the browser's tab switcher: some ancestor is one of its own views. */
+    private fun insideTabSwitcher(node: AccessibilityNodeInfo): Boolean {
+        var current: AccessibilityNodeInfo? = node
+        var hops = 0
+        while (current != null && hops < 12) {
+            if (BrowserTabSwitcher.isSwitcherView(node.packageName?.toString().orEmpty(), current.viewIdResourceName)) return true
+            current = current.parent
+            hops++
+        }
+        return false
     }
 
     /** The first label inside [row], in reading order: a list row's title, a button's caption. */
@@ -581,10 +630,6 @@ class FlowRecorder @Inject constructor(
         hint = hintText?.toString()?.takeIf { it.isNotBlank() },
     )
 
-    private fun RecordedNode.sameField(other: RecordedNode) =
-        if (resourceId != null || other.resourceId != null) resourceId == other.resourceId
-        else className == other.className
-
     @EntryPoint
     @InstallIn(SingletonComponent::class)
     interface Access {
@@ -596,7 +641,7 @@ class FlowRecorder @Inject constructor(
         private const val MAX_SCREEN_NODES = 800
         private const val SCREEN_REFRESH_MS = 400L
         private const val MAX_SCREEN_TEXTS = 80
-        private val BROWSERS = setOf("com.android.chrome", "com.chrome.beta", "com.chrome.dev")
+        private val BROWSERS = RecordingFlowBuilder.BROWSER_PACKAGES
         private val BROWSER_TOOLBAR_PREFIXES = listOf(
             "url_bar", "location_bar", "toolbar", "control_container", "tab_switcher", "tab_strip",
             "menu_button", "home_button", "bottom_toolbar", "bottom_container", "search_box",

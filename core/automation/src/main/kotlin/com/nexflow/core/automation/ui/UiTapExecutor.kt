@@ -50,9 +50,15 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
         val (config, target, policy) = prepared as Preparation.Ready
         val app = target.primary.packageName
         var lastVerification: Truth? = null
+        val lastRead = LastRead()
 
         val result = withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
-            val tapped = dispatchWithFreshSnapshot(run, action, app, config, target, policy)
+            // A recorded tap follows a wait that only proved the node is present; see [awaitActionable].
+            val tapped = awaitActionable(run, reveal = {
+                driver.revealTarget(app, target) { it.accepts(policy.preconditions, app) }
+            }) {
+                dispatchWithFreshSnapshot(run, action, app, config, target, policy).also(lastRead::record)
+            }
             if (tapped is UiResult.Failed) {
                 val uncertainDispatch = tapped.reason == UiFailure.OUTCOME_UNKNOWN ||
                     tapped.reason == UiFailure.STALE_SNAPSHOT && run.pendingUiDispatch != null
@@ -64,7 +70,7 @@ class UiTapExecutor(private val driver: UiNodeDriver) : ActionPreflight {
             ActionResult.Completed(NOTE_VERIFIED)
         }
         return result ?: when {
-            run.pendingUiDispatch == null -> failure("TIMEOUT")
+            run.pendingUiDispatch == null -> driver.timedOut(lastRead)
             lastVerification == Truth.FALSE -> failure("POSTCONDITION_FAILED")
             else -> uncertain(action)
         }

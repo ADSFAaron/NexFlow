@@ -87,8 +87,9 @@ class UiControlExecutor(override val supportedType: ActionType, private val driv
     ): ActionResult {
         val (policy, before, after) = step
         var latest: Truth? = null
+        val lastRead = LastRead()
         val result = withTimeoutOrNull(policy.timeoutMs ?: 10_000) {
-            val observed = driver.observe(before)
+            val observed = driver.observe(before).also(lastRead::record)
             if (observed is UiResult.Failed) return@withTimeoutOrNull fail(observed.reason)
             val screen = (observed as UiResult.Available).value
             if (!screen.accepts(policy.preconditions, before)) return@withTimeoutOrNull fail(UiFailure.PRECONDITION_FAILED)
@@ -109,7 +110,7 @@ class UiControlExecutor(override val supportedType: ActionType, private val driv
             ActionResult.Completed(NOTE_GLOBAL_VERIFIED)
         }
         return result ?: when {
-            run.pendingUiDispatch == null -> fail("TIMEOUT")
+            run.pendingUiDispatch == null -> driver.timedOut(lastRead)
             latest == Truth.FALSE -> fail("POSTCONDITION_FAILED")
             else -> uncertain(action)
         }

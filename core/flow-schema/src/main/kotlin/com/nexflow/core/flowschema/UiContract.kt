@@ -17,6 +17,8 @@ package com.nexflow.core.flowschema
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 @Serializable
@@ -149,6 +151,21 @@ sealed interface UiPredicate {
         val roi: Region,
         val window: WindowKind = WindowKind.APP,
     ) : UiPredicate
+}
+
+/**
+ * A step's conditions as one line of text, for a run log: a wait has no config of its own, so its
+ * conditions are what say what it was waiting for.
+ */
+object UiPredicates {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun encode(predicates: List<UiPredicate>): String =
+        json.encodeToString(ListSerializer(UiPredicate.serializer()), predicates)
+
+    /** Null for text this version cannot read — a log written by another version, or cut short. */
+    fun decode(text: String): List<UiPredicate>? =
+        runCatching { json.decodeFromString(ListSerializer(UiPredicate.serializer()), text) }.getOrNull()
 }
 
 @Serializable
