@@ -42,6 +42,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.data.store.StoreRevocationChecker
+import com.nexflow.update.UpdateChecker
 import com.nexflow.event.ImportEventSource
 import com.nexflow.event.ImportPayload
 import com.nexflow.event.NfcReaderMode
@@ -66,6 +67,7 @@ class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var repository: FlowRepository
     @Inject lateinit var storeRevocations: StoreRevocationChecker
+    @Inject lateinit var updateChecker: UpdateChecker
 
     private var nfcAdapter: NfcAdapter? = null
 
@@ -77,6 +79,10 @@ class MainActivity : AppCompatActivity() {
         // no network request nobody is looking at. The checker itself rate-limits to every 6 hours.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { storeRevocations.checkIfDue() }
+        }
+        // Same rule for the update check: only while the app is in front, throttled to once a day.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { updateChecker.checkIfDue() }
         }
         // Respect the persistent master switch: if the user stopped the automation
         // service, opening the app must not silently restart it.

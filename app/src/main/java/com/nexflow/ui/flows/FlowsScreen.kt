@@ -170,6 +170,9 @@ import com.nexflow.service.FlowExecutionService
 import com.nexflow.service.RunningFlow
 import com.nexflow.ui.flowimport.ImportReviewHost
 import com.nexflow.ui.flowimport.ImportViewModel
+import com.nexflow.ui.update.UpdateAvailableBanner
+import com.nexflow.ui.update.UpdateViewModel
+import com.nexflow.ui.update.openUpdate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.PaddingValues
@@ -182,12 +185,14 @@ import androidx.compose.foundation.layout.calculateStartPadding
 fun FlowsScreen(
     vm: FlowsViewModel = hiltViewModel(),
     importVm: ImportViewModel = hiltViewModel(),
+    updateVm: UpdateViewModel = hiltViewModel(),
     /** [focusItemId] opens that trigger/condition/action's settings on arrival. */
     onFlowClick: (flowId: String, focusItemId: String?) -> Unit = { _, _ -> },
     onAiClick: () -> Unit = {},
     onStoreClick: () -> Unit = {},
 ) {
     val flows by vm.flows.collectAsState()
+    val updateBanner by updateVm.banner.collectAsState()
     val flowsLoaded by vm.loaded.collectAsState()
     val flowsMissingPermissions by vm.flowsMissingPermissions.collectAsState()
     val runningFlows by vm.runningFlows.collectAsState()
@@ -426,11 +431,18 @@ fun FlowsScreen(
         }
         if (currentFlows.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                if (!serviceRunning) {
-                    ServiceOffBanner(
-                        onStart = startService,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                    )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.align(Alignment.TopCenter),
+                ) {
+                    if (!serviceRunning) ServiceOffBanner(onStart = startService)
+                    updateBanner?.let { update ->
+                        UpdateAvailableBanner(
+                            info = update,
+                            onUpdate = { openUpdate(context, update) },
+                            onSkip = { updateVm.skip(update) },
+                        )
+                    }
                 }
                 // Not before the flows have been read: an empty list is also what the page
                 // starts from, and "No flows yet" would flash on every launch.
@@ -461,6 +473,16 @@ fun FlowsScreen(
                     item(key = "service_off_banner") {
                         ServiceOffBanner(
                             onStart = startService,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                updateBanner?.let { update ->
+                    item(key = "update_banner") {
+                        UpdateAvailableBanner(
+                            info = update,
+                            onUpdate = { openUpdate(context, update) },
+                            onSkip = { updateVm.skip(update) },
                             modifier = Modifier.animateItem(),
                         )
                     }

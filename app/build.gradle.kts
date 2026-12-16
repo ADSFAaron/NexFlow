@@ -175,6 +175,10 @@ dependencies {
     add("githubImplementation", "com.google.mlkit:text-recognition:16.0.1")
     add("githubImplementation", "com.google.mlkit:text-recognition-chinese:16.0.1")
 
+    // The Play build asks Google Play whether a newer version is published (and is only ever
+    // updated from there). The GitHub build must not carry this library.
+    add("playImplementation", "com.google.android.play:app-update:2.1.0")
+
     // AndroidX Core
     implementation(libs.androidx.core.ktx)
     // AppCompat — provides AppCompatDelegate.setApplicationLocales for in-app

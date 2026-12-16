@@ -266,6 +266,22 @@ ActionExecutor (interface)
 - 舊匯出檔的 `"assets": []` 與 Room 裡舊列的 `assets` 仍要讀得進來（匯入端剝掉、DB 端 `ignoreUnknownKeys`），非空的 `assets` 一律拒絕。
 - 依 flavor 結果不同的測試要自己分支（`BuildConfig.FLAVOR`），並列進 ci.yml 的 play `--tests` 清單。
 
+### 更新檢查（`app/.../update/`）
+
+```
+UpdateChecker (interface)  ← UI（Flows 橫幅、關於頁）只依賴它
+  ├── ReleaseUpdateChecker       main 內的邏輯；GitHub 版用，fetch 由 src/github 的 GithubReleaseSource 注入
+  └── StoreQueryUpdateChecker    main 內的邏輯；Play 版用，query 由 src/play 的 PlayStoreQuery 注入
+```
+
+- 兩個 flavor 各有 `di/UpdateModule.kt` 提供 `UpdateChecker`；**Play 版不能出現 GitHub 的網址或字串**（Play 政策：只能經 Play 更新）。GitHub 網址只放 `src/github`，Play 的函式庫只用 `playImplementation`
+- 邏輯放 `main`、平台細節放 flavor 目錄，是為了讓邏輯能在 `src/test` 測，不必進 `testGithub`
+- 自動檢查只在 `MainActivity` STARTED 時跑、每 24 小時一次、失敗靜默（同 `StoreRevocationChecker`）：App 不做沒人看得到的連線
+- GitHub 回應是**不可信輸入**：只取 `tag_name`，必須過 `VersionCompare`；要開的頁面由我們用驗證過的版本號自己組，不用回應裡的 `html_url`
+- App 不下載、不安裝 APK，所以不要加 `REQUEST_INSTALL_PACKAGES`
+- 安裝者是 Obtainium（`InstallSource`）時，自動檢查不發請求、不顯示橫幅
+- 一個 Release 只能有一個 APK，否則 Obtainium 無法靜默更新（見 `release.yml` 的註解）
+
 ### 特殊權限需求
 
 | 功能 | 需要使用者手動開啟 |

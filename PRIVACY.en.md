@@ -36,6 +36,7 @@ If this English version and the Chinese version differ, the Chinese version prev
 | Geofences | Google Play services location APIs | Processed by Google's location services | You enabling a flow with a geofence | Disable the flow or revoke location permission | [A.2](#a2-voice-input-and-system-services) |
 | Sharing or exporting a flow | The app or location you pick | The flow's contents | You exporting or sharing | Don't export | [A.6](#a6-export-sharing-and-import) |
 | Opening external links | That website (GitHub, Google AI Studio, Google Play, etc.) | An ordinary browser request | You tapping a link | Don't tap it | — |
+| Update check | GitHub build: GitHub (`api.github.com`); Google Play build: Google Play | An ordinary request for the latest version number, with none of your data | Opening the app (at most once every 24 hours), or you tapping "Check for updates" | Turn off "About → Check for updates automatically" | [A.8](#a8-update-check) |
 | "About" screen | GitHub (`avatars.githubusercontent.com`) | An ordinary request for the developer avatar | Opening the About screen | Don't open it | — |
 | System backup and device transfer | Your Google account backup, or your new device | Settings and files not excluded (see Section 5) | Android | Backup options in system settings | — |
 
@@ -70,7 +71,7 @@ The app asks for a permission only when you build a flow that needs it or use th
 | Flows, global variables, run logs, AI conversations, store install records (including values entered at install) | App-private database | Run logs follow the "log retention" setting (7–90 days plus a count limit; default 30 days); the rest until you delete it | **Excluded** | Included |
 | AI settings (service, keys, custom endpoint and model) | App-private settings file, **not separately encrypted** | Until you clear it | **Excluded** | **Excluded**; re-enter after switching devices |
 | Images attached in AI chats | App-private folder (downscaled copies) | Deleted automatically after the conversation is cleared | **Excluded** | Included |
-| General settings (theme, language, log retention, etc.) | App-private settings file | Until you change it | Included | Included |
+| General settings (theme, language, log retention, automatic update check and skipped version, etc.) | App-private settings file | Until you change it | Included | Included |
 | Flow Store cache (the public catalog and flow files) | App-private folder | Until replaced by a newer version, or the app is uninstalled | Included | Included |
 | Images from the screenshot action | **Public** `Pictures/Screenshots` | Managed by you | Depends on your photo backup settings | Depends on the system |
 | Files from the write-file action | The location set in the flow | Managed by you | Depends on the location | Depends on the system |
@@ -217,3 +218,16 @@ The app uses the accessibility service to:
 - **run screen steps (GitHub build)**: while a recorded step runs, reads the elements on the current screen to find its target and check the result; when needed, captures the screen for on-device text recognition. The image is processed in memory and not kept.
 
 This content stays in the flow and run logs on your device (see Section 5) and is not uploaded. It only leaves the device inside a flow you export or share yourself (see [A.6](#a6-export-sharing-and-import)). Apart from the above, the app does not read text, buttons or input in other apps' screens.
+
+## A.8 Update check
+
+By default, the **GitHub build** asks GitHub for the project's latest version number when you open the app, so it can tell you when a new version is out.
+
+- **Sent to**: GitHub (`api.github.com`, the project's public release data).
+- **What is sent**: a request with no account and no key, identifying the client only as `NexFlow`. It contains no app version, device information, flows or any of your content. GitHub sees the connection details described at the end of Section 3.
+- **How often**: only while the app is in the foreground, at most once every 24 hours. It is a conditional request, so nothing is downloaded again when there is no new version.
+- **Afterwards**: the app uses only the version number it gets back. To update, it opens the project's release page; you download and install it yourself. The app never downloads or installs anything on its own.
+- **Turning it off**: "About → Check for updates automatically". When off, the app sends this request only when you tap "Check for updates".
+- A GitHub build installed by Obtainium does not check on its own (Obtainium does that); it checks only when you tap "Check for updates".
+
+The **Google Play build** never contacts GitHub. New versions come from Google Play: the app asks the Play Store on your device whether there is one and takes you to the Play Store to update. Google handles that request under its own terms and privacy policy; we receive nothing.

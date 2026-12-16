@@ -451,6 +451,21 @@
     <string name="about_privacy">プライバシーポリシー</string>
     <string name="about_report_issue">問題を報告</string>
 
+    <!-- App updates -->
+    <string name="about_update_group">アップデート</string>
+    <string name="about_update_check">アップデートを確認</string>
+    <string name="about_update_checking">確認中…</string>
+    <string name="about_update_idle">タップして新しいバージョンを確認</string>
+    <string name="about_update_up_to_date">最新です · %1$s</string>
+    <string name="about_update_available">新しいバージョン %1$s があります</string>
+    <string name="about_update_available_play">Google Play に新しいバージョンがあります</string>
+    <string name="about_update_failed">確認できませんでした。しばらくしてからもう一度お試しください</string>
+    <string name="about_update_managed">アップデートは Obtainium が管理しています</string>
+    <string name="about_update_auto">アップデートを自動で確認</string>
+    <string name="about_update_auto_desc">起動時に GitHub を確認（1 日 1 回）</string>
+    <string name="update_action">更新</string>
+    <string name="update_skip">スキップ</string>
+
     <!-- Common dialogs -->
     <string name="icon_selected_color">選択中の色</string>
     <string name="icon_search_hint">アイコンを検索</string>

@@ -127,6 +127,8 @@ jobs:
             exit 1
           fi
           mkdir -p dist
+          # 一個 Release 只放一個 APK（.sha256 不是 APK，不算）：Obtainium 看到多個 APK 會要使用者
+          # 手動挑，那個 App 就不能靜默更新了。要加別種 ABI 或別的 flavor 之前先想這件事。
           cp "$APK" "dist/NexFlow-v$VERSION.apk"
           ( cd dist && sha256sum "NexFlow-v$VERSION.apk" > "NexFlow-v$VERSION.apk.sha256" )
 

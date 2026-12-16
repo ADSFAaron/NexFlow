@@ -460,6 +460,21 @@
     <string name="about_privacy">Privacy Policy</string>
     <string name="about_report_issue">Report Issue</string>
 
+    <!-- App updates -->
+    <string name="about_update_group">Updates</string>
+    <string name="about_update_check">Check for updates</string>
+    <string name="about_update_checking">Checking…</string>
+    <string name="about_update_idle">Tap to check for a new version</string>
+    <string name="about_update_up_to_date">Up to date · %1$s</string>
+    <string name="about_update_available">Version %1$s is available</string>
+    <string name="about_update_available_play">A new version is available on Google Play</string>
+    <string name="about_update_failed">Couldn’t check. Try again later.</string>
+    <string name="about_update_managed">Updates are handled by Obtainium</string>
+    <string name="about_update_auto">Check for updates automatically</string>
+    <string name="about_update_auto_desc">Asks GitHub when you open the app, once a day at most</string>
+    <string name="update_action">Update</string>
+    <string name="update_skip">Skip</string>
+
     <!-- Common dialogs -->
     <string name="icon_selected_color">Selected color</string>
     <string name="icon_search_hint">Search icons</string>

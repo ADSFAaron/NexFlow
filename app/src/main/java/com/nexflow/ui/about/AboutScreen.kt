@@ -72,16 +72,22 @@ import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.SettingsGroup
 import com.nexflow.ui.common.SettingsItem
 import com.nexflow.ui.common.SettingsTopAppBar
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.nexflow.ui.update.UpdateSettingsGroup
+import com.nexflow.ui.update.UpdateViewModel
+import com.nexflow.ui.update.openUpdate
 
 /** Contributor avatars are keyed by GitHub user ID so they survive username changes. */
 private const val DEVELOPER_AVATAR_URL = "https://avatars.githubusercontent.com/u/48749140"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, updateVm: UpdateViewModel = hiltViewModel()) {
     val context = LocalContext.current
     // The Activity's configuration carries the per-app language chosen in Settings.
     val locale = LocalConfiguration.current.locales[0]
+    val updateState by updateVm.state.collectAsState()
+    val autoCheck by updateVm.autoCheckEnabled.collectAsState()
 
     val appIcon = remember {
         context.packageManager.getApplicationIcon(context.packageName)
@@ -179,6 +185,19 @@ fun AboutScreen(onBack: () -> Unit) {
                         },
                     )
                 }
+            }
+
+            // Under the quick links, above the credits: what the version above means for the user.
+            item {
+                UpdateSettingsGroup(
+                    state = updateState,
+                    managedExternally = updateVm.managedExternally,
+                    autoCheckConfigurable = updateVm.autoCheckConfigurable,
+                    autoCheckEnabled = autoCheck,
+                    onCheck = updateVm::checkNow,
+                    onOpen = { openUpdate(context, it) },
+                    onAutoCheckChange = updateVm::setAutoCheckEnabled,
+                )
             }
 
             item {
