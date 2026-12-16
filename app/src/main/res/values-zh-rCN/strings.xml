@@ -451,6 +451,21 @@
     <string name="about_privacy">隐私政策</string>
     <string name="about_report_issue">反馈问题</string>
 
+    <!-- App updates -->
+    <string name="about_update_group">更新</string>
+    <string name="about_update_check">检查更新</string>
+    <string name="about_update_checking">检查中…</string>
+    <string name="about_update_idle">点一下检查有没有新版本</string>
+    <string name="about_update_up_to_date">已是最新版 · %1$s</string>
+    <string name="about_update_available">有新版本 %1$s</string>
+    <string name="about_update_available_play">Google Play 有新版本</string>
+    <string name="about_update_failed">检查失败，请稍后再试</string>
+    <string name="about_update_managed">由 Obtainium 管理更新</string>
+    <string name="about_update_auto">自动检查更新</string>
+    <string name="about_update_auto_desc">打开 App 时向 GitHub 查询，每天最多一次</string>
+    <string name="update_action">更新</string>
+    <string name="update_skip">跳过</string>
+
     <!-- Common dialogs -->
     <string name="icon_selected_color">已选颜色</string>
     <string name="icon_search_hint">搜索图标</string>

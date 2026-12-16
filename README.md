@@ -56,18 +56,23 @@
 
 | 版本 | 取得方式 | 差異 |
 |------|----------|------|
-| **GitHub 版** | [Releases](https://github.com/ADSFAaron/NexFlow/releases) 下載 `app-github-release.apk` | 功能完整（含錄製、畫面操作、簡訊／來電） |
+| **GitHub 版** | [Releases](https://github.com/ADSFAaron/NexFlow/releases) 下載 `NexFlow-vX.Y.Z.apk` | 功能完整（含錄製、畫面操作、簡訊／來電） |
 | Google Play 版 | [Google Play](https://play.google.com/store/apps/details?id=com.adsf.nexflow) | 依政策移除簡訊／來電／撥號、畫面操作、飛航模式切換 |
 
 兩版簽章不同，不能互相覆蓋升級；換版前先匯出流程備份。
 
-安裝 GitHub 版前，請核對 Release 說明公佈的 SHA-256：
+安裝 GitHub 版前，請核對 Release 附的 `NexFlow-vX.Y.Z.apk.sha256`：
 
 ```bash
-shasum -a 256 app-github-release.apk                                   # macOS / Linux
-Get-FileHash app-github-release.apk -Algorithm SHA256                  # Windows PowerShell
-apksigner verify --print-certs app-github-release.apk | grep SHA-256   # 選用：簽章指紋
+shasum -a 256 -c NexFlow-vX.Y.Z.apk.sha256                             # macOS / Linux（兩個檔放在同一個資料夾）
+Get-FileHash NexFlow-vX.Y.Z.apk -Algorithm SHA256                      # Windows PowerShell，與 .sha256 內的值比對
+apksigner verify --print-certs NexFlow-vX.Y.Z.apk | grep SHA-256      # 選用：簽章指紋
 ```
+
+### 更新
+
+- **GitHub 版**：開啟 App 時會查詢有沒有新版（一天最多一次），有的話流程頁上方會出現提示，點「更新」會開啟 Release 頁面，由你下載並安裝；「關於 → 檢查更新」可以手動查詢，也可以關閉自動檢查。App 不會自己下載或安裝任何東西。
+- **Google Play 版**：由 Google Play 提供更新，App 內的提示會帶你到 Play 商店。
 
 ---
 
