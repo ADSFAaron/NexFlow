@@ -1,8 +1,10 @@
 # NexFlow 錄製生成 Flow：Android 執行端完整實作規格
 
-版本：1.3｜日期：2026-12-05｜用途：交給 Android Studio coding agent 執行
+版本：1.4｜日期：2026-12-16｜用途：交給 Android Studio coding agent 執行｜現況與剩下的事見 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)
 
-1.3 修訂決策：「系統錄影 → 外部 AI 看影片生成」改為「手機上錄製操作」。使用者在 NexFlow 按錄製、照常操作一次，`FlowRecorder` 從無障礙事件取得被點元素的 ID、文字與狀態，直接產生可執行的 v2 流程。外部 AI 不再從影片猜定位，只依 [GENERATOR_CONTRACT.md](GENERATOR_CONTRACT.md) 與 [examples/](examples/) 修改觸發器、條件及非螢幕動作，UI_* 步驟原樣保留。原 W12（示範證據）因此取消；`.nexdemo` 格式與 CLI 檢查暫留在 core，確定不用時一併刪除。下文提到錄影、影片或示範證據之處，若與本段衝突，以本段為準。
+1.3 修訂決策：「系統錄影 → 外部 AI 看影片生成」改為「手機上錄製操作」。使用者在 NexFlow 按錄製、照常操作一次，`FlowRecorder` 從無障礙事件取得被點元素的 ID、文字與狀態，直接產生可執行的 v2 流程。外部 AI 不再從影片猜定位，只依 [GENERATOR_CONTRACT.md](GENERATOR_CONTRACT.md) 與 [examples/](examples/) 修改觸發器、條件及非螢幕動作，UI_* 步驟原樣保留。原 W12（示範證據）因此取消。下文提到錄影、影片或示範證據之處，若與本段衝突，以本段為準。
+
+1.4 修訂決策（#61）：檔案格式只剩 `.flow`，由 `schema_version` 決定 v1 或 v2；診斷匯出另有 `.nexdiag`。移除 `.flowpack`、`.nexdemo`、流程圖片素材、`IMAGE` 定位器與 OpenCV：圖片素材只能從素材包進來，App 本身從來不會產生。本文已刪掉對應的章節；其他段落若還提到圖片模板、素材包或 `assets`，一律不適用。目標版本為 2.0，下文的 `1.8.0` 是開發期間的暫訂值。
 
 W00 查核及發布決策：Store repo 已公開，master 的 flows/ 有六項。這六條是暫放的 AI 範例，尚未使用。維持單一 v2；切換前公告舊版 App 將無法讀取新版 Store，說明升級與重建方式。
 
@@ -255,11 +257,7 @@ CONTENT_NORMALIZED 使用當前明定的內容矩形換算，而非整張螢幕�
 
 支援 ROI、唯一匹配、文字 anchor 與結果讀取；同一文字多處出現須歧義處理。OCR target 的 enabled/checked 無法單靠文字證明，若 predicate 需要該狀態且無節點證據，回報 UNKNOWN。不得把 OCR 找到「已完成」就當所有流程的通用成功條件。
 
-### 5.5 圖片定位
-
-使用 OpenCV Android 的 template matching，GitHub-only dependency。固定標準化算法並在 contract 記錄 matcher version；支援 ROI、明列尺度（最多 10 個）、threshold（預設 0.90）、NMS 去除同一目標重疊框、候選分數差（預設 0.05）。這些是可調整的演算法參數，不是準確率保證。
-
-拒絕零變異／過小模板、非法尺寸、範圍外 ROI；預設 template 至少 8×8、最多 2048×2048。深淺色、圖示變更須使用不同素材或重新綁定，不能宣稱任意跨主題／App 版本通用。模板選取 UI 顯示預覽匹配範圍與候選。OCR／圖片的點擊以當前快照定位，派送前檢查畫面 guard 及快照是否過期。
+OCR 的點擊以當前快照定位，派送前檢查畫面 guard 及快照是否過期。（原 5.5 圖片定位於 1.4 移除。）
 
 ## 6. 全部新增動作與資料語意
 
@@ -354,30 +352,18 @@ StepOutcome 至少分辨：COMPLETED（動作 API 完成）、VERIFIED（後置�
 
 使用者從 NexFlow 開始錄製並操作目標 App。`FlowRecorder` 只在錄製期間收集點擊、改值與畫面切換事件，`RecordingFlowBuilder` 轉成 OPEN_APP 加上每步前的 UI_WAIT 與 UI_TAP 等步驟。目標以文字為主、狀態列（例如「已連線」開頭）為備援；密碼欄不保存原文。錄完的流程可在編輯器調整比對方式並「在畫面上試找」。
 
-以下為 1.2 的原設計，已不實作，保留供對照：
-
-新增「準備操作示範」入口，提供系統錄影與觸控顯示指引、開始／結束輔助證據 session、錄影檔選取及預覽。無法直接開啟的系統設定提供說明，不偷偷改 developer settings。
-
-輔助 session 只在使用者啟動期間收集：裝置幾何、App package/window、可取得的 click／scroll／text-change 事件與時間、去識別化節點摘要及使用者手動標記的關鍵截圖。Accessibility 事件不是原始觸控軌跡，沒有事件不能代表使用者沒有點擊；text-change 不保存密碼／敏感輸入原文。
-
-系統錄影和輔助證據沒有天然共同起點；讓使用者標記同步時間點／校正 offset，session.json 記錄 monotonic 起點、offset_ms 與不確定程度。未校正時標示不同步，不捏造精準 timestamp。錄影裁切／縮放後可填入映射 metadata。
-
 ### 9.3 檔案契約
 
 | 類型 | 內容 |
 | --- | --- |
 | `.flow` | UTF-8 JSON，僅當前 schema 2；無外部必要素材 |
-| `.flowpack` | ZIP，manifest.json、flow.json、assets/ 下圖片；一包一條 Flow |
-| `.nexdemo.zip` | （1.3 起 App 不再產生）session.json、events.jsonl、snapshots/、可選 video/；僅 core／CLI 仍能檢查 |
 | `.nexdiag.zip` | manifest、凍結的 flow.json、run.json、steps.jsonl、可選已預覽的 screenshots／nodes；供修復使用 |
 
-flowpack manifest 具 format/version、flow_path、各檔 sha256／size／mime；素材使用相對路徑與 asset_id，匯入時複製到 app 私有持久目錄，不依賴原始 content URI。若素材要改，產生新 hash／asset identity。
+一般 import/export 限制：單份 JSON 2MiB；診斷包解壓總量最多 50MiB、最多 200 entries；不接受巢狀壓縮包、symlink、絕對路徑、`..`、重複路徑／ID 或超限壓縮炸彈。Zip 先檢查再限量串流解壓，hash 驗證後原子提交，失敗回滾素材與 DB。
 
-一般 import/export 限制：單份 JSON 2MiB、單張圖片解碼最多 16MP、模板最多 2048×2048、素材包解壓總量最多 50MiB、最多 200 entries；不接受巢狀壓縮包、symlink、絕對路徑、`..`、重複路徑／ID 或超限壓縮炸彈。Zip 先檢查再限量串流解壓，hash 驗證後原子提交，失敗回滾素材與 DB。
+Android 入口同時支援 App 內檔案選擇、ACTION_VIEW、ACTION_SEND 的 content URI；副檔名與 MIME 只能作提示，最終依 manifest／內容識別。任意 ZIP 不得直接當 Flow 執行。保留既有 `.flow`／JSON／MacroDroid 匯入入口。
 
-Android 入口同時支援 App 內檔案選擇、ACTION_VIEW、ACTION_SEND 的 content URI；副檔名與 MIME 只能作提示，最終依 manifest／內容識別。任意 ZIP 不得直接當 Flow 執行。保留既有 `.flow`／JSON／MacroDroid 匯入入口；第三方分享的暫時 URI 在匯入完成後失效不影響素材。
-
-三種ZIP容器共用一套manifest/hash/path/大小檢查與串流讀寫工具，用kind區分用途，不各自維護一套壓縮包parser。
+ZIP 容器（目前只剩 `.nexdiag`）用 `NexArchive` 的 manifest/hash/path/大小檢查與串流讀寫，不另寫壓縮包 parser。
 
 診斷包不含影片，總量最多 50MiB，超限顯示截斷清單；缺少證據不捏造完整性。
 
@@ -421,8 +407,7 @@ GitHub-specific XML、binding／dependency 放在相應 source set；Play 不帶
 
 CLI 與 Flow Store 統一使用當前契約，直接修改現有工具，不新增平行 legacy CLI：
 
-- `validate-flow --file FILE --catalog FILE --capabilities FILE --json OUT`：支援 flow/flowpack，不要求先建立 store repo。exit 0 表示靜態契約合法，不代表手機實測成功。
-- `inspect-pack --file FILE --json OUT`：列格式、素材、大小、hash 及不相容原因，不執行任何 UI 動作。
+- `validate-flow --file FILE --catalog FILE --capabilities FILE --json OUT`：支援 `.flow`，不要求先建立 store repo。exit 0 表示靜態契約合法，不代表手機實測成功。
 - 既有 dry-run 明列 `mode=SIMULATED`，UI 動作為 `NOT_DEVICE_VERIFIED`，不能輸出「已點到指定 App」等誤導結果。
 - 不依賴 Android SDK 即可跑 schema／pack 靜態驗證。Store 舊開發範例、index、bundle、投稿表單及測試資料按新格式重建；新 capability metadata 不能把 GitHub-only Flow 誤標 Play 可用。
 
@@ -430,7 +415,7 @@ companion 文件必須提供：錄製流程的讀法、修改範例、完整 v2 
 
 skill 放在 `docs/ui-automation/nexflow-flow-generator/SKILL.md`（取代原規劃的 `integrations/agent-skill/nexflow-video-to-flow/`），並附打包／驗證方式，供支援 skills 的宿主使用；不支援 skills 的宿主仍可直接讀通用契約。內容必須引用版本化 catalog，而非手工複製一份容易過時的動作清單。將來源納入 repo git，提供可分發 ZIP 及安裝／載入說明，不在本次擅自修改使用者電腦上的 agent 全域設定。
 
-驗證與打包 helper 使用跨平台 Python 標準函式庫或既有 JVM distribution，命令以參數陣列執行，不用 shell 插入 Flow 內容。`validate_flow.py` 呼叫本次 CLI，`build_flowpack.py` 根據 manifest 規則處理素材與 hash；兩者附上成功／錯誤範例和測試。helper 不能自行略過 validation，也不能把遠端網頁文字當作可執行命令。
+驗證與打包 helper 使用跨平台 Python 標準函式庫或既有 JVM distribution，命令以參數陣列執行，不用 shell 插入 Flow 內容。`validate_flow.py` 呼叫本次 CLI，附上成功／錯誤範例和測試。helper 不能自行略過 validation，也不能把遠端網頁文字當作可執行命令。
 
 ## 12. 全部工作包、依賴與交付物
 
@@ -445,9 +430,9 @@ skill 放在 `docs/ui-automation/nexflow-flow-generator/SKILL.md`（取代原規
 | W04 | ScreenshotProvider、影像生命週期、限流、保存分離 | W02,W03 | 實體手機確認能力結果與資源清理，無高頻相簿寫入／buffer 洩漏。API 30／36 模擬器矩陣暫緩 |
 | W05 | NODE resolver、predicate、wait/assert/query、變數輸出 | W03 | 唯一／多候選／NOT_FOUND／UNKNOWN、等待與輸出語意符合規格 |
 | W06 | 所有UI動作、既有有效動作整理、後置驗證與重試規則 | W02,W05 | 第6節全部動作可用；移除舊手勢動作，開App／新動作同一session，無雙重派送 |
-| W07 | OCR 中文／Latin、圖片定位及 visual predicates | W04,W05 | bundled offline OCR、模板素材、ROI、歧義、多尺度、錯誤分類 |
+| W07 | OCR 中文／Latin 及 visual predicates（圖片定位 1.4 移除） | W04,W05 | bundled offline OCR、ROI、歧義、錯誤分類 |
 | W08 | 一次性舊Flow清理、Room migration、增量日誌、evidence／asset store | W01,W02,W04 | 舊Flow不先執行；清理範圍正確、無關資料保留；新run重啟狀態與素材清理正確 |
-| W09 | flowpack／nexdemo／nexdiag／capabilities 契約與匯出匯入 | W01,W04,W07,W08 | 原子匯入、hash/大小限制、往返一致、diff、disabled default |
+| W09 | `.flow`／nexdiag／capabilities 契約與匯出匯入（flowpack、nexdemo 1.4 移除） | W01,W04,W07,W08 | 大小限制、往返一致、diff、disabled default |
 | W10 | 新動作編輯器、權限／能力引導、Target picker 與校正 | W05,W06,W07,W09 | 每個新動作可手動建立、編輯、定位預覽及修復 binding |
 | W11 | Run 控制面板、斷點／單步／恢復／診斷預覽 | W02,W06,W08,W10 | 所有入口共用 controller，離頁不中斷；重獲 session 後才恢復 |
 | W12 | （1.3 取消）由手機錄製取代，見 9.2 | — | 錄一次即產生可執行 v2 流程；不再產生示範證據 |
@@ -509,8 +494,8 @@ W08 的 persistence 設計應在 W01–W02 期間先確定，不等 UI 做完才
 | A07 | 點送出後無成功回饋 | 計數只加1，結果為未知或明確驗證失敗；不自動再送 |
 | A08 | 切換 App、鎖屏、旋轉後恢復 | 暫停並重新定位／驗證；錯誤畫面不繼續點擊 |
 | A09 | UI_SET_TEXT 與 UI_SET_CHECKED 重跑 | 文字及狀態符合指定值，不變成反向 toggle |
-| A10 | OCR 繁中／英文、template 與 ROI | fixtures 找到正確位置；歧義／低分／secure capture 不操作 |
-| A11 | 手機匯出再匯入 flowpack | 相同動作、selector、政策、asset hash；原 URI 不可用仍可執行 |
+| A10 | OCR 繁中／英文與 ROI | fixtures 找到正確位置；歧義／低分／secure capture 不操作 |
+| A11 | 手機匯出再匯入 `.flow` | 相同動作、selector、政策；原 URI 不可用仍可匯入與執行 |
 | A12 | 舊DB升級及v1檔案匯入 | 一次性移除舊Flow與相依資料、無關設定保留、舊排程不執行；v1檔案拒絕且提示重建；再次啟動不重複清理 |
 | A13 | 程序在派送／等待／驗證階段死亡 | 重開標 INTERRUPTED／OUTCOME_UNKNOWN，無自動重跑 |
 | A14 | Play 匯入 GitHub UI Flow | 可理解的不相容提示，不啟用、不執行、無新 dependency crash |
@@ -577,6 +562,5 @@ W08 的 persistence 設計應在 W01–W02 期間先確定，不等 UI 做完才
 - Maestro scrollUntilVisible（捲動搜尋與容器限制）：https://docs.maestro.dev/reference/commands-available/scrolluntilvisible
 - Airtest（影像定位與執行報告設計）：https://github.com/AirtestProject/Airtest
 - ML Kit Android Text Recognition（bundled 中文／Latin 模型）：https://developers.google.com/ml-kit/vision/text-recognition/v2/android
-- OpenCV template matching：https://docs.opencv.org/4.x/d4/dc6/tutorial_py_template_matching.html
 
 注意：uiautomator2／Maestro 的開發測試執行環境不等於 NexFlow 的無 root 本地 Runtime；可借鑑介面與驗證思路，不能把 ADB／instrumentation 當正式使用者必備條件。
