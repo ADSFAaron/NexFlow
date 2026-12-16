@@ -31,10 +31,12 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
+/**
+ * The only archive NexFlow still writes: a run diagnostic for an external AI to read. Flows are
+ * shared as a single `.flow` file; nothing is ever imported from an archive.
+ */
 @Serializable
 enum class NexArchiveKind {
-    @SerialName("flowpack") FLOW_PACK,
-    @SerialName("nexdemo") DEMONSTRATION,
     @SerialName("nexdiag") DIAGNOSTIC,
 }
 
@@ -56,7 +58,7 @@ data class NexArchiveSource(val file: File, val mime: String)
 class VerifiedNexArchive internal constructor(
     private val staging: File,
     val manifest: NexArchiveManifest,
-    val flow: FlowJson?,
+    val flow: FlowJson,
 ) : Closeable {
     fun file(path: String): File {
         require(manifest.files.any { it.path == path }) { "Undeclared archive entry: $path" }
@@ -68,7 +70,7 @@ class VerifiedNexArchive internal constructor(
     }
 }
 
-/** One bounded, hash-checked container reader and writer shared by the app and the JVM tools. */
+/** One bounded, hash-checked diagnostic container writer and verifier shared by the app and the JVM tools. */
 object NexArchive {
     private const val FORMAT = "nexflow"
     private const val VERSION = 1
@@ -84,18 +86,6 @@ object NexArchive {
     private val segment = Regex("[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
     private val sha256 = Regex("[0-9a-f]{64}")
     private val images = setOf("image/png", "image/jpeg", "image/webp")
-
-    /** The input is staged to a seekable private file so central directory flags can be audited. */
-    fun read(input: InputStream, stagingParent: File): VerifiedNexArchive {
-        require(stagingParent.isDirectory) { "Archive staging directory is unavailable" }
-        val source = Files.createTempFile(stagingParent.toPath(), "payload-", ".zip").toFile()
-        try {
-            source.outputStream().buffered().use { stream -> copyBounded(input, stream, MAX_ARCHIVE_BYTES) }
-            return verify(source, stagingParent)
-        } finally {
-            source.delete()
-        }
-    }
 
     fun verify(archive: File, stagingParent: File): VerifiedNexArchive {
         require(archive.length() in 1..MAX_ARCHIVE_BYTES) { "Archive size is outside the supported limit" }
@@ -125,7 +115,6 @@ object NexArchive {
                 require(manifest.files.map { it.path }.toSet() == index.keys - MANIFEST) {
                     "Archive entries must be declared exactly once in the manifest"
                 }
-                val imageSizes = mutableMapOf<String, ArchiveImageBounds>()
                 for (entry in manifest.files) {
                     val zipped = index.getValue(entry.path)
                     require(zipped.size == entry.size) { "Size does not match: ${entry.path}" }
@@ -135,10 +124,10 @@ object NexArchive {
                         output.outputStream().buffered().use { copyBounded(stream, it, entry.size) }
                     }
                     require(digest.size == entry.size && digest.hash == entry.sha256) { "Hash does not match: ${entry.path}" }
-                    if (entry.mime in images) imageSizes[entry.path] = checkedArchiveImage(output, entry.mime)
+                    if (entry.mime in images) checkedArchiveImage(output, entry.mime)
                     else validateTextPayload(output, entry.mime)
                 }
-                val flow = readDeclaredFlow(stage, manifest, imageSizes)
+                val flow = readDeclaredFlow(stage, manifest)
                 success = true
                 return VerifiedNexArchive(stage, manifest, flow)
             }
@@ -161,8 +150,7 @@ object NexArchive {
                 }
                 NexArchiveEntry(path, digest.size, digest.hash, source.mime)
             }
-            val manifest = NexArchiveManifest(FORMAT, VERSION, kind,
-                flowPath = FLOW.takeIf { kind != NexArchiveKind.DEMONSTRATION }, files = files)
+            val manifest = NexArchiveManifest(FORMAT, VERSION, kind, flowPath = FLOW, files = files)
             validateManifest(manifest)
             ZipOutputStream(temporary.outputStream().buffered()).use { zip ->
                 zip.putNextEntry(ZipEntry(MANIFEST))
@@ -197,66 +185,36 @@ object NexArchive {
             require(it.path != MANIFEST && it.size in 0..MAX_UNCOMPRESSED_BYTES && sha256.matches(it.sha256)) {
                 "Invalid manifest entry: ${it.path}"
             }
-            require(allowedFile(manifest.kind, it)) { "Unexpected file in ${manifest.kind}: ${it.path}" }
+            require(allowedFile(it)) { "Unexpected file in ${manifest.kind}: ${it.path}" }
             if (it.mime == JSON) require(it.size <= MAX_JSON_BYTES) { "JSON exceeds size limit: ${it.path}" }
         }
         val paths = entries.map { it.path }.toSet()
-        val required = when (manifest.kind) {
-            NexArchiveKind.FLOW_PACK -> setOf(FLOW)
-            NexArchiveKind.DEMONSTRATION -> setOf("session.json", "events.jsonl")
-            NexArchiveKind.DIAGNOSTIC -> setOf(FLOW, "run.json", "steps.jsonl")
-        }
-        require(paths.containsAll(required)) { "Archive is missing required entries" }
-        require(manifest.flowPath == FLOW.takeIf { it in required }) { "Invalid flow_path" }
+        require(paths.containsAll(setOf(FLOW, "run.json", "steps.jsonl"))) { "Archive is missing required entries" }
+        require(manifest.flowPath == FLOW) { "Invalid flow_path" }
     }
 
-    private fun allowedFile(kind: NexArchiveKind, file: NexArchiveEntry): Boolean {
+    private fun allowedFile(file: NexArchiveEntry): Boolean {
         val path = file.path
         val mime = file.mime
-        if (path in setOf(FLOW, "run.json", "session.json")) {
-            return mime == JSON && when (kind) {
-                NexArchiveKind.FLOW_PACK -> path == FLOW
-                NexArchiveKind.DEMONSTRATION -> path == "session.json"
-                NexArchiveKind.DIAGNOSTIC -> path != "session.json"
-            }
-        }
-        return when (kind) {
-            NexArchiveKind.FLOW_PACK -> path.startsWith("assets/") && path.count { it == '/' } == 1 && mime in images
-            NexArchiveKind.DEMONSTRATION ->
-                path == "events.jsonl" && mime == JSON_LINES || path.startsWith("snapshots/") && mime in images
-            NexArchiveKind.DIAGNOSTIC ->
-                path == "steps.jsonl" && mime == JSON_LINES || path.startsWith("screenshots/") && mime in images ||
-                    path.startsWith("nodes/") && mime == JSON
-        }
+        if (path == FLOW || path == "run.json") return mime == JSON
+        return path == "steps.jsonl" && mime == JSON_LINES ||
+            path.startsWith("screenshots/") && mime in images ||
+            path.startsWith("nodes/") && mime == JSON
     }
 
-    private fun readDeclaredFlow(
-        stage: File,
-        manifest: NexArchiveManifest,
-        imageSizes: Map<String, ArchiveImageBounds>,
-    ): FlowJson? {
-        val path = manifest.flowPath ?: return null
-        val text = File(stage, path).inputStream().use(FlowSerializer::readDocument)
-        val flow = FlowSerializer.decodeForVersion(text, expectedVersion = 2).getOrThrow()
-        val errors = FlowSchemaValidator.validate(flow, expectedVersion = 2).filter(ValidationError::isError)
+    /** The frozen flow is decoded by the schema version it declares, then checked like any import. */
+    private fun readDeclaredFlow(stage: File, manifest: NexArchiveManifest): FlowJson {
+        val text = File(stage, checkNotNull(manifest.flowPath)).inputStream().use(FlowSerializer::readDocument)
+        val flow = FlowSerializer.decodeAnyVersion(text).getOrThrow()
+        val errors = FlowSchemaValidator.validate(flow, expectedVersion = flow.schemaVersion)
+            .filter(ValidationError::isError)
         require(errors.isEmpty()) { errors.joinToString("\n") { "${it.field}: ${it.message}" } }
-        if (manifest.kind != NexArchiveKind.FLOW_PACK) return flow
-
-        val files = manifest.files.filter { it.path != FLOW }.associateBy { it.path }
-        val assets = flow.assets.orEmpty()
-        require(files.keys == assets.map { it.path }.toSet()) { "Assets differ from the flow declaration" }
-        for (asset in assets) {
-            val file = files.getValue(asset.path)
-            require(file.sha256 == asset.sha256 && file.mime == asset.mimeType &&
-                imageSizes[asset.path] == ArchiveImageBounds(asset.width, asset.height)
-            ) { "Asset metadata does not match: ${asset.id}" }
-        }
         return flow
     }
 
     internal fun requirePath(path: String) {
         require(path.length <= 255 && path.split('/').all(segment::matches) &&
-            !path.lowercase().endsWith(".zip") && !path.lowercase().endsWith(".flowpack")
+            !path.lowercase().endsWith(".zip")
         ) { "Invalid archive path: $path" }
     }
 

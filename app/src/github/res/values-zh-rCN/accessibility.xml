@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">NexFlow 用此服务来：\n• 执行流程时点击、滑动、长按\n• 录制时记下你点选或输入的元素（ID 与标签）\n• 检测前台 App，触发“App 启动”\n• 截图动作时截取画面\n\n不会记录密码字段，数据只保留在设备上。需你手动开启才会运行。</string>
+</resources>

@@ -68,7 +68,7 @@ class StoreRevocationCheckerTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).allowMainThreadQueries().build()
-        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), FlowSerializer.CURRENT_SCHEMA_VERSION, false)
+        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), false)
         installer = StoreInstaller(flows, GlobalVariableRepositoryImpl(db.globalVariableDao()), db.storeInstallDao())
         checker = StoreRevocationChecker(
             loadIndex = {

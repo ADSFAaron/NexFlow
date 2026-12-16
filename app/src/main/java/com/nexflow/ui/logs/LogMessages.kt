@@ -42,6 +42,12 @@ object LogMessages {
 
         /** Where a JSON path had got to: empty means the whole response. */
         WHERE,
+
+        /** Why a screen step stopped: a code such as `NOT_FOUND`, shown as a sentence plus the code. */
+        REASON,
+
+        /** An app's package name, shown as its label when the app is installed. */
+        PACKAGE,
     }
 
     internal class Spec(@param:StringRes val text: Int, val args: Map<Int, Arg> = emptyMap())
@@ -56,9 +62,10 @@ object LogMessages {
         "target_needs_binding" to Spec(R.string.logmsg_target_needs_binding),
         "action_policy_unsupported" to Spec(R.string.logmsg_action_policy_unsupported, mapOf(0 to Arg.ACTION)),
         "ui_tap_unsupported" to Spec(R.string.logmsg_ui_tap_unsupported),
-        "ui_tap_failed" to Spec(R.string.logmsg_ui_tap_failed),
-        "ui_read_failed" to Spec(R.string.logmsg_ui_read_failed),
-        "ui_node_change_failed" to Spec(R.string.logmsg_ui_node_change_failed),
+        "ui_tap_failed" to Spec(R.string.logmsg_ui_tap_failed, mapOf(0 to Arg.REASON)),
+        "ui_read_failed" to Spec(R.string.logmsg_ui_read_failed, mapOf(0 to Arg.REASON)),
+        "ui_read_timeout" to Spec(R.string.logmsg_ui_read_timeout, mapOf(0 to Arg.PACKAGE, 1 to Arg.REASON)),
+        "ui_node_change_failed" to Spec(R.string.logmsg_ui_node_change_failed, mapOf(0 to Arg.REASON)),
         "ui_node_outcome_unknown" to Spec(R.string.logmsg_ui_node_outcome_unknown),
         "text_transform_failed" to Spec(R.string.logmsg_text_transform_failed),
         "output_unavailable" to Spec(R.string.logmsg_output_unavailable),
@@ -160,5 +167,46 @@ object LogMessages {
         } else {
             context.getString(R.string.logmsg_json_where, value)
         }
+        Arg.REASON -> REASONS[value]?.let { "${context.getString(it)} ($value)" } ?: value
+        Arg.PACKAGE -> when (value) {
+            "?" -> context.getString(R.string.uireason_unknown_app)
+            else -> runCatching {
+                val pm = context.packageManager
+                "${pm.getApplicationLabel(pm.getApplicationInfo(value, 0))} ($value)"
+            }.getOrDefault(value)
+        }
     }
+
+    /**
+     * Why a screen step stopped, in a sentence. A code not listed here (a newer version's, or a
+     * configuration problem that is not about the screen) is shown as it is.
+     */
+    private val REASONS: Map<String, Int> = mapOf(
+        "SERVICE_DISCONNECTED" to R.string.uireason_service_disconnected,
+        "UNSUPPORTED_WINDOW" to R.string.uireason_unsupported_window,
+        "SCREEN_LOCKED" to R.string.uireason_screen_locked,
+        "WINDOW_UNAVAILABLE" to R.string.uireason_window_unavailable,
+        "WRONG_WINDOW" to R.string.uireason_wrong_window,
+        "STALE_SNAPSHOT" to R.string.uireason_stale_snapshot,
+        "SNAPSHOT_INCOMPLETE" to R.string.uireason_snapshot_incomplete,
+        "RATE_LIMITED" to R.string.uireason_rate_limited,
+        "SECURE_SCREEN" to R.string.uireason_secure_screen,
+        "CAPTURE_TIMED_OUT" to R.string.uireason_capture_timed_out,
+        "NOT_FOUND" to R.string.uireason_not_found,
+        "AMBIGUOUS" to R.string.uireason_ambiguous,
+        "TARGET_NOT_ACTIONABLE" to R.string.uireason_target_not_actionable,
+        "UNSUPPORTED_ACTION" to R.string.uireason_unsupported_action,
+        "SCROLL_BOUNDARY" to R.string.uireason_scroll_boundary,
+        "GESTURES_BLOCKED" to R.string.uireason_gestures_blocked,
+        "PRECONDITION_FAILED" to R.string.uireason_precondition_failed,
+        "DISPATCH_REJECTED" to R.string.uireason_dispatch_rejected,
+        "OUTCOME_UNKNOWN" to R.string.uireason_outcome_unknown,
+        "TIMEOUT" to R.string.uireason_timeout,
+        "POSTCONDITION_FAILED" to R.string.uireason_postcondition_failed,
+        "ASSERTION_FAILED" to R.string.uireason_assertion_failed,
+        "OBSERVATION_UNKNOWN" to R.string.uireason_observation_unknown,
+        "SCROLL_LIMIT" to R.string.uireason_scroll_limit,
+        "SCROLL_NO_PROGRESS" to R.string.uireason_scroll_no_progress,
+        "NOT_MET" to R.string.uireason_not_met,
+    )
 }

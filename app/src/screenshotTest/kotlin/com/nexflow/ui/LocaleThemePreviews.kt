@@ -30,23 +30,18 @@ import androidx.compose.ui.unit.dp
 import com.nexflow.ui.theme.NexFlowTheme
 
 /**
- * The eight renders every previewed composable gets: four shipped locales against light and
- * dark.
+ * The two renders every previewed composable gets, each chosen for what it can catch that the
+ * other can't.
  *
- * Translation length is the thing this actually guards. zh-TW/zh-CN run far shorter than
- * English and Japanese far longer, so a layout tuned on English can clip or wrap badly in
- * exactly one language and go unnoticed until a user reports it — the kind of break no
- * assertion-based UI test looks for, because nothing throws. The light/dark pairing catches
- * the other silent one: a hardcoded color that only loses contrast in one theme.
+ * Japanese in light is the longest translation: a layout tuned on English can clip or wrap
+ * badly there and go unnoticed until a user reports it — the kind of break no assertion-based
+ * UI test looks for, because nothing throws. (zh-TW/zh-CN run shorter than English, so they
+ * can't overflow where Japanese doesn't.) English in dark is the default locale against the
+ * other theme: it catches the other silent one, a hardcoded color that only loses contrast in
+ * one theme. A string missing from one locale is LogMessagesTest's job, not a screenshot's.
  */
-@Preview(name = "en · light", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO, device = PHONE)
-@Preview(name = "en · dark", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, device = PHONE)
-@Preview(name = "zh-TW · light", locale = "zh-rTW", uiMode = Configuration.UI_MODE_NIGHT_NO, device = PHONE)
-@Preview(name = "zh-TW · dark", locale = "zh-rTW", uiMode = Configuration.UI_MODE_NIGHT_YES, device = PHONE)
-@Preview(name = "zh-CN · light", locale = "zh-rCN", uiMode = Configuration.UI_MODE_NIGHT_NO, device = PHONE)
-@Preview(name = "zh-CN · dark", locale = "zh-rCN", uiMode = Configuration.UI_MODE_NIGHT_YES, device = PHONE)
 @Preview(name = "ja · light", locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_NO, device = PHONE)
-@Preview(name = "ja · dark", locale = "ja", uiMode = Configuration.UI_MODE_NIGHT_YES, device = PHONE)
+@Preview(name = "en · dark", locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, device = PHONE)
 annotation class LocaleThemePreviews
 
 /**

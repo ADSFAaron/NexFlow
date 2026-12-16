@@ -27,7 +27,7 @@ class RecordingFlowBuilderTest {
 
     private fun build(steps: List<RecordedStep>, taken: Set<String> = emptySet()): FlowJson {
         var n = 0
-        return RecordingFlowBuilder.build(steps, "flow", "錄製", "2026-12-02T08:00:00Z", "1.8.0", taken) { "id${n++}" }
+        return RecordingFlowBuilder.build(steps, "flow", "錄製", "2026-12-02T08:00:00Z", taken) { "id${n++}" }
     }
 
     // The parking site as recorded on the phone: web elements expose their HTML ids, and the
@@ -47,6 +47,52 @@ class RecordingFlowBuilderTest {
         RecordedStep.Tap(chrome, RecordedNode(text = "驗證您是人類"), checkPage),
         RecordedStep.Tap(chrome, RecordedNode(resourceId = "NextButton", text = "下一步"), detailPage),
     )
+
+    private val line = "jp.naver.line.android"
+
+    private fun errors(flow: FlowJson) =
+        FlowSchemaValidator.validate(flow, flavor = "github", expectedVersion = 2).filter { it.isError }
+
+    @Test
+    fun `switching to another app brings it forward without restarting it`() {
+        val flow = build(listOf(
+            RecordedStep.Start(chrome, "https://example.com/"),
+            RecordedStep.Tap(chrome, RecordedNode(text = "Copy")),
+            RecordedStep.SwitchApp(line),
+            RecordedStep.Tap(line, RecordedNode(resourceId = "$line:id/send", text = "Send")),
+        ))
+        val open = flow.actions.single { it.type == "OPEN_APP" }
+        assertEquals(JsonPrimitive(line), open.config["package_name"])
+        assertEquals(JsonPrimitive(false), open.config["fresh_start"])
+        // The step after it waits for the app to be in front.
+        val next = flow.actions[flow.actions.indexOf(open) + 1]
+        assertEquals("UI_WAIT", next.type)
+        assertTrue(UiPredicate.AppForeground(line) in next.policy!!.preconditions)
+        assertTrue(errors(flow).isEmpty(), "${errors(flow)}")
+    }
+
+    @Test
+    fun `an app opened by a tap gets no step of its own`() {
+        val flow = build(listOf(
+            RecordedStep.Start(chrome, "https://example.com/"),
+            RecordedStep.Tap(chrome, RecordedNode(text = "Share")),
+            RecordedStep.Tap(line, RecordedNode(text = "Send")),
+        ))
+        assertEquals(0, flow.actions.count { it.type == "OPEN_APP" })
+    }
+
+    @Test
+    fun `a long press replays as one and asks for the gesture capability`() {
+        val flow = build(listOf(
+            RecordedStep.Start(chrome, "https://example.com/"),
+            RecordedStep.LongPress(chrome, RecordedNode(resourceId = "image", className = "android.widget.Image")),
+        ))
+        val press = flow.actions.last()
+        assertEquals("UI_LONG_PRESS", press.type)
+        assertEquals("UI_WAIT", flow.actions[flow.actions.lastIndex - 1].type)
+        assertTrue("ui.gestures" in flow.requirements!!.capabilities)
+        assertTrue(errors(flow).isEmpty(), "${errors(flow)}")
+    }
 
     private fun lastWait(flow: FlowJson) = flow.actions.last { it.type == "UI_WAIT" }.policy!!.preconditions
 
@@ -88,6 +134,18 @@ class RecordingFlowBuilderTest {
         ))
         // App in front and the target: nothing about the page.
         assertEquals(2, lastWait(flow).size)
+    }
+
+    // Regression: the recording used to declare the running app's version as min_app_version, so it
+    // only validated while that version happened to equal the schema's own minimum (1.8.0).
+    @Test
+    fun `a recording validates on any app version at or above the minimum`() {
+        val flow = build(parking)
+        for (version in listOf("1.8.0", "1.9.0", "1.10.0", "2.0.0")) {
+            val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = version, expectedVersion = 2)
+                .filter { it.isError }
+            assertEquals(emptyList<ValidationError>(), errors, version)
+        }
     }
 
     @Test

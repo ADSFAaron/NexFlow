@@ -151,7 +151,7 @@ class FlowExecutionContractTest {
         val flow = decode(fixture).copy(schemaVersion = 1)
         val rootOnly = flow.copy(actions = emptyList())
         assertTrue(FlowSerializer.decode(FlowSerializer.encode(rootOnly)).exceptionOrNull()?.message.orEmpty().startsWith("/requirements"))
-        val policyOnly = flow.copy(requirements = null, execution = null, assets = null)
+        val policyOnly = flow.copy(requirements = null, execution = null)
         assertTrue(FlowSerializer.decode(FlowSerializer.encode(policyOnly)).exceptionOrNull()?.message.orEmpty().startsWith("/actions/0/policy"))
     }
 

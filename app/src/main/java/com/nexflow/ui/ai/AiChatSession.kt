@@ -24,9 +24,11 @@ import com.nexflow.ai.FlowContextFormatter
 import com.nexflow.ai.GeminiException
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.ai.GeminiContent
+import com.nexflow.data.store.FlowSecrets
 import com.nexflow.data.store.SecretMask
-import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.toFlowJson
+import com.nexflow.prefs.AiPrefs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.ZoneId
@@ -43,6 +45,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 
 /**
  * App-scoped conversation state. The ViewModel dies with the nav back stack entry, so
@@ -57,7 +60,7 @@ class AiChatSession @Inject constructor(
     private val store: AiConversationStore,
     private val images: AiImageStore,
     @param:ApplicationContext private val context: Context,
-    private val storeSecrets: StoreSecrets? = null,
+    private val flowSecrets: FlowSecrets? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -91,6 +94,14 @@ class AiChatSession @Inject constructor(
      */
     val baselineFlow = MutableStateFlow<FlowJson?>(null)
 
+    /**
+     * The secrets hidden from the model in this conversation, fixed when the flow was opened. The
+     * save puts the real values back with this same mask: rebuilding it from a flow the user has
+     * since changed could restore the wrong value.
+     */
+    var secretMask: SecretMask = SecretMask.NONE
+        private set
+
     /** Flow id this conversation was opened to edit — guards re-seeding on re-entry. */
     private var editingFlowId: String? = null
 
@@ -108,6 +119,7 @@ class AiChatSession @Inject constructor(
         savedFlowId = null
         editingFlow.value = null
         baselineFlow.value = null
+        secretMask = SecretMask.NONE
         orchestrator.reset()
         conversationId.value++
     }
@@ -145,16 +157,20 @@ class AiChatSession @Inject constructor(
                 iconColor = flow.iconColor,
             )
             draft.value = ""
-            // The model never sees a store flow's secrets; it sees a placeholder it can echo back,
-            // and AiChatViewModel puts the real value back when the revision is kept.
-            val mask = storeSecrets?.maskFor(flowId) ?: SecretMask.NONE
+            // The model never sees a flow's secrets (a store flow's setup answers, or a token in a
+            // header or URL); it sees a placeholder it can echo back, and AiChatViewModel puts the
+            // real value back when the revision is kept.
+            val mask = flowSecrets?.maskFor(flow, includePersonal = AiPrefs.hidesPersonal(context)) ?: SecretMask.NONE
+            secretMask = mask
             baselineFlow.value = mask.hide(flow.toFlowJson())
 
             // A conversation the user left days ago picks up where it stopped. Replaying the
             // intro over an existing transcript would read as the assistant forgetting.
             val stored = store.load(flowId)
             if (stored != null) {
-                orchestrator.restoreHistory(stored.history, stored.tokensUsed)
+                // Saved before this protection existed, or before the flow gained a secret: the
+                // history may still hold the real value.
+                orchestrator.restoreHistory(stored.history.map { it.hidden(mask) }, stored.tokensUsed)
                 savedFlowId = stored.savedFlowId ?: flowId
                 messages.value = stored.messages
                 return@launch
@@ -403,6 +419,17 @@ private fun dailyQuotaResetTime(): String {
     return reset.withZoneSameInstant(ZoneId.systemDefault()).toLocalTime()
         .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 }
+
+/** This turn of the conversation with every secret in its text and tool calls replaced. */
+internal fun GeminiContent.hidden(mask: SecretMask): GeminiContent = if (mask.isEmpty) this else copy(
+    parts = parts.map { part ->
+        part.copy(
+            text = part.text?.let(mask::hide),
+            functionCall = part.functionCall?.let { it.copy(args = mask.hide(it.args) as JsonObject) },
+            functionResponse = part.functionResponse?.let { it.copy(response = mask.hide(it.response) as JsonObject) },
+        )
+    },
+)
 
 data class EditingFlowInfo(
     val name: String,

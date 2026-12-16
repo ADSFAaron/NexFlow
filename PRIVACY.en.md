@@ -1,6 +1,6 @@
 # NexFlow Privacy Policy
 
-**Last updated: December 7, 2026**　|　[中文](PRIVACY.md)
+**Last updated: December 16, 2026**　|　[中文](PRIVACY.md)
 
 This policy explains how the NexFlow Android app (including its widgets and other companion components, "the app") handles data. The app is developed and maintained by "the NexFlow maintainers" ("we", "us"). Its source code is public on [GitHub](https://github.com/ADSFAaron/NexFlow).
 
@@ -49,7 +49,7 @@ The app asks for a permission only when you build a flow that needs it or use th
 
 | Permission | Used for | Data handling |
 |---|---|---|
-| Accessibility service | App-launch trigger; screenshot, simulated tap and swipe actions | See [A.7](#a7-accessibility-service) |
+| Accessibility service | App-launch trigger; screenshot, simulated tap and swipe actions; recording your actions and running screen steps (GitHub build) | See [A.7](#a7-accessibility-service) |
 | Notification access | Notification trigger | Reads notification titles and text to match the conditions you set |
 | Location (precise, background) | Geofence trigger; reading the Wi-Fi network name | Used to tell when you enter or leave places you choose. The app keeps no location history |
 | Microphone | Voice input in the AI assistant | See [A.2](#a2-voice-input-and-system-services) |
@@ -208,12 +208,12 @@ The Flow Store is a public GitHub repo ([nexflow-flow-store](https://github.com/
 
 ## A.7 Accessibility service
 
-The current version uses the accessibility service to:
+The app uses the accessibility service to:
 
 - **detect app launches**: reads only the package name of the foreground app;
 - **take screenshots** (screenshot action): captures the screen and saves it to `Pictures/Screenshots` (see Section 5); nothing is uploaded;
-- **simulate taps and swipes**: performs gestures at the coordinates you set.
+- **simulate taps and swipes**: performs gestures at the coordinates you set;
+- **record your actions (GitHub build)**: only between pressing "Record" and stopping, notes the elements you tap, long-press, toggle or type into: their text, description, ID and type, plus the on-screen text used to recognise the page. Text you type is saved as the default value of a flow variable that you are asked for before each run. **Password fields are never recorded.**
+- **run screen steps (GitHub build)**: while a recorded step runs, reads the elements on the current screen to find its target and check the result; when needed, captures the screen for on-device text recognition. The image is processed in memory and not kept.
 
-The current version **does not read** text, buttons or input in other apps' screens, apart from the screenshots the screenshot action takes.
-
-If we add features that need to read screen content (for example recording your actions to build a flow, or operating other apps based on on-screen text), we will first update this section as described in Section 9, explaining what is read and where it is stored, and disclose it separately in the app and ask for your consent. Password fields are never read or recorded.
+This content stays in the flow and run logs on your device (see Section 5) and is not uploaded. It only leaves the device inside a flow you export or share yourself (see [A.6](#a6-export-sharing-and-import)). Apart from the above, the app does not read text, buttons or input in other apps' screens.

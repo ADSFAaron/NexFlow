@@ -93,6 +93,9 @@ sealed interface NodeCommand {
     data class SetText(val text: String) : NodeCommand
     data object ToggleChecked : NodeCommand
     data class Scroll(val direction: ScrollDirection) : NodeCommand
+
+    /** Asks the app to scroll the node into view. Changes where the page is, not what it holds. */
+    data object ShowOnScreen : NodeCommand
 }
 
 data class DisplayStroke(val points: List<GesturePoint>, val startMs: Long, val durationMs: Long)
@@ -100,6 +103,13 @@ data class DisplayStroke(val points: List<GesturePoint>, val startMs: Long, val 
 /** Window snapshots hold value data only and are revalidated before any platform action. */
 interface UiNodeDriver {
     suspend fun observe(packageName: String): UiResult<ScreenSnapshot>
+
+    /**
+     * Which app owns the active window right now, or null when none can be read (no service, a
+     * secure or locked screen). [observe] only says the wrong app is in front, not which one; a
+     * wait that times out uses this to say what it was looking at instead.
+     */
+    suspend fun foregroundPackage(): String? = null
 
     suspend fun tap(
         snapshot: ScreenSnapshot,

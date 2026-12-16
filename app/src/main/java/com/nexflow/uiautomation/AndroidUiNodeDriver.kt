@@ -92,6 +92,11 @@ class AndroidUiNodeDriver @Inject constructor(
             capture(connection, packageName, currentCoroutineContext())
         }
 
+    override suspend fun foregroundPackage(): String? = withContext(Dispatchers.IO) {
+        val connection = active.get() ?: return@withContext null
+        connection.service.rootInActiveWindow?.useNode { it.packageName?.toString() }
+    }
+
     override suspend fun tap(
         snapshot: ScreenSnapshot,
         target: TargetSpec,
@@ -219,6 +224,9 @@ class AndroidUiNodeDriver @Inject constructor(
                 // the switch itself is not clickable. Click the nearest row that is.
                 if (command == NodeCommand.ToggleChecked && !node.clickable) {
                     NodeSelector.clickTarget(screen, node, allowClickableAncestor = true)
+                } else if (command == NodeCommand.ShowOnScreen) {
+                    // The point is to reach a node that is not visible yet.
+                    node
                 } else {
                     node.takeIf { it.visible && it.enabled }
                 }
@@ -239,6 +247,7 @@ class AndroidUiNodeDriver @Inject constructor(
                         node.request(AccessibilityNodeInfo.ACTION_CLICK, null, begin) { }
                     } else UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
                     is NodeCommand.Scroll -> node.scroll(command.direction, begin)
+                    NodeCommand.ShowOnScreen -> node.request(AccessibilityAction.ACTION_SHOW_ON_SCREEN.id, null, begin) { }
                 }
             },
         )

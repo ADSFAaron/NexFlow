@@ -49,7 +49,7 @@ import com.nexflow.core.automation.trigger.TriggerEvent
 import com.nexflow.core.automation.trigger.TriggerHandler
 import com.nexflow.core.automation.trigger.TriggerVariables
 import com.nexflow.data.store.SecretMask
-import com.nexflow.data.store.StoreSecrets
+import com.nexflow.data.store.FlowSecrets
 import com.nexflow.nfc.NfcBackgroundDispatch
 import com.nexflow.prefs.DetailedLogPrefs
 import com.nexflow.prefs.ExecutionFeedbackPrefs
@@ -92,7 +92,7 @@ class FlowEngine @Inject constructor(
     private val rateLimitNotifier: RateLimitNotifier? = null,
     private val executionJournal: ExecutionJournal? = null,
     // A flow installed from the store has secret values that must not reach the log.
-    private val storeSecrets: StoreSecrets? = null,
+    private val flowSecrets: FlowSecrets? = null,
 ) {
     private companion object {
         const val TAG = "FlowEngine"
@@ -330,7 +330,7 @@ class FlowEngine @Inject constructor(
         if (!beginRun(run, currentCoroutineContext().job)) return null
         var failureToast: String? = null
         try {
-            val mask = storeSecrets?.maskFor(flow.id) ?: SecretMask.NONE
+            val mask = flowSecrets?.maskFor(flow) ?: SecretMask.NONE
             val steps = StepCollector(mask = mask)
             val startMs = System.currentTimeMillis()
             val outcome = (try {

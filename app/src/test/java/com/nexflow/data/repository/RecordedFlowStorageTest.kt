@@ -28,7 +28,9 @@ import com.nexflow.data.saveRunAnswers
 import com.nexflow.data.toDomain
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import com.nexflow.BuildConfig
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -52,12 +54,39 @@ class RecordedFlowStorageTest {
         db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).allowMainThreadQueries().build()
         repository = FlowRepositoryImpl(
             db, db.flowDao(), db.executionLogDao(), db.executionStepDao(),
-            FlowSerializer.CURRENT_SCHEMA_VERSION, includeV2Drafts = true,
+            storesV2 = true,
         )
     }
 
     @After
     fun tearDown() = db.close()
+
+    /**
+     * The repository the app really builds, not one with the draft switch forced on. Recordings
+     * were failing with "could not be saved" on the regular github build because only the uitest
+     * build accepted a v2 flow, and every other test here forced the switch on.
+     */
+    @Test
+    fun regularGithubBuildStoresARecording() = runBlocking<Unit> {
+        val production = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
+        val chrome = "com.android.chrome"
+        val json = RecordingFlowBuilder.build(
+            listOf(
+                RecordedStep.Start(chrome, "https://example.com/"),
+                RecordedStep.Tap(chrome, RecordedNode(resourceId = "NextButton", text = "Next")),
+            ),
+            uuid(), "r", "2026-12-02T08:00:00Z", emptySet(), ::uuid,
+        )
+        if (BuildConfig.FLAVOR == "github") {
+            assertTrue(production.insertIfAbsent(json.toDomain()))
+            assertEquals(2, production.getById(json.id)?.schemaVersion)
+        } else {
+            // Play has no UI executors, so it never keeps a flow it could not run.
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { production.insertIfAbsent(json.toDomain()) }
+            }
+        }
+    }
 
     @Test
     fun askOnRunSurvivesStorageAnswersAndReload() = runBlocking {
@@ -68,7 +97,7 @@ class RecordedFlowStorageTest {
                 RecordedStep.SetText(chrome, RecordedNode(resourceId = "PlateNumber", hint = "輸入車牌號碼"), "ABC-1234"),
                 RecordedStep.Tap(chrome, RecordedNode(resourceId = "NextButton", text = "下一步")),
             ),
-            uuid(), "r", "2026-12-02T08:00:00Z", "1.8.0", emptySet(), ::uuid,
+            uuid(), "r", "2026-12-02T08:00:00Z", emptySet(), ::uuid,
         )
         assertTrue(repository.insertIfAbsent(json.toDomain()))
 

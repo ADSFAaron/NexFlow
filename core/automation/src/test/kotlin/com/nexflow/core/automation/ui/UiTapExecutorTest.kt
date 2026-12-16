@@ -89,6 +89,52 @@ class UiTapExecutorTest {
     }
 
     @Test
+    fun `a target that is present but not yet tappable is looked at again`() = runTest {
+        // A wait proves the node exists; the tap also needs it visible, enabled and clickable.
+        val driver = FakeDriver(notActionableLooks = 3)
+        assertEquals(InterpreterResult.Success, execute(driver, listOf(action())))
+        assertEquals(4, driver.attempts)
+        assertEquals(1, driver.dispatches)
+    }
+
+    @Test
+    fun `a target that never becomes tappable fails with that reason after a bounded wait`() = runTest {
+        val driver = FakeDriver(notActionableLooks = Int.MAX_VALUE)
+        val error = execute(driver, listOf(action())) as InterpreterResult.Failure
+        assertEquals(LogText.of("ui_tap_failed", UiFailure.TARGET_NOT_ACTIONABLE), error.message)
+        assertEquals(12, driver.attempts)
+        assertEquals(0, driver.dispatches)
+    }
+
+    @Test
+    fun `a screen that keeps redrawing is looked at again until it holds still`() = runTest {
+        // Every content-change event retires the snapshot; a rotating banner can win the race
+        // several times over. Seven stale answers outlast the three quick looks of one round.
+        val driver = FakeDriver(staleLooks = 7)
+        assertEquals(InterpreterResult.Success, execute(driver, listOf(action())))
+        assertEquals(8, driver.attempts)
+        assertEquals(1, driver.dispatches)
+    }
+
+    @Test
+    fun `a screen that never holds still fails as stale after a bounded wait without dispatching`() = runTest {
+        val driver = FakeDriver(staleLooks = Int.MAX_VALUE)
+        val error = execute(driver, listOf(action())) as InterpreterResult.Failure
+        assertEquals(LogText.of("ui_tap_failed", UiFailure.STALE_SNAPSHOT), error.message)
+        assertEquals(36, driver.attempts)
+        assertEquals(0, driver.dispatches)
+    }
+
+    @Test
+    fun `a window that is briefly not the active one is looked at again`() = runTest {
+        // Raising a web field's keyboard or autofill list takes the active window for a moment.
+        val driver = FakeDriver(wrongWindowLooks = 4)
+        assertEquals(InterpreterResult.Success, execute(driver, listOf(action())))
+        assertEquals(5, driver.attempts)
+        assertEquals(1, driver.dispatches)
+    }
+
+    @Test
     fun `tap never retries if Android may have received the request`() = runTest {
         val driver = FakeDriver(staleAfter = true)
         val step = action()
@@ -174,7 +220,6 @@ class UiTapExecutorTest {
         metadata = FlowMetadata(
             requirements = FlowRequirements("1.8.0", listOf("github"), listOf("ui.nodes")),
             execution = FlowExecution(allowedPackages = listOf(app)),
-            assets = emptyList(),
         ),
     )
 
@@ -192,6 +237,12 @@ class UiTapExecutorTest {
         private val after: UiResult<ScreenSnapshot> = UiResult.Available(screen("1")),
         private val staleBefore: Boolean = false,
         private val staleAfter: Boolean = false,
+        /** The first this-many looks find the node, but nothing the tap can act on. */
+        private val notActionableLooks: Int = 0,
+        /** The first this-many taps find the screen changed under them before anything is sent. */
+        private val staleLooks: Int = 0,
+        /** The first this-many taps find another window active. */
+        private val wrongWindowLooks: Int = 0,
     ) : UiNodeDriver {
         var dispatches = 0
         var attempts = 0
@@ -224,6 +275,9 @@ class UiTapExecutorTest {
         ): UiResult<TapDispatch> {
             attempts++
             if (staleBefore && attempts == 1) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+            if (attempts <= staleLooks) return UiResult.Failed(UiFailure.STALE_SNAPSHOT)
+            if (attempts <= wrongWindowLooks) return UiResult.Failed(UiFailure.WRONG_WINDOW)
+            if (attempts <= notActionableLooks) return UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
             if (!acceptsFreshSnapshot(fresh)) return UiResult.Failed(UiFailure.PRECONDITION_FAILED)
             onDispatchStarted()
             dispatches++

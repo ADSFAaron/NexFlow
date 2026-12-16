@@ -43,6 +43,7 @@ import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.TextOperation
 import com.nexflow.core.flowschema.TextTransformConfig
 import com.nexflow.core.flowschema.UiAssertConfig
+import com.nexflow.core.flowschema.UiLongPressConfig
 import com.nexflow.core.flowschema.UiPredicate
 import com.nexflow.core.flowschema.UiQueryConfig
 import com.nexflow.core.flowschema.UiWaitConfig
@@ -138,7 +139,33 @@ class TypedUiStepsTest {
         )
         val result = FlowInterpreter(mapOf(ActionType.UI_WAIT to NodeReadExecutor(ActionType.UI_WAIT, driver, testScheduler.timeSource)))
             .execute(flow(listOf(wait), emptyList()))
-        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_failed", "TIMEOUT")), result)
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_timeout", "?", "SERVICE_DISCONNECTED")), result)
+    }
+
+    @Test
+    fun `a wait that times out names the app that was in front instead`() = runTest {
+        val driver = TestDriver(listOf(UiResult.Failed(UiFailure.WRONG_WINDOW)), foreground = "com.other.app")
+        val wait = action(
+            ActionType.UI_WAIT,
+            Json.encodeToJsonElement(UiWaitConfig()),
+            ActionPolicy(preconditions = listOf(present), timeoutMs = 300, stableMs = 0),
+        )
+        val result = FlowInterpreter(mapOf(ActionType.UI_WAIT to NodeReadExecutor(ActionType.UI_WAIT, driver, testScheduler.timeSource)))
+            .execute(flow(listOf(wait), emptyList()))
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_timeout", "com.other.app", "WRONG_WINDOW")), result)
+    }
+
+    @Test
+    fun `a wait on the right app that never sees its target says the screen was read`() = runTest {
+        val driver = TestDriver(listOf(screen(0)), foreground = app)
+        val wait = action(
+            ActionType.UI_WAIT,
+            Json.encodeToJsonElement(UiWaitConfig()),
+            ActionPolicy(preconditions = listOf(present), timeoutMs = 300, stableMs = 0),
+        )
+        val result = FlowInterpreter(mapOf(ActionType.UI_WAIT to NodeReadExecutor(ActionType.UI_WAIT, driver, testScheduler.timeSource)))
+            .execute(flow(listOf(wait), emptyList()))
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_timeout", app, "NOT_MET")), result)
     }
 
     @Test
@@ -252,6 +279,94 @@ class TypedUiStepsTest {
         assertEquals(1, dispatched)
     }
 
+    @Test
+    fun `a switch that is present but not yet usable is looked at again and toggled once`() = runTest {
+        var calls = 0
+        var dispatched = 0
+        var checked = false
+        val driver = object : UiNodeDriver {
+            override suspend fun observe(packageName: String): UiResult<ScreenSnapshot> {
+                val original = (screen(1) as UiResult.Available).value
+                return UiResult.Available(original.copy(nodes = original.nodes.map { it.copy(checked = checked) }))
+            }
+
+            override suspend fun perform(
+                snapshot: ScreenSnapshot, target: TargetSpec, command: NodeCommand,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<Unit> {
+                // Present, but disabled for the first two looks: nothing is sent to Android.
+                if (++calls <= 2) return UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+                onDispatchStarted()
+                dispatched++
+                checked = true
+                return UiResult.Available(Unit)
+            }
+
+            override suspend fun tap(
+                snapshot: ScreenSnapshot, target: TargetSpec, allowClickableAncestor: Boolean,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<TapDispatch> = error("Only the typed state change should dispatch")
+        }
+        val set = action(ActionType.UI_SET_CHECKED,
+            Json.encodeToJsonElement(UiSetCheckedConfig(true, target)), ActionPolicy(stableMs = 0))
+        val step = NodeMutationExecutor(ActionType.UI_SET_CHECKED, driver, testScheduler.timeSource)
+        assertEquals(InterpreterResult.Success,
+            FlowInterpreter(mapOf(ActionType.UI_SET_CHECKED to step)).execute(flow(listOf(set), emptyList())))
+        assertEquals(3, calls)
+        assertEquals(1, dispatched)
+    }
+
+    @Test
+    fun `a long press waits for its element to become usable, and says why if it never does`() = runTest {
+        val bounds = UiBounds(0, 0, 100, 100)
+        fun pressing(usableAfter: Int) = object : UiNodeDriver {
+            var looks = 0
+            var gestures = 0
+
+            override suspend fun observe(packageName: String): UiResult<ScreenSnapshot> {
+                val usable = ++looks > usableAfter
+                return UiResult.Available(ScreenSnapshot(
+                    ScreenIdentity(1, 0, 1, app, 0, 0, bounds, bounds, bounds), 0,
+                    listOf(UiNode(listOf(0), "price", "x", null, null, bounds, true, usable, false, null)),
+                ))
+            }
+
+            override suspend fun gesture(
+                snapshot: ScreenSnapshot, guard: TargetSpec, strokes: List<DisplayStroke>,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<Unit> {
+                onDispatchStarted()
+                gestures++
+                return UiResult.Available(Unit)
+            }
+
+            override suspend fun tap(
+                snapshot: ScreenSnapshot, target: TargetSpec, allowClickableAncestor: Boolean,
+                acceptsFreshSnapshot: (ScreenSnapshot) -> Boolean, onDispatchStarted: () -> Unit,
+            ): UiResult<TapDispatch> = error("Only the gesture should dispatch")
+        }
+        val press = action(ActionType.UI_LONG_PRESS, Json.encodeToJsonElement(UiLongPressConfig(target)), ActionPolicy())
+        suspend fun run(driver: UiNodeDriver) = FlowInterpreter(
+            mapOf(ActionType.UI_LONG_PRESS to UiGestureExecutor(ActionType.UI_LONG_PRESS, driver)),
+        ).execute(flow(listOf(press), emptyList()))
+
+        val recovers = pressing(usableAfter = 3)
+        assertEquals(InterpreterResult.Success, run(recovers))
+        // `looks` counts screen reads. The first failed look is followed by one more, to see
+        // whether the element is merely scrolled out of view (it is not: it is visible, just not
+        // enabled yet), so the fourth read is the third look.
+        assertEquals(4, recovers.looks)
+        assertEquals(1, recovers.gestures)
+
+        val never = pressing(usableAfter = Int.MAX_VALUE)
+        assertEquals(
+            InterpreterResult.Failure(LogText.of("ui_node_change_failed", UiFailure.TARGET_NOT_ACTIONABLE)),
+            run(never),
+        )
+        assertEquals(12 + 3, never.looks)
+        assertEquals(0, never.gestures)
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `user checkpoint releases the screen and validates fresh evidence on resume`() = runTest {
@@ -329,7 +444,7 @@ class TypedUiStepsTest {
         val wait = action(ActionType.UI_WAIT, Json.encodeToJsonElement(UiWaitConfig(expectedResult = false)),
             ActionPolicy(timeoutMs = 4_500, stableMs = 0,
                 preconditions = listOf(UiPredicate.RegionStable(app, Region(0.0, 0.0, 0.5, 0.5)))))
-        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_failed", "TIMEOUT")),
+        assertEquals(InterpreterResult.Failure(LogText.of("ui_read_timeout", "?", "NOT_MET")),
             FlowInterpreter(mapOf(ActionType.UI_WAIT to executor)).execute(flow(listOf(wait), emptyList())))
         assertEquals(5, reads)
     }
@@ -382,7 +497,7 @@ class TypedUiStepsTest {
         createdAt = 0, updatedAt = 0, triggers = emptyList(), triggerLogic = TriggerLogic.ANY,
         conditions = emptyList(), actions = actions, variables = variables,
         metadata = FlowMetadata(FlowRequirements("1.8.0", listOf("github"), emptyList()),
-            FlowExecution(allowedPackages = listOf(app)), emptyList()),
+            FlowExecution(allowedPackages = listOf(app))),
     )
 
     private fun screen(matches: Int): UiResult<ScreenSnapshot> {
@@ -396,10 +511,13 @@ class TypedUiStepsTest {
     private class TestDriver(
         private val results: List<UiResult<ScreenSnapshot>>,
         private val commandResult: UiResult<Unit>? = null,
+        private val foreground: String? = null,
     ) : UiNodeDriver {
         val commands = mutableListOf<NodeCommand>()
         var observations = 0
             private set
+
+        override suspend fun foregroundPackage() = foreground
 
         override suspend fun observe(packageName: String) = results[minOf(observations++, results.lastIndex)]
 

@@ -22,7 +22,7 @@ Closes #
 ## 檢查清單
 
 - [ ] 本機跑過單元測試：`:app:testGithubDebugUnitTest` 與 `:core:*:test`
-- [ ] 動到 `app/src/main/` 的共用程式碼時，確認 **`play` flavor 也能編譯**（`:app:testPlayDebugUnitTest`）
+- [ ] 動到 `app/src/main/` 的共用程式碼時，確認 **`play` flavor 也能編譯**（`:app:compilePlayDebugUnitTestKotlin`）
 - [ ] 新增／修改的字串已同步四個語系：`values`（en）、`values-zh-rTW`、`values-zh-rCN`、`values-ja`
 - [ ] 使用者看得到的變更已寫進 [CHANGELOG.md](../CHANGELOG.md) 的 `## [Unreleased]` 段
 - [ ] **沒有**修改 `app/build.gradle.kts` 的 `versionName` / `versionCode`（版本由維護者發佈時處理）

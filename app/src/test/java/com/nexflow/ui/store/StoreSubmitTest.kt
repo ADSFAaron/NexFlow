@@ -76,7 +76,7 @@ class StoreSubmitTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val app = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(app, NexFlowDatabase::class.java).allowMainThreadQueries().build()
-        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), FlowSerializer.CURRENT_SCHEMA_VERSION, false)
+        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), false)
     }
 
     @After
@@ -145,6 +145,17 @@ class StoreSubmitTest {
         val text = vm.packageText()!!
         privateValues.forEach { assertFalse("\"$it\" must not be in the package", it in text) }
         assertEquals(listOf("SEND_SMS", "HTTP_REQUEST").sorted(), built.risks)
+    }
+
+    @Test
+    fun `a label the author wrote reaches the package`() {
+        val vm = viewModel(saveFlow())
+        vm.setLabel(vm.state.value.fields.first { it.candidate.key == "ssid" }.candidate.target, "Your home Wi-Fi name")
+
+        vm.review()
+
+        val setup = vm.state.value.built!!.submission.meta.setup
+        assertEquals("Your home Wi-Fi name", setup.first { it.id == "ssid" }.label.values.single())
     }
 
     @Test

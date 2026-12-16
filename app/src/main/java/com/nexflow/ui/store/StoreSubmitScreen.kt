@@ -83,6 +83,7 @@ fun StoreSubmitScreen(
         onNext = vm::next,
         onAsk = vm::setAsk,
         onSecret = vm::setSecret,
+        onLabel = vm::setLabel,
         onSlug = vm::setSlug,
         onLanguage = vm::setLanguage,
         onTitle = vm::setTitle,
@@ -128,6 +129,7 @@ internal fun StoreSubmitContent(
     onNext: () -> Unit,
     onAsk: (SetupField.Target, Boolean) -> Unit = { _, _ -> },
     onSecret: (SetupField.Target, Boolean) -> Unit = { _, _ -> },
+    onLabel: (SetupField.Target, String) -> Unit = { _, _ -> },
     onSlug: (String) -> Unit = {},
     onLanguage: (String) -> Unit = {},
     onTitle: (String) -> Unit = {},
@@ -170,7 +172,7 @@ internal fun StoreSubmitContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             when (state.step) {
-                SubmitStep.FIELDS -> FieldsStep(state, onAsk, onSecret)
+                SubmitStep.FIELDS -> FieldsStep(state, onAsk, onSecret, onLabel)
                 SubmitStep.DETAILS -> DetailsStep(state, onSlug, onLanguage, onTitle, onDescription, onTags)
                 SubmitStep.REVIEW -> ReviewStep(state, onCopyAndOpen, onSaveFile)
             }
@@ -183,6 +185,7 @@ private fun FieldsStep(
     state: StoreSubmitState,
     onAsk: (SetupField.Target, Boolean) -> Unit,
     onSecret: (SetupField.Target, Boolean) -> Unit,
+    onLabel: (SetupField.Target, String) -> Unit,
 ) {
     Text(
         stringResource(if (state.fields.isEmpty()) R.string.store_submit_fields_none else R.string.store_submit_fields_intro),
@@ -202,6 +205,13 @@ private fun FieldsStep(
                 )
                 SwitchRow(stringResource(R.string.store_submit_ask), field.askInstaller) { onAsk(c.target, it) }
                 if (field.askInstaller) {
+                    OutlinedTextField(
+                        value = field.label,
+                        onValueChange = { onLabel(c.target, it) },
+                        label = { Text(stringResource(R.string.store_submit_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     SwitchRow(stringResource(R.string.store_submit_secret), field.secret) { onSecret(c.target, it) }
                 } else {
                     Text(

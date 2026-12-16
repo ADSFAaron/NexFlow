@@ -40,7 +40,7 @@ import kotlinx.serialization.json.JsonPrimitive
  *   cannot overwrite it;
  * - [log]: a log line shows [LOG_MASK].
  */
-class SecretMask(secrets: Map<String, String>) {
+class SecretMask(private val secrets: Map<String, String>) {
     private val entries: List<Pair<String, String>> = secrets
         .mapValues { it.value.trim() }
         .filterValues { it.length >= MIN_LENGTH }
@@ -48,6 +48,9 @@ class SecretMask(secrets: Map<String, String>) {
         .sortedByDescending { it.second.length } // so a value that contains another is replaced whole
 
     val isEmpty: Boolean get() = entries.isEmpty()
+
+    /** Both masks' secrets; on the same id, [other] wins. */
+    operator fun plus(other: SecretMask): SecretMask = SecretMask(secrets + other.secrets)
 
     fun blank(text: String): String = replaceAll(text) { _, _ -> "" }
     fun log(text: String): String = replaceAll(text) { _, _ -> LOG_MASK }

@@ -17,9 +17,11 @@ package com.nexflow.data
 
 import com.nexflow.BuildConfig
 
-internal const val FLOW_PACK_MIME = "application/vnd.nexflow.flowpack+zip"
-
-/** Allows draft testing on the separate GitHub debug app used for physical-device acceptance. */
-internal val acceptsV2Drafts: Boolean
-    get() = BuildConfig.DEBUG && BuildConfig.FLAVOR == "github" &&
-        BuildConfig.APPLICATION_ID.endsWith(".uitest")
+/**
+ * Whether this build can store, import and run v2 flows (`schema_version: 2`: recorded UI steps).
+ * It is the one gate for all of them, and the file's own `schema_version` is the only thing that
+ * says which kind a flow is. Only the github flavor has the UI executors a v2 flow needs; play
+ * cannot run one, so it never stores one.
+ */
+internal val supportsV2Flows: Boolean
+    get() = BuildConfig.FLAVOR == "github"

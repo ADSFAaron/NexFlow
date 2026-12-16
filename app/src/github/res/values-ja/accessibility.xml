@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">NexFlow はこのサービスを次の目的で使います：\n• フロー実行時のタップ・スワイプ・長押し\n• 記録中に操作した要素（ID とラベル）の保存\n• 前面アプリの検出（「アプリ起動」トリガー用）\n• スクリーンショット アクションでの画面取得\n\nパスワード欄は記録しません。データは端末内のみ。手動で有効にした場合だけ動作します。</string>
+</resources>

@@ -223,6 +223,9 @@ fun AiChatScreen(
     vm: AiChatViewModel = hiltViewModel(),
 ) {
     val uiState by vm.uiState.collectAsState()
+    vm.disclosure.collectAsState().value?.let {
+        AiDisclosureDialog(it, onAccept = vm::acceptDisclosure, onDecline = vm::declineDisclosure)
+    }
     // Draft lives in the app-scoped session so it survives leaving and re-entering the screen.
     // The screen wraps it in a TextFieldValue so programmatic updates (voice dictation, the
     // long-press Edit action) place the cursor at the end instead of leaving it stranded.

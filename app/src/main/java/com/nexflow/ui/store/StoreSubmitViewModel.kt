@@ -50,6 +50,8 @@ data class SubmitField(
     val askInstaller: Boolean = true,
     /** Hidden in the installer's screen, in exports and in logs (tokens, keys). */
     val secret: Boolean = candidate.secretByDefault,
+    /** What the installer is asked, in the language chosen on the next step. */
+    val label: String = StoreExport.defaultLabel(candidate.key),
 )
 
 data class StoreSubmitState(
@@ -114,6 +116,8 @@ class StoreSubmitViewModel @Inject constructor(
 
     fun setSecret(target: SetupField.Target, secret: Boolean) = updateField(target) { it.copy(secret = secret) }
 
+    fun setLabel(target: SetupField.Target, label: String) = updateField(target) { it.copy(label = label.take(MAX_LABEL)) }
+
     private fun updateField(target: SetupField.Target, change: (SubmitField) -> SubmitField) =
         _state.update { s -> s.copy(fields = s.fields.map { if (it.candidate.target == target) change(it) else it }) }
 
@@ -154,7 +158,7 @@ class StoreSubmitViewModel @Inject constructor(
                 title = s.title.trim(),
                 description = s.description.trim(),
                 tags = parseTags(s.tags),
-                choices = s.fields.associate { it.candidate.target to StoreExport.Choice(it.askInstaller, it.secret) },
+                choices = s.fields.associate { it.candidate.target to StoreExport.Choice(it.askInstaller, it.secret, it.label) },
             ),
         )
     }
@@ -167,6 +171,7 @@ class StoreSubmitViewModel @Inject constructor(
         const val MAX_TITLE = 60
         const val MAX_SLUG = 50
         const val MAX_DESCRIPTION = 2000
+        const val MAX_LABEL = 80
 
         /** A starting slug from the flow's name: ASCII letters and digits only, as the store requires. */
         fun slugFrom(name: String): String {

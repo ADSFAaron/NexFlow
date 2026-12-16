@@ -81,6 +81,94 @@ sealed interface RecordedStep {
         val checked: Boolean,
         val screenTexts: List<String> = emptyList(),
     ) : RecordedStep
+
+    /** A press held long enough to open a menu: an image's "copy", a field's "paste". */
+    data class LongPress(
+        override val packageName: String,
+        val node: RecordedNode,
+        val screenTexts: List<String> = emptyList(),
+    ) : RecordedStep
+
+    /**
+     * The user went to another app on their own (home screen, recents, a gesture), not by tapping
+     * something that opened it. Replayed by bringing that app forward as it was left.
+     */
+    data class SwitchApp(override val packageName: String) : RecordedStep
+}
+
+/**
+ * A second tap on the same element while the page is still answering the first (a button that
+ * shows a spinner, a double click) is one intent, not two: replayed, it would submit twice, and
+ * its own wait is satisfied at once by the button the first tap has not yet replaced.
+ *
+ * Someone who does want the same tap again waits [WINDOW_MS] before it. The window counts from
+ * the last tap that was kept, so a burst never stretches it.
+ */
+object RepeatedTap {
+    const val WINDOW_MS = 2_000L
+
+    /**
+     * @param previous the step recorded last, taken at [previousAt] (uptime, ms)
+     * @param texts the page's labels now. The same page is shown with more or fewer labels
+     * while it loads, so one set holding the other counts; two different pages that share a
+     * button ("Next" in a wizard) do not.
+     */
+    fun isRepeat(
+        previous: RecordedStep?,
+        previousAt: Long,
+        packageName: String,
+        node: RecordedNode,
+        texts: List<String>,
+        at: Long,
+    ): Boolean {
+        if (previous !is RecordedStep.Tap || previous.packageName != packageName || previous.node != node) return false
+        if (at - previousAt !in 0 until WINDOW_MS) return false
+        val before = previous.screenTexts
+        return before.isEmpty() || texts.isEmpty() || before.containsAll(texts) || texts.containsAll(before)
+    }
+}
+
+/** Whether two recorded nodes are the same input: by ID when either has one, else by class. */
+fun RecordedNode.sameField(other: RecordedNode): Boolean =
+    if (resourceId != null || other.resourceId != null) resourceId == other.resourceId
+    else className == other.className
+
+/**
+ * Choosing a suggestion under an input (a browser's autofill list, a search box's completions)
+ * fills the field and is seen twice: as a tap on the suggestion, then as the field's new text.
+ * Kept as recorded, the flow types a value, taps whatever the list offered that day, and types
+ * again — two variables for one field, and a tap that needs the list to be there.
+ *
+ * What the field ended up holding is the step; the tap that produced it is dropped. A tap is
+ * taken for a pick when the field's text changes within [WINDOW_MS] of it, right after the
+ * field's own step.
+ */
+object PickedSuggestion {
+    const val WINDOW_MS = 2_000L
+
+    /**
+     * Folds a pick into [steps] when [text] is the field [node]'s new content at [at].
+     * @param lastTapAt when the tap at the end of [steps] happened (uptime, ms)
+     * @return whether it was a pick; [steps] is unchanged if not
+     */
+    fun merge(
+        steps: MutableList<RecordedStep>,
+        lastTapAt: Long,
+        packageName: String,
+        node: RecordedNode,
+        text: String,
+        at: Long,
+    ): Boolean {
+        val tap = steps.lastOrNull() as? RecordedStep.Tap ?: return false
+        val field = steps.getOrNull(steps.lastIndex - 1) as? RecordedStep.SetText ?: return false
+        if (tap.packageName != packageName || field.packageName != packageName || !field.node.sameField(node)) return false
+        if (at - lastTapAt !in 0 until WINDOW_MS) return false
+        steps.removeAt(steps.lastIndex)
+        // The field's own step may have been made before its label was known.
+        val kept = if (field.node.hint != null) field.node else node.copy(text = null)
+        steps[steps.lastIndex] = field.copy(node = kept, text = text)
+        return true
+    }
 }
 
 /**
@@ -94,6 +182,16 @@ sealed interface RecordedStep {
 object RecordingFlowBuilder {
     const val WAIT_MS = 20_000L
     const val HUMAN_CHECK_WAIT_MS = 180_000L
+
+    /**
+     * How long a web page's target must stay present before the step acts on it. A page draws a
+     * button before its handlers are attached, and a script that runs on a tap may still be
+     * working on the last one; the engine's usual 200 ms is for native screens, which are ready
+     * when drawn.
+     */
+    const val WEB_STABLE_MS = 600L
+
+    val BROWSER_PACKAGES = setOf("com.android.chrome", "com.chrome.beta", "com.chrome.dev")
     private const val MAX_PROMPT = 100
     private const val MAX_LABEL = 40
 
@@ -132,7 +230,6 @@ object RecordingFlowBuilder {
         id: String,
         name: String,
         nowIso: String,
-        appVersion: String,
         takenVariables: Set<String> = emptySet(),
         newId: () -> String,
     ): FlowJson {
@@ -147,13 +244,23 @@ object RecordingFlowBuilder {
         val screenAtTarget = mutableMapOf<Locator, List<String>>()
 
         /**
+         * "The same element" for `pageCheck`: an element with an ID is that ID however its label
+         * was read. The same "NextButton" is a text on one page and a row with a title on the
+         * next, which makes two different locators for one button on two pages.
+         */
+        fun elementKey(primary: Locator): Locator {
+            val node = primary as? Locator.Node
+            return if (node?.resourceId != null) Locator.Node(node.packageName, resourceId = node.resourceId) else primary
+        }
+
+        /**
          * Two pages can share an element (both have a "NextButton"): waiting for it would let the
          * flow act on the page it is leaving. For a target used before, also wait for a label the
          * new page has and neither the page where that target was last used nor the one just
          * before had — or, failing that, for one of that earlier page's labels to disappear.
          */
         fun pageCheck(pkg: String, target: TargetSpec, texts: List<String>): UiPredicate? {
-            val earlier = screenAtTarget.put(target.primary, texts)
+            val earlier = screenAtTarget.put(elementKey(target.primary), texts)
             val before = previousTexts.orEmpty()
             previousTexts = texts
             // Without both screens there is nothing to compare; guessing could wait forever.
@@ -180,6 +287,7 @@ object RecordingFlowBuilder {
                     UiPredicate.AppForeground(pkg), verified, pageCheck(pkg, target, texts), UiPredicate.TargetPresent(target),
                 ),
                 timeoutMs = waitMs,
+                stableMs = WEB_STABLE_MS.takeIf { pkg in BROWSER_PACKAGES },
             ))
             waitMs = WAIT_MS
             humanCheck = null
@@ -218,6 +326,23 @@ object RecordingFlowBuilder {
                         add("UI_TAP", encode(UiTapConfig(target, allowClickableAncestor = true)))
                     }
                 }
+                is RecordedStep.SwitchApp -> {
+                    // Not fresh_start: the user's next touch is wherever they left that app.
+                    add("OPEN_APP", JsonObject(mapOf(
+                        "package_name" to JsonPrimitive(step.packageName),
+                        "fresh_start" to JsonPrimitive(false),
+                    )))
+                }
+                is RecordedStep.LongPress -> {
+                    packages += step.packageName
+                    val target = target(step.packageName, step.node, editable = false)
+                    if (target == null) {
+                        add("UI_LONG_PRESS", encode(UiLongPressConfig()), origin = pending())
+                    } else {
+                        waitFor(step.packageName, target, step.screenTexts)
+                        add("UI_LONG_PRESS", encode(UiLongPressConfig(target)))
+                    }
+                }
                 is RecordedStep.SetChecked -> {
                     packages += step.packageName
                     val target = switchTarget(step.packageName, step.node)
@@ -250,7 +375,7 @@ object RecordingFlowBuilder {
             }
         }
 
-        return FlowJson(
+        val draft = FlowJson(
             schemaVersion = 2,
             id = id,
             name = name,
@@ -264,10 +389,12 @@ object RecordingFlowBuilder {
             conditions = emptyList(),
             actions = actions,
             variables = variables,
-            requirements = FlowRequirements(appVersion, listOf("github"), listOf("ui.foreground", "ui.nodes")),
+            requirements = null,
             execution = FlowExecution(allowedPackages = packages.toList()),
-            assets = emptyList(),
         )
+        // The validator requires the declared requirements to equal the ones the catalog derives.
+        // The running app's version is not part of that: it is only a lower bound to check against.
+        return draft.copy(requirements = FlowCatalog.bundled.requirementsFor(draft))
     }
 
     /**

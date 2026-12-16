@@ -86,6 +86,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -95,6 +96,8 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -122,6 +125,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -223,7 +227,6 @@ import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.trigger.TriggerVariables
 import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.TargetSpec
-import com.nexflow.data.FLOW_PACK_MIME
 import com.nexflow.data.uiTapConfig
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.service.AllTriggersGate
@@ -375,11 +378,20 @@ private fun FlowDetailContent(
             }
         } else null
     }
+    val failedText = stringResource(R.string.recording_failed)
+    val appliedText = stringResource(R.string.recording_applied)
+    val unboundText = pluralStringResource(R.plurals.recording_unbound, recording.unbound, recording.unbound)
     LaunchedEffect(recording.savedFlowId, recording.failed) {
         if (recording.newFlow || recording.savedFlowId != f.id && !recording.failed) return@LaunchedEffect
+        val unbound = recording.unbound
+        val failed = recording.failed
         recorder.consumeSaved()
-        val message = if (recording.failed) R.string.recording_failed else R.string.recording_applied
-        android.widget.Toast.makeText(recordContext, message, android.widget.Toast.LENGTH_SHORT).show()
+        val text = when {
+            failed -> failedText
+            unbound > 0 -> unboundText
+            else -> appliedText
+        }
+        android.widget.Toast.makeText(recordContext, text, android.widget.Toast.LENGTH_LONG).show()
     }
     // Outside the dialog: closing it must not cancel saving the answers and starting the run.
     val askScope = rememberCoroutineScope()
@@ -545,7 +557,7 @@ private fun FlowDetailContent(
                 val file = vm.exportFile(File(context.cacheDir, "flow_exports"), safeName) ?: return@launch
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                 val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = if (file.extension == "flowpack") FLOW_PACK_MIME else "application/json"
+                    type = "application/json"
                     putExtra(Intent.EXTRA_STREAM, uri)
                     putExtra(Intent.EXTRA_SUBJECT, file.name)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -642,6 +654,7 @@ private fun FlowDetailContent(
                         if (f.schemaVersion == 1) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.store_submit_title)) },
+                                leadingIcon = { Icon(Icons.Outlined.Publish, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
                                     onSubmitToStore()
@@ -651,6 +664,7 @@ private fun FlowDetailContent(
                         restorableVersion?.let { version ->
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.fd_store_restore, version)) },
+                                leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
                                     vm.restoreStoreVersion()
@@ -1225,8 +1239,8 @@ private fun FlowDetailContent(
                 val deleteAction: () -> Unit = {
                     pendingConfig = null
                     if (action != null) {
-                        vm.removeAction(action.id)
-                        showDeletedSnackbar(action.type.info(context).label) { vm.restoreAction(action) }
+                        val removed = vm.removeAction(action.id)
+                        showDeletedSnackbar(action.type.info(context).label) { vm.restoreActions(removed) }
                     }
                 }
                 when {
@@ -1404,8 +1418,16 @@ private fun FlowControlsBar(
                     }
                 }
                 if (runPhase == RunPhase.RUNNING || runPhase == RunPhase.PAUSED || runPhase == RunPhase.WAITING_USER) {
-                    val label = if (runPhase == RunPhase.RUNNING) R.string.run_control_pause else R.string.run_control_resume
-                    TextButton(onClick = onPauseOrResume) { Text(stringResource(label)) }
+                    val pausing = runPhase == RunPhase.RUNNING
+                    // An icon like the stop button beside it; the word is what a screen reader says.
+                    FilledTonalIconButton(onClick = onPauseOrResume) {
+                        Icon(
+                            imageVector = if (pausing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(
+                                if (pausing) R.string.run_control_pause else R.string.run_control_resume,
+                            ),
+                        )
+                    }
                 }
                 Spacer(Modifier.width(4.dp))
                 // The icon already crossfades; animate the container/content colors on the

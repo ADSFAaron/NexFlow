@@ -35,8 +35,7 @@ import com.nexflow.core.flowschema.VariableJson
 import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.V2Actions
-import com.nexflow.data.FlowAssetStore
-import com.nexflow.data.acceptsV2Drafts
+import com.nexflow.data.supportsV2Flows
 import com.nexflow.data.toActionJson
 import com.nexflow.data.toDomainAction
 import com.nexflow.data.toVariableJson
@@ -63,22 +62,19 @@ class FlowRepositoryImpl internal constructor(
     private val flowDao: FlowDao,
     private val logDao: ExecutionLogDao,
     private val stepDao: ExecutionStepDao,
-    private val formatVersion: Int,
-    private val includeV2Drafts: Boolean = false,
-    private val assetStore: FlowAssetStore? = null,
+    private val storesV2: Boolean,
 ) : FlowRepository {
     @Inject constructor(
         db: NexFlowDatabase,
         flowDao: FlowDao,
         logDao: ExecutionLogDao,
         stepDao: ExecutionStepDao,
-        assetStore: FlowAssetStore,
-    ) : this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts, assetStore)
-
-    internal constructor(db: NexFlowDatabase, flowDao: FlowDao, logDao: ExecutionLogDao, stepDao: ExecutionStepDao) :
-        this(db, flowDao, logDao, stepDao, FlowSerializer.CURRENT_SCHEMA_VERSION, acceptsV2Drafts)
+    ) : this(db, flowDao, logDao, stepDao, supportsV2Flows)
 
     private val json = Json
+
+    /** Rows written before image templates were removed carry `"assets": []` in their metadata. */
+    private val lenientJson = Json { ignoreUnknownKeys = true }
 
     override fun observeAll(): Flow<List<AutomationFlow>> =
         flowDao.observeAll().map { list -> list.mapNotNull { it.readFlow() } }
@@ -90,7 +86,7 @@ class FlowRepositoryImpl internal constructor(
         flowDao.getById(id)?.readFlow()
 
     override suspend fun save(flow: AutomationFlow) {
-        saveWithAssets(flow) { flowDao.upsert(it) }
+        flowDao.upsert(flow.toEntity())
     }
 
     override suspend fun updateExisting(id: String, transform: (AutomationFlow) -> AutomationFlow): Boolean =
@@ -101,20 +97,9 @@ class FlowRepositoryImpl internal constructor(
         }
 
     override suspend fun insertIfAbsent(flow: AutomationFlow): Boolean =
-        saveWithAssets(flow) { flowDao.insertIfAbsent(it) != -1L }
-
-    private suspend fun <T> saveWithAssets(flow: AutomationFlow, save: suspend (FlowEntity) -> T): T {
-        val entity = flow.toEntity()
-        val assets = flow.metadata?.assets.orEmpty()
-        if (assetStore == null || assets.isEmpty()) return save(entity)
-        return db.withTransaction {
-            assetStore.requireAvailable(assets)
-            save(entity)
-        }
-    }
+        flowDao.insertIfAbsent(flow.toEntity()) != -1L
 
     override suspend fun delete(id: String) {
-        assetStore?.reconcile()
         flowDao.deleteById(id)
     }
 
@@ -196,7 +181,7 @@ class FlowRepositoryImpl internal constructor(
         conditions = json.decodeFromString<List<ConditionJson>>(conditions).map { it.toDomain() },
         actions = json.decodeFromString<List<ActionJson>>(actions).map(ActionJson::toDomainAction),
         variables = json.decodeFromString<List<VariableJson>>(variables).map { it.toDomain() },
-        metadata = metadataJson?.let { json.decodeFromString<FlowMetadata>(it) },
+        metadata = metadataJson?.let { lenientJson.decodeFromString<FlowMetadata>(it) },
     )
 
     private fun TriggerJson.toDomain() = Trigger(
@@ -264,7 +249,7 @@ class FlowRepositoryImpl internal constructor(
     )
 
     private fun supportsFormat(version: Int): Boolean =
-        version == formatVersion || (includeV2Drafts && version == 2)
+        version == FlowSerializer.CURRENT_SCHEMA_VERSION || (storesV2 && version == 2)
 
     private fun AutomationFlow.requireFormat() {
         require(supportsFormat(schemaVersion)) { "Unsupported Flow schema" }

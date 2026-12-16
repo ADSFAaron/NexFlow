@@ -27,7 +27,6 @@ import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.flowschema.ActionPolicy
 import com.nexflow.core.flowschema.EvidencePolicy
 import com.nexflow.core.flowschema.FailurePolicy
-import com.nexflow.core.flowschema.FlowAsset
 import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.TargetSpec
 import com.nexflow.core.flowschema.WindowKind
@@ -51,10 +50,6 @@ fun interface UiTextReader {
     suspend fun resolve(snapshot: ScreenSnapshot, target: TargetSpec): UiResult<RecognizedUiText>
 }
 
-fun interface UiImageReader {
-    suspend fun resolve(snapshot: ScreenSnapshot, target: TargetSpec, assets: List<FlowAsset>): UiResult<UiBounds>
-}
-
 fun interface UiRegionReader {
     /** Returns fingerprints for all requested regions, in order, from one verified frame. */
     suspend fun read(snapshot: ScreenSnapshot, regions: List<Region>): UiResult<List<String>>
@@ -66,7 +61,6 @@ class NodeReadExecutor(
     private val driver: UiNodeDriver,
     private val clock: TimeSource = TimeSource.Monotonic,
     private val textReader: UiTextReader? = null,
-    private val imageReader: UiImageReader? = null,
     private val regionReader: UiRegionReader? = null,
 ) : ActionPreflight {
     init {
@@ -91,28 +85,29 @@ class NodeReadExecutor(
         val (config, app, policy) = prepared
         val regions = policy.preconditions.filterIsInstance<UiPredicate.RegionStable>().map { it.roi }.distinct()
         val regionStability = regionReader?.takeIf { regions.isNotEmpty() }?.let { RegionStability(it, regions) }
+        val lastRead = LastRead()
         return when (config) {
             is UiQueryConfig -> query(run, variables, config, app, policy)
             UiAssertConfig -> withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
-                val initial = observePredicates(run.flow, app, policy.preconditions, regionStability)
+                val initial = observePredicates(run.flow, app, policy.preconditions, regionStability, lastRead)
                 val observed = if (regionStability?.hasBaseline == true) {
                     delay(VISUAL_SAMPLE_INTERVAL_MS)
-                    observePredicates(run.flow, app, policy.preconditions, regionStability)
+                    observePredicates(run.flow, app, policy.preconditions, regionStability, lastRead)
                 } else initial
                 when (observed) {
                     Truth.TRUE -> ActionResult.Success
                     Truth.FALSE -> failure("ASSERTION_FAILED")
                     Truth.UNKNOWN -> failure("OBSERVATION_UNKNOWN")
                 }
-            } ?: failure("TIMEOUT")
+            } ?: driver.timedOut(lastRead)
             is UiWaitConfig -> withTimeoutOrNull(policy.timeoutMs ?: DEFAULT_TIMEOUT_MS) {
                 val expected = if (config.expectedResult) Truth.TRUE else Truth.FALSE
                 val interval = if (regionStability == null) 100L else VISUAL_SAMPLE_INTERVAL_MS
                 awaitStableTruth(expected, policy.stabilityWindowMs(isAssertion = false), clock, interval) {
-                    observePredicates(run.flow, app, policy.preconditions, regionStability)
+                    observePredicates(run.flow, app, policy.preconditions, regionStability, lastRead)
                 }
                 ActionResult.Success
-            } ?: failure("TIMEOUT")
+            } ?: driver.timedOut(lastRead)
             else -> failure("CONFIG")
         }
     }
@@ -122,8 +117,10 @@ class NodeReadExecutor(
         app: String,
         predicates: List<UiPredicate>,
         regionStability: RegionStability?,
+        lastRead: LastRead,
     ): Truth {
         val observed = driver.observe(app)
+        lastRead.record(observed)
         if (observed is UiResult.Failed && regionStability != null) {
             regionStability.reset()
             return Truth.UNKNOWN
@@ -141,7 +138,7 @@ class NodeReadExecutor(
             val truth = when {
                 predicate is UiPredicate.RegionStable -> continue
                 predicate.supportedIn(app) -> snapshot.evaluate(listOf(predicate), app)
-                else -> evaluateVisual(flow, snapshot, predicate as UiPredicate.ForTarget)
+                else -> evaluateVisual(snapshot, predicate as UiPredicate.ForTarget)
             }
             if (truth == Truth.FALSE) return Truth.FALSE
             if (truth == Truth.UNKNOWN) unknown = true
@@ -149,11 +146,10 @@ class NodeReadExecutor(
         return if (unknown) Truth.UNKNOWN else Truth.TRUE
     }
 
-    private suspend fun evaluateVisual(flow: Flow, snapshot: ScreenSnapshot, predicate: UiPredicate.ForTarget): Truth {
+    private suspend fun evaluateVisual(snapshot: ScreenSnapshot, predicate: UiPredicate.ForTarget): Truth {
         val target = predicate.target
         val result = when (target.primary) {
             is Locator.Ocr -> textReader?.resolve(snapshot, target)
-            is Locator.Image -> imageReader?.resolve(snapshot, target, checkNotNull(flow.metadata).assets)
             else -> null
         }
         return when (result) {
@@ -185,10 +181,7 @@ class NodeReadExecutor(
         val target = predicate.target
         return when (predicate) {
             is UiPredicate.TargetPresent, is UiPredicate.TargetAbsent ->
-                supportsOcr(target, app) || imageReader != null &&
-                    (listOf(target.primary) + target.alternatives).all {
-                        it is Locator.Image && it.packageName == app && it.window == WindowKind.APP
-                    }
+                supportsOcr(target, app)
             is UiPredicate.TextEquals -> supportsOcr(target, app)
             else -> false
         }

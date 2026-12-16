@@ -129,11 +129,20 @@ fun ImportReviewDialog(
                     }
                 }
                 when {
-                    result.readError != null -> Text(
-                        if (result.readErrorDetail != null) stringResource(result.readError, result.readErrorDetail)
-                        else stringResource(result.readError),
-                    )
-                    result.error != null -> Text(result.error)
+                    result.readError != null -> {
+                        Text(stringResource(result.readError))
+                        // The decoder's wording is English and technical: kept for whoever wrote the file
+                        // (selectable, to paste back), but not part of the sentence the user reads.
+                        if (!result.readErrorDetail.isNullOrBlank()) {
+                            SelectionContainer {
+                                Text(
+                                    result.readErrorDetail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
 
                     result.rejected.isNotEmpty() -> {
                         Text(stringResource(R.string.iw_schema_error))

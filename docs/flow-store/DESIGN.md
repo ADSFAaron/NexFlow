@@ -297,10 +297,10 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 
 錄製功能（#43）帶進了 Flow v2（`schema_version: 2`、UI_* 步驟、typed config）。對商店的影響：
 
-- **App 的主格式仍是 v1**（`FlowSerializer.CURRENT_SCHEMA_VERSION = 1`）。v2 只在隔離的 uitest debug build
-  （`acceptsV2Drafts`）能匯入與執行，所有正式版都不能。
-- **所以 P3–P6 的商店只收 v1**，`StoreFormat`、CLI `validate`、bundle 都不變；`validate-v2`／`pack-v2` 是另外的指令，
-  不參與商店。商店 CI 用 NexFlow master 的 CLI，#43 合併後仍全數通過。
+- **商店的格式仍是 v1**（`FlowSerializer.CURRENT_SCHEMA_VERSION = 1`）。App 本身由檔案的 `schema_version` 決定 v1 或 v2，
+  github 版能儲存、匯入並執行 v2（單一開關 `supportsV2Flows`），play 版不能。
+- **所以 P3–P6 的商店只收 v1**，`StoreFormat`、CLI `validate`、bundle 都不變；`validate-v2` 是另外的指令，
+  不參與商店。（`.flowpack`／`pack-v2` 已移除，流程只有 `.flow` 一種檔案。）商店 CI 用 NexFlow master 的 CLI，#43 合併後仍全數通過。
 - **App 端的防護**：bundle 的 flow 一律用 `FlowSerializer.decode`（只收 v1）解析；解不開、或含此 build 不支援的類型，
   列表與詳情顯示「此版本無法使用」，不提供安裝。
 - **v2 上架另開 P7（#44）**，要先解決：setup 指向 v2 巢狀設定（需要像 JSON pointer 的定址）、錄到的目標文字

@@ -60,17 +60,31 @@ class UiGestureExecutor(
             return fail(error.message ?: "CONFIG")
         }
         var latest: Truth? = null
+        val lastRead = LastRead()
         val result = withTimeoutOrNull(step.policy.timeoutMs ?: (step.durationMs + 10_000)) {
-            val observed = driver.observe(step.app)
-            if (observed is UiResult.Failed) return@withTimeoutOrNull fail(observed.reason)
-            val screen = (observed as UiResult.Available).value
-            if (!screen.accepts(step.policy.preconditions, step.app)) {
-                return@withTimeoutOrNull fail(UiFailure.PRECONDITION_FAILED)
+            // The element the gesture is anchored to may be present before it is usable; see [awaitActionable].
+            val located = awaitActionable(run, reveal = {
+                driver.revealTarget(step.app, step.guard) { it.accepts(step.policy.preconditions, step.app) }
+            }) {
+                when (val observed = driver.observe(step.app)) {
+                    is UiResult.Failed -> observed
+                    is UiResult.Available -> {
+                        val screen = observed.value
+                        if (!screen.accepts(step.policy.preconditions, step.app)) {
+                            UiResult.Failed(UiFailure.PRECONDITION_FAILED)
+                        } else when (val match = NodeSelector.resolve(screen, step.guard)) {
+                            is UiResult.Failed -> match
+                            is UiResult.Available -> {
+                                val node = match.value.node
+                                if (!node.visible || !node.enabled) UiResult.Failed(UiFailure.TARGET_NOT_ACTIONABLE)
+                                else UiResult.Available(screen to node)
+                            }
+                        }
+                    }
+                }.also(lastRead::record)
             }
-            val match = NodeSelector.resolve(screen, step.guard)
-            if (match is UiResult.Failed) return@withTimeoutOrNull fail(match.reason)
-            val guard = (match as UiResult.Available).value.node
-            if (!guard.visible || !guard.enabled) return@withTimeoutOrNull fail(UiFailure.TARGET_NOT_ACTIONABLE)
+            if (located is UiResult.Failed) return@withTimeoutOrNull fail(located.reason)
+            val (screen, guard) = (located as UiResult.Available).value
             val strokes = step.strokes(screen.identity, guard.bounds) ?: return@withTimeoutOrNull fail("GEOMETRY")
 
             run.recordDispatchIntent(action)
@@ -92,7 +106,7 @@ class UiGestureExecutor(
             ActionResult.Completed(NOTE_GESTURE_VERIFIED)
         }
         return result ?: when {
-            run.pendingUiDispatch == null -> fail("TIMEOUT")
+            run.pendingUiDispatch == null -> driver.timedOut(lastRead)
             latest == Truth.FALSE -> fail("POSTCONDITION_FAILED")
             else -> uncertain(action)
         }

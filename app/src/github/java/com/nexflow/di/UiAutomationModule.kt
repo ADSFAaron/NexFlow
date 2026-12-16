@@ -25,7 +25,6 @@ import com.nexflow.core.automation.ui.UiGestureExecutor
 import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.uiautomation.AndroidUiNodeDriver
 import com.nexflow.uiautomation.MlKitUiTextReader
-import com.nexflow.uiautomation.OpenCvUiImageReader
 import com.nexflow.uiautomation.ScreenshotRegionReader
 import dagger.Module
 import dagger.Provides
@@ -48,20 +47,18 @@ object UiAutomationModule {
     fun provideUiWait(
         driver: AndroidUiNodeDriver,
         textReader: MlKitUiTextReader,
-        imageReader: OpenCvUiImageReader,
         regionReader: ScreenshotRegionReader,
     ): ActionExecutor = NodeReadExecutor(
-        ActionType.UI_WAIT, driver, textReader = textReader, imageReader = imageReader, regionReader = regionReader,
+        ActionType.UI_WAIT, driver, textReader = textReader, regionReader = regionReader,
     )
 
     @Provides @IntoSet
     fun provideUiAssert(
         driver: AndroidUiNodeDriver,
         textReader: MlKitUiTextReader,
-        imageReader: OpenCvUiImageReader,
         regionReader: ScreenshotRegionReader,
     ): ActionExecutor = NodeReadExecutor(
-        ActionType.UI_ASSERT, driver, textReader = textReader, imageReader = imageReader, regionReader = regionReader,
+        ActionType.UI_ASSERT, driver, textReader = textReader, regionReader = regionReader,
     )
 
     @Provides @IntoSet
