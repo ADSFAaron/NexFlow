@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,14 +76,12 @@ import com.nexflow.ui.common.SettingsTopAppBar
 /** Contributor avatars are keyed by GitHub user ID so they survive username changes. */
 private const val DEVELOPER_AVATAR_URL = "https://avatars.githubusercontent.com/u/48749140"
 
-// blob/master, not main: the default branch is master, and a main link 404s.
-private const val TERMS_URL = "https://github.com/ADSFAaron/NexFlow/blob/master/TERMS.md"
-private const val PRIVACY_URL = "https://github.com/ADSFAaron/NexFlow/blob/master/PRIVACY.md"
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    // The Activity's configuration carries the per-app language chosen in Settings.
+    val locale = LocalConfiguration.current.locales[0]
 
     val appIcon = remember {
         context.packageManager.getApplicationIcon(context.packageName)
@@ -204,10 +203,18 @@ fun AboutScreen(onBack: () -> Unit) {
             item {
                 SettingsGroup(stringResource(R.string.about_legal)) {
                     item { shapes ->
-                        LegalLinkItem(shapes, stringResource(R.string.about_terms), TERMS_URL)
+                        LegalLinkItem(
+                            shapes,
+                            stringResource(R.string.about_terms),
+                            legalDocumentUrl(LegalDocument.TERMS, locale),
+                        )
                     }
                     item { shapes ->
-                        LegalLinkItem(shapes, stringResource(R.string.about_privacy), PRIVACY_URL)
+                        LegalLinkItem(
+                            shapes,
+                            stringResource(R.string.about_privacy),
+                            legalDocumentUrl(LegalDocument.PRIVACY, locale),
+                        )
                     }
                 }
             }
