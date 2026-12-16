@@ -17,9 +17,9 @@ package com.nexflow.executor
 
 import android.content.Context
 import android.graphics.PointF
-import android.provider.Settings
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
+import com.nexflow.permissions.EnabledServices
 import com.nexflow.service.GestureCoordinator
 import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.model.ActionType
@@ -34,14 +34,7 @@ internal object GestureActionSupport {
     const val DEFAULT_TAP_DURATION_MS = 50L
     const val DEFAULT_SWIPE_DURATION_MS = 300L
 
-    fun accessibilityEnabled(context: Context): Boolean {
-        val flat = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-        val target = "${context.packageName}/com.nexflow.service.NexFlowAccessibilityService"
-        return flat.split(':').any { it.equals(target, ignoreCase = true) }
-    }
+    fun accessibilityEnabled(context: Context): Boolean = EnabledServices.accessibilityEnabled(context)
 
     fun accessibilityFailure(action: ActionType) =
         ActionResult.Failure(LogText.of("needs_accessibility", action))
