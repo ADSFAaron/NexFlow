@@ -133,7 +133,7 @@ The Settings tab walks you through each one.
 ./gradlew :app:testGithubDebugUnitTest :app:lintGithubDebug   # unit tests and lint
 ```
 
-Requires JDK 17+ and Android SDK Platform 37. Modules: `app` (UI, services, executors), `core/automation` (flow model and interpreter), `core/flow-schema` (`.flow` format and validation), `core/macrodroid-compat`, `core/flow-store-tools` (flow store CLI). Test layers, flavors and the steps for adding a trigger or action are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Requires JDK 17+ and Android SDK Platform 37. Modules: `app` (UI, services, executors), `core/automation` (flow model and interpreter), `core/flow-schema` (`.flow` format and validation), `core/macrodroid-compat`, `core/flow-store-tools` (flow store CLI). Test layers, flavors and the steps for adding a trigger or action are in [CONTRIBUTING.md](CONTRIBUTING.md). For a map of the code (where each feature lives and what to touch when changing it) see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); [docs/README.md](docs/README.md) indexes every document (the architecture map and the design docs are written in Chinese).
 
 ## Contributing
 
