@@ -11,6 +11,10 @@
     <!-- Gemini API key — must stay off cloud backups on API 30 too (mirrors
          data_extraction_rules.xml; the Settings UI promises this exclusion). -->
     <exclude domain="sharedpref" path="nexflow_ai.xml" />
+    <!-- HMAC key that signs shortcut payloads (ShortcutApproval). A restored key would be a
+         secret that left the device; it is regenerated on demand, and shortcuts do not
+         survive a restore anyway. -->
+    <exclude domain="sharedpref" path="shortcut_approval.xml" />
     <!-- Images attached in the AI chat: they belong to the conversations above,
          which stay off cloud backup too. -->
     <exclude domain="file" path="ai_images/" />

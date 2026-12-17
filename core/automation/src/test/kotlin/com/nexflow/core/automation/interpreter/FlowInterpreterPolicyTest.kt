@@ -167,4 +167,59 @@ class FlowInterpreterPolicyTest {
         assertEquals(RateLimitCategory.CALL, RateLimitCategory.of(dial))
         assertEquals(null, RateLimitCategory.of(view))
     }
+
+    /**
+     * Android percent-decodes each item of an intent URI before it reads it, so the spelling of
+     * the action in the text is not what gets dialed. Every one of these starts a call.
+     */
+    @Test
+    fun `a direct-dial shortcut counts as a call however its action is spelled`() {
+        val spellings = listOf(
+            "intent:123#Intent;scheme=tel;action=android.intent.action.%43ALL;end",
+            "intent:#Intent;action=android%2eintent%2eaction%2eCALL;end",
+            "intent:#Intent;action=%61ndroid.intent.action.CALL_PRIVILEGED;end",
+            "intent:#Intent;action=android.intent.action.CALL_EMERGENCY;end",
+            // first item, no leading data part
+            "intent:#Intent;action=android.intent.action.%43ALL;end",
+            // a later action= wins on the platform, and a selector or trailing item may not
+            "intent:#Intent;action=android.intent.action.VIEW;action=android.intent.action.%43ALL;end",
+            // the legacy fragment form
+            "intent:123#action(android.intent.action.CALL)",
+        )
+        spellings.forEach { uri ->
+            assertEquals(
+                RateLimitCategory.CALL,
+                RateLimitCategory.of(action(ActionType.LAUNCH_SHORTCUT, "intent_uri" to uri)),
+                uri,
+            )
+        }
+    }
+
+    @Test
+    fun `a shortcut that only looks like a call is not counted`() {
+        val harmless = listOf(
+            "intent:#Intent;action=android.intent.action.VIEW;end",
+            "intent:123#Intent;scheme=tel;action=android.intent.action.DIAL;end",
+            "intent:#Intent;action=android.intent.action.%56IEW;end",
+            // the words are inside an extra's value, not an action item
+            "intent:#Intent;S.note=action%3Dandroid.intent.action.CALL;end",
+            "intent:#Intent;end",
+        )
+        harmless.forEach { uri ->
+            assertEquals(
+                null,
+                RateLimitCategory.of(action(ActionType.LAUNCH_SHORTCUT, "intent_uri" to uri)),
+                uri,
+            )
+        }
+    }
+
+    @Test
+    fun `percent decoding leaves malformed escapes and plus signs alone`() {
+        assertEquals("a%zzb", IntentUriActions.percentDecode("a%zzb"))
+        assertEquals("a%4", IntentUriActions.percentDecode("a%4"))
+        assertEquals("a+b", IntentUriActions.percentDecode("a+b"))
+        assertEquals("CALL", IntentUriActions.percentDecode("%43ALL"))
+        assertEquals("CALL", IntentUriActions.percentDecode("CAL%4C"))
+    }
 }

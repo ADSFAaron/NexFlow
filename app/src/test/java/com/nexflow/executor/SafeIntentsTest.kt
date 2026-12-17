@@ -21,6 +21,7 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexflow.core.automation.executor.ActionResult
+import com.nexflow.core.automation.interpreter.RateLimitCategory
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import kotlinx.coroutines.test.runTest
@@ -67,6 +68,34 @@ class SafeIntentsTest {
         assertEquals(0, parsed.intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         assertNull(parsed.intent.selector)
         assertNull(parsed.intent.clipData)
+    }
+
+    /**
+     * The call budget is decided from the URI text in :core:automation, which cannot load
+     * Intent. This is the check that its reading and the platform's agree: whenever Android would
+     * start a call, the limiter must have counted it.
+     */
+    @Test
+    fun `the call limiter counts every uri the platform parses into a call`() {
+        val uris = listOf(
+            "intent:123#Intent;scheme=tel;action=android.intent.action.CALL;end",
+            "intent:123#Intent;scheme=tel;action=android.intent.action.%43ALL;end",
+            "intent:#Intent;action=android%2eintent%2eaction%2eCALL;end",
+            "intent:#Intent;action=android.intent.action.CALL_PRIVILEGED;end",
+            "intent:#Intent;action=android.intent.action.VIEW;action=android.intent.action.%43ALL;end",
+            "intent:123#action(android.intent.action.CALL)",
+        )
+        uris.forEach { uri ->
+            val parsed = SafeIntents.parse(context, uri)
+            assertTrue("$uri parsed to $parsed", parsed is SafeIntents.Parsed.Ok)
+            val intentAction = (parsed as SafeIntents.Parsed.Ok).intent.action.orEmpty()
+            assertTrue("$uri parsed to action $intentAction", intentAction.startsWith("android.intent.action.CALL"))
+            val action = Action(
+                id = "a", type = ActionType.LAUNCH_SHORTCUT, order = 0, enabled = true,
+                config = mapOf("intent_uri" to uri),
+            )
+            assertEquals(uri, RateLimitCategory.CALL, RateLimitCategory.of(action))
+        }
     }
 
     @Test
