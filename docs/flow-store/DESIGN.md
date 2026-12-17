@@ -127,7 +127,7 @@
 | 匯入 | `ImportViewModel`、`FlowJsonMapper.toDomain(forceDisabled = true)` |
 | 權限 | `FlowPermissionChecker`、`FlowsViewModel.toggleEnabled` 的權限提醒 |
 | config 驗證 | `FlowDraftMapper.validateConfig`、`AiCatalog.*` |
-| 填值 UI | `ConfigDialog`（`FlowDetailScreen.kt`） |
+| 填值 UI | `ConfigDialog`（`ConfigDialog.kt`） |
 | 判斷 activity 是否對外公開 | `AppShortcutQuery.kt` |
 | 變數代換 | `FlowInterpreter.interpolateAction`，所有 config 值都會代換 |
 | 外部可控的變數 | `TriggerVariables`（`trigger.body`、`text`、`title`、`sender`、`number` 等），以及 HTTP 回應 |
