@@ -211,7 +211,15 @@ class FlowPermissionChecker @Inject constructor(
                     }
                 ActionType.SCREENSHOT ->
                     if (!accessibilityEnabled()) addSpecial(R.string.perm_accessibility, SpecialAccess.ACCESSIBILITY)
-                ActionType.SIMULATE_TAP, ActionType.SIMULATE_SWIPE ->
+                ActionType.SIMULATE_TAP, ActionType.SIMULATE_SWIPE,
+                // The v2 steps a recording is made of. All of them read or act on the screen through
+                // the accessibility service (even UI_WAIT_FOR_USER, which looks at the screen again
+                // when the user resumes); without it every one fails, so a recorded flow whose
+                // service was switched off would otherwise look fine until it ran.
+                ActionType.UI_TAP, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED,
+                ActionType.UI_SCROLL_TO, ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE,
+                ActionType.UI_GLOBAL_ACTION, ActionType.UI_WAIT_FOR_USER, ActionType.UI_QUERY,
+                ActionType.UI_WAIT, ActionType.UI_ASSERT ->
                     if (!accessibilityEnabled()) addSpecial(R.string.perm_accessibility, SpecialAccess.ACCESSIBILITY)
                 ActionType.BLUETOOTH_TOGGLE ->
                     if (!bluetoothGranted()) {

@@ -295,6 +295,7 @@
     <string name="recording_start">Record actions</string>
     <string name="recording_started">Recording. Switch to the app and do the task once, then tap Stop.</string>
     <string name="recording_unavailable">Turn on the NexFlow accessibility service to record.</string>
+    <string name="recording_interrupted">The accessibility service was turned off, so the recording stopped and was not saved.</string>
     <plurals name="recording_overlay_title">
         <item quantity="one">Recording · %d step</item>
         <item quantity="other">Recording · %d steps</item>
