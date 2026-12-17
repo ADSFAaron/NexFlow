@@ -1,0 +1,141 @@
+# NexFlow 架構地圖
+
+給**第一次進這個 repo 的人或 agent**：一個功能在哪、改它要動哪幾處、哪些地方不能亂改。
+規則與已知陷阱在 [CLAUDE.md](../CLAUDE.md)，貢獻流程在 [CONTRIBUTING.md](../CONTRIBUTING.md)，這份只管「東西在哪、怎麼串起來」。
+
+> 這份文件描述結構，不描述進度。進度看 [IMPLEMENTATION_STATUS.md](ui-automation/IMPLEMENTATION_STATUS.md)、[CHANGELOG.md](../CHANGELOG.md)。
+> 檔名與 package 以 2026-12-16（master `f5bdb1e`）核對過；懷疑過期時直接搜檔名，不要信這份。
+
+---
+
+## 一句話
+
+使用者組出「**當**（觸發器）**如果**（條件）**就**（動作）」的流程；背景有一個前景服務監聽觸發器，
+事件來了就在條件通過後，交給直譯器逐步執行動作，結果寫進執行紀錄。
+
+```
+事件來源 ──► TriggerHandler.observe(): Flow<TriggerEvent>
+                    │
+                    ▼
+            FlowEngine（service/，單例）
+              1. ConditionGate：所有 ConditionEvaluator 通過才往下（找不到對應 evaluator ＝ 跳過，不執行）
+              2. FlowRunScheduler：會用到螢幕的流程排隊（FIFO），HTTP 類可並行；同一流程重複觸發會被丟掉
+              3. FlowInterpreter（core/automation）：展開 {{變數}}，依 ActionType 找 ActionExecutor 執行
+                 └ ActionPolicy 擋危險值、SlidingWindowRateLimiter 限簡訊／撥號／HTTP 次數
+              4. ExecutionJournal／ExecutionLog：寫下每一步結果（失敗原因用 LogText 代碼，顯示時才組字）
+```
+
+這條鏈上的元件**全部靠 Hilt multibinding 註冊**（`@Binds @IntoSet`）：加了 handler／executor／evaluator 卻沒註冊，不會編譯錯誤，只會在執行時找不到。
+
+---
+
+## Module
+
+```
+core/flow-schema ◄── core/automation ◄──┐
+       ▲  ▲                              ├── app
+       │  └── core/macrodroid-compat ◄───┤
+       └───── core/flow-store-tools ────┘（也依賴 core/automation）
+```
+
+| Module | 內容 | 環境 |
+|--------|------|------|
+| `core/flow-schema` | `.flow` 格式：DTO、序列化（`FlowSerializer`）、v2 契約、catalog（`FlowCatalog`／`ConfigFields`）、驗證器、`FieldPolicy`（欄位算不算個資） | 純 JVM |
+| `core/automation` | 領域模型（`Flow`、`ActionType`…）、`FlowInterpreter`、排程、`ActionExecutor`／`TriggerHandler`／`ConditionEvaluator` 介面、**畫面操作的執行邏輯**（`ui/`，只認 `UiNodeDriver` 介面，不碰 Android） | 純 JVM |
+| `core/macrodroid-compat` | MacroDroid `.mdr` 解析與轉成 NexFlow 流程（[對照說明](MACRODROID_IMPORT.md)） | 純 JVM |
+| `core/flow-store-tools` | 流程商店的 CLI（validate／dry-run／build-index／from-export），商店 repo 的 CI 用 | 純 JVM |
+| `app` | 其餘全部：UI、服務、所有 Android 相依的 executor／trigger、Room、Hilt | Android |
+
+**判斷放哪**：不需要 `Context` 的邏輯放 `core/*`（測試最快，在 JVM 跑）；一碰到 Android API 就放 `app`。
+畫面操作是範例：執行流程在 `core/automation/ui/`，Android 實作（`AndroidUiNodeDriver`、`AndroidGestureDispatcher`）在 `app/uiautomation/`。
+
+---
+
+## 兩個 flavor 與 source set
+
+`github`（功能完整、sideload）與 `play`（依政策移除簡訊／來電／撥號／畫面操作／飛航模式）。
+
+| 目錄 | 放什麼 |
+|------|--------|
+| `app/src/main` | 兩版共用 |
+| `app/src/github` | 只有 GitHub 版有的：簡訊與來電（`TelephonyModule`）、**畫面操作的 DI 綁定與 ML Kit OCR**（`UiAutomationModule`、`MlKitUiTextReader`）、無障礙服務設定、GitHub Release 更新來源 |
+| `app/src/play` | 只有 Play 版有的：Play 商店更新詢問（`PlayStoreQuery`） |
+| `src/test`、`testGithub` | JVM／Robolectric 測試；`testGithub` 只在 github flavor 編 |
+| `src/androidTest`、`androidTestGithub` | 實機／模擬器 |
+| `src/screenshotTest*` | Compose 截圖測試與參考圖（只維護 github） |
+
+- 一個能力在兩版是否存在，由 `FlavorGates`（main）與各 flavor 的 `FlavorFeatures` 決定；**不要在業務程式碼裡到處寫 `BuildConfig.FLAVOR`**。
+- 「這個 build 收不收 v2 流程」只有一個開關：`supportsV2Flows`（`data/FlowFileFormats.kt`）。
+- Play 版**不能出現** GitHub 網址或字串（Play 政策）。
+
+---
+
+## `app` 的 package
+
+| Package | 角色 |
+|---------|------|
+| `service/` | 執行核心：`FlowEngine`、`FlowExecutionService`（前景服務）、`NexFlowAccessibilityService`、`NexFlowNotificationListenerService`、`FlowRecorder`（手機錄製）、`ExecutionJournal`、各種 overlay |
+| `trigger/` | 每種觸發器一個 `*TriggerHandler`；`TimeTriggerScheduler`（AlarmManager） |
+| `executor/` | 每種動作一個 `*ActionExecutor`；`SafeIntents`（任何 intent 一律走這裡）、`JsonPath` |
+| `condition/` | 流程層級的限制條件 evaluator |
+| `event/` | **Android 元件 → TriggerHandler 的橋**：singleton object ＋ `MutableSharedFlow`（`NfcEventSource`、`NotificationEventSource`…）。receiver／service 把事件丟進來，handler 從這裡收 |
+| `receiver/`、`widget/`、`shortcut/`、`nfc/` | 其他啟動流程的入口：開機、鬧鐘、地理圍欄、桌面小工具、捷徑、NFC |
+| `data/local/` | Room：`NexFlowDatabase`（目前 version 9）、`*Dao`、`*Entity`。**改 schema 要寫 migration 並跑 `NexFlowDatabaseMigrationTest`** |
+| `data/repository/` | `FlowRepositoryImpl`、`GlobalVariableRepositoryImpl`（實作 `core/automation` 的介面） |
+| `data/` | 檔案格式與編輯輔助：`FlowFileFormats`、`FlowJsonMapper`、`RecordingEdits`、`UiTapBinding`、`DeviceFlowCapabilities` |
+| `data/store/` | 流程商店客戶端：下載、簽章驗證（`StoreSignature`）、安裝、更新、下架檢查、機密遮蔽（`FlowSecrets`、`SecretMask`） |
+| `ai/` | Gemini／OpenAI 相容的 AI 助手：`AiChatOrchestrator`、`AiCatalog`、`FlowDraftMapper`、`GeminiClient` |
+| `update/` | App 自己的更新檢查：`UpdateChecker` 介面 ＋ `ReleaseUpdateChecker`（GitHub）／`StoreQueryUpdateChecker`（Play）；來源由各 flavor 注入 |
+| `permissions/`、`prefs/` | 權限引導與檢查；各種 DataStore／SharedPreferences 設定 |
+| `validation/` | `FlowConfigValidator`：儲存前的設定檢查 |
+| `work/` | `LogPrunerWorker`（日誌清理） |
+| `di/` | Hilt module：`ExecutionModule`（trigger／executor／condition 的註冊總表）、`DatabaseModule`、`RepositoryModule`、`NetworkModule`、`StoreModule` |
+| `ui/` | Compose 畫面，一個功能一個子 package（`flows/`、`flows/detail/`、`logs/`、`settings/`、`store/`、`ai/`、`update/`…）；導覽在 `ui/navigation/AppNavigation.kt`；畫面搭配 `*ViewModel` |
+
+### 流程怎麼被編輯
+
+編輯器是**資料驅動**：每個觸發器／條件／動作用一組 `ConfigField` 描述它的欄位
+（`ui/flows/detail/config/{Trigger,Condition,Action}Config.kt`），畫面依欄位畫出表單。
+同一組欄位也產生 `docs/flow-catalog.json`（商店 CLI 驗證投稿的依據），所以改欄位＝要重產 catalog（見下表）。
+
+---
+
+## 要做某件事，改哪裡
+
+| 我要… | 動這些 | 一定要跑 |
+|-------|--------|----------|
+| 新增觸發器／動作 | `core/automation/model/{Trigger,Action}Type.kt` → 實作 handler／executor → `di/ExecutionModule.kt` 綁定 → `ui/flows/detail/config/` 加欄位 → 四個 `strings.xml` | 見 [CONTRIBUTING](../CONTRIBUTING.md#新增-trigger-與-action) |
+| 新增或改任何 `ConfigField` | 同上，另在 `core/flow-schema` 的 `FieldPolicy` 歸類（PERSONAL／SINKS／NEUTRAL） | 重產 catalog：`./gradlew :app:testGithubDebugUnitTest --tests '*FlowCatalogTest' -PupdateCatalog` |
+| 讓一條失敗／略過的原因顯示給使用者 | 用 `LogText.of("代碼", …)`；四個 `strings.xml` 加 `logmsg_<代碼>`；登記到 `ui/logs/LogMessages.SPECS` | `LogMessagesTest` 會掃原始碼 |
+| 只有 GitHub 版有的能力 | 實作放 `src/github`，綁定放該 flavor 的 module；main 只依賴介面 | 依 flavor 結果不同的測試要列進 `ci.yml` 的 play `--tests` 清單 |
+| 改資料庫 schema | `data/local/` ＋ migration；`DatabaseModule` **沒有** destructive fallback | `NexFlowDatabaseMigrationTest` |
+| 新增一個畫面 | `ui/<功能>/` ＋ `AppNavigation.kt` 加 route | 截圖預覽（`app/src/screenshotTest`），對話框改用 Robolectric |
+| 新增 UI 文字 | `values/`、`values-zh-rTW/`、`values-zh-rCN/`、`values-ja/` 四份 | Lint（`warningsAsErrors`，缺翻譯會擋） |
+| 改 `.flow` 格式 | `core/flow-schema`；先改 [FLOW_SCHEMA.md](FLOW_SCHEMA.md)／[v2 契約](ui-automation/FLOW_SCHEMA_V2.md) | `core/flow-schema` 的測試（含 golden 範例） |
+| 新增 MacroDroid 對照 | `core/macrodroid-compat`，先看 [MACRODROID_IMPORT.md](MACRODROID_IMPORT.md) | `MdrToFlowConverterTest` |
+
+---
+
+## 動之前要知道的事
+
+1. **流程可以被分享，作者不一定是執行的人**。流程裡的值要當成不可信輸入：intent 走 `SafeIntents.parse()`、
+   描述「完整要做什麼」的 key 進 `ActionPolicy.LITERAL_ONLY_KEYS`、寫檔路徑要擋 `dataDir`、外部文字不直接當 regex 或算式。
+   完整清單在 [CLAUDE.md](../CLAUDE.md) 的「已知的 API 陷阱」。
+2. **v1 與 v2 流程並存**（過渡狀態，2.0 要收掉，見 [IMPLEMENTATION_STATUS](ui-automation/IMPLEMENTATION_STATUS.md)）。
+   `FlowSerializer.decodeAnyVersion` 依檔內 `schema_version` 分流；`SIMULATE_TAP`／`SIMULATE_SWIPE` 是舊手勢動作，2.0 會刪，**新功能不要依賴它們**。
+3. **畫面操作需要解鎖**，鎖屏時會等到逾時並失敗，不繞過。
+4. **背景執行靠前景服務**，被省電機制掐住的路徑與驗證方法見 CLAUDE.md 的 Doze 檢查表。
+5. **Gradle 一律帶 flavor**：`:app:testGithubDebugUnitTest`、`:app:assembleGithubDebug`。
+
+## 已知的大檔案（要改之前先看）
+
+| 檔案 | 行數 | 備註 |
+|------|------|------|
+| `ui/common/FlowIconCatalog.kt` | ~6500 | **產生檔，不要手改**；用 `python3 tools/generate_flow_icon_catalog.py` 重產 |
+| `ui/flows/detail/FlowDetailScreen.kt` | ~3600 | 流程詳情畫面。裡面含設定對話框 `ConfigDialog`（約 800 行）與變數／條件的輸入元件，是最該拆的一份；拆之前先確認有截圖或 Robolectric 測試護住該區塊 |
+| `ui/ai/AiChatScreen.kt` | ~1900 | AI 聊天畫面 |
+| `ui/flows/FlowsScreen.kt` | ~1400 | 流程列表 |
+
+## 文件在哪
+
+見 [docs/README.md](README.md)。

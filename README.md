@@ -136,7 +136,7 @@ App 的「設定」分頁會逐項引導開啟。
 ./gradlew :app:testGithubDebugUnitTest :app:lintGithubDebug   # 單元測試與 Lint
 ```
 
-需要 JDK 17+、Android SDK Platform 37。模組：`app`（UI、服務、執行器）、`core/automation`（流程模型與直譯器）、`core/flow-schema`（`.flow` 格式與驗證）、`core/macrodroid-compat`、`core/flow-store-tools`（流程商店 CLI）。測試分層、flavor 與新增觸發／動作的步驟見 [CONTRIBUTING.md](CONTRIBUTING.md)。
+需要 JDK 17+、Android SDK Platform 37。模組：`app`（UI、服務、執行器）、`core/automation`（流程模型與直譯器）、`core/flow-schema`（`.flow` 格式與驗證）、`core/macrodroid-compat`、`core/flow-store-tools`（流程商店 CLI）。測試分層、flavor 與新增觸發／動作的步驟見 [CONTRIBUTING.md](CONTRIBUTING.md)。想先看懂程式碼怎麼分、改某件事要動哪些檔，讀 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；所有文件的索引與性質在 [docs/README.md](docs/README.md)。
 
 ## 參與貢獻
 

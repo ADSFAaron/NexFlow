@@ -1,5 +1,8 @@
 # NexFlow — Claude Code 操作手冊
 
+> **先讀這兩份再動手**：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)（程式碼地圖：東西在哪、改某件事要動哪些檔）與 [`docs/README.md`](docs/README.md)（每份文件的性質、什麼時候要更新哪份）。
+> 這份手冊管「規則與已知陷阱」，不重複那兩份的結構說明。
+
 ## 專案概述
 
 NexFlow 是一個 Android 自動化 App（類似 MacroDroid / Tasker）。
@@ -237,7 +240,7 @@ AppLaunchEventSource     ← NexFlowAccessibilityService → AppLaunchTriggerHan
 NotificationEventSource  ← NexFlowNotificationListenerService → NotificationTriggerHandler
 SmsEventSource           ← SmsReceiver (BroadcastReceiver) → SmsReceivedTriggerHandler
 PhoneCallEventSource     ← PhoneStateReceiver → IncomingCallTriggerHandler
-NfcEventSource           ← MainActivity.enableReaderMode() → NfcTagTriggerHandler
+NfcEventSource           ← NfcTagDispatcher ← MainActivity 的 reader mode（App 開著）／NDEF 分派（App 關著，見 NfcBackgroundDispatch）→ NfcTagTriggerHandler
 GeofenceEventSource      ← GeofenceTransitionReceiver → GeofenceTriggerHandler
 ```
 
@@ -289,7 +292,7 @@ UpdateChecker (interface)  ← UI（Flows 橫幅、關於頁）只依賴它
 | APP_LAUNCH trigger | 無障礙服務 (Accessibility Service) |
 | Notification trigger | 通知存取權限 (Notification Listener) |
 | Geofence | ACCESS_FINE_LOCATION + ACCESS_BACKGROUND_LOCATION |
-| NFC | 只在 App 前景時有效 (MainActivity.enableReaderMode) |
+| NFC | App 開著時由 `MainActivity` 的 reader mode（唯一持有者，只在有 NFC 流程或設定頁掃描時才開，見 `NfcReaderMode`）；App 關著時只認 NDEF 標籤（`NfcBackgroundDispatch`，有 NFC 流程才啟用） |
 | WRITE_SETTINGS | 需引導使用者到系統設定頁 |
 
 ---

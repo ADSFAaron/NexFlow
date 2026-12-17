@@ -30,7 +30,7 @@
 | P2 CLI 補強 | 完成 | `validate --json/--format github`（含 dry run）、featured／maintainers／official、商店網站頁面（取代每個資料夾的 README） |
 | P2 store#2–#8 商店 repo 內容 | 上線 | 2026-12-03 publish 成功：6 個官方流程、簽章的 `index.json`＋`.sig`、商店網站。Ruleset、Environment、App、金鑰都已設定。store#2、#4、#6–#8 已關 |
 | P2 store#3、#5 手動驗證 | 待做 | #3：壞 PR 被擋、fork PR 收得到留言、排程失敗開 issue；#5：實際投稿一次、injection 不被執行（和 P5 一起驗） |
-| Flow v2 錄製（非商店） | 已合併 | [#43](https://github.com/ADSFAaron/NexFlow/pull/43)：Room 用掉 v6、v7；v2 只在 uitest debug build 執行。對商店的影響見「Flow v2（錄製流程）與商店」 |
+| Flow v2 錄製（非商店） | 已合併 | [#43](https://github.com/ADSFAaron/NexFlow/pull/43)：Room 用掉 v6、v7。v2 起初只在 uitest debug build；[#59](https://github.com/ADSFAaron/NexFlow/pull/59) 起 GitHub 版都能儲存與匯入，[#61](https://github.com/ADSFAaron/NexFlow/pull/61) 收斂成單一 `.flow`，Play 版不收 v2。對商店的影響見「Flow v2（錄製流程）與商店」 |
 | P3a #21 `store_installs`（Room v7 → v8） | 完成 | `StoreInstallEntity`／`StoreInstallDao`；migration 1→8 在 api30 通過。install 的 repository 跟安裝流程一起做（#24） |
 | P3a #22 `NetworkModule`＋`FlowStoreClient` | 完成 | Ed25519 用 Tink（`subtle.Ed25519Verify`）；快取在 `filesDir/flow_store/<網址 hash>/`；`StoreListing` 處理版本／flavor 與語系 |
 | P3b #23–#29 畫面、安裝、遮蔽、字串 | 完成（#46、#47、#48 已合併，實機驗證過） | 列表、詳情、安裝器；`setup` 欄位可標 `optional`（留白沿用作者的值，詳情頁與商店網站都標「選填」）；安裝後流程名稱與描述換成使用者 App 語言的商店文字；安裝後返回回到商店列表；機密值遮蔽（`store_installs.secret_ids`，v8 尚未發版所以直接加欄）；刪除時一併刪變數（復原會補回安裝紀錄）；debug 版 `dev_store_url`／`dev_store_key.pem`；`store-compat.yml`；列表、離線、詳情各 8 張截圖。**下架橫幅屬於 P4**，P3b 沒有這個 UI，截圖也未含。機密值只遮 4 字元以上，更短的值不遮 |
