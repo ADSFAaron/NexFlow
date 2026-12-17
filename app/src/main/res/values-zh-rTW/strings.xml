@@ -289,6 +289,7 @@
     <string name="recording_start">錄製操作</string>
     <string name="recording_started">錄製中。切到要自動化的 App 操作一次，完成後按「停止」。</string>
     <string name="recording_unavailable">請先開啟 NexFlow 無障礙服務才能錄製。</string>
+    <string name="recording_interrupted">無障礙服務已被關閉，錄製已中止，內容沒有儲存。</string>
     <plurals name="recording_overlay_title">
         <item quantity="other">錄製中 · %d 步</item>
     </plurals>

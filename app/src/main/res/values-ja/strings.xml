@@ -289,6 +289,7 @@
     <string name="recording_start">操作を記録</string>
     <string name="recording_started">記録中です。自動化したいアプリで一度操作し、終わったら「停止」をタップしてください。</string>
     <string name="recording_unavailable">記録するには NexFlow のユーザー補助サービスをオンにしてください。</string>
+    <string name="recording_interrupted">ユーザー補助サービスがオフになったため、記録を中止しました。内容は保存されていません。</string>
     <plurals name="recording_overlay_title">
         <item quantity="other">記録中 · %d ステップ</item>
     </plurals>

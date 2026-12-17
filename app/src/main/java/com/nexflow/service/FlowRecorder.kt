@@ -19,6 +19,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import android.widget.Toast
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.nexflow.BuildConfig
@@ -118,10 +119,16 @@ class FlowRecorder @Inject constructor(
     @Synchronized
     fun disconnected(service: AccessibilityService) {
         if (connection !== service) return
+        val wasRecording = mutableState.value.recording
         removeOverlay()
         connection = null
         steps.clear()
         mutableState.value = State()
+        // The service going away (the user switched it off) ends a recording with nothing saved;
+        // without a word the floating bar just vanishes and the steps are gone.
+        if (wasRecording) {
+            Toast.makeText(context, R.string.recording_interrupted, Toast.LENGTH_LONG).show()
+        }
     }
 
     /** Starts recording; the user then switches to the app to automate. */
