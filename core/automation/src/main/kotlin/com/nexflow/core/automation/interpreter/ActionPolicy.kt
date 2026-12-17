@@ -66,9 +66,65 @@ enum class RateLimitCategory(val perMinute: Int) {
             ActionType.CALL_PHONE -> CALL
             ActionType.HTTP_REQUEST -> HTTP
             ActionType.LAUNCH_SHORTCUT ->
-                CALL.takeIf { action.config["intent_uri"].orEmpty().contains(";action=android.intent.action.CALL") }
+                CALL.takeIf { IntentUriActions.placesCall(action.config["intent_uri"].orEmpty()) }
             else -> null
         }
+    }
+}
+
+/**
+ * Which actions an `intent:` URI can end up with once Android parses it.
+ *
+ * The rate limiter has to see the same action the platform will start, and the platform does not
+ * read the raw text: `Intent.parseUri` percent-decodes every `name=value;` item, so
+ * `action=android.intent.action.%43ALL` dials exactly like the plain spelling. Comparing the raw
+ * string let that spelling past the call budget. This is therefore deliberately a superset of
+ * what the platform reads: every `;`-separated item that starts with `action=` counts (the
+ * platform keeps only the last, and ignores items after `end` or inside a selector), and so does
+ * the legacy `#action(...)` form. Counting a call that would not have happened only spends some
+ * of the budget; missing one defeats it.
+ *
+ * Pure Kotlin because this module has no Android classes. Only the ASCII action name is ever
+ * compared, so decoding each `%XX` to a single char is enough: a multi-byte sequence can only
+ * produce chars that never match it.
+ */
+object IntentUriActions {
+
+    /** CALL, CALL_PRIVILEGED and CALL_EMERGENCY all place a call without a confirmation screen. */
+    private const val CALL_PREFIX = "android.intent.action.CALL"
+
+    private val LEGACY_ACTION = Regex("""#action\(([^)]*)\)""")
+
+    fun placesCall(uri: String): Boolean = actions(uri).any { it.startsWith(CALL_PREFIX) }
+
+    fun actions(uri: String): List<String> {
+        val current = uri.split(';')
+            .filter { it.startsWith("action=") }
+            .map { percentDecode(it.removePrefix("action=")) }
+        val legacy = LEGACY_ACTION.findAll(uri).map { it.groupValues[1] }.toList()
+        return current + legacy
+    }
+
+    /** `Uri.decode` for the characters that matter here: `%XX` becomes that char, `+` stays `+`. */
+    internal fun percentDecode(text: String): String {
+        if ('%' !in text) return text
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c == '%' && i + 2 < text.length) {
+                val high = Character.digit(text[i + 1], 16)
+                val low = Character.digit(text[i + 2], 16)
+                if (high >= 0 && low >= 0) {
+                    out.append((high * 16 + low).toChar())
+                    i += 3
+                    continue
+                }
+            }
+            out.append(c)
+            i++
+        }
+        return out.toString()
     }
 }
 

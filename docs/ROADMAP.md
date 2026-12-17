@@ -65,6 +65,19 @@ AI 助手提議修改流程時，預覽會標出哪些步驟是新增、刪除�
 
 **重新評估的時機**：使用者回報預覽看不懂，或 AI 一次改多個步驟變成常見用法。
 
+### AI 遮蔽：路徑裡的 token（Telegram、Slack、Discord）
+
+- **評估日期**：2026-12-17
+- **狀態**：💡 暫緩，等 NexFlow 有這些服務的簡易串接方式再一起做
+
+`FlowSecrets`（`app/.../data/store/FlowSecrets.kt`）只遮 `headers` 的值、URL 的 userinfo 與名稱像金鑰的 query 參數、以及名稱像金鑰的變數。**機密放在 URL 路徑裡**的服務不在其內：Telegram Bot 的 `https://api.telegram.org/bot<TOKEN>/sendMessage`、Slack 的 `hooks.slack.com/services/T…/B…/<secret>`、Discord 的 `discord.com/api/webhooks/<id>/<token>`。這些網址整段就是憑證，AI 編輯流程時會連同流程原樣送給 Gemini 或自訂端點。HTTP 的 `body`（歸類為 NEUTRAL）也不遮。
+
+為什麼先不做：NexFlow 目前沒有這些服務的整合，使用者要自己手寫 HTTP 請求才會碰到；單靠網域白名單補一條規則，只能涵蓋列到的服務，換個服務又漏。比較對的做法是先提供簡單好用的串接方式（例如選服務、貼上 token，由 App 組出請求並把 token 標為機密），遮蔽就能依「這個欄位是 token」判斷，不必猜網址長相。
+
+**做的時候**：串接方式決定 token 存在哪個欄位，再讓 `FlowSecrets.derive` 與 `FieldPolicy.SECRET` 認得它；若先做規則，則對上述三個網域把路徑段當機密，並補 `FlowSecretsTest` 的案例。
+
+**重新評估的時機**：決定做 Telegram／Slack／Discord 等通知串接，或使用者回報機密被送進 AI 對話。
+
 ---
 
 ## 評估後不做
