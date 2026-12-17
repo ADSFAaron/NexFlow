@@ -132,7 +132,8 @@ core/flow-schema ◄── core/automation ◄──┐
 | 檔案 | 行數 | 備註 |
 |------|------|------|
 | `ui/common/FlowIconCatalog.kt` | ~6500 | **產生檔，不要手改**；用 `python3 tools/generate_flow_icon_catalog.py` 重產 |
-| `ui/flows/detail/FlowDetailScreen.kt` | ~3600 | 流程詳情畫面。裡面含設定對話框 `ConfigDialog`（約 800 行）與變數／條件的輸入元件，是最該拆的一份；拆之前先確認有截圖或 Robolectric 測試護住該區塊 |
+| `ui/flows/detail/ConfigDialog.kt` | ~1000 | 每一步的編輯器。`when (field)` 依 `ConfigField` 型別分支，新增欄位型別要在這裡加一個分支 |
+| `ui/flows/detail/FlowDetailScreen.kt` | ~1500 | 流程詳情畫面。其中 `FlowDetailContent` 仍是一個約 1000 行的 composable，要拆就是重構而不是搬動；先確認有截圖或 Robolectric 測試護住該區塊。同 package 的其他檔：`FlowDetailDialogs.kt`（小型編輯對話框）、`FlowDetailListParts.kt`（列表卡片、區段標題、類型挑選器）、`VariableAndConditionFields.kt`（變數／條件欄位） |
 | `ui/ai/AiChatScreen.kt` | ~1900 | AI 聊天畫面 |
 | `ui/flows/FlowsScreen.kt` | ~1400 | 流程列表 |
 
