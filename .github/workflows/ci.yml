@@ -32,10 +32,11 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          # compileSdk 37 對應的套件 id 是 android-37.0（從 API 36.1 起改用 <major>.<minor> 命名）。
+          # compileSdk 37.2 對應的套件 id 是 android-37.2（從 API 36.1 起改用 <major>.<minor> 命名）。
+          # 不能留在 37.0：Compose BOM 2026.12 起要求 compileSdk 37.1 以上。
           # 這裡不裝 NDK：debugSymbolLevel = "FULL" 只在 release buildType 生效，
           # debug 單元測試用不到，省下一大包下載。
-          packages: 'platforms;android-37.0 build-tools;37.0.0'
+          packages: 'platforms;android-37.2 build-tools;37.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -112,7 +113,11 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platforms;android-37.0 build-tools;37.0.0'
+          # 37.0 is here only for lint: it puts the *targetSdk* platform's android.jar on its
+          # analysis classpath (targetSdk = 37 → android-37.0). Without it lint cannot resolve
+          # Android classes, and quietly stops honouring `SDK_INT >= S` guards and
+          # @SuppressLint — NewApi / SdCardPath errors on code that is fine. compileSdk is 37.2.
+          packages: 'platforms;android-37.0 platforms;android-37.2 build-tools;37.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -162,7 +167,7 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           # The aosp-atd system image itself is downloaded by the managed-device task.
-          packages: 'platforms;android-37.0 build-tools;37.0.0 emulator'
+          packages: 'platforms;android-37.2 build-tools;37.0.0 emulator'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

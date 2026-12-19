@@ -56,6 +56,19 @@
 
 - **所有選單改成 Material 3 Expressive 樣式**：圓角群組面板，每一列依位置決定圓角；挑一個值的選單（App、運算子、變數型別、設定欄位的下拉）會用選中形狀與勾號標出目前的值。
   九處選單全走新的共用元件 `NexMenu`／`NexExposedMenu`，設計理由見 [ARCHITECTURE](docs/ARCHITECTURE.md) 的「選單」
+- **相依套件全數推到現行 stable**（除下面列出的例外）：`compileSdk` 37 → **37.2**（Compose BOM 2026.12 起要求 37.1 以上）、
+  Compose BOM 2026.08.00 → 2026.12.00、Material 3 1.5.0-rc01 → 1.5.0、Kotlin 2.4.10 → 2.5.0、KSP 2.3.11 → 2.3.16、
+  Hilt 2.60.1 → 2.61、Room 2.8.4 → 2.8.5、Navigation 2.9.8 → 2.10.2、WorkManager 2.11.2 → 2.12.0、Glance 1.1.1 → 1.2.0、
+  Ktor 3.5.2 → 3.6.3、kotlinx.serialization 1.11.0 → 1.13.0、Coil 3.5.0 → 3.7.0、Robolectric 4.16.1 → 4.18.1（Robolectric 測試改在 API 37 上跑，原本鐘在 36）、MockK 1.14.13，
+  另有 core-ktx、lifecycle、activity-compose 的修訂版
+  - **要同時裝 `android-37.2` 與 `android-37.0` 兩個 SDK 平台**：37.2 給編譯；lint 會依 `targetSdk = 37` 載入
+    37.0 的 android.jar，沒有它時 lint 認不得 Android 類別，會對有 `SDK_INT` 防護的程式碼誤報 `NewApi`、
+    也不再承認 `@SuppressLint`。CI 的 lint job 與 release workflow 已補裝 37.0
+  - **Hilt 2.61 還不認得 Kotlin 2.5 的 metadata**（`hiltJavaCompile` 報「maximum supported version is 2.4.0」），
+    所以 `app/build.gradle.kts` 把 `kotlin-metadata-jvm` 釘到專案的 Kotlin 版本。Hilt 發行對應 Kotlin 2.5 的版本後可以拆掉
+  - **故意沒升的**：JUnit 5（留在 5.14.4：JUnit 6 需要 JVM 17，而 core 模組釘在 `jvmToolchain(11)`）、
+    coroutines（新版只有 rc）、AGP（現行 stable 9.5.3 已是最新）、螢幕截圖外掛（plugin 最新就是 alpha16，
+    validation-api 雖有 alpha17/18，兩者必須同版）
 - 資料庫升到 v9（商店安裝紀錄多了「安裝時的欄位」與「下架原因」兩欄），自動遷移，既有資料不受影響
 - 「匯出」與投稿共用同一份匯出邏輯，行為不變
 - **第一次送出 AI 訊息前，說明資料會送去哪裡**：Gemini 或自訂端點的網域、送出的內容類型；換服務或換網址時會再問一次

@@ -24,7 +24,12 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "com.nexflow"
-    compileSdk = 37
+    // 37.2 (a minor SDK release of Android 17), not 37: Compose BOM 2026.12 and newer
+    // require compileSdk 37.1+. targetSdk stays 37 — compileSdk only decides which APIs
+    // can be called, targetSdk decides which runtime behaviour the app opts into.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.adsf.nexflow"
@@ -163,6 +168,16 @@ tasks.withType<Test> {
     systemProperty("nexflow.updateCatalog", providers.gradleProperty("updateCatalog").isPresent)
 }
 
+// See the Hilt note in dependencies{}: keeps Hilt's annotation processing able to read the
+// metadata of Kotlin classes compiled by the Kotlin version this project uses.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
+            useVersion(libs.versions.kotlin.get())
+        }
+    }
+}
+
 dependencies {
     // Core modules
     implementation(project(":core:automation"))
@@ -203,6 +218,11 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
 
     // Hilt
+    // Hilt 2.61 is built against Kotlin 2.4 and carries kotlin-metadata-jvm 2.4.0, which refuses
+    // to read the metadata Kotlin 2.5 writes ("Provided Metadata instance has version 2.5.0, while
+    // maximum supported version is 2.4.0") — hiltJavaCompile then fails. That library is the
+    // thing the error says to update, so it is pinned to the project's Kotlin version in
+    // configurations{} below. Drop that block once Hilt ships against Kotlin 2.5.
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
     implementation(libs.hilt.navigation.compose)

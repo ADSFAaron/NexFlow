@@ -55,13 +55,15 @@ jobs:
         if: steps.ver.outputs.release == 'true'
         uses: android-actions/setup-android@v4
         with:
-          # - compileSdk 37 對應的套件 id 是 android-37.0（Android 17），不是 android-37；
+          # - compileSdk 37.2 對應的套件 id 是 android-37.2（Android 17），不是 android-37；
           #   從 API 36.1 起 sdkmanager 的平台套件改用 <major>.<minor> 命名。
+          # - android-37.0 也要裝：lint（lintVitalRelease）依 targetSdk = 37 載入 android-37.0 的
+          #   android.jar，缺了它 lint 會認不得 Android 類別，對有防護的程式碼誤報 NewApi。
           # - NDK 是必要的：release buildType 設了 ndk.debugSymbolLevel = "FULL"，
           #   assembleGithubRelease 會跑 extractNativeDebugMetadata / stripDebugSymbols，
           #   兩者都要 NDK。版本必須是 AGP 9.2.1 的預設值 28.2.13676358
           #   （runner 只預裝 27.3.x，不裝這包 AGP 會自己下載或直接失敗）。
-          packages: 'platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358'
+          packages: 'platforms;android-37.0 platforms;android-37.2 build-tools;37.0.0 ndk;28.2.13676358'
 
       - name: Set up Gradle
         if: steps.ver.outputs.release == 'true'
