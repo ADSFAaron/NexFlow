@@ -30,10 +30,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -61,6 +58,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
 import com.nexflow.core.automation.interpreter.FlowInterpreter
+import com.nexflow.ui.common.NexExposedMenu
+import com.nexflow.ui.common.NexMenu
+import com.nexflow.ui.common.NexMenuItem
 
 // ---------------------------------------------------------------------------
 // Variable-aware inputs: insert menu + structured condition builder
@@ -159,10 +159,12 @@ internal fun VariableInsertField(
                             contentDescription = stringResource(R.string.cfg_insert_variable),
                         )
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        availableVariables.forEach { varName ->
-                            DropdownMenuItem(
-                                text = { VariableMenuLabel("{{$varName}}", isGlobalVariable(varName)) },
+                    NexMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        items = availableVariables.map { varName ->
+                            NexMenuItem(
+                                label = { VariableMenuLabel("{{$varName}}", isGlobalVariable(varName)) },
                                 onClick = {
                                     val start = tfv.selection.min
                                     val end = tfv.selection.max
@@ -173,8 +175,8 @@ internal fun VariableInsertField(
                                     menuOpen = false
                                 },
                             )
-                        }
-                    }
+                        },
+                    )
                 }
             }
         } else null,
@@ -264,17 +266,20 @@ internal fun VariableNameField(
                             contentDescription = stringResource(R.string.cfg_pick_variable),
                         )
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        knownVariables.forEach { name ->
-                            DropdownMenuItem(
-                                text = { VariableMenuLabel(name, isGlobalVariable(name)) },
+                    NexMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        items = knownVariables.map { name ->
+                            NexMenuItem(
+                                label = { VariableMenuLabel(name, isGlobalVariable(name)) },
+                                selected = name == value,
                                 onClick = {
                                     onValueChange(name)
                                     menuOpen = false
                                 },
                             )
-                        }
-                    }
+                        },
+                    )
                 }
             }
         } else null,
@@ -348,17 +353,20 @@ private fun OperatorDropdown(
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            CONDITION_OPERATORS.forEach { opt ->
-                DropdownMenuItem(
-                    text = { Text("$opt    ${operatorLabel(opt, context)}") },
+        NexExposedMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            items = CONDITION_OPERATORS.map { opt ->
+                NexMenuItem(
+                    text = "$opt    ${operatorLabel(opt, context)}",
+                    selected = opt == selected,
                     onClick = {
                         onSelected(opt)
                         expanded = false
                     },
                 )
-            }
-        }
+            },
+        )
     }
 }
 

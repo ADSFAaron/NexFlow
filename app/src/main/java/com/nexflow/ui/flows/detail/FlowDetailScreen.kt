@@ -58,8 +58,6 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -137,6 +135,8 @@ import com.nexflow.service.TargetPreview
 import com.nexflow.shortcut.PinShortcutHelper
 import com.nexflow.ui.common.FlowIconPickerDialog
 import com.nexflow.ui.common.FlowIcons
+import com.nexflow.ui.common.NexMenu
+import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.PermissionSetupDialogs
 import com.nexflow.ui.common.SettingsBackButton
 import com.nexflow.ui.common.SettingsDefaults
@@ -518,64 +518,78 @@ private fun FlowDetailContent(
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.action_more))
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    // A list rather than a row of DropdownMenuItem calls: the expressive menu
+                    // shapes each row by its position, and half of these rows are conditional.
+                    val menuItems = buildList<NexMenuItem> {
                         if (f.schemaVersion == 2 && !isRunning && f.actions.any { it.enabled }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.run_debug_start)) },
-                                onClick = {
-                                    menuOpen = false
-                                    showDebugSetup = true
-                                },
+                            add(
+                                NexMenuItem(
+                                    text = stringResource(R.string.run_debug_start),
+                                    icon = Icons.Filled.PlayArrow,
+                                    onClick = {
+                                        menuOpen = false
+                                        showDebugSetup = true
+                                    },
+                                ),
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.fd_edit_flow)) },
-                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                showRenameDialog = true
-                            },
+                        add(
+                            NexMenuItem(
+                                text = stringResource(R.string.fd_edit_flow),
+                                icon = Icons.Outlined.Edit,
+                                onClick = {
+                                    menuOpen = false
+                                    showRenameDialog = true
+                                },
+                            ),
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.fd_duplicate_flow)) },
-                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                vm.duplicateFlow(copyName)
-                            },
+                        add(
+                            NexMenuItem(
+                                text = stringResource(R.string.fd_duplicate_flow),
+                                icon = Icons.Outlined.ContentCopy,
+                                onClick = {
+                                    menuOpen = false
+                                    vm.duplicateFlow(copyName)
+                                },
+                            ),
                         )
                         // Only v1 flows: the store takes nothing else (docs/flow-store/DESIGN.md).
                         if (f.schemaVersion == 1) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.store_submit_title)) },
-                                leadingIcon = { Icon(Icons.Outlined.Publish, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    onSubmitToStore()
-                                },
+                            add(
+                                NexMenuItem(
+                                    text = stringResource(R.string.store_submit_title),
+                                    icon = Icons.Outlined.Publish,
+                                    onClick = {
+                                        menuOpen = false
+                                        onSubmitToStore()
+                                    },
+                                ),
                             )
                         }
                         restorableVersion?.let { version ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.fd_store_restore, version)) },
-                                leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    vm.restoreStoreVersion()
-                                },
+                            add(
+                                NexMenuItem(
+                                    text = stringResource(R.string.fd_store_restore, version),
+                                    icon = Icons.Outlined.History,
+                                    onClick = {
+                                        menuOpen = false
+                                        vm.restoreStoreVersion()
+                                    },
+                                ),
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.fd_pin_shortcut)) },
-                            leadingIcon = {
-                                Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null)
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onPinShortcut()
-                            },
+                        add(
+                            NexMenuItem(
+                                text = stringResource(R.string.fd_pin_shortcut),
+                                icon = Icons.AutoMirrored.Outlined.AddToHomeScreen,
+                                onClick = {
+                                    menuOpen = false
+                                    onPinShortcut()
+                                },
+                            ),
                         )
                     }
+                    NexMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, items = menuItems)
                 },
             )
         },

@@ -32,8 +32,6 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +69,8 @@ import com.nexflow.core.flowschema.SetupField
 import com.nexflow.data.store.StoreInstallError
 import com.nexflow.data.store.StoreListing
 import com.nexflow.data.store.StoreProblem
+import com.nexflow.ui.common.NexMenu
+import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.SettingsTopAppBar
 import com.nexflow.ui.flows.detail.ConfigDialog
@@ -143,16 +143,20 @@ internal fun StoreDetailContent(
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.store_more))
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.store_report)) },
-                                leadingIcon = { Icon(Icons.Outlined.Flag, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    context.startActivity(reportIntent(entry.slug, entry.version))
-                                },
-                            )
-                        }
+                        NexMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false },
+                            items = listOf(
+                                NexMenuItem(
+                                    text = stringResource(R.string.store_report),
+                                    icon = Icons.Outlined.Flag,
+                                    onClick = {
+                                        menuOpen = false
+                                        context.startActivity(reportIntent(entry.slug, entry.version))
+                                    },
+                                ),
+                            ),
+                        )
                     }
                 },
             )
