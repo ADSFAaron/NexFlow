@@ -143,7 +143,7 @@ Because you use **your own key and account**, the transfer is between you and th
 | What you type | Every message |
 | The full conversation so far | Every message (the AI needs the context to continue) |
 | Images you attach | When sent, and again with every later message in the same conversation. They are downscaled and re-compressed first; **EXIF data such as location is not sent** |
-| The flow being edited: name, triggers, conditions, actions, every setting value, and the default values of flow variables | When you use "Edit with AI" |
+| The flow being edited: name, triggers, actions, every setting value, the default values of flow variables, and how many flow-level conditions it has (not what they check) | When you use "Edit with AI" |
 | Installed apps matching a lookup: name, package name, and the category, roles and description the system provides | When the AI needs to pick an app. Only matches are returned, never the full list |
 | The public shortcuts of that app, with their names and launch details | When the AI needs to open a specific screen in an app |
 | The app's built-in instructions and the list of available triggers and actions | Every message; contains none of your data |

@@ -60,5 +60,14 @@ object FlowContextFormatter {
             appendLine("variables (referenced as {{name}}):")
             flow.variables.forEach { appendLine("  - ${it.name}: ${it.type.name} = ${it.defaultValue}") }
         }
+
+        // Only the count: what a condition checks (a Wi-Fi name, a place) isn't sent. The app keeps
+        // them and the variables above as they are when a revision is saved.
+        if (flow.conditions.isNotEmpty()) {
+            appendLine(
+                "conditions: ${flow.conditions.size} flow-level condition(s) guard this flow. They stay " +
+                    "exactly as they are and you cannot see or change them, so never say you removed or edited one.",
+            )
+        }
     }.trimEnd()
 }
