@@ -66,6 +66,7 @@
     也不再承認 `@SuppressLint`。CI 的 lint job 與 release workflow 已補裝 37.0
   - **Hilt 2.61 還不認得 Kotlin 2.5 的 metadata**（`hiltJavaCompile` 報「maximum supported version is 2.4.0」），
     所以 `app/build.gradle.kts` 把 `kotlin-metadata-jvm` 釘到專案的 Kotlin 版本。Hilt 發行對應 Kotlin 2.5 的版本後可以拆掉
+  - Gradle wrapper 9.7.0 → 9.9.4
   - **故意沒升的**：JUnit 5（留在 5.14.4：JUnit 6 需要 JVM 17，而 core 模組釘在 `jvmToolchain(11)`）、
     coroutines（新版只有 rc）、AGP（現行 stable 9.5.3 已是最新）、螢幕截圖外掛（plugin 最新就是 alpha16，
     validation-api 雖有 alpha17/18，兩者必須同版）
