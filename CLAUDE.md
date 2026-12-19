@@ -87,7 +87,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 - **CI 只把 github flavor 的測試完整跑一遍**；play 只跑「結果會隨 flavor 改變」的測試（`ci.yml` 的 `--tests` 清單：`ImportViewModelTest`、`AiCatalogTest`、`RecordedFlowStorageTest`），其餘測試的參數與 flavor 無關、結果相同，不跑第二遍。**新增依 `BuildConfig.FLAVOR`／`FlavorFeatures` 分支的測試，要加進那份清單**；play 的編譯是否過由這一步一併把關
 - 新增 JVM 測試模組時，`testRuntimeOnly(libs.junit5.platform.launcher)` 不能漏，否則 Gradle 9 會報 `Failed to load JUnit Platform`
 - **Robolectric 與 Compose 測試是 JUnit 4，整個專案卻是 `useJUnitPlatform()`**：靠 `testRuntimeOnly(libs.junit5.vintage.engine)` 才跑得起來，漏了會「測試不見了但 build 成功」
-- `app/src/test/resources/robolectric.properties` 釘了 `sdk=36`（Robolectric 4.16 沒有 API 37 的 image）與 `application=android.app.Application`（避免每個測試都去啟動 `@HiltAndroidApp` 的 `NexFlowApplication`）。要注入的 Robolectric 測試自己標 `@Config(application = HiltTestApplication::class)`
+- `app/src/test/resources/robolectric.properties` 釘了 `sdk=37`（跟 targetSdk 一致；Robolectric 4.16 只到 API 36，所以以前釘 36，4.18 起能跑 37）與 `application=android.app.Application`（避免每個測試都去啟動 `@HiltAndroidApp` 的 `NexFlowApplication`）。要注入的 Robolectric 測試自己標 `@Config(application = HiltTestApplication::class)`
 
 #### 流程 catalog（`docs/flow-catalog.json`）
 
@@ -115,8 +115,10 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 - CI 與無實機時用 Gradle Managed Device，模擬器由 Gradle 自己下載開機：
 
   ```bash
-  ./gradlew :app:api36GithubDebugAndroidTest        # 目前最新的 aosp-atd（沒有 API 37 的）
+  ./gradlew :app:api36GithubDebugAndroidTest        # 目前用的是 API 36 的 aosp-atd
   ```
+
+  `sdkmanager --list` 已出現 `system-images;android-37.0;aosp_atd`，**還沒驗證能不能換過去**——要換就改 `app/build.gradle.kts` 的 managed device 與 `ci.yml`，並確認 `TimeTriggerEndToEndTest` 仍過。
 
   只留這一台：唯一對 API 版本敏感的 `TimeTriggerEndToEndTest`（精確鬧鐘預設拒絕、前景服務型別、背景啟動被拒）需要它；其餘測試（Hilt 全圖、Room migration）在任一版結果相同。`PhoneNodeTapTest` 要實機加 `-PphysicalUiTest`，CI 上一律 skip
 
