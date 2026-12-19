@@ -33,6 +33,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 
@@ -154,7 +155,9 @@ object FlowDraftMapper {
             type = type.name,
             config = config,
             order = index,
-            enabled = true,
+            // A step the user switched off stays off when the assistant revises the flow: it is
+            // shown to the model as "(disabled)" and may send that back as `enabled: false`.
+            enabled = (obj["enabled"] as? JsonPrimitive)?.booleanOrNull ?: true,
         )
     }
 

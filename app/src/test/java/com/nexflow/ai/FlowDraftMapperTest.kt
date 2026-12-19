@@ -101,6 +101,23 @@ class FlowDraftMapperTest {
     }
 
     @Test
+    fun `an action sent back as disabled stays disabled, and one without the flag runs`() {
+        val args = buildJsonObject {
+            put("name", "Keeps switches")
+            putJsonArray("triggers") { add(buildJsonObject { put("type", "MANUAL") }) }
+            putJsonArray("actions") {
+                add(buildJsonObject { put("type", "TOAST"); put("config", """{"message":"a"}"""); put("enabled", false) })
+                add(buildJsonObject { put("type", "TOAST"); put("config", """{"message":"b"}""") })
+                add(buildJsonObject { put("type", "TOAST"); put("config", """{"message":"c"}"""); put("enabled", true) })
+            }
+        }
+
+        val flow = FlowDraftMapper.fromArgs(args).also { assertTrue(it.isValid, "${it.errors}") }.flow!!
+
+        assertEquals(listOf(false, true, true), flow.actions.map { it.enabled })
+    }
+
+    @Test
     fun `unknown action type is an error listing valid types`() {
         val result = FlowDraftMapper.fromArgs(
             validArgs(actions = listOf("FROBNICATE" to buildJsonObject { })),

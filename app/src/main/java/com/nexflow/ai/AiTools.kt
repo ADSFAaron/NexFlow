@@ -130,7 +130,7 @@ object AiTools {
                     "Ordered action list. Control-flow markers (IF_BLOCK/END_IF, REPEAT_BLOCK/END_REPEAT, " +
                         "SHOW_MENU/MENU_CASE/END_MENU) must be balanced.",
                 )
-                putJsonObject("items") { typeAndConfig("ACTION TYPES") }
+                putJsonObject("items") { typeAndConfig("ACTION TYPES", withEnabled = true) }
             }
         }
         putJsonArray("required") {
@@ -138,9 +138,22 @@ object AiTools {
         }
     }
 
-    private fun kotlinx.serialization.json.JsonObjectBuilder.typeAndConfig(catalogName: String) {
+    private fun kotlinx.serialization.json.JsonObjectBuilder.typeAndConfig(
+        catalogName: String,
+        withEnabled: Boolean = false,
+    ) {
         put("type", "object")
         putJsonObject("properties") {
+            if (withEnabled) {
+                putJsonObject("enabled") {
+                    put("type", "boolean")
+                    put(
+                        "description",
+                        "false keeps this action switched off, as the CURRENT FLOW lists it with " +
+                            "\"(disabled)\". Omit it for an action that should run.",
+                    )
+                }
+            }
             putJsonObject("type") {
                 put("type", "string")
                 put("description", "One of the $catalogName listed in the system instruction, exact uppercase name")
