@@ -27,8 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VerticalAlignTop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +55,8 @@ import com.nexflow.core.flowschema.TextMatch
 import com.nexflow.core.flowschema.TextMatchMode
 import com.nexflow.core.flowschema.locators
 import com.nexflow.core.flowschema.targetOf
+import com.nexflow.ui.common.NexMenu
+import com.nexflow.ui.common.NexMenuItem
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -222,17 +222,20 @@ internal fun TargetDialog(
                         } else {
                             Box {
                                 OutlinedButton(onClick = { appMenuOpen = true }, enabled = !saving) { Text(app) }
-                                DropdownMenu(expanded = appMenuOpen, onDismissRequest = { appMenuOpen = false }) {
-                                    allowedPackages.forEach { packageName ->
-                                        DropdownMenuItem(
-                                            text = { Text(packageName) },
+                                NexMenu(
+                                    expanded = appMenuOpen,
+                                    onDismissRequest = { appMenuOpen = false },
+                                    items = allowedPackages.map { packageName ->
+                                        NexMenuItem(
+                                            text = packageName,
+                                            selected = packageName == app,
                                             onClick = {
                                                 app = packageName
                                                 appMenuOpen = false
                                             },
                                         )
-                                    }
-                                }
+                                    },
+                                )
                             }
                         }
                         OutlinedTextField(

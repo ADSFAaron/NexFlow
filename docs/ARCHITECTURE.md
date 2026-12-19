@@ -92,6 +92,52 @@ core/flow-schema ◄── core/automation ◄──┐
 | `di/` | Hilt module：`ExecutionModule`（trigger／executor／condition 的註冊總表）、`DatabaseModule`、`RepositoryModule`、`NetworkModule`、`StoreModule` |
 | `ui/` | Compose 畫面，一個功能一個子 package（`flows/`、`flows/detail/`、`logs/`、`settings/`、`store/`、`ai/`、`update/`…）；導覽在 `ui/navigation/AppNavigation.kt`；畫面搭配 `*ViewModel` |
 
+### 選單（`ui/common/ExpressiveMenu.kt`）
+
+專案裡所有選單都走這個檔，不直接寫 Material 的 `DropdownMenu`。用法：
+
+```kotlin
+// 浮動選單（放在觸發它的按鈕旁邊）
+NexMenu(
+    expanded = open,
+    onDismissRequest = { open = false },
+    items = buildList {
+        add(NexMenuItem(text = "編輯", icon = Icons.Outlined.Edit, onClick = { … }))
+        if (canPublish) add(NexMenuItem(text = "投稿", onClick = { … }))   // 有條件的列照樣寫
+    },
+)
+
+// 挑一個值的選單：selected 標出目前的值；動作選單則留 null
+NexMenuItem(text = option, selected = option == current, onClick = { … })
+
+// ExposedDropdownMenuBox（唯讀文字框 + 下拉）裡面
+NexExposedMenu(expanded, onDismissRequest, items)
+```
+
+**為什麼包一層，而不是每處直接用官方的 `DropdownMenuItem`**
+
+- Material 3 Expressive 的選單，每一列的形狀由「它是第幾列、共幾列」決定（第一列貼著群組的上緣圓角、
+  最後一列貼著下緣、中間列圓角小；被選中的那列換成選中形狀、加勾號）。官方 API 是
+  `MenuDefaults.itemShape(index, count)`，呼叫端得自己帶 index 與總數。
+- 這些選單裡有不少列是**有條件的**（例如流程詳情的選單，依 v1／v2、有沒有可還原版本，列數會變）。
+  直接寫一排 `DropdownMenuItem`，條件列一出現，index 與總數就對不上，圓角會錯，而且不會有人發現。
+- 所以選單改成「先組出一個 `List<NexMenuItem>`，再一次畫出來」：位置與總數由清單決定，
+  呼叫端只管列裡有什麼。這也是為什麼不能把它改回自由堆疊的 composable。
+- 形狀、顏色、勾號、捲動只在一處決定。官方 API 再改（它在 alpha 期間改過好幾次），只動這個檔。
+
+**它沒有涵蓋的**（目前沒有選單需要；要加時擴充這個檔，不要在畫面裡繞過它自己拼）：
+群組與群組標題（`DropdownMenuGroup` 多組）、輔助文字、尾端內容（快捷鍵、箭頭）、vibrant 配色、子選單。
+`NexExposedMenu` 的每一列都是單選列，放不了純動作列。
+
+**踩過的地方**
+
+- `DropdownMenuPopup` 本身**不會捲動**（舊的 `DropdownMenu` 會）。變數選單可以列出一個流程宣告的所有變數，
+  所以 `NexMenu` 把捲動放在群組上。
+- 選單是獨立 window，截圖測試（layoutlib）拍不到，見 CLAUDE.md；行為用 Robolectric 測，外觀要在實機看。
+- exposed 選單在 Robolectric 下，pointer 點擊（`performClick`）點不到列、`onClick` 不會觸發，原因沒有深究
+  （猜是小視窗加上 popup 的定位）；測試改用語意點擊（`SemanticsActions.OnClick`）。
+  所以這幾個測試證明的是「點到的列會被選起來」，不是「手指點得到」，後者要在實機確認。
+
 ### 流程怎麼被編輯
 
 編輯器是**資料驅動**：每個觸發器／條件／動作用一組 `ConfigField` 描述它的欄位
@@ -110,6 +156,7 @@ core/flow-schema ◄── core/automation ◄──┐
 | 只有 GitHub 版有的能力 | 實作放 `src/github`，綁定放該 flavor 的 module；main 只依賴介面 | 依 flavor 結果不同的測試要列進 `ci.yml` 的 play `--tests` 清單 |
 | 改資料庫 schema | `data/local/` ＋ migration；`DatabaseModule` **沒有** destructive fallback | `NexFlowDatabaseMigrationTest` |
 | 新增一個畫面 | `ui/<功能>/` ＋ `AppNavigation.kt` 加 route | 截圖預覽（`app/src/screenshotTest`），對話框改用 Robolectric |
+| 新增或改一個選單（overflow、下拉、挑選清單） | 用 `ui/common/ExpressiveMenu.kt` 的 `NexMenu`／`NexExposedMenu`，**不要直接寫 `DropdownMenu`**；為什麼見下面「選單」 | `ExpressiveMenuTest`；畫面要看截圖時用實機或模擬器（選單是獨立 window，截圖測試拍不到） |
 | 新增 UI 文字 | `values/`、`values-zh-rTW/`、`values-zh-rCN/`、`values-ja/` 四份 | Lint（`warningsAsErrors`，缺翻譯會擋） |
 | 改 `.flow` 格式 | `core/flow-schema`；先改 [FLOW_SCHEMA.md](FLOW_SCHEMA.md)／[v2 契約](ui-automation/FLOW_SCHEMA_V2.md) | `core/flow-schema` 的測試（含 golden 範例） |
 | 新增 MacroDroid 對照 | `core/macrodroid-compat`，先看 [MACRODROID_IMPORT.md](MACRODROID_IMPORT.md) | `MdrToFlowConverterTest` |

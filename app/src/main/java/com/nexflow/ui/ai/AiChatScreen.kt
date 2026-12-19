@@ -110,8 +110,6 @@ import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -199,6 +197,8 @@ import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.ui.common.FlowIcons
 import com.nexflow.ui.common.GeminiGradientLoop
 import com.nexflow.ui.common.MarkdownText
+import com.nexflow.ui.common.NexMenu
+import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.geminiGradientTint
 import com.nexflow.ui.flows.detail.config.configSummary
 import com.nexflow.ui.flows.detail.config.info
@@ -1558,26 +1558,31 @@ private fun MessageMenu(
     onCopy: () -> Unit,
     onEdit: (() -> Unit)? = null,
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.action_copy)) },
-            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
-            onClick = {
-                onCopy()
-                onDismiss()
-            },
-        )
-        if (onEdit != null) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_edit)) },
-                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+    val items = buildList<NexMenuItem> {
+        add(
+            NexMenuItem(
+                text = stringResource(R.string.action_copy),
+                icon = Icons.Outlined.ContentCopy,
                 onClick = {
-                    onEdit()
+                    onCopy()
                     onDismiss()
                 },
+            ),
+        )
+        if (onEdit != null) {
+            add(
+                NexMenuItem(
+                    text = stringResource(R.string.action_edit),
+                    icon = Icons.Outlined.Edit,
+                    onClick = {
+                        onEdit()
+                        onDismiss()
+                    },
+                ),
             )
         }
     }
+    NexMenu(expanded = expanded, onDismissRequest = onDismiss, items = items)
 }
 
 @Composable

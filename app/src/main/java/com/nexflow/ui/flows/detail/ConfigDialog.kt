@@ -54,10 +54,8 @@ import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -111,6 +109,8 @@ import com.canhub.cropper.CropImageOptions
 import com.nexflow.R
 import com.nexflow.event.NfcReaderMode
 import com.nexflow.ui.common.AppPickerDialog
+import com.nexflow.ui.common.NexExposedMenu
+import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.ShortcutPickerDialog
 import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.CoordinatePickerDialog
@@ -980,17 +980,20 @@ private fun DropdownConfigField(
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            field.options.forEach { (optValue, optLabel) ->
-                DropdownMenuItem(
-                    text = { Text(optLabel) },
+        NexExposedMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            items = field.options.map { (optValue, optLabel) ->
+                NexMenuItem(
+                    text = optLabel,
+                    selected = optValue == value,
                     onClick = {
                         onValueChange(optValue)
                         expanded = false
                     },
                 )
-            }
-        }
+            },
+        )
     }
 }
 
