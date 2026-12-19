@@ -37,7 +37,7 @@
 |------|------|
 | JDK | 17 以上（CI 用 21；Gradle toolchain 會處理各 module 的 JVM 11 目標） |
 | Android SDK | Platform **37.2** 與 **37.0** 兩個都要裝（`platforms;android-37.2`、`platforms;android-37.0`），另需 Build-Tools。compileSdk 是 37.2（Compose BOM 2026.12 起要求 37.1 以上）；targetSdk 是 37，lint 會載入 37.0 的 android.jar，缺了它 lint 會對有防護的程式碼誤報 `NewApi`、認不得 `@SuppressLint` |
-| Android Studio | 需支援 AGP 9.5.3 / Gradle 9.7 以上的版本 |
+| Android Studio | 需支援 AGP 9.5.3 / Gradle 9.9 的版本 |
 
 ```bash
 git clone https://github.com/ADSFAaron/NexFlow.git
