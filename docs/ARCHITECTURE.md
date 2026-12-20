@@ -182,7 +182,7 @@ NexExposedMenu(expanded, onDismissRequest, items)
 | `ui/flows/detail/ConfigDialog.kt` | ~1000 | 每一步的編輯器。`when (field)` 依 `ConfigField` 型別分支，新增欄位型別要在這裡加一個分支 |
 | `ui/flows/detail/FlowDetailScreen.kt` | ~1500 | 流程詳情畫面。其中 `FlowDetailContent` 仍是一個約 1000 行的 composable，要拆就是重構而不是搬動；先確認有截圖或 Robolectric 測試護住該區塊。同 package 的其他檔：`FlowDetailDialogs.kt`（小型編輯對話框）、`FlowDetailListParts.kt`（列表卡片、區段標題、類型挑選器）、`VariableAndConditionFields.kt`（變數／條件欄位） |
 | `ui/ai/AiChatScreen.kt` | ~1900 | AI 聊天畫面 |
-| `ui/flows/FlowsScreen.kt` | ~1400 | 流程列表 |
+| `ui/flows/FlowsScreen.kt` | ~1350 | 流程列表。右下「＋」選單抽在同 package 的 `FlowsFabMenu.kt`（無狀態，Robolectric 測得到；「用 AI 建立」固定排最後＝最靠近「＋」，`FlowsFabMenuTest` 守著順序） |
 
 ## 文件在哪
 
