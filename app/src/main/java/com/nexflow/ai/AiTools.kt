@@ -15,6 +15,7 @@
  */
 package com.nexflow.ai
 
+import com.nexflow.ui.common.FlowIcons
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
@@ -113,6 +114,24 @@ object AiTools {
                     "What the user reads once the flow is built, in the user's language: one or two " +
                         "sentences on what it does, plus anything they must finish themselves. " +
                         "No further message follows, so everything they need goes here.",
+                )
+            }
+            putJsonObject("icon") {
+                put("type", "string")
+                put(
+                    "description",
+                    "The flow's icon: a Material Icons (Outlined) name in snake_case, as listed in the " +
+                        "system instruction. Set it for a new flow. For a flow that already exists, " +
+                        "omit it to keep the current icon.",
+                )
+            }
+            putJsonObject("icon_color") {
+                put("type", "string")
+                putJsonArray("enum") { FlowIcons.colorNames.forEach { add(it) } }
+                put(
+                    "description",
+                    "The colour behind the icon. Set it for a new flow. For a flow that already " +
+                        "exists, omit it to keep the current colour.",
                 )
             }
             putJsonObject("trigger_logic") {

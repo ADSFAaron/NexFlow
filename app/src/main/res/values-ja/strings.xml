@@ -179,6 +179,9 @@
     <string name="ai_diff_changed">変更</string>
     <string name="ai_diff_no_changes">変更はありません — 現在のフローと同じです。</string>
     <string name="ai_diff_field_change">%1$s：%2$s → %3$s</string>
+    <string name="ai_diff_header_name">名前</string>
+    <string name="ai_diff_header_description_changed">説明を更新</string>
+    <string name="ai_diff_header_look">アイコンと色</string>
     <string name="ai_flow_updated">フローを更新しました</string>
     <string name="ai_view_flow">表示</string>
     <plurals name="ai_tokens_used">

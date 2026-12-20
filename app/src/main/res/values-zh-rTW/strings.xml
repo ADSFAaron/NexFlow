@@ -179,6 +179,9 @@
     <string name="ai_diff_changed">修改</string>
     <string name="ai_diff_no_changes">沒有變動 — 跟你現在的流程一樣。</string>
     <string name="ai_diff_field_change">%1$s：%2$s → %3$s</string>
+    <string name="ai_diff_header_name">名稱</string>
+    <string name="ai_diff_header_description_changed">說明已更新</string>
+    <string name="ai_diff_header_look">圖示與顏色</string>
     <string name="ai_flow_updated">流程已更新</string>
     <string name="ai_view_flow">查看流程</string>
     <plurals name="ai_tokens_used">

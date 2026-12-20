@@ -183,6 +183,9 @@
     <string name="ai_diff_changed">Changed</string>
     <string name="ai_diff_no_changes">Nothing changed — this is the flow you already have.</string>
     <string name="ai_diff_field_change">%1$s: %2$s → %3$s</string>
+    <string name="ai_diff_header_name">Name</string>
+    <string name="ai_diff_header_description_changed">Description updated</string>
+    <string name="ai_diff_header_look">Icon and color</string>
     <string name="ai_flow_updated">Flow updated</string>
     <string name="ai_view_flow">View</string>
     <plurals name="ai_tokens_used">

@@ -80,6 +80,41 @@ object FlowIcons {
         "#FF8D8D8D", // gray
     )
 
+    /**
+     * [colorPalette]'s colours by name, in the same order. These are what the AI assistant is
+     * told and answers with: a model picks "blue" reliably and a made-up ARGB value not at all.
+     */
+    val colorNames: List<String> = listOf(
+        "red", "orange", "amber", "green", "teal", "cyan",
+        "blue", "indigo", "purple", "pink", "brown", "gray",
+    )
+
+    init {
+        check(colorNames.size == colorPalette.size) { "colorNames and colorPalette must line up" }
+    }
+
+    /** The palette's hex for a colour name (case-insensitive), or null for a name it does not have. */
+    fun colorHex(name: String?): String? =
+        colorNames.indexOf(name?.trim()?.lowercase()).takeIf { it >= 0 }?.let { colorPalette[it] }
+
+    /** The palette's name for a stored hex, or null when it is not one of the palette's colours. */
+    fun colorName(hex: String?): String? =
+        colorPalette.indexOfFirst { it.equals(hex, ignoreCase = true) }.takeIf { it >= 0 }?.let { colorNames[it] }
+
+    private val keySet: Set<String> by lazy { keys.toHashSet() }
+
+    /**
+     * The catalog key a stored icon means, or null when it means none: the key itself, or the
+     * key an old pre-catalog name stands for ("car" → `directions_car`). What the assistant is shown
+     * and what it may send back are both canonical keys, so a flow with an old name still
+     * round-trips.
+     */
+    fun canonicalKey(key: String?): String? = when {
+        key == null -> null
+        key in keySet -> key
+        else -> LEGACY_ALIASES[key]?.takeIf { it in keySet }
+    }
+
     fun vector(key: String?): ImageVector {
         if (key == null) return Icons.Outlined.Bolt
         FlowIconCatalog.vector(key)?.let { return it }

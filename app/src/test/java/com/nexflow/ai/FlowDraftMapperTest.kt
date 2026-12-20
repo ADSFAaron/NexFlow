@@ -117,6 +117,65 @@ class FlowDraftMapperTest {
         assertEquals(listOf(false, true, true), flow.actions.map { it.enabled })
     }
 
+    private fun withLook(icon: String? = null, color: String? = null): JsonObject {
+        val base = validArgs()
+        return buildJsonObject {
+            base.forEach { (k, v) -> put(k, v) }
+            icon?.let { put("icon", it) }
+            color?.let { put("icon_color", it) }
+        }
+    }
+
+    @Test
+    fun `an icon and a colour from the assistant end up on the flow`() {
+        val flow = FlowDraftMapper.fromArgs(withLook(icon = "directions_car", color = "blue"))
+            .also { assertTrue(it.isValid, "${it.errors}") }.flow!!
+
+        assertEquals("directions_car", flow.icon)
+        assertEquals("#FF3E63DD", flow.iconColor, "stored as the palette's hex, not as the name")
+    }
+
+    @Test
+    fun `a colour name is matched whatever its case, and no look at all stays null`() {
+        assertEquals("#FFE5484D", FlowDraftMapper.fromArgs(withLook(color = " RED ")).flow!!.iconColor)
+
+        val plain = FlowDraftMapper.fromArgs(validArgs()).flow!!
+        assertEquals(null, plain.icon)
+        assertEquals(null, plain.iconColor)
+    }
+
+    @Test
+    fun `an old pre-catalog icon name is accepted as the key it stands for`() {
+        val flow = FlowDraftMapper.fromArgs(withLook(icon = "car")).also { assertTrue(it.isValid, "${it.errors}") }.flow!!
+
+        assertEquals("directions_car", flow.icon)
+    }
+
+    @Test
+    fun `an unknown icon is an error that offers real ones, so the repair takes one round`() {
+        val result = FlowDraftMapper.fromArgs(withLook(icon = "pizza"))
+
+        assertFalse(result.isValid)
+        val error = result.errors.single { it.startsWith("icon:") }
+        assertTrue("local_pizza" in error, "should suggest what \"pizza\" probably meant: $error")
+    }
+
+    @Test
+    fun `an icon with nothing like it still gets told how to name one`() {
+        val error = FlowDraftMapper.fromArgs(withLook(icon = "zzzzqqqq")).errors.single { it.startsWith("icon:") }
+
+        assertTrue("snake_case" in error, error)
+    }
+
+    @Test
+    fun `an unknown colour is an error listing the valid ones`() {
+        val result = FlowDraftMapper.fromArgs(withLook(color = "chartreuse"))
+
+        assertFalse(result.isValid)
+        val error = result.errors.single { it.startsWith("icon_color:") }
+        assertTrue("blue" in error && "gray" in error, error)
+    }
+
     @Test
     fun `unknown action type is an error listing valid types`() {
         val result = FlowDraftMapper.fromArgs(

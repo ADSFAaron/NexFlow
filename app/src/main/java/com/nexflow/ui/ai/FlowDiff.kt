@@ -16,6 +16,7 @@
 package com.nexflow.ui.ai
 
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.ui.common.FlowIcons
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -40,14 +41,54 @@ data class FlowDiffRow(
             .sorted()
 }
 
+/** One field that would change, as it is now and as it would become. */
+data class FieldChange<T>(val before: T, val after: T)
+
+/**
+ * What would change in the flow's own header — the part above the steps. Null = stays as it is.
+ *
+ * The step diff alone made a proposal that only renamed the flow, or only gave it another icon,
+ * read as "no changes", though saving it changes what the user sees in the list.
+ */
+data class FlowHeaderDiff(
+    val name: FieldChange<String>? = null,
+    val description: FieldChange<String>? = null,
+    /** The icon and colour together: a change to either redraws the same mark. */
+    val look: FieldChange<FlowLook>? = null,
+) {
+    val isEmpty: Boolean get() = name == null && description == null && look == null
+}
+
+/** A flow's icon (a catalog key) and colour (an ARGB hex), either of which may be unset. */
+data class FlowLook(val icon: String?, val color: String?)
+
 /** Triggers and actions of a proposed flow, each marked against the flow it would replace. */
 data class FlowDiff(
     val triggers: List<FlowDiffRow>,
     val actions: List<FlowDiffRow>,
+    val header: FlowHeaderDiff = FlowHeaderDiff(),
 ) {
     /** True when the proposal is identical to what's already saved. */
     val isEmpty: Boolean
-        get() = (triggers + actions).all { it.kind == DiffKind.UNCHANGED }
+        get() = header.isEmpty && (triggers + actions).all { it.kind == DiffKind.UNCHANGED }
+}
+
+/**
+ * The header of [proposed] against [current], on what saving would actually store: a proposal
+ * that gives no icon or colour keeps the current one (see `FlowEditMerge`), so that is not a change.
+ */
+private fun diffHeader(current: FlowJson, proposed: FlowJson): FlowHeaderDiff {
+    // An old pre-catalog name and the key it stands for draw the same icon.
+    fun iconOf(key: String?) = FlowIcons.canonicalKey(key) ?: key
+    val now = FlowLook(iconOf(current.icon), current.iconColor)
+    val after = FlowLook(iconOf(proposed.icon) ?: now.icon, proposed.iconColor ?: now.color)
+    val lookChanged = now.icon != after.icon || !now.color.equals(after.color, ignoreCase = true)
+    return FlowHeaderDiff(
+        name = FieldChange(current.name, proposed.name).takeIf { current.name != proposed.name },
+        description = FieldChange(current.description, proposed.description)
+            .takeIf { current.description != proposed.description },
+        look = FieldChange(now, after).takeIf { lookChanged },
+    )
 }
 
 /**
@@ -71,6 +112,7 @@ fun diffFlows(current: FlowJson, proposed: FlowJson): FlowDiff = FlowDiff(
         current.actions.sortedBy { it.order }.map { Row(it.type, it.config) },
         proposed.actions.sortedBy { it.order }.map { Row(it.type, it.config) },
     ),
+    header = diffHeader(current, proposed),
 )
 
 private data class Row(val type: String, val config: JsonObject)

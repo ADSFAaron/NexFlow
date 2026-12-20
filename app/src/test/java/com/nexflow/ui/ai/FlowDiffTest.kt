@@ -67,6 +67,42 @@ class FlowDiffTest {
     }
 
     @Test
+    fun `a proposal that only renames the flow is a change, not nothing`() {
+        val current = flow(action("TOAST", "message" to "hi"))
+        val diff = diffFlows(current, current.copy(name = "Commute"))
+
+        assertFalse(diff.isEmpty)
+        assertEquals(FieldChange("Drive mode", "Commute"), diff.header.name)
+        assertEquals(null, diff.header.look)
+    }
+
+    @Test
+    fun `a proposal that sets no icon or colour keeps the flow's, so it is not a change`() {
+        val current = flow(action("TOAST", "message" to "hi")).copy(icon = "directions_car", iconColor = "#FF3E63DD")
+        val diff = diffFlows(current, current.copy(icon = null, iconColor = null))
+
+        assertTrue(diff.isEmpty, "nothing is stored differently: ${diff.header}")
+    }
+
+    @Test
+    fun `a new colour is a look change that still shows the icon it stays with`() {
+        val current = flow(action("TOAST", "message" to "hi")).copy(icon = "directions_car", iconColor = "#FF3E63DD")
+        val diff = diffFlows(current, current.copy(icon = null, iconColor = "#FFE5484D"))
+
+        val look = diff.header.look!!
+        assertEquals(FlowLook("directions_car", "#FF3E63DD"), look.before)
+        assertEquals(FlowLook("directions_car", "#FFE5484D"), look.after, "the icon is unchanged, not dropped")
+    }
+
+    @Test
+    fun `an old icon name and the key it stands for are the same icon`() {
+        val current = flow(action("TOAST", "message" to "hi")).copy(icon = "car")
+        val diff = diffFlows(current, current.copy(icon = "directions_car"))
+
+        assertEquals(null, diff.header.look)
+    }
+
+    @Test
     fun `an identical proposal has no changes`() {
         val current = flow(action("TOAST", "message" to "hi"), action("SET_VOLUME", "level" to "15"))
         val proposed = flow(action("TOAST", "message" to "hi"), action("SET_VOLUME", "level" to "15"))
