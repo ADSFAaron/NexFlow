@@ -21,9 +21,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexflow.ai.AiChatOrchestrator
+import com.nexflow.ai.FlowEditMerge
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.data.toDomain
+import com.nexflow.data.toFlowJson
 import com.nexflow.prefs.AiPrefs
 import com.nexflow.prefs.AiProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -256,7 +258,14 @@ class AiChatViewModel @Inject constructor(
             // Mirrors the import path: AI-generated flows land disabled; enabling routes
             // through the existing missing-permission wizard.
             // The chat showed placeholders for the flow's secrets; the saved flow gets them back.
-            repository.save(session.secretMask.restore(message.flow.copy(id = flowId)).toDomain(forceDisabled = true))
+            val revision = session.secretMask.restore(message.flow.copy(id = flowId))
+            // The proposal only describes what the assistant can see and set. Laid over the stored
+            // flow, in one transaction, so the icon, tags, conditions and variables the user set up
+            // by hand survive; a flow that isn't stored yet (a first save) is simply inserted.
+            val merged = repository.updateExisting(flowId) { current ->
+                FlowEditMerge.apply(current.toFlowJson(), revision).toDomain(forceDisabled = true)
+            }
+            if (!merged) repository.save(revision.toDomain(forceDisabled = true))
             session.markSaved(message.id, flowId)
             if (wasEditing) {
                 // Editing is iterative — "change this, look, change that again". Navigating away
