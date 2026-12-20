@@ -542,10 +542,25 @@ class StoreSubmitTest {
     }
 
     @Test
-    fun `Next on the details step follows the slug and title`() {
-        val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "bad slug", title = "T")
+    fun `Next on the details step says which of the slug and title is missing`() {
+        val badSlug = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "bad slug", title = "T")
+        rule.setContent { StoreSubmitContent(badSlug, onBack = {}, onNext = {}) }
+        rule.onNodeWithText(text(R.string.store_submit_next_slug)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a flow named without ASCII letters starts with no store name, and the button says so`() {
+        // The case on a real phone: a Chinese title gives no slug to start from.
+        val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "", title = "快速付款選單")
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
-        rule.onNodeWithText(text(R.string.store_submit_next_review)).assertIsNotEnabled()
+        rule.onNodeWithText(text(R.string.store_submit_next_slug)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a missing title is named before a missing slug`() {
+        val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "", title = " ")
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+        rule.onNodeWithText(text(R.string.store_submit_next_title)).assertIsNotEnabled()
     }
 
     @Test

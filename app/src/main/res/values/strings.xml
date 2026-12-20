@@ -1320,6 +1320,8 @@
     <string name="store_submit_next_pending">Left to decide: %1$d</string>
     <string name="store_submit_next_labels">Write what to ask the installer</string>
     <string name="store_submit_next_kept">The store refuses values left in the flow</string>
+    <string name="store_submit_next_title">Enter a title to go on</string>
+    <string name="store_submit_next_slug">Enter a valid store name to go on</string>
     <string name="store_submit_unavailable">Could not prepare the submission.</string>
     <string name="store_submit_review_ok">Checked with the same rules the store uses. It is ready to submit.</string>
     <string name="store_submit_review_problems">The store would refuse this:</string>

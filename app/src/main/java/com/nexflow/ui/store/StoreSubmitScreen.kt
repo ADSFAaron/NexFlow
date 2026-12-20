@@ -25,6 +25,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -213,7 +215,11 @@ private fun nextLabel(state: StoreSubmitState): String = when (state.step) {
         !state.labelsFilled -> stringResource(R.string.store_submit_next_labels)
         else -> stringResource(R.string.store_submit_next_details)
     }
-    SubmitStep.DETAILS -> stringResource(R.string.store_submit_next_review)
+    SubmitStep.DETAILS -> when {
+        state.title.isBlank() -> stringResource(R.string.store_submit_next_title)
+        !state.slugValid -> stringResource(R.string.store_submit_next_slug)
+        else -> stringResource(R.string.store_submit_next_review)
+    }
     SubmitStep.REVIEW -> ""
 }
 
@@ -391,6 +397,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 
 private val LANGUAGES = listOf("en" to "English", "zh-TW" to "繁體中文", "zh-CN" to "简体中文", "ja" to "日本語")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailsStep(
     state: StoreSubmitState,
@@ -402,7 +409,9 @@ private fun DetailsStep(
 ) {
     Text(stringResource(R.string.store_submit_details_intro), style = MaterialTheme.typography.bodyLarge)
     Text(stringResource(R.string.store_submit_language), style = MaterialTheme.typography.titleSmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // A row that wraps: four chips do not fit side by side on a narrow phone, and the last one
+    // ended up squeezed to a single column of characters.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LANGUAGES.forEach { (code, name) ->
             FilterChip(selected = state.language == code, onClick = { onLanguage(code) }, label = { Text(name) })
         }

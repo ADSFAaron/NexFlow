@@ -1287,6 +1287,8 @@
     <string name="store_submit_next_pending">待決定：%1$d 項</string>
     <string name="store_submit_next_labels">請寫下要問安裝的人什麼</string>
     <string name="store_submit_next_kept">留在流程裡的值，商店會拒收</string>
+    <string name="store_submit_next_title">請先填寫標題</string>
+    <string name="store_submit_next_slug">請先填寫有效的商店代號</string>
     <string name="store_submit_unavailable">無法準備投稿內容。</string>
     <string name="store_submit_review_ok">已用商店相同的規則檢查過，可以投稿。</string>
     <string name="store_submit_review_problems">商店會拒收這份投稿：</string>

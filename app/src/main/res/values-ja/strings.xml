@@ -1287,6 +1287,8 @@
     <string name="store_submit_next_pending">未決定：%1$d 件</string>
     <string name="store_submit_next_labels">インストールする人への質問を入力</string>
     <string name="store_submit_next_kept">フローに残した値はストアが受け付けません</string>
+    <string name="store_submit_next_title">タイトルを入力してください</string>
+    <string name="store_submit_next_slug">有効なストア上の名前を入力してください</string>
     <string name="store_submit_unavailable">投稿内容を準備できませんでした。</string>
     <string name="store_submit_review_ok">ストアと同じルールで確認しました。投稿できます。</string>
     <string name="store_submit_review_problems">ストアは次の理由でこの投稿を受け付けません：</string>
