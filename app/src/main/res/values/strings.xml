@@ -331,6 +331,7 @@
     <!-- Flows list -->
     <string name="flows_title">My Flows</string>
     <string name="flows_new_flow">New Flow</string>
+    <string name="flows_create_with_ai">Create with AI</string>
     <string name="action_create">Create</string>
     <string name="action_run">Run</string>
     <string name="action_later">Later</string>
@@ -444,7 +445,7 @@
     <string name="flows_service_started">Started</string>
     <string name="flows_service_stopped">Stopped</string>
     <string name="flows_empty_title">No flows yet</string>
-    <string name="flows_empty_subtitle">Tap + to create your first automation</string>
+    <string name="flows_empty_subtitle">Tap + to create your first automation, or describe it to the AI</string>
     <string name="flows_flow_running">Running</string>
     <string name="flows_running_status">Show running flows</string>
     <string name="flows_running_title">Running now</string>

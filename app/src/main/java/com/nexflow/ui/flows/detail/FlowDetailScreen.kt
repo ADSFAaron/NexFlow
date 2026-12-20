@@ -140,7 +140,7 @@ import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.PermissionSetupDialogs
 import com.nexflow.ui.common.SettingsBackButton
 import com.nexflow.ui.common.SettingsDefaults
-import com.nexflow.ui.common.geminiGradientTint
+import com.nexflow.ui.common.aiGradientTint
 import com.nexflow.ui.flows.AskVariablesDialog
 import com.nexflow.ui.flows.detail.config.NEGATE_KEY
 import com.nexflow.ui.flows.detail.config.category
@@ -1314,14 +1314,14 @@ private fun FlowControlsBar(
                     Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.fd_export))
                 }
                 // Hands this flow to the AI chat as context so the user can ask for changes
-                // in words. Same gradient-tinted mark as the Flows list' AI entry point.
+                // in words. Same gradient-tinted mark as the AI entry in the Flows list's FAB menu.
                 if (onEditWithAi != null) {
                     IconButton(onClick = onEditWithAi) {
                         Icon(
                             Icons.Outlined.AutoAwesome,
                             contentDescription = stringResource(R.string.fd_edit_with_ai),
                             tint = Color.White,
-                            modifier = Modifier.geminiGradientTint(),
+                            modifier = Modifier.aiGradientTint(),
                         )
                     }
                 }

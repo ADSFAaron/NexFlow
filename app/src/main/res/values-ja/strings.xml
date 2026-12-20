@@ -323,6 +323,7 @@
     <!-- Flows list -->
     <string name="flows_title">マイフロー</string>
     <string name="flows_new_flow">新しいフロー</string>
+    <string name="flows_create_with_ai">AI で作成</string>
     <string name="action_create">作成</string>
     <string name="action_run">実行</string>
     <string name="action_later">後で</string>
@@ -435,7 +436,7 @@
     <string name="flows_service_started">開始しました</string>
     <string name="flows_service_stopped">停止しました</string>
     <string name="flows_empty_title">フローがありません</string>
-    <string name="flows_empty_subtitle">+ をタップして最初の自動化を作成</string>
+    <string name="flows_empty_subtitle">+ をタップして最初の自動化を作成、または AI に話しかけて作成</string>
     <string name="flows_flow_running">実行中</string>
     <string name="flows_running_status">実行中のフローを表示</string>
     <string name="flows_running_title">実行中</string>

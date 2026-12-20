@@ -67,9 +67,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.FiberManualRecord
-import androidx.compose.material.icons.outlined.Storefront
 import android.widget.Toast
 import com.nexflow.service.FlowRecorder
 import com.nexflow.data.askedVariables
@@ -79,10 +76,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -96,8 +91,6 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleFloatingActionButton
-import androidx.compose.material3.ToggleFloatingActionButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -117,7 +110,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -139,6 +131,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -164,7 +157,6 @@ import com.nexflow.ui.common.PermissionSetupDialogs
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.SettingsSwitch
 import com.nexflow.ui.common.SettingsTopAppBar
-import com.nexflow.ui.common.geminiGradientTint
 import com.nexflow.ui.flows.detail.config.info
 import com.nexflow.service.FlowExecutionService
 import com.nexflow.service.RunningFlow
@@ -385,14 +377,6 @@ fun FlowsScreen(
                 title = stringResource(R.string.flows_title),
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    IconButton(onClick = onAiClick) {
-                        Icon(
-                            Icons.Outlined.AutoAwesome,
-                            contentDescription = stringResource(R.string.ai_chat_title),
-                            tint = Color.White,
-                            modifier = Modifier.geminiGradientTint(),
-                        )
-                    }
                     ServiceCapsule(
                         running = serviceRunning,
                         notification = serviceNotification,
@@ -446,7 +430,7 @@ fun FlowsScreen(
                 }
                 // Not before the flows have been read: an empty list is also what the page
                 // starts from, and "No flows yet" would flash on every launch.
-                if (flowsLoaded) EmptyFlowsContent(modifier = Modifier.fillMaxSize())
+                if (flowsLoaded) EmptyFlowsContent(onAi = onAiClick, modifier = Modifier.fillMaxSize())
             }
         } else {
             // Phone in landscape: the screen is too short for the FAB to sit below the first
@@ -588,86 +572,28 @@ fun FlowsScreen(
         // Official M3 placement: the FAB menu lives in a full-size Box and aligns itself
         // BottomEnd, handling its own 16dp edge spacing internally (per the FAB-menu spec).
         // padding(innerPadding) keeps the collapsed "x" clear of the system nav bar.
-        FloatingActionButtonMenu(
+        FlowsFabMenu(
             expanded = fabMenuExpanded,
+            onExpandedChange = { fabMenuExpanded = it },
+            compactHeight = compactHeight,
+            recordingAvailable = recording.available,
+            onStore = onStoreClick,
+            onImport = { filePicker.launch(arrayOf("*/*")) },
+            onRecord = {
+                if (recorder.start()) {
+                    Toast.makeText(context, R.string.recording_started, Toast.LENGTH_LONG).show()
+                    // Out of the way, so the user can open the app to automate.
+                    (context as? android.app.Activity)?.moveTaskToBack(true)
+                } else {
+                    Toast.makeText(context, R.string.recording_unavailable, Toast.LENGTH_LONG).show()
+                }
+            },
+            onNewFlow = { showCreateDialog = true },
+            onAi = onAiClick,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(innerPadding),
-            button = {
-                // Compact height (phone in landscape, < 480dp tall): the large 96dp FAB's
-                // expanded menu doesn't fit — the item column becomes scroll-constrained and
-                // the close button overlaps the pills. Fall back to the baseline FAB size.
-                ToggleFloatingActionButton(
-                    checked = fabMenuExpanded,
-                    onCheckedChange = { fabMenuExpanded = it },
-                    containerSize = if (compactHeight) ToggleFloatingActionButtonDefaults.containerSize()
-                        else ToggleFloatingActionButtonDefaults.containerSizeLarge(),
-                    containerCornerRadius = if (compactHeight) ToggleFloatingActionButtonDefaults.containerCornerRadius()
-                        else ToggleFloatingActionButtonDefaults.containerCornerRadiusLarge(),
-                    // contentAlignment is left at the spec default (TopEnd): as the FAB morphs
-                    // into the 56dp close button it pins to the top-end of its box, so the X
-                    // stays flush with the menu pills' trailing edge (Keep-style) instead of
-                    // shrinking into the middle.
-                ) {
-                    Icon(
-                        Icons.Default.Add,
-                        contentDescription = if (fabMenuExpanded) stringResource(R.string.flows_close_menu) else stringResource(R.string.flows_open_actions),
-                        // animateIcon animates both size AND color across checkedProgress, so the
-                        // "x" flips to the on-checked content color (proper contrast on the checked
-                        // container) instead of keeping the unchecked tint. rotate turns + into x.
-                        modifier = with(ToggleFloatingActionButtonDefaults) {
-                            Modifier
-                                .animateIcon(
-                                    checkedProgress = { checkedProgress },
-                                    size = if (compactHeight) iconSize() else iconSizeLarge(),
-                                )
-                                .rotate(checkedProgress * 45f)
-                        },
-                    )
-                }
-            },
-        ) {
-            FloatingActionButtonMenuItem(
-                onClick = {
-                    fabMenuExpanded = false
-                    onStoreClick()
-                },
-                text = { Text(stringResource(R.string.store_open)) },
-                icon = { Icon(Icons.Outlined.Storefront, contentDescription = null) },
-            )
-            FloatingActionButtonMenuItem(
-                onClick = {
-                    fabMenuExpanded = false
-                    filePicker.launch(arrayOf("*/*"))
-                },
-                text = { Text(stringResource(R.string.settings_import_flow)) },
-                icon = { Icon(Icons.Outlined.FileOpen, contentDescription = null) },
-            )
-            if (recording.available) {
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabMenuExpanded = false
-                        if (recorder.start()) {
-                            Toast.makeText(context, R.string.recording_started, Toast.LENGTH_LONG).show()
-                            // Out of the way, so the user can open the app to automate.
-                            (context as? android.app.Activity)?.moveTaskToBack(true)
-                        } else {
-                            Toast.makeText(context, R.string.recording_unavailable, Toast.LENGTH_LONG).show()
-                        }
-                    },
-                    text = { Text(stringResource(R.string.recording_start)) },
-                    icon = { Icon(Icons.Outlined.FiberManualRecord, contentDescription = null) },
-                )
-            }
-            FloatingActionButtonMenuItem(
-                onClick = {
-                    fabMenuExpanded = false
-                    showCreateDialog = true
-                },
-                text = { Text(stringResource(R.string.flows_new_flow)) },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-            )
-        }
+        )
         }
     }
 
@@ -1076,7 +1002,7 @@ private fun ServiceOffBanner(onStart: () -> Unit, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun EmptyFlowsContent(modifier: Modifier = Modifier) {
+internal fun EmptyFlowsContent(onAi: () -> Unit, modifier: Modifier = Modifier) {
     // Drive the bounce ourselves: a bouncy spring overshoots past scale 1.0, and
     // AnimatedVisibility clips that overshoot to the content's settled bounds — cutting off
     // the edges of the text. A graphicsLayer with clip = false lets the scaled-up content
@@ -1114,7 +1040,16 @@ private fun EmptyFlowsContent(modifier: Modifier = Modifier) {
                 stringResource(R.string.flows_empty_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
+            // The same entry as the last item of the "+" menu, offered where someone with no
+            // flows is looking: describing what you want is the easiest first flow.
+            Spacer(Modifier.height(24.dp))
+            FilledTonalButton(onClick = onAi) {
+                Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.flows_create_with_ai))
+            }
         }
     }
 }

@@ -323,6 +323,7 @@
     <!-- Flows list -->
     <string name="flows_title">我的流程</string>
     <string name="flows_new_flow">新建流程</string>
+    <string name="flows_create_with_ai">用 AI 创建</string>
     <string name="action_create">创建</string>
     <string name="action_run">运行</string>
     <string name="action_later">稍后</string>
@@ -435,7 +436,7 @@
     <string name="flows_service_started">已启动</string>
     <string name="flows_service_stopped">已关闭</string>
     <string name="flows_empty_title">尚无流程</string>
-    <string name="flows_empty_subtitle">点按 + 创建你的第一个自动化</string>
+    <string name="flows_empty_subtitle">点按 + 创建你的第一个自动化，或用说的交给 AI</string>
     <string name="flows_flow_running">运行中</string>
     <string name="flows_running_status">显示运行中的流程</string>
     <string name="flows_running_title">运行中</string>

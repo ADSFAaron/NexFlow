@@ -195,11 +195,11 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.ui.common.FlowIcons
-import com.nexflow.ui.common.GeminiGradientLoop
 import com.nexflow.ui.common.MarkdownText
 import com.nexflow.ui.common.NexMenu
 import com.nexflow.ui.common.NexMenuItem
-import com.nexflow.ui.common.geminiGradientTint
+import com.nexflow.ui.common.aiGradientLoop
+import com.nexflow.ui.common.aiGradientTint
 import com.nexflow.ui.flows.detail.config.configSummary
 import com.nexflow.ui.flows.detail.config.info
 import java.io.File
@@ -435,7 +435,7 @@ fun AiChatScreen(
         )
     }
 
-    // The settings pages' page colour, with the soft Gemini glow drawn over it from the very top
+    // The settings pages' page colour, with a soft glow drawn over it from the very top
     // of the screen. It used to start under an opaque bar, which left a hard edge across the
     // page where the bar ended; the bar is transparent now and the glow runs behind it.
     val pageColor = SettingsDefaults.pageColor
@@ -737,8 +737,8 @@ internal fun ChatInputBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            // While dictating, a sweeping Gemini-gradient border + shimmering placeholder signal
-            // "listening" (per the Gemini visual design language).
+            // While dictating, a sweeping gradient border + shimmering placeholder signal
+            // "listening".
             .then(if (isListening) Modifier.voiceListeningGlow(InputBarCorner) else Modifier),
     ) {
         Column {
@@ -925,11 +925,12 @@ private val ExpandedFieldInset = 12.dp
 private val InputBarCorner = 28.dp
 
 /**
- * Sweeping Gemini-gradient border around the input pill while dictation is active —
- * the design language's directional "energy in motion" listening signal.
+ * Sweeping gradient border around the input pill while dictation is active —
+ * a directional "energy in motion" listening signal.
  */
 @Composable
 private fun Modifier.voiceListeningGlow(cornerRadius: Dp = 28.dp): Modifier {
+    val gradient = aiGradientLoop()
     val transition = rememberInfiniteTransition(label = "voice-glow")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -944,7 +945,7 @@ private fun Modifier.voiceListeningGlow(cornerRadius: Dp = 28.dp): Modifier {
         val strokeWidth = 2.5.dp.toPx()
         val shift = size.width * phase
         val brush = Brush.linearGradient(
-            colors = GeminiGradientLoop,
+            colors = gradient,
             start = Offset(shift, 0f),
             end = Offset(shift + size.width, 0f),
             tileMode = TileMode.Repeated,
@@ -963,6 +964,7 @@ private fun Modifier.voiceListeningGlow(cornerRadius: Dp = 28.dp): Modifier {
 /** Shimmering "Listening…" placeholder: the gradient flows through the text while dictating. */
 @Composable
 private fun voiceShimmerTextStyle(): TextStyle {
+    val gradient = aiGradientLoop()
     val transition = rememberInfiniteTransition(label = "voice-shimmer")
     val shift by transition.animateFloat(
         initialValue = 0f,
@@ -974,7 +976,7 @@ private fun voiceShimmerTextStyle(): TextStyle {
     )
     return LocalTextStyle.current.copy(
         brush = Brush.linearGradient(
-            colors = GeminiGradientLoop,
+            colors = gradient,
             start = Offset(shift, 0f),
             end = Offset(shift + SHIMMER_WIDTH_PX, 0f),
             tileMode = TileMode.Repeated,
@@ -1015,7 +1017,7 @@ internal fun GreetingContent(
                 tint = Color.White,
                 modifier = Modifier
                     .size(48.dp)
-                    .geminiGradientTint(),
+                    .aiGradientTint(),
             )
             Spacer(Modifier.height(16.dp))
             Text(
@@ -1053,7 +1055,7 @@ private fun ApiKeyMissingContent(onOpenSettings: () -> Unit, modifier: Modifier 
                 tint = Color.White,
                 modifier = Modifier
                     .size(48.dp)
-                    .geminiGradientTint(),
+                    .aiGradientTint(),
             )
             Spacer(Modifier.height(16.dp))
             Text(
