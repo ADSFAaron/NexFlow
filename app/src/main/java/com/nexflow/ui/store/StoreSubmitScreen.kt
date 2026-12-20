@@ -70,6 +70,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,11 +115,11 @@ fun StoreSubmitScreen(
             val text = vm.packageText() ?: return@StoreSubmitContent
             copyToClipboard(context, text)
             scope.launch { snackbar.showSnackbar(resources.getString(R.string.store_submit_copied)) }
-            context.startActivity(submitIntent(state.slug, state.language))
+            context.startActivity(submitIntent(state.slugFinal, state.language))
         },
         onSaveFile = {
             val text = vm.packageText() ?: return@StoreSubmitContent
-            shareFile(context, state.slug, text)
+            shareFile(context, state.slugFinal, text)
         },
         snackbarHost = { SnackbarHost(snackbar) },
     )
@@ -218,6 +219,7 @@ private fun nextLabel(state: StoreSubmitState): String = when (state.step) {
     SubmitStep.DETAILS -> when {
         state.title.isBlank() -> stringResource(R.string.store_submit_next_title)
         !state.slugValid -> stringResource(R.string.store_submit_next_slug)
+        !state.tagResult.ok -> stringResource(R.string.store_submit_next_tags)
         else -> stringResource(R.string.store_submit_next_review)
     }
     SubmitStep.REVIEW -> ""
@@ -430,21 +432,71 @@ private fun DetailsStep(
         minLines = 3,
         modifier = Modifier.fillMaxWidth(),
     )
+    // Nothing is shown as wrong until something is typed: an empty field gets the explanation instead.
+    val slugProblem = state.slugProblem.takeIf { state.slug.isNotBlank() }
     OutlinedTextField(
         value = state.slug,
         onValueChange = onSlug,
         label = { Text(stringResource(R.string.store_submit_slug)) },
-        supportingText = { Text(stringResource(R.string.store_submit_slug_hint)) },
-        isError = state.slug.isNotEmpty() && !state.slugValid,
+        // An example in the empty field: "3–50 lowercase letters" says what is allowed, not what to write.
+        placeholder = { Text(stringResource(R.string.store_submit_slug_example)) },
+        supportingText = {
+            Column {
+                Text(stringResource(R.string.store_submit_slug_hint))
+                when {
+                    slugProblem != null -> Text(
+                        stringResource(
+                            when (slugProblem) {
+                                StoreNames.SlugProblem.TOO_SHORT -> R.string.store_submit_slug_short
+                                StoreNames.SlugProblem.TOO_LONG -> R.string.store_submit_slug_long
+                                StoreNames.SlugProblem.BAD_CHARS -> R.string.store_submit_slug_chars
+                            },
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    state.slug.isNotBlank() -> Text(stringResource(R.string.store_submit_slug_preview, state.slugFinal))
+                }
+            }
+        },
+        isError = slugProblem != null,
         singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
+        // An English keyboard, and nothing "corrected": this is a name, not a sentence.
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Ascii,
+        ),
         modifier = Modifier.fillMaxWidth(),
     )
+    val tags = state.tagResult
     OutlinedTextField(
         value = state.tags,
         onValueChange = onTags,
         label = { Text(stringResource(R.string.store_submit_tags)) },
-        singleLine = true,
+        supportingText = {
+            Column {
+                Text(stringResource(R.string.store_submit_tags_hint))
+                if (tags.valid.isNotEmpty()) {
+                    Text(stringResource(R.string.store_submit_tags_preview, tags.valid.joinToString(", ")))
+                }
+                if (tags.invalid.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.store_submit_tags_bad, tags.invalid.joinToString(", ")),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (tags.tooMany) {
+                    Text(stringResource(R.string.store_submit_tags_many), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        isError = !tags.ok,
+        minLines = 1,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Ascii,
+        ),
         modifier = Modifier.fillMaxWidth(),
     )
 }

@@ -1280,8 +1280,16 @@
     <string name="store_submit_name">標題</string>
     <string name="store_submit_description">說明</string>
     <string name="store_submit_slug">商店代號</string>
-    <string name="store_submit_slug_hint">3 到 50 個小寫英文字母、數字或連字號，之後不能更改。</string>
-    <string name="store_submit_tags">標籤，以逗號分隔</string>
+    <string name="store_submit_slug_hint">這是商店網址上的名稱，例如 home-wifi-share。只能用英文字母、數字和連字號，3 到 50 個字，之後不能更改。</string>
+    <string name="store_submit_slug_preview">實際使用：%1$s</string>
+    <string name="store_submit_slug_short">至少 3 個字。</string>
+    <string name="store_submit_slug_long">最多 50 個字。</string>
+    <string name="store_submit_slug_chars">只能用英文字母、數字和連字號，不能用中文或符號。</string>
+    <string name="store_submit_tags">標籤（選填）</string>
+    <string name="store_submit_tags_hint">幫助別人找到這個流程的英文單字，例如 home、wifi。用逗號分隔（全形的「，」「、」或半形的「,」「;」都可以）；標籤中間的空格會變成連字號。</string>
+    <string name="store_submit_tags_preview">實際使用：%1$s</string>
+    <string name="store_submit_tags_bad">無法使用：%1$s。標籤只能用英文字母、數字和連字號，最長 30 個字。</string>
+    <string name="store_submit_tags_many">最多 10 個標籤。</string>
     <string name="store_submit_next_details">下一步：填寫投稿資訊</string>
     <string name="store_submit_next_review">下一步：檢查並送出</string>
     <string name="store_submit_next_pending">待決定：%1$d 項</string>
@@ -1289,6 +1297,7 @@
     <string name="store_submit_next_kept">留在流程裡的值，商店會拒收</string>
     <string name="store_submit_next_title">請先填寫標題</string>
     <string name="store_submit_next_slug">請先填寫有效的商店代號</string>
+    <string name="store_submit_next_tags">請先修正標籤</string>
     <string name="store_submit_unavailable">無法準備投稿內容。</string>
     <string name="store_submit_review_ok">已用商店相同的規則檢查過，可以投稿。</string>
     <string name="store_submit_review_problems">商店會拒收這份投稿：</string>

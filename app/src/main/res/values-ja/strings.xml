@@ -1280,8 +1280,16 @@
     <string name="store_submit_name">タイトル</string>
     <string name="store_submit_description">説明</string>
     <string name="store_submit_slug">ストア上の名前</string>
-    <string name="store_submit_slug_hint">小文字の英字・数字・ハイフンで 3〜50 文字。後から変更できません。</string>
-    <string name="store_submit_tags">タグ（カンマ区切り）</string>
+    <string name="store_submit_slug_hint">ストアの URL に使われる名前です。例: home-wifi-share。英字・数字・ハイフンのみ、3〜50 文字。後から変更できません。</string>
+    <string name="store_submit_slug_preview">使用される名前：%1$s</string>
+    <string name="store_submit_slug_short">3 文字以上にしてください。</string>
+    <string name="store_submit_slug_long">50 文字以内にしてください。</string>
+    <string name="store_submit_slug_chars">英字・数字・ハイフンのみ使えます。日本語や記号は使えません。</string>
+    <string name="store_submit_tags">タグ（任意）</string>
+    <string name="store_submit_tags_hint">見つけやすくするための英単語です。例: home, wifi。カンマで区切ります（全角の「，」「、」や「;」も使えます）。タグ内の空白はハイフンになります。</string>
+    <string name="store_submit_tags_preview">使用されるタグ：%1$s</string>
+    <string name="store_submit_tags_bad">使用できません：%1$s。タグは英字・数字・ハイフンのみ、30 文字以内です。</string>
+    <string name="store_submit_tags_many">タグは 10 個までです。</string>
     <string name="store_submit_next_details">次へ：投稿情報を入力</string>
     <string name="store_submit_next_review">次へ：確認して送信</string>
     <string name="store_submit_next_pending">未決定：%1$d 件</string>
@@ -1289,6 +1297,7 @@
     <string name="store_submit_next_kept">フローに残した値はストアが受け付けません</string>
     <string name="store_submit_next_title">タイトルを入力してください</string>
     <string name="store_submit_next_slug">有効なストア上の名前を入力してください</string>
+    <string name="store_submit_next_tags">タグを修正してください</string>
     <string name="store_submit_unavailable">投稿内容を準備できませんでした。</string>
     <string name="store_submit_review_ok">ストアと同じルールで確認しました。投稿できます。</string>
     <string name="store_submit_review_problems">ストアは次の理由でこの投稿を受け付けません：</string>

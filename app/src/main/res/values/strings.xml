@@ -1313,8 +1313,17 @@
     <string name="store_submit_name">Title</string>
     <string name="store_submit_description">Description</string>
     <string name="store_submit_slug">Store name</string>
-    <string name="store_submit_slug_hint">3–50 lowercase letters, digits or hyphens. It can never change.</string>
-    <string name="store_submit_tags">Tags, separated by commas</string>
+    <string name="store_submit_slug_hint">The name in the store\'s web address, such as home-wifi-share. English letters, digits and hyphens, 3–50 characters. It can never change.</string>
+    <string name="store_submit_slug_example" translatable="false">home-wifi-share</string>
+    <string name="store_submit_slug_preview">Will be used as: %1$s</string>
+    <string name="store_submit_slug_short">At least 3 characters.</string>
+    <string name="store_submit_slug_long">At most 50 characters.</string>
+    <string name="store_submit_slug_chars">Only English letters, digits and hyphens. Chinese characters and symbols can\'t be used.</string>
+    <string name="store_submit_tags">Tags (optional)</string>
+    <string name="store_submit_tags_hint">English words that help people find it, such as home, wifi. Separate them with commas (full-width ， 、 and ; work too). A space inside a tag becomes a hyphen.</string>
+    <string name="store_submit_tags_preview">Will be used: %1$s</string>
+    <string name="store_submit_tags_bad">Can\'t be used: %1$s. Tags allow only English letters, digits and hyphens, up to 30 characters.</string>
+    <string name="store_submit_tags_many">At most 10 tags.</string>
     <string name="store_submit_next_details">Next: describe the flow</string>
     <string name="store_submit_next_review">Next: check and submit</string>
     <string name="store_submit_next_pending">Left to decide: %1$d</string>
@@ -1322,6 +1331,7 @@
     <string name="store_submit_next_kept">The store refuses values left in the flow</string>
     <string name="store_submit_next_title">Enter a title to go on</string>
     <string name="store_submit_next_slug">Enter a valid store name to go on</string>
+    <string name="store_submit_next_tags">Fix the tags to go on</string>
     <string name="store_submit_unavailable">Could not prepare the submission.</string>
     <string name="store_submit_review_ok">Checked with the same rules the store uses. It is ready to submit.</string>
     <string name="store_submit_review_problems">The store would refuse this:</string>

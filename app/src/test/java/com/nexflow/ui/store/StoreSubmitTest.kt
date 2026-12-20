@@ -168,7 +168,7 @@ class StoreSubmitTest {
         assertEquals(listOf(false, true, false), fields.map { it.secret })
         assertEquals("home-arrival", vm.state.value.slug)
         assertEquals("Home arrival", vm.state.value.title)
-        assertEquals("Home", vm.state.value.tags)
+        assertEquals("the flow's tag, in the form the store takes", "home", vm.state.value.tags)
     }
 
     @Test
@@ -296,7 +296,7 @@ class StoreSubmitTest {
         vm.next()
         assertEquals("slug missing: still on the details step", SubmitStep.DETAILS, vm.state.value.step)
 
-        vm.setSlug("Not Valid")
+        vm.setSlug("快速付款")
         assertFalse(vm.state.value.canContinue)
         vm.setSlug("home-arrival")
         vm.setTitle(" ")
@@ -316,7 +316,7 @@ class StoreSubmitTest {
     fun `starting values come from the flow and the phone's language`() {
         assertEquals("home-wi-fi-ringer", StoreSubmitViewModel.slugFrom("  Home Wi-Fi ringer! "))
         assertEquals("", StoreSubmitViewModel.slugFrom("到家"))
-        assertEquals(listOf("sleep", "night-mode"), StoreSubmitViewModel.parseTags("Sleep, night mode, ,sleep"))
+        assertEquals(listOf("sleep", "night-mode"), StoreNames.tags("Sleep, night mode, ,sleep").valid)
         assertEquals("zh-TW", StoreSubmitViewModel.languageFor(Locale.forLanguageTag("zh-TW")))
         assertEquals("zh-CN", StoreSubmitViewModel.languageFor(Locale.forLanguageTag("zh-CN")))
         assertEquals("ja", StoreSubmitViewModel.languageFor(Locale.JAPAN))
@@ -543,7 +543,7 @@ class StoreSubmitTest {
 
     @Test
     fun `Next on the details step says which of the slug and title is missing`() {
-        val badSlug = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "bad slug", title = "T")
+        val badSlug = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "bad!!", title = "T")
         rule.setContent { StoreSubmitContent(badSlug, onBack = {}, onNext = {}) }
         rule.onNodeWithText(text(R.string.store_submit_next_slug)).assertIsNotEnabled()
     }
@@ -554,6 +554,74 @@ class StoreSubmitTest {
         val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "", title = "快速付款選單")
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
         rule.onNodeWithText(text(R.string.store_submit_next_slug)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `what is typed as the store name and tags is what the package carries, in the store's form`() {
+        val vm = viewModel(saveFlow())
+        vm.setSlug("  Home Ｗｉ－Ｆｉ  ")
+        vm.setTags("Home，ＷｉＦｉ、Sleep; night mode\n#bed")
+
+        vm.review()
+
+        val meta = vm.state.value.built!!.submission.meta
+        assertEquals("home-wi-fi", meta.slug)
+        assertEquals(listOf("home", "wifi", "sleep", "night-mode", "bed"), meta.tags)
+        assertEquals("the form and the file are named by the same name", "home-wi-fi", vm.state.value.slugFinal)
+    }
+
+    @Test
+    fun `a tag the store would refuse holds the author back on the details step, not at the end`() {
+        val vm = viewModel(saveFlow())
+        vm.askForAll()
+        vm.next()
+        vm.setTags("home, 家")
+
+        assertFalse(vm.state.value.canContinue)
+        vm.next()
+        assertEquals(SubmitStep.DETAILS, vm.state.value.step)
+
+        vm.setTags("home")
+        vm.next()
+        assertEquals(SubmitStep.REVIEW, vm.state.value.step)
+    }
+
+    @Test
+    fun `the store name field explains itself, shows what will be used, and names what is wrong`() {
+        val typed = androidx.compose.runtime.mutableStateOf("Home  WiFi")
+        rule.setContent {
+            StoreSubmitContent(
+                StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = typed.value, title = "T"),
+                onBack = {}, onNext = {}, onSlug = { typed.value = it },
+            )
+        }
+        rule.onNodeWithText(text(R.string.store_submit_slug_hint)).assertExists()
+        rule.onNodeWithText(text(R.string.store_submit_slug_preview, "home-wifi")).assertExists()
+
+        typed.value = "快速付款"
+        rule.onNodeWithText(text(R.string.store_submit_slug_chars)).assertExists()
+        rule.onNodeWithText(text(R.string.store_submit_next_slug)).assertIsNotEnabled()
+
+        typed.value = "ab"
+        rule.onNodeWithText(text(R.string.store_submit_slug_short)).assertExists()
+    }
+
+    @Test
+    fun `the tags field shows what will be sent, whichever comma was typed`() {
+        val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "ok-name", title = "T", tags = "Home，WiFi、night mode")
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(text(R.string.store_submit_tags_preview, "home, wifi, night-mode")).assertExists()
+        rule.onNodeWithText(text(R.string.store_submit_next_review)).assertIsEnabled()
+    }
+
+    @Test
+    fun `a tag that cannot be one is named, and Next says to fix it`() {
+        val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "ok-name", title = "T", tags = "home, 家")
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(text(R.string.store_submit_tags_bad, "家")).assertExists()
+        rule.onNodeWithText(text(R.string.store_submit_next_tags)).assertIsNotEnabled()
     }
 
     @Test
