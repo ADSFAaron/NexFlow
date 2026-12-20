@@ -54,6 +54,11 @@ data class SubmitField(
     val secret: Boolean = candidate.secretByDefault,
     /** What the installer is asked, in the language chosen on the next step. */
     val label: String = StoreExport.defaultLabel(candidate.key),
+    /**
+     * The author has chosen for this value. [askInstaller] starts at the safe answer, but a value
+     * nobody has looked at is not an answer: the wizard will not go on until every one is decided.
+     */
+    val decided: Boolean = false,
 )
 
 data class StoreSubmitState(
@@ -69,11 +74,30 @@ data class StoreSubmitState(
     /** The check of the finished submission; set when the author reaches the last step. */
     val built: SubmissionBuilder.Built? = null,
 ) {
-    val slugValid: Boolean get() = StoreValidator.SLUG.matches(slug)
+    /** The store name as it will be submitted: what was typed, made into the form the store takes. */
+    val slugFinal: String get() = StoreNames.slug(slug)
+    val slugProblem: StoreNames.SlugProblem? get() = StoreNames.slugProblem(slug)
+    val slugValid: Boolean get() = slugProblem == null
+
+    /** The tags as they will be submitted, and whatever was written that cannot be one. */
+    val tagResult: StoreNames.Tags get() = StoreNames.tags(tags)
+
+    /** Values the author has not decided on yet. */
+    val pending: Int get() = fields.count { !it.decided }
+
+    /**
+     * Values the author chose to leave in the flow. The store refuses every one of them (a personal
+     * value must be empty or a setup field), so the wizard stops here rather than at the last step.
+     */
+    val kept: Int get() = fields.count { it.decided && !it.askInstaller }
+
+    /** A value the installer is asked for needs a question to be asked with. */
+    val labelsFilled: Boolean get() = fields.all { !it.askInstaller || it.label.isNotBlank() }
+
     val canContinue: Boolean
         get() = when (step) {
-            SubmitStep.FIELDS -> true
-            SubmitStep.DETAILS -> slugValid && title.isNotBlank()
+            SubmitStep.FIELDS -> pending == 0 && kept == 0 && labelsFilled
+            SubmitStep.DETAILS -> slugValid && title.isNotBlank() && tagResult.ok
             SubmitStep.REVIEW -> false
         }
 }
@@ -110,7 +134,8 @@ class StoreSubmitViewModel @Inject constructor(
                 language = languageFor(Locale.getDefault()),
                 title = flow.name.take(MAX_TITLE),
                 description = flow.description,
-                tags = flow.tags.joinToString(", "),
+                // Only the tags the store can take: a flow's own may be in Chinese, which it refuses.
+                tags = StoreNames.tags(flow.tags.joinToString(",")).valid.joinToString(", "),
             )
         }
     }
@@ -121,7 +146,15 @@ class StoreSubmitViewModel @Inject constructor(
         pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
     }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    fun setAsk(target: SetupField.Target, ask: Boolean) = updateField(target) { it.copy(askInstaller = ask) }
+    fun setAsk(target: SetupField.Target, ask: Boolean) = updateField(target) { it.copy(askInstaller = ask, decided = true) }
+
+    /**
+     * The recommended answer for every value not yet decided; each is still shown, and can be changed
+     * after. A value the author already answered keeps that answer: "keep mine" is not undone here.
+     */
+    fun askForAll() = _state.update { s ->
+        s.copy(fields = s.fields.map { if (it.decided) it else it.copy(askInstaller = true, decided = true) })
+    }
 
     fun setSecret(target: SetupField.Target, secret: Boolean) = updateField(target) { it.copy(secret = secret) }
 
@@ -130,7 +163,8 @@ class StoreSubmitViewModel @Inject constructor(
     private fun updateField(target: SetupField.Target, change: (SubmitField) -> SubmitField) =
         _state.update { s -> s.copy(fields = s.fields.map { if (it.candidate.target == target) change(it) else it }) }
 
-    fun setSlug(value: String) = _state.update { it.copy(slug = value.take(MAX_SLUG)) }
+    // Twice the limit: what is typed is tidied afterwards (spaces, capitals), so it may run longer.
+    fun setSlug(value: String) = _state.update { it.copy(slug = value.take(MAX_SLUG * 2)) }
     fun setLanguage(value: String) = _state.update { it.copy(language = value) }
     fun setTitle(value: String) = _state.update { it.copy(title = value.take(MAX_TITLE)) }
     fun setDescription(value: String) = _state.update { it.copy(description = value.take(MAX_DESCRIPTION)) }
@@ -162,11 +196,11 @@ class StoreSubmitViewModel @Inject constructor(
         return builder.build(
             document,
             SubmissionBuilder.Draft(
-                slug = s.slug,
+                slug = s.slugFinal,
                 language = s.language,
                 title = s.title.trim(),
                 description = s.description.trim(),
-                tags = parseTags(s.tags),
+                tags = s.tagResult.valid,
                 choices = s.fields.associate { it.candidate.target to StoreExport.Choice(it.askInstaller, it.secret, it.label) },
             ),
         )
@@ -194,17 +228,13 @@ class StoreSubmitViewModel @Inject constructor(
 
         /** A starting slug from the flow's name: ASCII letters and digits only, as the store requires. */
         fun slugFrom(name: String): String {
-            val slug = name.lowercase(Locale.ROOT)
+            val slug = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC).lowercase(Locale.ROOT)
                 .replace(Regex("[^a-z0-9]+"), "-")
                 .trim('-')
                 .take(MAX_SLUG)
                 .trim('-')
             return slug
         }
-
-        /** Tags as the store wants them: lowercase, comma-separated, no blanks. */
-        fun parseTags(text: String): List<String> =
-            text.split(',').map { it.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), "-") }.filter { it.isNotEmpty() }.distinct()
 
         /** Which of the store's four languages [locale] is closest to. */
         fun languageFor(locale: Locale): String = when {
