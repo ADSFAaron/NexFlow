@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -147,11 +149,17 @@ internal fun StoreSubmitContent(
         topBar = { SettingsTopAppBar(stringResource(R.string.store_submit_title), scrollBehavior, onBack = onBack) },
         bottomBar = {
             if (state.step != SubmitStep.REVIEW) {
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                ) {
-                    Button(onClick = onNext, enabled = state.loaded && state.canContinue) {
+                // A bar of its own at the very bottom: solid, so nothing shows through, and clear of
+                // the gesture area. The page above ends where it begins (see the padding below).
+                Surface(color = SettingsDefaults.pageColor, modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onNext,
+                        enabled = state.loaded && state.canContinue,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                    ) {
                         Text(stringResource(R.string.store_submit_next))
                     }
                 }
@@ -162,8 +170,10 @@ internal fun StoreSubmitContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                // Before the scroll, not after: padded inside it, the page would still scroll up
+                // under the bottom bar and its last cards would be hidden behind the button.
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 8.dp),
         ) {
             Text(

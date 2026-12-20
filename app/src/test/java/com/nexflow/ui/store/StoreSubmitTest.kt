@@ -19,10 +19,14 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -109,9 +113,38 @@ class StoreSubmitTest {
             flows,
             GlobalVariableRepositoryImpl(db.globalVariableDao()),
             StoreSecrets(db.storeInstallDao()),
+            context,
         )
         runBlocking { vm.state.first { it.loaded } }
         return vm
+    }
+
+    /** A flow that opens one app, as the screenshot that prompted this showed: its package is what is personal. */
+    private fun saveFlowOpening(packageName: String): String {
+        val json = FlowSerializer.decode(
+            """
+            {"schema_version":1,"id":"22222222-2222-4222-8222-222222222222","name":"Music","description":"",
+             "tags":[],"enabled":true,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",
+             "triggers":[{"id":"t1","type":"MANUAL","config":{}}],"trigger_logic":"ANY","conditions":[],
+             "actions":[{"id":"a1","type":"OPEN_APP","config":{"package_name":"$packageName"},"order":0,"enabled":true}],
+             "variables":[]}
+            """,
+        ).getOrThrow()
+        val flow = json.toDomain(forceDisabled = false)
+        runBlocking { flows.save(flow) }
+        return flow.id
+    }
+
+    private fun installApp(packageName: String, label: String) {
+        val info = android.content.pm.ApplicationInfo().apply {
+            this.packageName = packageName
+            nonLocalizedLabel = label
+        }
+        val pkg = android.content.pm.PackageInfo().apply {
+            this.packageName = packageName
+            applicationInfo = info
+        }
+        org.robolectric.Shadows.shadowOf(context.packageManager).installPackage(pkg)
     }
 
     private fun StoreSubmitViewModel.review() {
@@ -156,6 +189,43 @@ class StoreSubmitTest {
 
         val setup = vm.state.value.built!!.submission.meta.setup
         assertEquals("Your home Wi-Fi name", setup.first { it.id == "ssid" }.label.values.single())
+    }
+
+    @Test
+    fun `an installed app is asked for by its name, not by the key`() {
+        installApp("com.example.music", "Example Music")
+        val vm = viewModel(saveFlowOpening("com.example.music"))
+
+        assertEquals("Example Music", vm.state.value.fields.single().label)
+    }
+
+    @Test
+    fun `an app this phone does not have falls back to the key, and the author can still reword it`() {
+        val vm = viewModel(saveFlowOpening("com.not.installed"))
+        val field = vm.state.value.fields.single()
+        assertEquals("Package name", field.label)
+
+        vm.setLabel(field.candidate.target, "Which music app?")
+        vm.review()
+
+        val setup = vm.state.value.built!!.submission.meta.setup
+        assertEquals("Which music app?", setup.single().label.values.single())
+    }
+
+    @Test
+    fun `only an app's package is named after the app`() {
+        fun candidate(key: String, value: String) =
+            com.nexflow.core.flowschema.StoreExport.Candidate("trigger", "t", key, value, "WIFI", secretByDefault = false)
+        val known: (String) -> String? = { "Spotify" }
+
+        assertEquals("Spotify", StoreSubmitViewModel.defaultLabelFor(candidate("package_name", "com.spotify.music"), known))
+        assertEquals("Ssid", StoreSubmitViewModel.defaultLabelFor(candidate("ssid", "Home"), known))
+        assertEquals("Package name", StoreSubmitViewModel.defaultLabelFor(candidate("package_name", "x")) { null })
+        assertEquals(
+            "a long app name is cut like any label",
+            StoreSubmitViewModel.MAX_LABEL,
+            StoreSubmitViewModel.defaultLabelFor(candidate("package_name", "x")) { "A".repeat(200) }.length,
+        )
     }
 
     @Test
@@ -239,6 +309,21 @@ class StoreSubmitTest {
         rule.onNodeWithText("Home").assertExists()
         rule.onAllNodes(isToggleable())[0].performClick()
         assertEquals(listOf(SetupField.Target("trigger", "t1", "ssid") to false), changes)
+    }
+
+    @Test
+    fun `Next is a bar at the very bottom and the page ends above it instead of running under it`() {
+        // Enough cards that the page has to scroll, which is when it used to slide under the button.
+        val many = (1..8).map { field("package_name$it", "com.example.app$it") }
+        val state = StoreSubmitState(loaded = true, fields = many)
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        val page = rule.onNode(hasScrollAction()).getBoundsInRoot()
+        val next = rule.onNodeWithText(text(R.string.store_submit_next)).getBoundsInRoot()
+        val root = rule.onRoot().getBoundsInRoot()
+
+        assertTrue("the page runs under the button: it ends at ${page.bottom}, the button starts at ${next.top}", page.bottom <= next.top)
+        assertTrue("the button floats ${root.bottom - next.bottom} above the bottom edge", root.bottom - next.bottom <= 24.dp)
     }
 
     @Test
