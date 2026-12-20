@@ -30,16 +30,17 @@ import com.nexflow.ui.theme.NexFlowTheme
  * are the intro, the public-issue notice and the problem lines, which is where a translation
  * would clip.
  */
-private fun field(key: String, value: String, type: String, ask: Boolean = true, secret: Boolean = false) = SubmitField(
-    StoreExport.Candidate("trigger", "t-$key", key, value, type, secretByDefault = secret),
+private fun field(kind: String, key: String, value: String, type: String, ask: Boolean = true, secret: Boolean = false) = SubmitField(
+    StoreExport.Candidate(kind, "i-$key", key, value, type, secretByDefault = secret),
     askInstaller = ask,
     secret = secret,
+    decided = true,
 )
 
 private val fields = listOf(
-    field("ssid", "Aaron-Home-5G", "WIFI"),
-    field("headers", "Authorization: Bearer sk-live-123456", "HTTP_REQUEST", secret = true),
-    field("number", "+886912345678", "SEND_SMS", ask = false),
+    field("trigger", "ssid", "Aaron-Home-5G", "WIFI"),
+    field("action", "headers", "Authorization: Bearer sk-live-123456", "HTTP_REQUEST", secret = true),
+    field("action", "number", "+886912345678", "SEND_SMS"),
 )
 
 private val base = StoreSubmitState(
@@ -68,10 +69,26 @@ private val submission = StoreExport.Submission(
     ).getOrThrow(),
 )
 
+/** One of each: asked of the installer, still undecided, and kept (which the store will refuse). */
 @PreviewTest
 @LocaleThemePreviews
 @Composable
 fun StoreSubmitFields() {
+    val mixed = fields.mapIndexed { index, f ->
+        when (index) {
+            1 -> f.copy(decided = false)
+            2 -> f.copy(askInstaller = false)
+            else -> f
+        }
+    }
+    NexFlowTheme(dynamicColor = false) { StoreSubmitContent(base.copy(fields = mixed), onBack = {}, onNext = {}) }
+}
+
+/** Everything decided: the button names the step it leads to. */
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun StoreSubmitFieldsDecided() {
     NexFlowTheme(dynamicColor = false) { StoreSubmitContent(base, onBack = {}, onNext = {}) }
 }
 

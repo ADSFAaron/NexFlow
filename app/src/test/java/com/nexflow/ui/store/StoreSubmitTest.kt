@@ -21,13 +21,15 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
+import com.nexflow.ui.flows.detail.config.info
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,6 +52,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -147,22 +150,57 @@ class StoreSubmitTest {
         org.robolectric.Shadows.shadowOf(context.packageManager).installPackage(pkg)
     }
 
+    /** Decides what the author has not (as "ask the installer"), keeps what they did, and walks to the review. */
     private fun StoreSubmitViewModel.review() {
+        state.value.fields.filter { !it.decided }.forEach { setAsk(it.candidate.target, true) }
         next()
         next()
     }
 
     @Test
-    fun `the wizard offers every personal value, switched on, with tokens hidden by default`() {
+    fun `the wizard offers every personal value, undecided, with tokens hidden by default`() {
         val vm = viewModel(saveFlow())
 
         val fields = vm.state.value.fields
         assertEquals(listOf("ssid", "headers", "number"), fields.map { it.candidate.key })
-        assertTrue(fields.all { it.askInstaller })
+        assertTrue("nothing is decided until the author says so", fields.none { it.decided })
+        assertEquals(3, vm.state.value.pending)
         assertEquals(listOf(false, true, false), fields.map { it.secret })
         assertEquals("home-arrival", vm.state.value.slug)
         assertEquals("Home arrival", vm.state.value.title)
         assertEquals("Home", vm.state.value.tags)
+    }
+
+    @Test
+    fun `the author cannot go on until every value is decided, one by one or all at once`() {
+        val vm = viewModel(saveFlow())
+        val targets = vm.state.value.fields.map { it.candidate.target }
+
+        vm.next()
+        assertEquals("nobody has looked at a single value", SubmitStep.FIELDS, vm.state.value.step)
+
+        vm.setAsk(targets[0], true)
+        vm.setAsk(targets[1], true)
+        assertEquals(1, vm.state.value.pending)
+        vm.next()
+        assertEquals("one value is still undecided", SubmitStep.FIELDS, vm.state.value.step)
+
+        vm.setAsk(targets[2], true)
+        assertEquals(0, vm.state.value.pending)
+        vm.next()
+        assertEquals(SubmitStep.DETAILS, vm.state.value.step)
+    }
+
+    @Test
+    fun `ask for all decides every value but changes nothing already decided`() {
+        val vm = viewModel(saveFlow())
+        val kept = vm.state.value.fields.first().candidate.target
+        vm.setAsk(kept, false)
+
+        vm.askForAll()
+
+        assertEquals(0, vm.state.value.pending)
+        assertEquals(listOf(false, true, true), vm.state.value.fields.map { it.askInstaller })
     }
 
     @Test
@@ -229,14 +267,22 @@ class StoreSubmitTest {
     }
 
     @Test
-    fun `leaving a personal value in the flow stops the package from being produced`() {
+    fun `a value kept in the flow stops the wizard on the first step, not at the end`() {
         val vm = viewModel(saveFlow())
-        vm.setAsk(vm.state.value.fields.first { it.candidate.key == "ssid" }.candidate.target, false)
+        val ssid = vm.state.value.fields.first { it.candidate.key == "ssid" }.candidate.target
+        vm.askForAll()
+        vm.setAsk(ssid, false)
 
-        vm.review()
+        assertEquals(1, vm.state.value.kept)
+        assertFalse(vm.state.value.canContinue)
+        vm.next()
+        assertEquals(SubmitStep.FIELDS, vm.state.value.step)
+        assertNull("nothing was built, so nothing can be copied", vm.packageText())
 
-        assertFalse(vm.state.value.built!!.ok)
-        assertNull("a refused submission must not be copyable", vm.packageText())
+        vm.setAsk(ssid, true)
+        assertEquals(0, vm.state.value.kept)
+        vm.next()
+        assertEquals(SubmitStep.DETAILS, vm.state.value.step)
     }
 
     @Test
@@ -244,6 +290,7 @@ class StoreSubmitTest {
         val vm = viewModel(saveFlow(name = "到家"))
         assertEquals("a name with no ASCII letters has no slug to start from", "", vm.state.value.slug)
 
+        vm.askForAll()
         vm.next()
         assertEquals(SubmitStep.DETAILS, vm.state.value.step)
         vm.next()
@@ -291,24 +338,192 @@ class StoreSubmitTest {
 
     // --- the screens ---
 
-    private fun field(key: String, value: String, ask: Boolean = true, secret: Boolean = false) = SubmitField(
+    private fun field(key: String, value: String, ask: Boolean = true, secret: Boolean = false, decided: Boolean = true) = SubmitField(
         com.nexflow.core.flowschema.StoreExport.Candidate("trigger", "t1", key, value, "WIFI", secretByDefault = secret),
         askInstaller = ask,
         secret = secret,
+        decided = decided,
     )
 
     private fun text(id: Int, vararg args: Any) = context.getString(id, *args)
 
     @Test
-    fun `switching a value off warns that it would be public, and the toggles report back`() {
+    fun `keeping a value warns that it would be public, and the choices report back`() {
         val changes = mutableListOf<Pair<SetupField.Target, Boolean>>()
         val state = StoreSubmitState(loaded = true, fields = listOf(field("ssid", "Home"), field("number", "+1", ask = false)))
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}, onAsk = { t, v -> changes += t to v }) }
 
         rule.onNodeWithText(text(R.string.store_submit_keep_warning)).assertExists()
         rule.onNodeWithText("Home").assertExists()
-        rule.onAllNodes(isToggleable())[0].performClick()
+        rule.onAllNodesWithText(text(R.string.store_submit_keep))[0].performScrollTo().performClick()
         assertEquals(listOf(SetupField.Target("trigger", "t1", "ssid") to false), changes)
+    }
+
+    @Test
+    fun `Next says why it stays off while a value is kept in the flow`() {
+        val state = StoreSubmitState(loaded = true, fields = listOf(field("ssid", "Home"), field("number", "+1", ask = false)))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(text(R.string.store_submit_next_kept)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a value is titled with the names the editor shows, not the stored type and key`() {
+        val f = field("ssid", "Home")
+        val state = StoreSubmitState(loaded = true, fields = listOf(f))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(fieldTitle(context, f.candidate).toString()).assertExists()
+        rule.onNodeWithText("WIFI · ssid").assertDoesNotExist()
+    }
+
+    private fun candidate(kind: String, type: String, key: String) =
+        com.nexflow.core.flowschema.StoreExport.Candidate(kind, "i", key, "v", type, secretByDefault = false)
+
+    @Test
+    fun `a title is the step's and the field's name from the editor`() {
+        val action = com.nexflow.core.automation.model.ActionType.OPEN_APP.info(context)
+
+        val title = fieldTitle(context, candidate("action", "OPEN_APP", "package_name"))
+
+        assertEquals(action.label, title.step)
+        assertEquals(action.fields.first { it.key == "package_name" }.label, title.field)
+        assertNotEquals("OPEN_APP", title.step)
+    }
+
+    @Test
+    fun `triggers and conditions are named the same way`() {
+        val trigger = com.nexflow.core.automation.model.TriggerType.WIFI.info(context)
+        assertEquals(trigger.label, fieldTitle(context, candidate("trigger", "WIFI", "ssid")).step)
+
+        val condition = com.nexflow.core.automation.model.ConditionType.entries.first { type ->
+            type.info(context).fields.any { it.key == "ssid" }
+        }
+        assertEquals(condition.info(context).label, fieldTitle(context, candidate("condition", condition.name, "ssid")).step)
+    }
+
+    @Test
+    fun `a setting the picker writes under another key is named after the picker, and told apart from it`() {
+        val picker = com.nexflow.core.automation.model.ActionType.LAUNCH_SHORTCUT.info(context).fields
+            .filterIsInstance<com.nexflow.ui.flows.detail.config.ConfigField.ShortcutPicker>().single()
+
+        val own = fieldTitle(context, candidate("action", "LAUNCH_SHORTCUT", picker.key))
+        val label = fieldTitle(context, candidate("action", "LAUNCH_SHORTCUT", picker.labelKey))
+        val app = fieldTitle(context, candidate("action", "LAUNCH_SHORTCUT", picker.packageKey))
+
+        assertEquals(picker.label, own.field)
+        assertEquals(text(R.string.store_submit_part_name, picker.label), label.field)
+        assertEquals(text(R.string.store_submit_part_app, picker.label), app.field)
+        assertEquals("the three values of one picker must not share a title", 3, setOf(own, label, app).size)
+    }
+
+    @Test
+    fun `a button's own ellipsis is not part of the title`() {
+        val wallpaper = fieldTitle(context, candidate("action", "SET_WALLPAPER", "image"))
+
+        assertFalse(wallpaper.field, wallpaper.field.endsWith("…"))
+        assertTrue(wallpaper.field.isNotBlank())
+    }
+
+    @Test
+    fun `two steps that would read the same are numbered in the order the flow lists them`() {
+        val open = fieldTitle(context, candidate("action", "OPEN_APP", "package_name"))
+        val sms = fieldTitle(context, candidate("action", "SEND_SMS", "number"))
+
+        val named = titlesNumbered(context, listOf(open, sms, open))
+
+        assertEquals(text(R.string.store_submit_repeat, open.toString(), 1), named[0])
+        assertEquals("a title nothing else shares stays bare", sms.toString(), named[1])
+        assertEquals(text(R.string.store_submit_repeat, open.toString(), 2), named[2])
+    }
+
+    @Test
+    fun `repeated steps show their numbers on the screen`() {
+        val a = field("package_name", "com.example.one")
+        val b = field("package_name", "com.example.two")
+        val state = StoreSubmitState(
+            loaded = true,
+            fields = listOf(a, b).mapIndexed { i, f -> f.copy(candidate = f.candidate.copy(kind = "action", item = "a$i", stepType = "OPEN_APP")) },
+        )
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+        val base = fieldTitle(context, state.fields[0].candidate).toString()
+
+        rule.onNodeWithText(text(R.string.store_submit_repeat, base, 1)).assertExists()
+        rule.onNodeWithText(text(R.string.store_submit_repeat, base, 2)).assertExists()
+    }
+
+    @Test
+    fun `a step or key this build does not know falls back to what the file says`() {
+        val unknownStep = fieldTitle(context, candidate("action", "FROM_THE_FUTURE", "some_key"))
+        assertEquals("FROM_THE_FUTURE", unknownStep.step)
+        assertEquals("Some key", unknownStep.field)
+
+        val unknownKey = fieldTitle(context, candidate("action", "OPEN_APP", "not_a_setting"))
+        assertEquals("Not a setting", unknownKey.field)
+    }
+
+    @Test
+    fun `an undecided value shows no answer and no warning, and says it is waiting`() {
+        val state = StoreSubmitState(loaded = true, fields = listOf(field("ssid", "Home", decided = false)))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(text(R.string.store_submit_undecided)).assertExists()
+        rule.onNodeWithText(text(R.string.store_submit_keep_warning)).assertDoesNotExist()
+        rule.onNodeWithText(text(R.string.store_submit_label)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Next says how many values are left and stays off until they are all decided`() {
+        val state = StoreSubmitState(
+            loaded = true,
+            fields = listOf(field("ssid", "Home"), field("number", "+1", decided = false), field("url", "u", decided = false)),
+        )
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(text(R.string.store_submit_next_pending, 2)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `Next names the step it leads to once every value is decided`() {
+        val state = StoreSubmitState(loaded = true, fields = listOf(field("ssid", "Home")))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(text(R.string.store_submit_next_details)).assertIsEnabled()
+    }
+
+    @Test
+    fun `an empty question for the installer holds the author back and says so`() {
+        val state = StoreSubmitState(loaded = true, fields = listOf(field("ssid", "Home").copy(label = "")))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(text(R.string.store_submit_next_labels)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `ask for all is offered while something is undecided and reports back`() {
+        var all = 0
+        val state = StoreSubmitState(loaded = true, fields = listOf(field("ssid", "Home", decided = false)))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}, onAskAll = { all++ }) }
+
+        rule.onNodeWithText(text(R.string.store_submit_ask_all)).performClick()
+        assertEquals(1, all)
+    }
+
+    @Test
+    fun `ask for all goes away once everything is decided`() {
+        val state = StoreSubmitState(loaded = true, fields = listOf(field("ssid", "Home")))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(text(R.string.store_submit_ask_all)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `every step is named at the top, so the author can see what follows`() {
+        val state = StoreSubmitState(loaded = true, fields = listOf(field("ssid", "Home")))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        listOf(R.string.store_submit_stage_fields, R.string.store_submit_stage_details, R.string.store_submit_stage_review)
+            .forEach { rule.onNodeWithText(text(it)).assertExists() }
     }
 
     @Test
@@ -319,7 +534,7 @@ class StoreSubmitTest {
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
 
         val page = rule.onNode(hasScrollAction()).getBoundsInRoot()
-        val next = rule.onNodeWithText(text(R.string.store_submit_next)).getBoundsInRoot()
+        val next = rule.onNodeWithText(text(R.string.store_submit_next_details)).getBoundsInRoot()
         val root = rule.onRoot().getBoundsInRoot()
 
         assertTrue("the page runs under the button: it ends at ${page.bottom}, the button starts at ${next.top}", page.bottom <= next.top)
@@ -330,14 +545,14 @@ class StoreSubmitTest {
     fun `Next on the details step follows the slug and title`() {
         val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "bad slug", title = "T")
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
-        rule.onNodeWithText(text(R.string.store_submit_next)).assertIsNotEnabled()
+        rule.onNodeWithText(text(R.string.store_submit_next_review)).assertIsNotEnabled()
     }
 
     @Test
     fun `Next is enabled once the details are valid`() {
         val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "good-slug", title = "T")
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
-        rule.onNodeWithText(text(R.string.store_submit_next)).assertIsEnabled()
+        rule.onNodeWithText(text(R.string.store_submit_next_review)).assertIsEnabled()
     }
 
     @Test
@@ -351,8 +566,8 @@ class StoreSubmitTest {
             StoreSubmitContent(state, onBack = {}, onNext = {}, onCopyAndOpen = { opened++ }, onSaveFile = { saved++ })
         }
         rule.onNodeWithText(text(R.string.store_submit_review_ok)).assertExists()
-        rule.onNodeWithText(text(R.string.store_submit_copy_open)).performClick()
-        rule.onNodeWithText(text(R.string.store_submit_save_file)).performClick()
+        rule.onNodeWithText(text(R.string.store_submit_copy_open)).performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.store_submit_save_file)).performScrollTo().performClick()
         assertEquals(1, opened)
         assertEquals(1, saved)
     }
@@ -360,9 +575,9 @@ class StoreSubmitTest {
     @Test
     fun `a failing review lists the problems and offers no way out with the package`() {
         val vm = viewModel(saveFlow())
-        vm.setAsk(vm.state.value.fields.first { it.candidate.key == "ssid" }.candidate.target, false)
         vm.review()
-        val state = vm.state.value
+        // The wizard no longer lets a refusable value through, but the store's own check stays the last word.
+        val state = vm.state.value.let { it.copy(built = it.built!!.copy(problems = listOf("action[0] (SEND_SMS).number: not allowed"))) }
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
 
         rule.onNodeWithText(text(R.string.store_submit_review_problems)).assertExists()

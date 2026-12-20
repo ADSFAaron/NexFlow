@@ -54,6 +54,11 @@ data class SubmitField(
     val secret: Boolean = candidate.secretByDefault,
     /** What the installer is asked, in the language chosen on the next step. */
     val label: String = StoreExport.defaultLabel(candidate.key),
+    /**
+     * The author has chosen for this value. [askInstaller] starts at the safe answer, but a value
+     * nobody has looked at is not an answer: the wizard will not go on until every one is decided.
+     */
+    val decided: Boolean = false,
 )
 
 data class StoreSubmitState(
@@ -70,9 +75,22 @@ data class StoreSubmitState(
     val built: SubmissionBuilder.Built? = null,
 ) {
     val slugValid: Boolean get() = StoreValidator.SLUG.matches(slug)
+
+    /** Values the author has not decided on yet. */
+    val pending: Int get() = fields.count { !it.decided }
+
+    /**
+     * Values the author chose to leave in the flow. The store refuses every one of them (a personal
+     * value must be empty or a setup field), so the wizard stops here rather than at the last step.
+     */
+    val kept: Int get() = fields.count { it.decided && !it.askInstaller }
+
+    /** A value the installer is asked for needs a question to be asked with. */
+    val labelsFilled: Boolean get() = fields.all { !it.askInstaller || it.label.isNotBlank() }
+
     val canContinue: Boolean
         get() = when (step) {
-            SubmitStep.FIELDS -> true
+            SubmitStep.FIELDS -> pending == 0 && kept == 0 && labelsFilled
             SubmitStep.DETAILS -> slugValid && title.isNotBlank()
             SubmitStep.REVIEW -> false
         }
@@ -121,7 +139,15 @@ class StoreSubmitViewModel @Inject constructor(
         pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
     }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    fun setAsk(target: SetupField.Target, ask: Boolean) = updateField(target) { it.copy(askInstaller = ask) }
+    fun setAsk(target: SetupField.Target, ask: Boolean) = updateField(target) { it.copy(askInstaller = ask, decided = true) }
+
+    /**
+     * The recommended answer for every value not yet decided; each is still shown, and can be changed
+     * after. A value the author already answered keeps that answer: "keep mine" is not undone here.
+     */
+    fun askForAll() = _state.update { s ->
+        s.copy(fields = s.fields.map { if (it.decided) it else it.copy(askInstaller = true, decided = true) })
+    }
 
     fun setSecret(target: SetupField.Target, secret: Boolean) = updateField(target) { it.copy(secret = secret) }
 
