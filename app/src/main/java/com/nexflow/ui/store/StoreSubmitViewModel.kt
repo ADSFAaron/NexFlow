@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.store
 
+import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
@@ -32,6 +33,7 @@ import com.nexflow.data.store.StoreSecrets
 import com.nexflow.store.tools.StoreValidator
 import com.nexflow.store.tools.SubmissionBuilder
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -82,6 +84,7 @@ class StoreSubmitViewModel @Inject constructor(
     private val flows: FlowRepository,
     private val globals: GlobalVariableRepository,
     private val secrets: StoreSecrets,
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val flowId: String = checkNotNull(savedStateHandle[ARG_FLOW_ID])
 
@@ -102,7 +105,7 @@ class StoreSubmitViewModel @Inject constructor(
             _state.value = StoreSubmitState(
                 loaded = true,
                 flowName = flow.name,
-                fields = StoreExport.candidates(document).map { SubmitField(it) },
+                fields = StoreExport.candidates(document).map { SubmitField(it, label = defaultLabelFor(it, ::appName)) },
                 slug = slugFrom(flow.name),
                 language = languageFor(Locale.getDefault()),
                 title = flow.name.take(MAX_TITLE),
@@ -111,6 +114,12 @@ class StoreSubmitViewModel @Inject constructor(
             )
         }
     }
+
+    /** The name this phone shows for [packageName]; null when it isn't installed or can't be seen. */
+    private fun appName(packageName: String): String? = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+    }.getOrNull()?.takeIf { it.isNotBlank() }
 
     fun setAsk(target: SetupField.Target, ask: Boolean) = updateField(target) { it.copy(askInstaller = ask) }
 
@@ -172,6 +181,16 @@ class StoreSubmitViewModel @Inject constructor(
         const val MAX_SLUG = 50
         const val MAX_DESCRIPTION = 2000
         const val MAX_LABEL = 80
+        private const val PACKAGE_KEY = "package_name"
+
+        /**
+         * What the installer is asked for [candidate] until the author words it better. The phone
+         * already knows the name of an app it has installed, so that is offered ("Spotify") rather
+         * than the key spelled out ("Package name"); a wrong guess is one edit away.
+         */
+        fun defaultLabelFor(candidate: StoreExport.Candidate, appName: (String) -> String?): String =
+            candidate.takeIf { it.key == PACKAGE_KEY }?.let { appName(it.value) }?.take(MAX_LABEL)
+                ?: StoreExport.defaultLabel(candidate.key)
 
         /** A starting slug from the flow's name: ASCII letters and digits only, as the store requires. */
         fun slugFrom(name: String): String {
