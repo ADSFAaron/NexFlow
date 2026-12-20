@@ -19,6 +19,10 @@ import android.content.Context
 import com.nexflow.FlavorFeatures
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
+import com.nexflow.ui.common.FlowIcons
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.info
 import io.mockk.every
@@ -40,6 +44,35 @@ class AiCatalogTest {
     private val context = mockk<Context> {
         every { getString(any()) } returns "x"
         every { getString(any(), *anyVararg()) } returns "x"
+    }
+
+    @Test
+    fun `every icon the prompt recommends exists, and none is listed twice`() {
+        val missing = AiCatalog.COMMON_ICON_KEYS.filter { FlowIcons.canonicalKey(it) != it }
+
+        assertTrue(missing.isEmpty(), "recommended icons the app does not have: $missing")
+        assertEquals(AiCatalog.COMMON_ICON_KEYS.size, AiCatalog.COMMON_ICON_KEYS.toSet().size)
+    }
+
+    @Test
+    fun `system instruction tells the model the colours it may use and the icons it may name`() {
+        val instruction = AiCatalog.systemInstruction(context)
+
+        FlowIcons.colorNames.forEach { assertTrue(it in instruction, "colour $it missing") }
+        assertTrue("directions_car" in instruction)
+    }
+
+    @Test
+    fun `create_flow offers icon and icon_color, with the colours as the only choices`() {
+        val schema = AiTools.tools().single().functionDeclarations.first { it.name == AiTools.CREATE_FLOW }.parameters!!
+        val properties = schema["properties"]!!.jsonObject
+
+        assertTrue("icon" in properties)
+        val colours = properties["icon_color"]!!.jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(FlowIcons.colorNames, colours)
+        // Optional: a revision omits them to keep what the flow has.
+        val required = schema["required"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertFalse("icon" in required || "icon_color" in required)
     }
 
     @TestFactory

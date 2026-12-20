@@ -16,6 +16,7 @@
 package com.nexflow.ai
 
 import com.nexflow.core.automation.model.Flow
+import com.nexflow.ui.common.FlowIcons
 
 /**
  * Renders an existing flow as the context preamble for "edit this flow with Gemini".
@@ -38,6 +39,10 @@ object FlowContextFormatter {
         appendLine("name: ${flow.name}")
         if (flow.description.isNotBlank()) appendLine("description: ${flow.description}")
         appendLine("trigger_logic: ${flow.triggerLogic.name}")
+        // The look the flow has now, so the model knows there is one to keep. It is only told what
+        // it could say back: an icon or colour the picker can't produce stays as it is, unmentioned.
+        FlowIcons.canonicalKey(flow.icon)?.let { appendLine("icon: $it") }
+        FlowIcons.colorName(flow.iconColor)?.let { appendLine("icon_color: $it") }
 
         appendLine("triggers:")
         if (flow.triggers.isEmpty()) {

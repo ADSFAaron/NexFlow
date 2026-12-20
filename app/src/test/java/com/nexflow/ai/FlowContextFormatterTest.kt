@@ -59,6 +59,23 @@ class FlowContextFormatterTest {
     }
 
     @Test
+    fun `the flow's current icon and colour are shown by the names the assistant may send back`() {
+        // "car" is an old pre-catalog name; the model is shown, and so will echo, the real key.
+        val text = FlowContextFormatter.format(flow(emptyList()).copy(icon = "car", iconColor = "#FF3E63DD"))
+
+        assertTrue("icon: directions_car" in text, text)
+        assertTrue("icon_color: blue" in text, text)
+    }
+
+    @Test
+    fun `an icon or colour the picker could not have produced is not mentioned`() {
+        val text = FlowContextFormatter.format(flow(emptyList()).copy(icon = "Bolt", iconColor = "#FF123456"))
+
+        assertFalse("icon:" in text, text)
+        assertFalse("icon_color:" in text, text)
+    }
+
+    @Test
     fun `a flow without conditions says nothing about them`() {
         assertFalse("conditions:" in FlowContextFormatter.format(flow(emptyList())))
     }

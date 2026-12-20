@@ -121,10 +121,17 @@ fun AiChatQuickReplies() {
 private fun config(vararg pairs: Pair<String, String>) =
     JsonObject(pairs.associate { (k, v) -> k to JsonPrimitive(v) })
 
-private fun flowJson(actions: List<ActionJson>) = FlowJson(
+private fun flowJson(
+    actions: List<ActionJson>,
+    name: String = "Driving mode",
+    icon: String? = null,
+    iconColor: String? = null,
+) = FlowJson(
     schemaVersion = 1,
     id = "drive",
-    name = "Driving mode",
+    name = name,
+    icon = icon,
+    iconColor = iconColor,
     description = "Turn the media volume up and start the music",
     tags = emptyList(),
     enabled = false,
@@ -156,6 +163,8 @@ fun AiChatFlowProposal() {
             ActionJson("s", "OPEN_APP", config("package_name" to "com.spotify.music"), 1, true),
             ActionJson("d", "DELAY", config("duration_value" to "3", "duration_unit" to "SEC"), 2, true),
         ),
+        icon = "directions_car",
+        iconColor = "#FF3E63DD", // blue
     )
     val proposed = flowJson(
         listOf(
@@ -163,6 +172,10 @@ fun AiChatFlowProposal() {
             ActionJson("s", "OPEN_APP", config("package_name" to "com.spotify.music"), 1, true),
             ActionJson("n", "NOTIFICATION", config("title" to "Drive safe"), 2, true),
         ),
+        // Renamed and recoloured; no icon sent, so the car stays — the header change shows the
+        // old mark and the new one with the same icon.
+        name = "Commute",
+        iconColor = "#FFE5484D", // red
     )
     PreviewSurface(padding = 16.dp, background = { SettingsDefaults.pageColor }) {
         FlowPreviewCard(

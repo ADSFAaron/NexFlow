@@ -1096,8 +1096,13 @@ private fun ApiKeyMissingContent(onOpenSettings: () -> Unit, modifier: Modifier 
  * mark the flow shows everywhere else in the app, at whatever size the header needs.
  */
 @Composable
-private fun FlowAvatar(flow: EditingFlowInfo, size: Dp, ringSize: Dp) {
-    val accent = FlowIcons.color(flow.iconColor) ?: MaterialTheme.colorScheme.primary
+private fun FlowAvatar(flow: EditingFlowInfo, size: Dp, ringSize: Dp) =
+    FlowMark(icon = flow.icon, iconColor = flow.iconColor, size = size, ringSize = ringSize)
+
+/** [FlowAvatar] from the two stored values, for a flow that is only a proposal so far. */
+@Composable
+private fun FlowMark(icon: String?, iconColor: String?, size: Dp, ringSize: Dp) {
+    val accent = FlowIcons.color(iconColor) ?: MaterialTheme.colorScheme.primary
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -1111,7 +1116,7 @@ private fun FlowAvatar(flow: EditingFlowInfo, size: Dp, ringSize: Dp) {
                 .background(accent, CircleShape),
         ) {
             Icon(
-                FlowIcons.vector(flow.icon),
+                FlowIcons.vector(icon),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(size / 2),
@@ -1755,11 +1760,21 @@ internal fun FlowPreviewCard(
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
     ) {
     Column(modifier = Modifier.padding(12.dp)) {
-        Text(
-            text = flow.name,
-            style = MaterialTheme.typography.titleLarge,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+        ) {
+            // What saving would leave the flow looking like: a proposal that sets no icon or
+            // colour keeps the ones the flow has.
+            FlowMark(
+                icon = flow.icon ?: baseline?.icon,
+                iconColor = flow.iconColor ?: baseline?.iconColor,
+                size = 36.dp,
+                ringSize = 36.dp,
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(text = flow.name, style = MaterialTheme.typography.titleLarge)
+        }
         if (flow.description.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -1768,6 +1783,10 @@ internal fun FlowPreviewCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
+        }
+        if (diff != null && !diff.header.isEmpty) {
+            Spacer(Modifier.height(8.dp))
+            HeaderChanges(diff.header)
         }
         if (diff?.isEmpty == true) {
             Spacer(Modifier.height(8.dp))
@@ -1806,6 +1825,51 @@ internal fun FlowPreviewCard(
             )
         }
     }
+    }
+}
+
+/**
+ * What a proposal would change about the flow itself, before its steps: name, description, and
+ * look. The steps get their own coloured rows; these did not show at all, so a rename or a new
+ * icon came back as "nothing changed".
+ */
+@Composable
+private fun HeaderChanges(header: FlowHeaderDiff) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.padding(horizontal = 8.dp),
+    ) {
+        header.name?.let {
+            Text(
+                text = stringResource(R.string.ai_diff_field_change, stringResource(R.string.ai_diff_header_name), it.before, it.after),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+        header.description?.let {
+            Text(
+                text = stringResource(R.string.ai_diff_header_description_changed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+        header.look?.let { look ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.ai_diff_header_look),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+                Spacer(Modifier.width(12.dp))
+                FlowMark(look.before.icon, look.before.color, size = 28.dp, ringSize = 28.dp)
+                Text(
+                    text = " → ",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowMark(look.after.icon, look.after.color, size = 28.dp, ringSize = 28.dp)
+            }
+        }
     }
 }
 

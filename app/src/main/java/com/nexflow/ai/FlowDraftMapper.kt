@@ -25,6 +25,7 @@ import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.TriggerJson
+import com.nexflow.ui.common.FlowIcons
 import com.nexflow.validation.FlowConfigValidator
 import java.time.Instant
 import java.util.UUID
@@ -81,6 +82,9 @@ object FlowDraftMapper {
         errors += validateMenuMarkers(actions)
         errors += validateGlobalWrites(actions, knownGlobals)
 
+        val icon = parseIcon(args.stringValue("icon"), errors)
+        val iconColor = parseIconColor(args.stringValue("icon_color"), errors)
+
         if (errors.isNotEmpty()) return DraftResult(flow = null, errors = errors)
 
         val now = Instant.now().toString()
@@ -90,8 +94,10 @@ object FlowDraftMapper {
             name = name.take(100),
             description = description.take(2000),
             author = null,
-            icon = null,
-            iconColor = null,
+            // null = the assistant gave none. A new flow then gets the app's default look, and
+            // revising an existing one keeps what it has (see FlowEditMerge).
+            icon = icon,
+            iconColor = iconColor,
             tags = emptyList(),
             enabled = false,
             createdAt = now,
@@ -105,6 +111,35 @@ object FlowDraftMapper {
 
         val schemaErrors = FlowSchemaValidator.validate(flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME).map { "${it.field}: ${it.message}" }
         return DraftResult(flow = flow.takeIf { schemaErrors.isEmpty() }, errors = schemaErrors)
+    }
+
+    /**
+     * A catalog key, or an error that names real ones: an unknown key is sent back to the model
+     * like any other validation error, and a handful of search hits is usually enough for it to
+     * fix the guess in one round ("car" → `directions_car`) instead of guessing again.
+     */
+    private fun parseIcon(raw: String?, errors: MutableList<String>): String? {
+        val key = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        FlowIcons.canonicalKey(key)?.let { return it }
+        // Whole-word hits first ("pizza" → `local_pizza`), then any substring: the catalog is
+        // alphabetical, so a bare substring search would bury the likely one under `piz…` noise.
+        val close = FlowIcons.search(key)
+            .sortedBy { key.lowercase() !in it.split('_') }
+            .take(ICON_SUGGESTIONS)
+        errors += "icon: unknown icon \"$key\". " +
+            if (close.isEmpty()) {
+                "Use a Material Icons (Outlined) name in snake_case, e.g. ${AiCatalog.COMMON_ICON_KEYS.take(6).joinToString()}."
+            } else {
+                "Did you mean one of: ${close.joinToString()}?"
+            }
+        return null
+    }
+
+    private fun parseIconColor(raw: String?, errors: MutableList<String>): String? {
+        val name = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        FlowIcons.colorHex(name)?.let { return it }
+        errors += "icon_color: unknown colour \"$name\". Valid: ${FlowIcons.colorNames.joinToString()}"
+        return null
     }
 
     private fun parseTrigger(
@@ -221,6 +256,8 @@ object FlowDraftMapper {
                         knownGlobals.joinToString(", ") { "$prefix$it" }.ifEmpty { "(none)" }
                     }. Use a local variable name (no \"$prefix\" prefix) instead."
             }
+
+    private const val ICON_SUGGESTIONS = 8
 
     private fun JsonObject.stringValue(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull

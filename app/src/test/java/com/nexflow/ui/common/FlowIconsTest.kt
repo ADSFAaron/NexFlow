@@ -64,6 +64,35 @@ class FlowIconsTest {
     }
 
     @Test
+    fun `every palette colour has a name, and the name and the hex find each other`() {
+        assertEquals(FlowIcons.colorPalette.size, FlowIcons.colorNames.size)
+        assertEquals(FlowIcons.colorNames.size, FlowIcons.colorNames.toSet().size)
+        FlowIcons.colorNames.forEachIndexed { i, name ->
+            assertEquals(FlowIcons.colorPalette[i], FlowIcons.colorHex(name))
+            assertEquals(name, FlowIcons.colorName(FlowIcons.colorPalette[i]))
+        }
+        assertEquals("#FF3E63DD", FlowIcons.colorHex(" BLUE "))
+        assertEquals("blue", FlowIcons.colorName("#ff3e63dd"), "hex case must not matter")
+    }
+
+    @Test
+    fun `a colour that is not in the palette has no name, and a name that is not one has no hex`() {
+        assertEquals(null, FlowIcons.colorName("#FF123456"))
+        assertEquals(null, FlowIcons.colorName(null))
+        assertEquals(null, FlowIcons.colorHex("chartreuse"))
+        assertEquals(null, FlowIcons.colorHex(null))
+    }
+
+    @Test
+    fun `canonicalKey keeps catalog keys, maps old names onto theirs, and rejects the rest`() {
+        assertEquals("directions_car", FlowIcons.canonicalKey("directions_car"))
+        assertEquals("directions_car", FlowIcons.canonicalKey("car"), "a pre-catalog name stands for its new key")
+        assertEquals("favorite", FlowIcons.canonicalKey("heart"))
+        assertEquals(null, FlowIcons.canonicalKey("no_such_icon"))
+        assertEquals(null, FlowIcons.canonicalKey(null))
+    }
+
+    @Test
     fun `search ignores separators and matches anywhere in the key`() {
         assertTrue("wb_sunny" in FlowIcons.search("wb sunny"))
         assertTrue("wb_sunny" in FlowIcons.search("wbsunny"))

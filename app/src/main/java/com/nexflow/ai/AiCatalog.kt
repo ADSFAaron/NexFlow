@@ -19,6 +19,7 @@ import android.content.Context
 import com.nexflow.FlavorFeatures
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
+import com.nexflow.ui.common.FlowIcons
 import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.info
 import java.util.Locale
@@ -30,6 +31,22 @@ import java.util.Locale
  * [FlowDraftMapper] to validate what Gemini sends back.
  */
 object AiCatalog {
+
+    /**
+     * Icon names the prompt offers as examples. Listing all 2132 catalog keys would be most of the
+     * fixed prompt again, and this is the one part of it that never changes, so only a spread of
+     * the ones people actually want is here; any other catalog key is accepted too, and a wrong
+     * guess comes back from [FlowDraftMapper] with real suggestions. A test checks every key here
+     * exists, so the prompt can't recommend an icon the app doesn't have.
+     */
+    val COMMON_ICON_KEYS: List<String> = listOf(
+        "bolt", "home", "work", "directions_car", "directions_bike", "directions_walk", "flight",
+        "bedtime", "alarm", "schedule", "wb_sunny", "nightlight", "music_note", "headphones", "movie",
+        "wifi", "bluetooth", "battery_charging_full", "notifications", "call", "sms", "mail",
+        "shopping_cart", "payments", "qr_code", "fitness_center", "restaurant", "local_cafe", "school",
+        "lock", "volume_up", "brightness_medium", "location_on", "photo_camera", "share", "cloud",
+        "thermostat", "pets", "sports_esports", "do_not_disturb_on", "power_settings_new",
+    )
 
     fun systemInstruction(context: Context): String {
         val locale = Locale.getDefault()
@@ -51,6 +68,7 @@ object AiCatalog {
             |- enum config values must match the listed values exactly (uppercase). Numbers must stay inside the listed range.
             |- Optional keys may be omitted. Keys marked "leave empty" cannot be filled by you — omit them and say in create_flow's summary that the user must complete that field in the editor.
             |- create_flow's summary is the only message the user reads after the flow is built. The app adds its own note about reviewing and enabling the flow, so leave that out.
+            |- Give every NEW flow an icon and an icon_color that fit what it does (a driving flow: directions_car, blue). icon is a Material Icons (Outlined) name in snake_case — common ones: ${COMMON_ICON_KEYS.joinToString(", ")}; other names from that set work too. icon_color is one of: ${FlowIcons.colorNames.joinToString(", ")}. When revising an existing flow, omit both to keep its look, and set them only if the user asks to change it.
             |- If the user later asks for changes to the flow you created, call create_flow again with the COMPLETE revised flow (every trigger and action, not just the changed parts) — the app updates the existing flow in place.
             |
             |TRIGGER TYPES:
