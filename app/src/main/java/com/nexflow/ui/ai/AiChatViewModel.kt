@@ -110,6 +110,9 @@ data class ChatUiState(
     val baselineFlow: FlowJson? = null,
 )
 
+/** A service the assistant can talk to, and the model it would use there. */
+data class ServiceChoice(val provider: AiProvider, val model: String?)
+
 /** Where the user's messages are about to go, for the notice before the first one is sent there. */
 sealed interface AiDisclosure {
     data object Gemini : AiDisclosure
@@ -186,9 +189,35 @@ class AiChatViewModel @Inject constructor(
     private val _flowSaved = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val flowSaved: SharedFlow<String> = _flowSaved.asSharedFlow()
 
+    private fun activeService(): ServiceChoice =
+        AiPrefs.getProvider(context).let { ServiceChoice(it, AiPrefs.getServiceModel(context, it)) }
+
+    private val _service = MutableStateFlow(activeService())
+
+    /** The service and model the next message would go to, for the chat header. */
+    val service: StateFlow<ServiceChoice> = _service.asStateFlow()
+
     /** Called on resume — the user may have just added the key in Settings. */
     fun refreshApiKeyState() {
         apiKeyMissing.value = !AiPrefs.isConfigured(context)
+        _service.value = activeService()
+    }
+
+    /** Every service that has what it needs to run, to switch between without a trip to Settings. */
+    fun serviceChoices(): List<ServiceChoice> = AiProvider.entries
+        .filter { AiPrefs.isConfigured(context, it) }
+        .map { ServiceChoice(it, AiPrefs.getServiceModel(context, it)) }
+
+    /**
+     * Sends the following messages to [provider] instead. The conversation goes along, so the
+     * first message there asks for the user's agreement again, as for any service not yet agreed to.
+     * Ignored while a reply is on its way (it would arrive from the service that was asked) and
+     * for a service that isn't set up.
+     */
+    fun selectService(provider: AiProvider) {
+        if (session.isThinking.value || !AiPrefs.isConfigured(context, provider)) return
+        AiPrefs.setProvider(context, provider)
+        refreshApiKeyState()
     }
 
     fun updateDraft(text: String) {
@@ -212,7 +241,8 @@ class AiChatViewModel @Inject constructor(
         pendingSend = send
         _disclosure.value = when (AiPrefs.getProvider(context)) {
             AiProvider.GEMINI -> AiDisclosure.Gemini
-            AiProvider.CUSTOM -> AiDisclosure.Custom(AiPrefs.customHost(AiPrefs.getCustomBaseUrl(context)) ?: "")
+            // OpenAI, OpenRouter and an own address all say the same thing: who gets it.
+            else -> AiDisclosure.Custom(AiPrefs.serviceHost(context))
         }
     }
 

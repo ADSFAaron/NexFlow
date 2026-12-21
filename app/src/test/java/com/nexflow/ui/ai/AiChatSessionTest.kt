@@ -24,6 +24,7 @@ import com.nexflow.ai.AppShortcutsSource
 import com.nexflow.ai.GeminiClient
 import com.nexflow.ai.InstalledAppsSource
 import com.nexflow.ai.OpenAiCompatibleClient
+import com.nexflow.ai.OpenAiResponsesClient
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
@@ -126,6 +127,7 @@ class AiChatSessionTest {
     private fun newOrchestrator() = AiChatOrchestrator(
         mockk<GeminiClient>(),
         mockk<OpenAiCompatibleClient>(),
+        mockk<OpenAiResponsesClient>(),
         mockk<InstalledAppsSource>(),
         mockk<AppShortcutsSource>(),
         mockk<GlobalVariableRepository>(),

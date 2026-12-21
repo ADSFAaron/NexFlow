@@ -84,7 +84,7 @@ core/flow-schema ◄── core/automation ◄──┐
 | `data/repository/` | `FlowRepositoryImpl`、`GlobalVariableRepositoryImpl`（實作 `core/automation` 的介面） |
 | `data/` | 檔案格式與編輯輔助：`FlowFileFormats`、`FlowJsonMapper`、`RecordingEdits`、`UiTapBinding`、`DeviceFlowCapabilities` |
 | `data/store/` | 流程商店客戶端：下載、簽章驗證（`StoreSignature`）、安裝、更新、下架檢查、機密遮蔽（`FlowSecrets`、`SecretMask`） |
-| `ai/` | Gemini／OpenAI 相容的 AI 助手：`AiChatOrchestrator`、`AiCatalog`、`FlowDraftMapper`、`GeminiClient` |
+| `ai/` | AI 助手：`AiChatOrchestrator`、`AiCatalog`、`FlowDraftMapper`。內部對話歷史一律是 Gemini 形狀的 DTO（`GeminiDtos`），各服務在邊界轉換：`GeminiClient`（Gemini）、`OpenAiResponsesClient`（OpenAI，`/v1/responses`，`store:false`）、`OpenAiCompatibleClient`（OpenRouter、自訂；Chat Completions）。服務規格在 `AiServices`，每服務的金鑰與模型在 `prefs/AiPrefs`；`ModelListClient`＋`ModelFilters` 取模型清單。另一個服務寫的不透明項目（OpenAI 的加密 reasoning）放在 `GeminiPart.providerItem`，`GeminiClient` 送出前會剔除、`OpenAiResponsesMapper` 只回放給寫它的同一個模型 |
 | `update/` | App 自己的更新檢查：`UpdateChecker` 介面 ＋ `ReleaseUpdateChecker`（GitHub）／`StoreQueryUpdateChecker`（Play）；來源由各 flavor 注入 |
 | `permissions/`、`prefs/` | 權限引導與檢查；各種 DataStore／SharedPreferences 設定 |
 | `validation/` | `FlowConfigValidator`：儲存前的設定檢查 |

@@ -47,6 +47,7 @@ import kotlinx.serialization.json.putJsonArray
 class AiChatOrchestrator @Inject constructor(
     private val client: GeminiClient,
     private val compatibleClient: OpenAiCompatibleClient,
+    private val responsesClient: OpenAiResponsesClient,
     private val installedApps: InstalledAppsSource,
     private val appShortcuts: AppShortcutsSource,
     private val globalVariableRepository: GlobalVariableRepository,
@@ -327,13 +328,18 @@ class AiChatOrchestrator @Inject constructor(
     }
 
     /** How to reach the service the user selected, or null when it isn't set up. */
-    private fun modelStream(): ModelStream? = when (AiPrefs.getProvider(context)) {
-        AiProvider.GEMINI -> AiPrefs.getApiKey(context)?.let { key ->
-            val model = AiPrefs.getModel(context)
-            ModelStream { client.streamGenerateContent(key, model, it) }
+    private fun modelStream(): ModelStream? {
+        val provider = AiPrefs.getProvider(context)
+        if (provider == AiProvider.GEMINI) {
+            return AiPrefs.getApiKey(context)?.let { key ->
+                val model = AiPrefs.getModel(context)
+                ModelStream { client.streamGenerateContent(key, model, it) }
+            }
         }
-        AiProvider.CUSTOM -> AiPrefs.getCustomEndpoint(context)?.let { endpoint ->
-            ModelStream { compatibleClient.streamGenerateContent(endpoint, it) }
+        val endpoint = AiPrefs.chatEndpoint(context, provider) ?: return null
+        return when (AiServices.of(provider).protocol) {
+            AiProtocol.OPENAI_RESPONSES -> ModelStream { responsesClient.streamGenerateContent(endpoint, it) }
+            else -> ModelStream { compatibleClient.streamGenerateContent(endpoint, it) }
         }
     }
 

@@ -51,7 +51,35 @@ data class GeminiPart(
     val thoughtSignature: String? = null,
     /** An image the user attached. See [AiChatOrchestrator] for how it gets here from disk. */
     val inlineData: GeminiBlob? = null,
+    /**
+     * Something another service needs back to carry on its own reasoning (OpenAI's encrypted
+     * reasoning item). Opaque to everyone else: it is never sent to Gemini, and a service that
+     * did not write it ignores it. See [ProviderItem].
+     */
+    val providerItem: ProviderItem? = null,
 )
+
+/**
+ * An output item a service wants replayed verbatim on the next request. Kept with the model that
+ * wrote it, because such items are only meaningful to that model: switching models mid-conversation
+ * (which the chat lets you do) must not replay another model's reasoning.
+ */
+@Serializable
+data class ProviderItem(
+    val model: String,
+    val item: JsonObject,
+)
+
+/** The request as Gemini should see it: parts that belong to another service are left out. */
+internal fun GenerateContentRequest.withoutProviderItems(): GenerateContentRequest {
+    if (contents.none { c -> c.parts.any { it.providerItem != null } }) return this
+    return copy(
+        contents = contents.mapNotNull { content ->
+            val kept = content.parts.filter { it.providerItem == null }
+            if (kept.isEmpty()) null else content.copy(parts = kept)
+        },
+    )
+}
 
 @Serializable
 data class GeminiBlob(

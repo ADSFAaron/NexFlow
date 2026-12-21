@@ -392,10 +392,7 @@ fun SettingsScreen(
                 SettingsGroup(stringResource(R.string.settings_section_ai)) {
                     item { shapes ->
                         val state = aiState
-                        val model = when (state.provider) {
-                            AiProvider.GEMINI -> state.geminiModel
-                            AiProvider.CUSTOM -> state.customModel.orEmpty()
-                        }
+                        val model = state.modelOf(state.provider).orEmpty()
                         SettingsItem(
                             shapes = shapes,
                             title = stringResource(R.string.settings_ai_provider),

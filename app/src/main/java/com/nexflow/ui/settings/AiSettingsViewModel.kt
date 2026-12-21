@@ -15,11 +15,18 @@
  */
 package com.nexflow.ui.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nexflow.ai.AiServices
+import com.nexflow.ai.CustomEndpoint
 import com.nexflow.ai.GeminiClient
-import com.nexflow.ai.GeminiModelInfo
+import com.nexflow.ai.ModelListClient
+import com.nexflow.ai.ModelOption
+import com.nexflow.prefs.AiPrefs
+import com.nexflow.prefs.AiProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,27 +37,44 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class AiSettingsViewModel @Inject constructor(
     private val geminiClient: GeminiClient,
+    private val modelListClient: ModelListClient,
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     sealed interface ModelsState {
         data object Idle : ModelsState
         data object Loading : ModelsState
-        data class Loaded(val models: List<GeminiModelInfo>) : ModelsState
+        data class Loaded(val models: List<ModelOption>) : ModelsState
         data class Error(val message: String?) : ModelsState
     }
 
     private val _modelsState = MutableStateFlow<ModelsState>(ModelsState.Idle)
     val modelsState: StateFlow<ModelsState> = _modelsState.asStateFlow()
 
-    fun loadModels(apiKey: String) {
+    /** The models [provider] offers to the key saved for it. */
+    fun loadModels(provider: AiProvider) {
         if (_modelsState.value is ModelsState.Loading) return
         _modelsState.value = ModelsState.Loading
         viewModelScope.launch {
-            _modelsState.value = geminiClient.listModels(apiKey).fold(
-                onSuccess = { ModelsState.Loaded(GeminiClient.chatModels(it)) },
+            _modelsState.value = fetch(provider).fold(
+                onSuccess = { ModelsState.Loaded(it) },
                 onFailure = { ModelsState.Error(it.message) },
             )
         }
+    }
+
+    private suspend fun fetch(provider: AiProvider): Result<List<ModelOption>> {
+        if (provider == AiProvider.GEMINI) {
+            val key = AiPrefs.getApiKey(context) ?: return Result.failure(IllegalStateException("no key"))
+            return geminiClient.listModels(key).map { models ->
+                GeminiClient.chatModels(models).map { ModelOption(it.modelId, it.displayName) }
+            }
+        }
+        // The model is what is being chosen, so the address and key are all a listing needs.
+        val baseUrl = AiServices.of(provider).baseUrl ?: AiPrefs.getCustomBaseUrl(context)
+            ?: return Result.failure(IllegalStateException("no address"))
+        val endpoint = CustomEndpoint(baseUrl, AiPrefs.getServiceKey(context, provider), model = "")
+        return modelListClient.list(provider, endpoint)
     }
 
     /** Drop stale results, e.g. after the API key changes or the sheet closes. */

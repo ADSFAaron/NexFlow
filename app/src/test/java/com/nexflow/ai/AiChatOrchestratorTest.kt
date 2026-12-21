@@ -60,6 +60,7 @@ class AiChatOrchestratorTest {
     }
     private val client = mockk<GeminiClient>()
     private val compatibleClient = mockk<OpenAiCompatibleClient>()
+    private val responsesClient = mockk<OpenAiResponsesClient>()
     private val installedApps = mockk<InstalledAppsSource> {
         coEvery { launchablePackages() } returns setOf("com.spotify.music")
     }
@@ -71,7 +72,7 @@ class AiChatOrchestratorTest {
     private val images = mockk<AiImageStore>()
 
     private fun orchestrator() =
-        AiChatOrchestrator(client, compatibleClient, installedApps, appShortcuts, globals, images, context)
+        AiChatOrchestrator(client, compatibleClient, responsesClient, installedApps, appShortcuts, globals, images, context)
 
     private fun textResponse(text: String) = GenerateContentResponse(
         candidates = listOf(
@@ -136,6 +137,87 @@ class AiChatOrchestratorTest {
         assertEquals("hi", (result as TurnResult.Assistant).text)
         assertEquals(CustomEndpoint("http://localhost:11434/v1", null, "qwen3"), endpoint.captured)
         verify(exactly = 0) { client.streamGenerateContent(any(), any(), any()) }
+    }
+
+    @Test
+    fun `OpenAI goes through the Responses API, with its own address, key and model`() = runTest {
+        every { prefs.getString("ai_provider", null) } returns "OPENAI"
+        every { prefs.getString("openai_api_key", null) } returns "sk-openai"
+        every { prefs.getString("openai_model", null) } returns "gpt-test"
+        val endpoint = slot<CustomEndpoint>()
+        every { responsesClient.streamGenerateContent(capture(endpoint), any()) } returns
+            chunks(textResponse("hi"))
+
+        val result = orchestrator().sendUserMessage("hello")
+
+        assertEquals("hi", (result as TurnResult.Assistant).text)
+        assertEquals(CustomEndpoint("https://api.openai.com/v1", "sk-openai", "gpt-test"), endpoint.captured)
+        verify(exactly = 0) { client.streamGenerateContent(any(), any(), any()) }
+        verify(exactly = 0) { compatibleClient.streamGenerateContent(any(), any()) }
+    }
+
+    @Test
+    fun `OpenRouter goes through Chat Completions at its own address`() = runTest {
+        every { prefs.getString("ai_provider", null) } returns "OPENROUTER"
+        every { prefs.getString("openrouter_api_key", null) } returns "sk-or"
+        every { prefs.getString("openrouter_model", null) } returns "vendor/model"
+        val endpoint = slot<CustomEndpoint>()
+        every { compatibleClient.streamGenerateContent(capture(endpoint), any()) } returns
+            chunks(textResponse("hi"))
+
+        val result = orchestrator().sendUserMessage("hello")
+
+        assertEquals("hi", (result as TurnResult.Assistant).text)
+        assertEquals(CustomEndpoint("https://openrouter.ai/api/v1", "sk-or", "vendor/model"), endpoint.captured)
+        verify(exactly = 0) { responsesClient.streamGenerateContent(any(), any()) }
+    }
+
+    @Test
+    fun `OpenAI with a key but no model chosen yet fails without calling anything`() = runTest {
+        every { prefs.getString("ai_provider", null) } returns "OPENAI"
+        every { prefs.getString("openai_api_key", null) } returns "sk-openai"
+        every { prefs.getString("openai_model", null) } returns null
+
+        val result = orchestrator().sendUserMessage("hello")
+
+        assertInstanceOf(GeminiException.InvalidKey::class.java, (result as TurnResult.Failure).error)
+    }
+
+    @Test
+    fun `a conversation can move between services and carry its history along`() = runTest {
+        // Reasoning OpenAI wrote is not Gemini's to read, and a Gemini turn is plain history to OpenAI.
+        val item = buildJsonObject { put("type", "reasoning") }
+        every { prefs.getString("ai_provider", null) } returns "OPENAI"
+        every { prefs.getString("openai_api_key", null) } returns "sk-openai"
+        every { prefs.getString("openai_model", null) } returns "gpt-test"
+        every { responsesClient.streamGenerateContent(any(), any()) } returns chunks(
+            GenerateContentResponse(
+                candidates = listOf(
+                    GeminiCandidate(
+                        content = GeminiContent(
+                            role = "model",
+                            parts = listOf(
+                                GeminiPart(thought = true, providerItem = ProviderItem("gpt-test", item)),
+                                GeminiPart(text = "first answer"),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val orchestrator = orchestrator()
+        orchestrator.sendUserMessage("hello")
+
+        every { prefs.getString("ai_provider", null) } returns null
+        val second = slot<GenerateContentRequest>()
+        every { client.streamGenerateContent(any(), any(), capture(second)) } returns chunks(textResponse("second"))
+        orchestrator.sendUserMessage("and now?")
+
+        // The history still holds OpenAI's item (switching back must find it); GeminiClient is
+        // what leaves it out of the request, which GeminiClientTest-level code covers.
+        val kept = second.captured.contents.flatMap { it.parts }
+        assertTrue(kept.any { it.providerItem != null })
+        assertEquals("first answer", kept.first { it.text == "first answer" }.text)
     }
 
     @Test
@@ -433,7 +515,9 @@ class AiChatOrchestratorTest {
             every { getSharedPreferences(any(), any()) } returns emptyPrefs
         }
 
-        val result = AiChatOrchestrator(client, compatibleClient, installedApps, appShortcuts, globals, images, keylessContext)
+        val result = AiChatOrchestrator(
+            client, compatibleClient, responsesClient, installedApps, appShortcuts, globals, images, keylessContext,
+        )
             .sendUserMessage("hello")
 
         val failure = assertInstanceOf(TurnResult.Failure::class.java, result)

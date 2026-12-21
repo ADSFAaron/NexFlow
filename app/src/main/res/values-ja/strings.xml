@@ -139,8 +139,8 @@
     <string name="settings_title">設定</string>
     <string name="settings_section_general">一般</string>
     <string name="settings_section_ai">AI アシスタント</string>
-    <string name="settings_ai_api_key">Gemini API キー</string>
-    <string name="settings_ai_api_key_desc">この端末にのみ保存され、バックアップには含まれません。aistudio.google.com で無料で取得できます。</string>
+    <string name="settings_ai_api_key">API キー</string>
+    <string name="settings_ai_api_key_desc">この端末にのみ保存され、バックアップには含まれません。</string>
     <string name="settings_ai_api_key_hint">API キーを貼り付け</string>
     <string name="settings_ai_api_key_set">設定済み</string>
     <string name="settings_ai_api_key_unset">未設定 — AI アシスタントに必要です</string>
@@ -148,6 +148,10 @@
     <string name="settings_ai_api_key_hide">API キーを非表示</string>
     <string name="settings_ai_model">AI モデル</string>
     <string name="settings_ai_model_need_key">先に API キーを設定してください</string>
+    <string name="settings_ai_model_choose">モデルを選択</string>
+    <string name="settings_ai_model_search">モデルを検索</string>
+    <string name="settings_ai_model_type">またはモデル名を入力</string>
+    <string name="settings_ai_model_use">使用</string>
     <string name="settings_ai_model_load_failed">モデル一覧を読み込めませんでした</string>
     <string name="settings_ai_provider">AI サービス</string>
     <string name="settings_ai_section_service">サービス</string>
@@ -159,8 +163,12 @@
     <!-- "Google Gemini · gemini-3.5-flash": the service in use and its model -->
     <string name="settings_ai_summary">%1$s · %2$s</string>
     <string name="settings_ai_provider_gemini">Google Gemini</string>
+    <string name="settings_ai_provider_openai">OpenAI</string>
+    <string name="settings_ai_provider_openrouter">OpenRouter</string>
+    <string name="settings_ai_openai_desc">メッセージは api.openai.com に送信され、料金は OpenAI アカウントに課金されます。NexFlow は OpenAI にレスポンスを保存しないよう依頼します。</string>
+    <string name="settings_ai_openrouter_desc">メッセージは openrouter.ai に送信され、モデルの提供元に転送されます。料金は OpenRouter アカウントに課金されます。</string>
     <string name="settings_ai_provider_custom">その他のサービス（OpenAI 互換）</string>
-    <string name="settings_ai_custom_desc">試験的な機能です。OpenAI、OpenRouter、Ollama などのサービスで使えますが、結果はモデルによって異なります。メッセージ、添付した画像、AI で編集するフローの全設定（トークンやパスワードを含む）がこのアドレスに送信されます。</string>
+    <string name="settings_ai_custom_desc">試験的な機能です。Ollama、Groq など、OpenAI の Chat Completions 形式に対応したその他のサービスで使えますが、結果はモデルによって異なります。メッセージ、添付した画像、AI で編集するフローの全設定（トークンやパスワードを含む）がこのアドレスに送信されます。</string>
     <string name="settings_ai_custom_url">ベース URL</string>
     <string name="settings_ai_custom_url_error">https:// で始まるアドレスを入力してください。http:// は localhost でのみ使えます。</string>
     <string name="settings_ai_custom_key">API キー（任意）</string>
@@ -188,7 +196,7 @@
         <item quantity="other">%1$d トークン使用</item>
     </plurals>
     <string name="ai_retry">再試行</string>
-    <string name="ai_key_get">無料で API キーを取得</string>
+    <string name="ai_key_get">API キーを取得</string>
     <string name="ai_thinking">考え中…</string>
     <string name="ai_step_contacting">AI サービスと通信中…</string>
     <string name="ai_step_searching_apps">インストール済みアプリを検索中…</string>
@@ -208,8 +216,8 @@
     <string name="ai_save_flow">フローを保存</string>
     <string name="ai_flow_saved">保存済み</string>
     <string name="ai_flow_disabled_note">フローは無効の状態で保存されます。内容を確認し、必要な権限を許可してから有効にしてください。</string>
-    <string name="ai_key_missing_title">Gemini API キーが必要です</string>
-    <string name="ai_key_missing_body">設定で Gemini API キーを追加してください。aistudio.google.com で無料で取得できます。</string>
+    <string name="ai_key_missing_title">AI サービスが未設定です</string>
+    <string name="ai_key_missing_body">AI アシスタントを使うには、設定で AI サービスを選び、その API キーを追加してください。</string>
     <string name="ai_key_missing_button">設定を開く</string>
     <string name="ai_error_invalid_key">API キーが拒否されました。設定で確認してください。</string>
     <string name="ai_error_rate_limited">待機後も 1 分あたりのリクエスト上限を超えています。1 分ほどしてから再試行するか、設定で別のモデルを選んでください（クォータはモデルごとに別々です）。</string>
@@ -224,6 +232,10 @@
     </plurals>
     <string name="ai_error_unavailable">AI サービスが現在混雑しており、自動で再試行しても処理できませんでした。サービス側の一時的な状況で、通常は数分で解消します。しばらくしてから再度お試しいただくか、設定で別のモデルを選んでください。</string>
     <string name="ai_error_model_not_found">モデルが見つかりません。設定で別のモデルを選択してください。</string>
+    <string name="ai_service_title">AI サービス</string>
+    <string name="ai_service_settings">設定でキーとモデルを管理</string>
+    <string name="ai_error_out_of_credit">この API キーのアカウントのクレジットまたはクォータが尽きています。サービスで課金状況を確認するか、設定で別のサービスに切り替えてください。</string>
+    <string name="ai_error_needs_responses">この OpenAI モデルは「その他のサービス」では使えません。OpenAI の新しい Responses API にのみ対応しているためです。設定でサービスを「OpenAI」に切り替えてください。</string>
     <string name="ai_error_network">ネットワークエラー。接続を確認してもう一度お試しください。</string>
     <string name="ai_error_generic">エラーが発生しました:%1$s</string>
     <string name="ai_mic_content_desc">音声入力</string>
