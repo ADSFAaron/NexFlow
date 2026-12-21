@@ -167,8 +167,10 @@
     <string name="settings_ai_summary">%1$s · %2$s</string>
     <string name="settings_ai_provider_gemini">Google Gemini</string>
     <string name="settings_ai_provider_openai">OpenAI</string>
+    <string name="settings_ai_provider_anthropic">Claude</string>
     <string name="settings_ai_provider_openrouter">OpenRouter</string>
     <string name="settings_ai_openai_desc">Messages go to api.openai.com and are billed to your OpenAI account. NexFlow asks OpenAI not to store the responses.</string>
+    <string name="settings_ai_anthropic_desc">Messages go to api.anthropic.com and are billed to your Anthropic account.</string>
     <string name="settings_ai_openrouter_desc">Messages go to openrouter.ai, which passes them on to the model\'s provider, and are billed to your OpenRouter account.</string>
     <string name="settings_ai_provider_custom">Other service (OpenAI-compatible)</string>
     <string name="settings_ai_custom_desc">For other services that copy OpenAI\'s Chat Completions format, such as Ollama or Groq; how well it works depends on the model. Your messages, any images you attach, and the full settings of flows you edit with AI, including tokens or passwords in them, go to this address.</string>
@@ -243,6 +245,7 @@
     <string name="ai_service_settings">Keys and models in Settings</string>
     <string name="ai_error_out_of_credit">The account behind this API key is out of credit or quota. Check billing with the service, or pick another service in Settings.</string>
     <string name="ai_error_needs_responses">This OpenAI model can\'t be used through \"Other service\", because it only works with OpenAI\'s newer Responses API. Choose \"OpenAI\" as the service in Settings instead.</string>
+    <string name="ai_error_refused">The model declined to answer this request. Try rephrasing it.</string>
     <string name="ai_error_network">Network error. Check your connection and try again.</string>
     <string name="ai_error_generic">Something went wrong: %1$s</string>
     <string name="ai_mic_content_desc">Voice input</string>

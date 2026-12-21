@@ -405,6 +405,7 @@ class AiChatSession @Inject constructor(
         is GeminiException.Unavailable -> context.getString(R.string.ai_error_unavailable)
         is GeminiException.ModelNotFound -> context.getString(R.string.ai_error_model_not_found)
         is GeminiException.NeedsResponsesApi -> context.getString(R.string.ai_error_needs_responses)
+        is GeminiException.Refused -> context.getString(R.string.ai_error_refused)
         is GeminiException.Network -> context.getString(R.string.ai_error_network)
         is GeminiException.Unknown -> context.getString(R.string.ai_error_generic, message ?: "")
     }

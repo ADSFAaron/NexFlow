@@ -353,8 +353,4 @@ internal class OpenAiResponsesAssembler(private val model: String) {
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
     private fun JsonObject.int(key: String): Int = (this[key] as? JsonPrimitive)?.intOrNull ?: 0
-
-    private companion object {
-        const val FOREIGN_CALL_SIGNATURE = "skip_thought_signature_validator"
-    }
 }

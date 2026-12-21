@@ -164,8 +164,10 @@
     <string name="settings_ai_summary">%1$s · %2$s</string>
     <string name="settings_ai_provider_gemini">Google Gemini</string>
     <string name="settings_ai_provider_openai">OpenAI</string>
+    <string name="settings_ai_provider_anthropic">Claude</string>
     <string name="settings_ai_provider_openrouter">OpenRouter</string>
     <string name="settings_ai_openai_desc">消息会发送到 api.openai.com，并计入您的 OpenAI 账户费用。NexFlow 会要求 OpenAI 不要存储响应。</string>
+    <string name="settings_ai_anthropic_desc">消息会发送到 api.anthropic.com，并计入您的 Anthropic 账户费用。</string>
     <string name="settings_ai_openrouter_desc">消息会发送到 openrouter.ai，再由它转给模型的提供方，并计入您的 OpenRouter 账户费用。</string>
     <string name="settings_ai_provider_custom">其他服务（OpenAI 兼容）</string>
     <string name="settings_ai_custom_desc">实验功能。适用于 Ollama、Groq 等沿用 OpenAI Chat Completions 格式的其他服务，效果取决于模型。您的消息、附加的图片，以及用 AI 修改的流程的完整设置（包括其中的令牌或密码）都会发送到这个地址。</string>
@@ -237,6 +239,7 @@
     <string name="ai_service_settings">到设置管理密钥与模型</string>
     <string name="ai_error_out_of_credit">这个 API 密钥所属账户的额度或余额已用完。请向该服务确认计费，或到设置改用其他服务。</string>
     <string name="ai_error_needs_responses">这个 OpenAI 模型无法通过“其他服务”使用，因为它只支持 OpenAI 较新的 Responses API。请到设置把服务改选为“OpenAI”。</string>
+    <string name="ai_error_refused">模型拒绝回答这个请求。请换个说法再试一次。</string>
     <string name="ai_error_network">网络错误。请检查连接后再试。</string>
     <string name="ai_error_generic">发生错误:%1$s</string>
     <string name="ai_mic_content_desc">语音输入</string>

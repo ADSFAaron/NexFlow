@@ -114,6 +114,26 @@ class AiPrefsTest {
     }
 
     @Test
+    fun `Claude keeps its own key and model, and is only usable with both`() {
+        AiPrefs.setServiceKey(context, AiProvider.OPENAI, "sk-openai")
+        AiPrefs.setServiceModel(context, AiProvider.OPENAI, "gpt-a")
+        assertNull(AiPrefs.getServiceKey(context, AiProvider.ANTHROPIC))
+
+        AiPrefs.setServiceKey(context, AiProvider.ANTHROPIC, "sk-ant")
+        assertFalse(AiPrefs.isConfigured(context, AiProvider.ANTHROPIC))
+        assertNull(AiPrefs.getServiceModel(context, AiProvider.ANTHROPIC))
+
+        AiPrefs.setServiceModel(context, AiProvider.ANTHROPIC, " claude-a ")
+        assertTrue(AiPrefs.isConfigured(context, AiProvider.ANTHROPIC))
+        assertEquals(
+            CustomEndpoint("https://api.anthropic.com/v1", "sk-ant", "claude-a"),
+            AiPrefs.chatEndpoint(context, AiProvider.ANTHROPIC),
+        )
+        assertEquals("the others are untouched", "sk-openai", AiPrefs.getServiceKey(context, AiProvider.OPENAI))
+        assertEquals("gpt-a", AiPrefs.getServiceModel(context, AiProvider.OPENAI))
+    }
+
+    @Test
     fun `whether the assistant can run follows the chosen service`() {
         AiPrefs.setServiceKey(context, AiProvider.GEMINI, "AIza-1")
         assertTrue(AiPrefs.isConfigured(context))
@@ -132,6 +152,7 @@ class AiPrefsTest {
 
         assertEquals("gemini", id(AiProvider.GEMINI))
         assertEquals("openai", id(AiProvider.OPENAI))
+        assertEquals("anthropic", id(AiProvider.ANTHROPIC))
         assertEquals("openrouter", id(AiProvider.OPENROUTER))
         assertEquals("custom:llm.example.com", id(AiProvider.CUSTOM))
     }
@@ -140,6 +161,8 @@ class AiPrefsTest {
     fun `the disclosure names the host messages really go to`() {
         AiPrefs.setProvider(context, AiProvider.OPENAI)
         assertEquals("api.openai.com", AiPrefs.serviceHost(context))
+        AiPrefs.setProvider(context, AiProvider.ANTHROPIC)
+        assertEquals("api.anthropic.com", AiPrefs.serviceHost(context))
         AiPrefs.setProvider(context, AiProvider.OPENROUTER)
         assertEquals("openrouter.ai", AiPrefs.serviceHost(context))
         AiPrefs.setProvider(context, AiProvider.CUSTOM)
