@@ -48,6 +48,7 @@ class AiChatOrchestrator @Inject constructor(
     private val client: GeminiClient,
     private val compatibleClient: OpenAiCompatibleClient,
     private val responsesClient: OpenAiResponsesClient,
+    private val anthropicClient: AnthropicClient,
     private val installedApps: InstalledAppsSource,
     private val appShortcuts: AppShortcutsSource,
     private val globalVariableRepository: GlobalVariableRepository,
@@ -339,6 +340,7 @@ class AiChatOrchestrator @Inject constructor(
         val endpoint = AiPrefs.chatEndpoint(context, provider) ?: return null
         return when (AiServices.of(provider).protocol) {
             AiProtocol.OPENAI_RESPONSES -> ModelStream { responsesClient.streamGenerateContent(endpoint, it) }
+            AiProtocol.ANTHROPIC -> ModelStream { anthropicClient.streamGenerateContent(endpoint, it) }
             else -> ModelStream { compatibleClient.streamGenerateContent(endpoint, it) }
         }
     }

@@ -24,7 +24,7 @@ import com.nexflow.ai.CustomEndpoint
  * The service the assistant talks to. Each keeps its own key and model, so choosing another and
  * coming back costs nothing to re-enter. The names are what is stored: never rename one.
  */
-enum class AiProvider { GEMINI, OPENAI, OPENROUTER, CUSTOM }
+enum class AiProvider { GEMINI, OPENAI, ANTHROPIC, OPENROUTER, CUSTOM }
 
 object AiPrefs {
     // Separate prefs file (not "nexflow_settings") so the user-supplied API key can be
@@ -39,6 +39,8 @@ object AiPrefs {
     private const val KEY_CUSTOM_MODEL = "custom_model"
     private const val KEY_OPENAI_API_KEY = "openai_api_key"
     private const val KEY_OPENAI_MODEL = "openai_model"
+    private const val KEY_ANTHROPIC_API_KEY = "anthropic_api_key"
+    private const val KEY_ANTHROPIC_MODEL = "anthropic_model"
     private const val KEY_OPENROUTER_API_KEY = "openrouter_api_key"
     private const val KEY_OPENROUTER_MODEL = "openrouter_model"
     private const val KEY_DISCLOSED_SERVICE = "disclosed_service"
@@ -105,7 +107,7 @@ object AiPrefs {
     }
 
     /*
-     * The services with a fixed address (OpenAI, OpenRouter): a key and a model each. The model
+     * The services with a fixed address (OpenAI, Anthropic, OpenRouter): a key and a model each. The model
      * has no default, because what a key can use is for the service to say, not for this app to
      * guess: the picker fills it in.
      */
@@ -114,6 +116,7 @@ object AiPrefs {
         AiProvider.GEMINI -> getApiKey(context)
         AiProvider.CUSTOM -> getCustomApiKey(context)
         AiProvider.OPENAI -> prefs(context).getString(KEY_OPENAI_API_KEY, null)?.takeIf { it.isNotBlank() }
+        AiProvider.ANTHROPIC -> prefs(context).getString(KEY_ANTHROPIC_API_KEY, null)?.takeIf { it.isNotBlank() }
         AiProvider.OPENROUTER -> prefs(context).getString(KEY_OPENROUTER_API_KEY, null)?.takeIf { it.isNotBlank() }
     }
 
@@ -123,6 +126,7 @@ object AiPrefs {
             AiProvider.GEMINI -> setApiKey(context, key)
             AiProvider.CUSTOM -> setCustomApiKey(context, key)
             AiProvider.OPENAI -> prefs(context).edit { putOrRemove(KEY_OPENAI_API_KEY, key) }
+            AiProvider.ANTHROPIC -> prefs(context).edit { putOrRemove(KEY_ANTHROPIC_API_KEY, key) }
             AiProvider.OPENROUTER -> prefs(context).edit { putOrRemove(KEY_OPENROUTER_API_KEY, key) }
         }
     }
@@ -132,6 +136,7 @@ object AiPrefs {
         AiProvider.GEMINI -> getModel(context)
         AiProvider.CUSTOM -> getCustomModel(context)
         AiProvider.OPENAI -> prefs(context).getString(KEY_OPENAI_MODEL, null)?.takeIf { it.isNotBlank() }
+        AiProvider.ANTHROPIC -> prefs(context).getString(KEY_ANTHROPIC_MODEL, null)?.takeIf { it.isNotBlank() }
         AiProvider.OPENROUTER -> prefs(context).getString(KEY_OPENROUTER_MODEL, null)?.takeIf { it.isNotBlank() }
     }
 
@@ -140,6 +145,7 @@ object AiPrefs {
             AiProvider.GEMINI -> setModel(context, model)
             AiProvider.CUSTOM -> setCustomModel(context, model)
             AiProvider.OPENAI -> prefs(context).edit { putString(KEY_OPENAI_MODEL, model.trim()) }
+            AiProvider.ANTHROPIC -> prefs(context).edit { putString(KEY_ANTHROPIC_MODEL, model.trim()) }
             AiProvider.OPENROUTER -> prefs(context).edit { putString(KEY_OPENROUTER_MODEL, model.trim()) }
         }
     }
@@ -155,7 +161,7 @@ object AiPrefs {
     fun chatEndpoint(context: Context, provider: AiProvider): CustomEndpoint? = when (provider) {
         AiProvider.GEMINI -> null
         AiProvider.CUSTOM -> getCustomEndpoint(context)
-        AiProvider.OPENAI, AiProvider.OPENROUTER -> {
+        AiProvider.OPENAI, AiProvider.ANTHROPIC, AiProvider.OPENROUTER -> {
             val baseUrl = AiServices.of(provider).baseUrl
             val key = getServiceKey(context, provider)
             val model = getServiceModel(context, provider)
@@ -174,11 +180,11 @@ object AiPrefs {
 
     /**
      * Who the selected service is, for telling the user where their messages go and for noticing
-     * when that changes: `gemini`, `openai`, `openrouter`, or `custom:<host>` for an own endpoint.
+     * when that changes: `gemini`, `openai`, `anthropic`, `openrouter`, or `custom:<host>` for an own endpoint.
      */
     fun serviceId(context: Context): String = when (val provider = getProvider(context)) {
         AiProvider.GEMINI -> "gemini"
-        AiProvider.OPENAI, AiProvider.OPENROUTER -> provider.name.lowercase()
+        AiProvider.OPENAI, AiProvider.ANTHROPIC, AiProvider.OPENROUTER -> provider.name.lowercase()
         AiProvider.CUSTOM -> "custom:" + (customHost(getCustomBaseUrl(context)) ?: "")
     }
 

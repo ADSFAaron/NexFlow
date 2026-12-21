@@ -93,6 +93,25 @@ fun AiSettingsOpenAiNeedsModel() {
     )
 }
 
+/** Claude fully set up: the same key-and-model group as OpenAI, with its own description and key page. */
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun AiSettingsClaude() {
+    AiSettingsPreview(
+        AiSettingsState(
+            provider = AiProvider.ANTHROPIC,
+            geminiKeySet = true,
+            geminiModel = "gemini-3.5-flash",
+            customUrl = null,
+            customKeySet = false,
+            customModel = null,
+            anthropicKeySet = true,
+            anthropicModel = "claude-sonnet-5-5",
+        ),
+    )
+}
+
 @PreviewTest
 @LocaleThemePreviews
 @Composable

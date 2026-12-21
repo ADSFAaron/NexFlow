@@ -70,6 +70,12 @@ data class ProviderItem(
     val item: JsonObject,
 )
 
+/**
+ * A function call made by another service carries no Gemini `thoughtSignature`, and Gemini 3
+ * rejects any call without one. This is Google's documented value for calls it didn't issue.
+ */
+internal const val FOREIGN_CALL_SIGNATURE = "skip_thought_signature_validator"
+
 /** The request as Gemini should see it: parts that belong to another service are left out. */
 internal fun GenerateContentRequest.withoutProviderItems(): GenerateContentRequest {
     if (contents.none { c -> c.parts.any { it.providerItem != null } }) return this

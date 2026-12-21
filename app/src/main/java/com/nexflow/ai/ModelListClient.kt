@@ -26,6 +26,7 @@ import io.ktor.http.HttpHeaders
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -39,8 +40,9 @@ data class ModelOption(
 )
 
 /**
- * `GET {base}/models` of an OpenAI-style service (OpenAI, OpenRouter, Ollama and the like), for
- * the model picker. Gemini's own list stays with [GeminiClient], which also knows its quirks.
+ * `GET {base}/models` of an OpenAI-style service (OpenAI, OpenRouter, Ollama and the like) or of
+ * Anthropic, for the model picker. Gemini's own list stays with [GeminiClient], which also knows
+ * its quirks.
  */
 @Singleton
 class ModelListClient @Inject constructor(
@@ -53,9 +55,15 @@ class ModelListClient @Inject constructor(
     }
 
     suspend fun list(provider: AiProvider, endpoint: CustomEndpoint): Result<List<ModelOption>> = runCatching {
+        val anthropic = provider == AiProvider.ANTHROPIC
         val response = try {
             httpClient.get("${endpoint.baseUrl}/models") {
                 endpoint.apiKey?.let { header(HttpHeaders.Authorization, "Bearer $it") }
+                if (anthropic) {
+                    header(AnthropicClient.VERSION_HEADER, AnthropicClient.API_VERSION)
+                    // 20 by default; the longest list there is fits in one page of this size.
+                    parameter("limit", ANTHROPIC_PAGE_SIZE)
+                }
                 // OpenRouter lists hundreds, many that cannot take tools at all; it filters for us.
                 if (provider == AiProvider.OPENROUTER) parameter("supported_parameters", "tools")
             }
@@ -66,10 +74,27 @@ class ModelListClient @Inject constructor(
         val body = response.bodyAsText()
         if (response.status.value !in 200..299) {
             Log.e(TAG, "models HTTP ${response.status.value}: $body")
-            throw OpenAiErrors.mapHttpError(response.status.value, body, response.headers[HttpHeaders.RetryAfter])
+            val retryAfter = response.headers[HttpHeaders.RetryAfter]
+            throw if (anthropic) {
+                AnthropicErrors.mapHttpError(response.status.value, body, retryAfter)
+            } else {
+                OpenAiErrors.mapHttpError(response.status.value, body, retryAfter)
+            }
         }
-        ModelFilters.chatModels(provider, parse(body))
+        ModelFilters.chatModels(provider, if (anthropic) parseAnthropic(body) else parse(body))
     }
+
+    /** Anthropic's entries name the model `display_name` and date it with an RFC 3339 `created_at`. */
+    internal fun parseAnthropic(body: String): List<ModelOption> =
+        json.decodeFromString(AnthropicModelsBody.serializer(), body).data
+            .filter { it.id.isNotBlank() }
+            .map {
+                ModelOption(
+                    it.id,
+                    it.displayName?.takeIf { name -> name.isNotBlank() && name != it.id },
+                    it.createdAt?.let { at -> runCatching { java.time.Instant.parse(at).epochSecond }.getOrNull() },
+                )
+            }
 
     internal fun parse(body: String): List<ModelOption> =
         json.decodeFromString(ModelsBody.serializer(), body).data
@@ -82,8 +107,19 @@ class ModelListClient @Inject constructor(
     @Serializable
     private data class Entry(val id: String = "", val name: String? = null, val created: Long? = null)
 
+    @Serializable
+    private data class AnthropicModelsBody(val data: List<AnthropicEntry> = emptyList())
+
+    @Serializable
+    private data class AnthropicEntry(
+        val id: String = "",
+        @SerialName("display_name") val displayName: String? = null,
+        @SerialName("created_at") val createdAt: String? = null,
+    )
+
     private companion object {
         const val TAG = "ModelListClient"
+        const val ANTHROPIC_PAGE_SIZE = 1000
     }
 }
 
@@ -108,8 +144,8 @@ object ModelFilters {
             .sortedWith(compareByDescending<ModelOption> { it.created ?: 0L }.thenBy { it.id })
 
         // OpenRouter has already filtered to tool-capable chat models; its own order is by
-        // popularity, which is the useful one.
-        AiProvider.OPENROUTER -> models
+        // popularity, which is the useful one. Anthropic lists only Claude models, newest first.
+        AiProvider.OPENROUTER, AiProvider.ANTHROPIC -> models
 
         else -> models.sortedBy { it.id }
     }

@@ -61,6 +61,7 @@ class AiChatOrchestratorTest {
     private val client = mockk<GeminiClient>()
     private val compatibleClient = mockk<OpenAiCompatibleClient>()
     private val responsesClient = mockk<OpenAiResponsesClient>()
+    private val anthropicClient = mockk<AnthropicClient>()
     private val installedApps = mockk<InstalledAppsSource> {
         coEvery { launchablePackages() } returns setOf("com.spotify.music")
     }
@@ -72,7 +73,9 @@ class AiChatOrchestratorTest {
     private val images = mockk<AiImageStore>()
 
     private fun orchestrator() =
-        AiChatOrchestrator(client, compatibleClient, responsesClient, installedApps, appShortcuts, globals, images, context)
+        AiChatOrchestrator(
+            client, compatibleClient, responsesClient, anthropicClient, installedApps, appShortcuts, globals, images, context,
+        )
 
     private fun textResponse(text: String) = GenerateContentResponse(
         candidates = listOf(
@@ -154,6 +157,24 @@ class AiChatOrchestratorTest {
         assertEquals(CustomEndpoint("https://api.openai.com/v1", "sk-openai", "gpt-test"), endpoint.captured)
         verify(exactly = 0) { client.streamGenerateContent(any(), any(), any()) }
         verify(exactly = 0) { compatibleClient.streamGenerateContent(any(), any()) }
+    }
+
+    @Test
+    fun `Claude goes through Anthropic's own API, with its own address, key and model`() = runTest {
+        every { prefs.getString("ai_provider", null) } returns "ANTHROPIC"
+        every { prefs.getString("anthropic_api_key", null) } returns "sk-ant"
+        every { prefs.getString("anthropic_model", null) } returns "claude-test"
+        val endpoint = slot<CustomEndpoint>()
+        every { anthropicClient.streamGenerateContent(capture(endpoint), any()) } returns
+            chunks(textResponse("hi"))
+
+        val result = orchestrator().sendUserMessage("hello")
+
+        assertEquals("hi", (result as TurnResult.Assistant).text)
+        assertEquals(CustomEndpoint("https://api.anthropic.com/v1", "sk-ant", "claude-test"), endpoint.captured)
+        verify(exactly = 0) { client.streamGenerateContent(any(), any(), any()) }
+        verify(exactly = 0) { compatibleClient.streamGenerateContent(any(), any()) }
+        verify(exactly = 0) { responsesClient.streamGenerateContent(any(), any()) }
     }
 
     @Test
@@ -516,7 +537,8 @@ class AiChatOrchestratorTest {
         }
 
         val result = AiChatOrchestrator(
-            client, compatibleClient, responsesClient, installedApps, appShortcuts, globals, images, keylessContext,
+            client, compatibleClient, responsesClient, anthropicClient, installedApps, appShortcuts, globals, images,
+            keylessContext,
         )
             .sendUserMessage("hello")
 
