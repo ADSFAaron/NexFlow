@@ -98,6 +98,8 @@ object ModelFilters {
     private val NOT_FOR_CHAT = listOf(
         "embedding", "tts", "whisper", "dall-e", "moderation", "audio", "realtime", "transcribe",
         "image", "sora", "davinci", "babbage", "computer-use",
+        // Real-time voice models: a live list showed gpt-live-*.
+        "-live",
     )
 
     fun chatModels(provider: AiProvider, models: List<ModelOption>): List<ModelOption> = when (provider) {

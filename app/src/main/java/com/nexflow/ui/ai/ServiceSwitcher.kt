@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
+import com.nexflow.prefs.AiProvider
 import com.nexflow.ui.common.inContainerColors
 import com.nexflow.ui.settings.label
 
@@ -48,7 +49,13 @@ import com.nexflow.ui.settings.label
  */
 @Composable
 internal fun ServiceChip(service: ServiceChoice, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val text = listOfNotNull(service.provider.label(), service.model).joinToString(" · ")
+    // The long name of the own-address service would push its model off the chip.
+    val name = if (service.provider == AiProvider.CUSTOM) {
+        stringResource(R.string.ai_service_custom_short)
+    } else {
+        service.provider.label()
+    }
+    val text = listOfNotNull(name, service.model).joinToString(" · ")
     AssistChip(
         onClick = onClick,
         enabled = enabled,

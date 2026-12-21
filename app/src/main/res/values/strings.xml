@@ -239,6 +239,7 @@
     <string name="ai_error_unavailable">The AI service is overloaded and didn\'t respond after several retries. This is on the service\'s side and usually clears up within minutes. Try again shortly, or pick another model in Settings.</string>
     <string name="ai_error_model_not_found">Model not found. Pick another model in Settings.</string>
     <string name="ai_service_title">AI service</string>
+    <string name="ai_service_custom_short">Other</string>
     <string name="ai_service_settings">Keys and models in Settings</string>
     <string name="ai_error_out_of_credit">The account behind this API key is out of credit or quota. Check billing with the service, or pick another service in Settings.</string>
     <string name="ai_error_needs_responses">This OpenAI model can\'t be used through \"Other service\", because it only works with OpenAI\'s newer Responses API. Choose \"OpenAI\" as the service in Settings instead.</string>

@@ -233,6 +233,7 @@
     <string name="ai_error_unavailable">AI 服務目前使用量過高，自動重試後仍然無法處理。這是服務端的狀況，通常幾分鐘內就會恢復。請稍後再試，或到設定改用其他模型。</string>
     <string name="ai_error_model_not_found">找不到模型。請到設定選擇其他模型。</string>
     <string name="ai_service_title">AI 服務</string>
+    <string name="ai_service_custom_short">其他</string>
     <string name="ai_service_settings">到設定管理金鑰與模型</string>
     <string name="ai_error_out_of_credit">這組 API 金鑰所屬帳戶的額度或餘額已用完。請向該服務確認計費，或到設定改用其他服務。</string>
     <string name="ai_error_needs_responses">這個 OpenAI 模型無法透過「其他服務」使用，因為它只支援 OpenAI 較新的 Responses API。請到設定把服務改選為「OpenAI」。</string>

@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.ai
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -106,6 +107,18 @@ class AiServiceSwitchTest {
         vm.selectService(AiProvider.OPENAI)
 
         assertEquals(AiProvider.GEMINI, AiPrefs.getProvider(context))
+    }
+
+    @Test
+    fun `the header chip names the service and its model, with a short name for an own address`() {
+        // Found on a real phone: the long name of that service pushed its model off the chip.
+        val service = mutableStateOf(ServiceChoice(AiProvider.OPENAI, "gpt-a"))
+        rule.setContent { ServiceChip(service.value, enabled = true, onClick = {}) }
+
+        rule.onNodeWithText("OpenAI · gpt-a").assertExists()
+
+        service.value = ServiceChoice(AiProvider.CUSTOM, "qwen3")
+        rule.onNodeWithText(context.getString(R.string.ai_service_custom_short) + " · qwen3").assertExists()
     }
 
     @Test

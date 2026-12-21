@@ -233,6 +233,7 @@
     <string name="ai_error_unavailable">AI サービスが現在混雑しており、自動で再試行しても処理できませんでした。サービス側の一時的な状況で、通常は数分で解消します。しばらくしてから再度お試しいただくか、設定で別のモデルを選んでください。</string>
     <string name="ai_error_model_not_found">モデルが見つかりません。設定で別のモデルを選択してください。</string>
     <string name="ai_service_title">AI サービス</string>
+    <string name="ai_service_custom_short">その他</string>
     <string name="ai_service_settings">設定でキーとモデルを管理</string>
     <string name="ai_error_out_of_credit">この API キーのアカウントのクレジットまたはクォータが尽きています。サービスで課金状況を確認するか、設定で別のサービスに切り替えてください。</string>
     <string name="ai_error_needs_responses">この OpenAI モデルは「その他のサービス」では使えません。OpenAI の新しい Responses API にのみ対応しているためです。設定でサービスを「OpenAI」に切り替えてください。</string>

@@ -53,6 +53,7 @@ class ModelListClientTest {
         {"id":"gpt-image-1","object":"model","created":250,"owned_by":"system"},
         {"id":"tts-1","object":"model","created":30,"owned_by":"openai"},
         {"id":"gpt-4o-realtime-preview","object":"model","created":260,"owned_by":"system"},
+        {"id":"gpt-live-1.2","object":"model","created":400,"owned_by":"system"},
         {"id":"o-mini","object":"model","created":200,"owned_by":"openai"}]}"""
 
     @Test

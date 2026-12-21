@@ -233,6 +233,7 @@
     <string name="ai_error_unavailable">AI 服务当前负载过高，自动重试后仍无法处理。这是服务端的情况，通常几分钟内就会恢复。请稍后再试，或到设置中改用其他模型。</string>
     <string name="ai_error_model_not_found">找不到模型。请到设置选择其他模型。</string>
     <string name="ai_service_title">AI 服务</string>
+    <string name="ai_service_custom_short">其他</string>
     <string name="ai_service_settings">到设置管理密钥与模型</string>
     <string name="ai_error_out_of_credit">这个 API 密钥所属账户的额度或余额已用完。请向该服务确认计费，或到设置改用其他服务。</string>
     <string name="ai_error_needs_responses">这个 OpenAI 模型无法通过“其他服务”使用，因为它只支持 OpenAI 较新的 Responses API。请到设置把服务改选为“OpenAI”。</string>
