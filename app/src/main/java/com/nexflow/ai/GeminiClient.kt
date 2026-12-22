@@ -75,6 +75,12 @@ sealed class GeminiException(message: String) : Exception(message) {
      * The fix is the OpenAI service, which speaks the Responses API, not another attempt.
      */
     class NeedsResponsesApi(message: String) : GeminiException(message)
+
+    /**
+     * The model declined to answer (Claude's `stop_reason: "refusal"`). Not an outage and not
+     * worth a retry: the request itself was turned down, so the user is told to rephrase it.
+     */
+    class Refused(message: String) : GeminiException(message)
     class Network(message: String) : GeminiException(message)
     class Unknown(message: String) : GeminiException(message)
 }

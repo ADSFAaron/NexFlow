@@ -85,6 +85,39 @@ class ModelListClientTest {
         assertEquals("Vendor: B", models.first().name)
     }
 
+    private val claudeList = """{"data":[
+        {"type":"model","id":"claude-new","display_name":"Claude New","created_at":"2026-09-21T00:00:00Z"},
+        {"type":"model","id":"claude-old","display_name":"claude-old","created_at":"not a date"}],
+        "has_more":false,"first_id":"claude-new","last_id":"claude-old"}"""
+
+    @Test
+    fun `Claude's list is asked for with its own headers, in one page, and keeps the service's order`() = runTest {
+        val models = client(claudeList)
+            .list(AiProvider.ANTHROPIC, CustomEndpoint("https://api.anthropic.com/v1", "sk-ant", "")).getOrThrow()
+
+        val request = lastRequest!!
+        assertEquals("https://api.anthropic.com/v1/models?limit=1000", request.url.toString())
+        assertEquals("Bearer sk-ant", request.headers[HttpHeaders.Authorization])
+        assertEquals("2026-10-21", request.headers["anthropic-version"])
+        assertEquals(listOf("claude-new", "claude-old"), ids(models))
+        assertEquals("Claude New", models[0].name)
+        assertEquals(1_789_948_800L, models[0].created)
+        assertNull(models[1].name, "a name equal to the id is not repeated")
+        assertNull(models[1].created, "an unreadable date is no date")
+    }
+
+    @Test
+    fun `Claude's errors are read in Anthropic's shape`() = runTest {
+        val result = client(
+            """{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}""",
+            HttpStatusCode.Unauthorized,
+        ).list(AiProvider.ANTHROPIC, CustomEndpoint("https://api.anthropic.com/v1", "bad", ""))
+
+        val error = result.exceptionOrNull()
+        assertInstanceOf(GeminiException.InvalidKey::class.java, error)
+        assertEquals("invalid x-api-key", error!!.message)
+    }
+
     @Test
     fun `another service's list is sorted by name and its key is optional`() = runTest {
         val models = client("""{"data":[{"id":"qwen3"},{"id":"llama3"}]}""")

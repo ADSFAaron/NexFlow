@@ -115,10 +115,35 @@ class AiServiceSwitchTest {
         val service = mutableStateOf(ServiceChoice(AiProvider.OPENAI, "gpt-a"))
         rule.setContent { ServiceChip(service.value, enabled = true, onClick = {}) }
 
-        rule.onNodeWithText("OpenAI · gpt-a").assertExists()
+        // "GPT", not "OpenAI", and the id is not repeated after it; "gpt-a" has nothing left to
+        // say but "A".
+        rule.onNodeWithText("GPT · A").assertExists()
 
         service.value = ServiceChoice(AiProvider.CUSTOM, "qwen3")
         rule.onNodeWithText(context.getString(R.string.ai_service_custom_short) + " · qwen3").assertExists()
+    }
+
+    @Test
+    fun `Claude's ids are written the way people say them, and a name too long for the chip is left to the sheet`() {
+        assertEquals("Sonnet 5.5", shortModelName(AiProvider.ANTHROPIC, "claude-sonnet-5-5"))
+        assertEquals("Opus 5", shortModelName(AiProvider.ANTHROPIC, "claude-opus-5"))
+        assertEquals("Haiku 4.5", shortModelName(AiProvider.ANTHROPIC, "claude-haiku-4-5-20251001"))
+        // Anything it does not recognise, and every other service's model, is shown as it is.
+        assertEquals("claude-next-gen", shortModelName(AiProvider.ANTHROPIC, "claude-next-gen"))
+        assertEquals("claude-sonnet-5-5", shortModelName(AiProvider.OPENAI, "claude-sonnet-5-5"))
+        assertEquals("3.6 Flash", shortModelName(AiProvider.GEMINI, "gemini-3.6-flash"))
+        assertEquals("6 Luna", shortModelName(AiProvider.OPENAI, "gpt-6-luna"))
+        assertEquals("o4-mini", shortModelName(AiProvider.OPENAI, "o4-mini"))
+        assertEquals("gpt-", shortModelName(AiProvider.OPENAI, "gpt-"))
+        // Another service's model is its own id, whatever it starts with.
+        assertEquals("gpt-oss", shortModelName(AiProvider.CUSTOM, "gpt-oss"))
+
+        val service = mutableStateOf(ServiceChoice(AiProvider.ANTHROPIC, "claude-sonnet-5-5"))
+        rule.setContent { ServiceChip(service.value, enabled = true, onClick = {}) }
+        rule.onNodeWithText("Claude · Sonnet 5.5").assertExists()
+
+        service.value = ServiceChoice(AiProvider.OPENAI, "a-model-name-far-too-long-for-a-header")
+        rule.onNodeWithText("GPT").assertExists()
     }
 
     @Test
@@ -137,7 +162,7 @@ class AiServiceSwitchTest {
             )
         }
 
-        rule.onNodeWithText("Google Gemini").assertExists()
+        rule.onNodeWithText("Gemini").assertExists()
         rule.onNodeWithText("gemini-3.5-flash").assertExists()
         rule.onNodeWithText("gpt-a").performClick()
         assertEquals(openAi, picked)

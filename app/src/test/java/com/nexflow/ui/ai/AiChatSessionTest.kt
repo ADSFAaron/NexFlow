@@ -20,6 +20,7 @@ import android.content.SharedPreferences
 import com.nexflow.R
 import com.nexflow.ai.AiChatOrchestrator
 import com.nexflow.ai.AiImageStore
+import com.nexflow.ai.AnthropicClient
 import com.nexflow.ai.AppShortcutsSource
 import com.nexflow.ai.GeminiClient
 import com.nexflow.ai.InstalledAppsSource
@@ -128,6 +129,7 @@ class AiChatSessionTest {
         mockk<GeminiClient>(),
         mockk<OpenAiCompatibleClient>(),
         mockk<OpenAiResponsesClient>(),
+        mockk<AnthropicClient>(),
         mockk<InstalledAppsSource>(),
         mockk<AppShortcutsSource>(),
         mockk<GlobalVariableRepository>(),

@@ -110,6 +110,8 @@ internal data class AiSettingsState(
     val hidePersonal: Boolean = true,
     val openAiKeySet: Boolean = false,
     val openAiModel: String? = null,
+    val anthropicKeySet: Boolean = false,
+    val anthropicModel: String? = null,
     val openRouterKeySet: Boolean = false,
     val openRouterModel: String? = null,
 ) {
@@ -117,6 +119,7 @@ internal data class AiSettingsState(
     fun modelOf(provider: AiProvider): String? = when (provider) {
         AiProvider.GEMINI -> geminiModel
         AiProvider.OPENAI -> openAiModel
+        AiProvider.ANTHROPIC -> anthropicModel
         AiProvider.OPENROUTER -> openRouterModel
         AiProvider.CUSTOM -> customModel
     }
@@ -124,6 +127,7 @@ internal data class AiSettingsState(
     fun keySetOf(provider: AiProvider): Boolean = when (provider) {
         AiProvider.GEMINI -> geminiKeySet
         AiProvider.OPENAI -> openAiKeySet
+        AiProvider.ANTHROPIC -> anthropicKeySet
         AiProvider.OPENROUTER -> openRouterKeySet
         AiProvider.CUSTOM -> customKeySet
     }
@@ -133,6 +137,7 @@ internal data class AiSettingsState(
         get() = when (provider) {
             AiProvider.GEMINI -> geminiKeySet
             AiProvider.OPENAI -> openAiKeySet && openAiModel != null
+            AiProvider.ANTHROPIC -> anthropicKeySet && anthropicModel != null
             AiProvider.OPENROUTER -> openRouterKeySet && openRouterModel != null
             AiProvider.CUSTOM -> customUrl != null && customModel != null
         }
@@ -148,6 +153,8 @@ internal data class AiSettingsState(
             hidePersonal = AiPrefs.hidesPersonal(context),
             openAiKeySet = AiPrefs.getServiceKey(context, AiProvider.OPENAI) != null,
             openAiModel = AiPrefs.getServiceModel(context, AiProvider.OPENAI),
+            anthropicKeySet = AiPrefs.getServiceKey(context, AiProvider.ANTHROPIC) != null,
+            anthropicModel = AiPrefs.getServiceModel(context, AiProvider.ANTHROPIC),
             openRouterKeySet = AiPrefs.getServiceKey(context, AiProvider.OPENROUTER) != null,
             openRouterModel = AiPrefs.getServiceModel(context, AiProvider.OPENROUTER),
         )
@@ -158,6 +165,7 @@ internal data class AiSettingsState(
 internal enum class AiField(val keyOf: AiProvider? = null) {
     GEMINI_KEY(AiProvider.GEMINI),
     OPENAI_KEY(AiProvider.OPENAI),
+    ANTHROPIC_KEY(AiProvider.ANTHROPIC),
     OPENROUTER_KEY(AiProvider.OPENROUTER),
     CUSTOM_URL,
     CUSTOM_KEY,
@@ -167,8 +175,8 @@ internal enum class AiField(val keyOf: AiProvider? = null) {
 /**
  * Which AI service the assistant uses, and that service's settings.
  *
- * Its own page because the services need different things: Gemini, OpenAI and OpenRouter a key
- * and a model picked from what the key can reach; another OpenAI-compatible service an address,
+ * Its own page because the services need different things: Gemini, OpenAI, Claude and OpenRouter
+ * a key and a model picked from what the key can reach; another OpenAI-compatible service an address,
  * an optional key and a model name typed in.
  *
  * Choosing a service takes effect at once, as Android's own settings do. Each service keeps its
@@ -287,9 +295,9 @@ internal fun AiSettingsContent(
         }
 
         when (state.provider) {
-            // These three are set up the same way: a key, then a model picked from what the
-            // key can reach.
-            AiProvider.GEMINI, AiProvider.OPENAI, AiProvider.OPENROUTER -> item {
+            // These are set up the same way: a key, then a model picked from what the key can
+            // reach.
+            AiProvider.GEMINI, AiProvider.OPENAI, AiProvider.ANTHROPIC, AiProvider.OPENROUTER -> item {
                 val provider = state.provider
                 val keySet = state.keySetOf(provider)
                 val model = state.modelOf(provider)
@@ -298,6 +306,7 @@ internal fun AiSettingsContent(
                     footer = stringResource(
                         when (provider) {
                             AiProvider.OPENAI -> R.string.settings_ai_openai_desc
+                            AiProvider.ANTHROPIC -> R.string.settings_ai_anthropic_desc
                             AiProvider.OPENROUTER -> R.string.settings_ai_openrouter_desc
                             else -> R.string.settings_ai_api_key_desc
                         },
@@ -416,7 +425,7 @@ private fun missingMark(missing: Boolean): (@Composable () -> Unit)? = if (missi
 internal fun AiFieldDialog(field: AiField, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
     when (field) {
-        AiField.GEMINI_KEY, AiField.OPENAI_KEY, AiField.OPENROUTER_KEY -> {
+        AiField.GEMINI_KEY, AiField.OPENAI_KEY, AiField.ANTHROPIC_KEY, AiField.OPENROUTER_KEY -> {
             val provider = checkNotNull(field.keyOf)
             SettingsTextFieldDialog(
                 title = stringResource(R.string.settings_ai_api_key),
@@ -708,6 +717,7 @@ internal fun AiProvider.label(): String = stringResource(
     when (this) {
         AiProvider.GEMINI -> R.string.settings_ai_provider_gemini
         AiProvider.OPENAI -> R.string.settings_ai_provider_openai
+        AiProvider.ANTHROPIC -> R.string.settings_ai_provider_anthropic
         AiProvider.OPENROUTER -> R.string.settings_ai_provider_openrouter
         AiProvider.CUSTOM -> R.string.settings_ai_provider_custom
     },
@@ -717,6 +727,7 @@ internal fun AiProvider.label(): String = stringResource(
 internal fun AiProvider.keyField(): AiField = when (this) {
     AiProvider.GEMINI -> AiField.GEMINI_KEY
     AiProvider.OPENAI -> AiField.OPENAI_KEY
+    AiProvider.ANTHROPIC -> AiField.ANTHROPIC_KEY
     AiProvider.OPENROUTER -> AiField.OPENROUTER_KEY
     AiProvider.CUSTOM -> AiField.CUSTOM_KEY
 }

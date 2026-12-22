@@ -43,19 +43,56 @@ import com.nexflow.prefs.AiProvider
 import com.nexflow.ui.common.inContainerColors
 import com.nexflow.ui.settings.label
 
+/** Longest model name worth showing in the header; past this the chip names only the service. */
+private const val CHIP_MODEL_MAX_CHARS = 16
+
+private val CLAUDE_ID = Regex("""^claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$""")
+
+/**
+ * The model as the header should write it: Claude's ids become what people call them
+ * (`claude-sonnet-5-5` → "Sonnet 5.5"), anything else is shown as it is. The sheet below keeps
+ * the exact id, which is what a request uses.
+ */
+internal fun shortModelName(provider: AiProvider, model: String): String {
+    if (provider == AiProvider.ANTHROPIC) {
+        val match = CLAUDE_ID.matchEntire(model) ?: return model
+        val (line, major, minor) = match.destructured
+        val version = if (minor.isEmpty()) major else "$major.$minor"
+        return "${line.replaceFirstChar { it.uppercase() }} $version"
+    }
+    // The service name already says "Gemini" or "GPT", so the id need not repeat it:
+    // gemini-3.6-flash → "3.6 Flash". Ids without that prefix (o4-mini) are left alone.
+    val prefix = when (provider) {
+        AiProvider.GEMINI -> "gemini-"
+        AiProvider.OPENAI -> "gpt-"
+        else -> return model
+    }
+    if (!model.startsWith(prefix) || model.length == prefix.length) return model
+    return model.removePrefix(prefix).split('-').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+}
+
+/**
+ * What the chat calls a service: the name people know it by, not the company's. "Gemini" rather
+ * than "Google Gemini", "GPT" rather than "OpenAI"; Settings keeps the full names.
+ */
+@Composable
+internal fun AiProvider.chatName(): String = when (this) {
+    AiProvider.GEMINI -> "Gemini"
+    AiProvider.OPENAI -> "GPT"
+    AiProvider.CUSTOM -> stringResource(R.string.ai_service_custom_short)
+    else -> label()
+}
+
 /**
  * Which service and model the next message goes to, in the chat's header. It is a button: the
- * answer to "which AI am I talking to" is also the way to change it.
+ * answer to "which AI am I talking to" is also the way to change it. Like the chat apps it only
+ * carries a short name; a model whose name would not fit is left to the sheet.
  */
 @Composable
 internal fun ServiceChip(service: ServiceChoice, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    // The long name of the own-address service would push its model off the chip.
-    val name = if (service.provider == AiProvider.CUSTOM) {
-        stringResource(R.string.ai_service_custom_short)
-    } else {
-        service.provider.label()
-    }
-    val text = listOfNotNull(name, service.model).joinToString(" · ")
+    val name = service.provider.chatName()
+    val model = service.model?.let { shortModelName(service.provider, it) }?.takeIf { it.length <= CHIP_MODEL_MAX_CHARS }
+    val text = listOfNotNull(name, model).joinToString(" · ")
     AssistChip(
         onClick = onClick,
         enabled = enabled,
@@ -90,7 +127,7 @@ internal fun ServiceSheet(
             choices.forEach { choice ->
                 val selected = choice.provider == current.provider
                 ListItem(
-                    headlineContent = { Text(choice.provider.label()) },
+                    headlineContent = { Text(choice.provider.chatName()) },
                     supportingContent = choice.model?.let { model -> { Text(model) } },
                     leadingContent = { RadioButton(selected = selected, onClick = null) },
                     colors = ListItemDefaults.inContainerColors(),

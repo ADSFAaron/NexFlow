@@ -25,6 +25,9 @@ enum class AiProtocol {
     /** OpenAI's Responses API: what OpenAI's newer models need for function tools. */
     OPENAI_RESPONSES,
 
+    /** Anthropic's own Messages API, for the Claude models. */
+    ANTHROPIC,
+
     /** The Chat Completions shape that OpenRouter, Ollama and most others copy. */
     CHAT_COMPLETIONS,
 }
@@ -57,6 +60,13 @@ object AiServices {
             AiProtocol.OPENAI_RESPONSES,
             "https://api.openai.com/v1",
             "https://platform.openai.com/api-keys",
+            listsModels = true,
+        ),
+        AiServiceSpec(
+            AiProvider.ANTHROPIC,
+            AiProtocol.ANTHROPIC,
+            "https://api.anthropic.com/v1",
+            "https://platform.claude.com/keys/api-keys",
             listsModels = true,
         ),
         AiServiceSpec(

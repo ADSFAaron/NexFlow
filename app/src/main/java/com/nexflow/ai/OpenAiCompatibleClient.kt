@@ -346,10 +346,6 @@ internal class OpenAiStreamAssembler {
                 .orEmpty(),
         )
     }
-
-    private companion object {
-        const val FOREIGN_CALL_SIGNATURE = "skip_thought_signature_validator"
-    }
 }
 
 @Serializable
