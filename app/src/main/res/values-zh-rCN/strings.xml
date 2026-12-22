@@ -170,7 +170,7 @@
     <string name="settings_ai_anthropic_desc">消息会发送到 api.anthropic.com，并计入您的 Anthropic 账户费用。</string>
     <string name="settings_ai_openrouter_desc">消息会发送到 openrouter.ai，再由它转给模型的提供方，并计入您的 OpenRouter 账户费用。</string>
     <string name="settings_ai_provider_custom">其他服务（OpenAI 兼容）</string>
-    <string name="settings_ai_custom_desc">实验功能。适用于 Ollama、Groq 等沿用 OpenAI Chat Completions 格式的其他服务，效果取决于模型。您的消息、附加的图片，以及用 AI 修改的流程的完整设置（包括其中的令牌或密码）都会发送到这个地址。</string>
+    <string name="settings_ai_custom_desc">实验功能。适用于 Ollama、Groq 等沿用 OpenAI Chat Completions 格式的其他服务，效果取决于模型。要使用 OpenAI 本身，请改选上方的“OpenAI”。您的消息、附加的图片，以及用 AI 修改的流程的设置都会发送到这个地址；其中的密码和令牌会先被遮住，其余内容原样发送。</string>
     <string name="settings_ai_custom_url">服务地址</string>
     <string name="settings_ai_custom_url_error">请输入以 https:// 开头的地址。http:// 只能用于 localhost。</string>
     <string name="settings_ai_custom_key">API 密钥（选填）</string>

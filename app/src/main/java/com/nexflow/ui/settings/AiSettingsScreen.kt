@@ -79,7 +79,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.nexflow.BuildConfig
 import com.nexflow.R
 import com.nexflow.ai.AiServices
 import com.nexflow.ai.CustomEndpoint
@@ -234,9 +233,6 @@ fun AiSettingsScreen(
     ) { innerPadding ->
         AiSettingsContent(
             state = state,
-            // Debug only until the custom service has been proven against real servers;
-            // release builds stay on Gemini, so there is nothing to choose.
-            showProviderChoice = BuildConfig.DEBUG,
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
                 bottom = innerPadding.calculateBottomPadding() + 24.dp,
@@ -264,7 +260,6 @@ fun AiSettingsScreen(
 @Composable
 internal fun AiSettingsContent(
     state: AiSettingsState,
-    showProviderChoice: Boolean,
     contentPadding: PaddingValues,
     onProviderSelected: (AiProvider) -> Unit,
     onEdit: (AiField) -> Unit,
@@ -274,21 +269,19 @@ internal fun AiSettingsContent(
 ) {
     val unset = stringResource(R.string.settings_ai_value_unset)
     LazyColumn(contentPadding = contentPadding) {
-        if (showProviderChoice) {
-            item {
-                SettingsGroup(
-                    title = stringResource(R.string.settings_ai_section_service),
-                    modifier = Modifier.selectableGroup(),
-                ) {
-                    AiProvider.entries.forEach { provider ->
-                        item { shapes ->
-                            SettingsRadioItem(
-                                shapes = shapes,
-                                title = provider.label(),
-                                selected = state.provider == provider,
-                                onClick = { onProviderSelected(provider) },
-                            )
-                        }
+        item {
+            SettingsGroup(
+                title = stringResource(R.string.settings_ai_section_service),
+                modifier = Modifier.selectableGroup(),
+            ) {
+                AiProvider.entries.forEach { provider ->
+                    item { shapes ->
+                        SettingsRadioItem(
+                            shapes = shapes,
+                            title = provider.label(),
+                            selected = state.provider == provider,
+                            onClick = { onProviderSelected(provider) },
+                        )
                     }
                 }
             }

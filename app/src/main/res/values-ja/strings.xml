@@ -170,7 +170,7 @@
     <string name="settings_ai_anthropic_desc">メッセージは api.anthropic.com に送信され、料金は Anthropic アカウントに課金されます。</string>
     <string name="settings_ai_openrouter_desc">メッセージは openrouter.ai に送信され、モデルの提供元に転送されます。料金は OpenRouter アカウントに課金されます。</string>
     <string name="settings_ai_provider_custom">その他のサービス（OpenAI 互換）</string>
-    <string name="settings_ai_custom_desc">試験的な機能です。Ollama、Groq など、OpenAI の Chat Completions 形式に対応したその他のサービスで使えますが、結果はモデルによって異なります。メッセージ、添付した画像、AI で編集するフローの全設定（トークンやパスワードを含む）がこのアドレスに送信されます。</string>
+    <string name="settings_ai_custom_desc">試験的な機能です。Ollama、Groq など、OpenAI の Chat Completions 形式に対応したその他のサービスで使えますが、結果はモデルによって異なります。OpenAI 自体を使う場合は、上の「OpenAI」を選んでください。メッセージ、添付した画像、AI で編集するフローの設定がこのアドレスに送信されます。パスワードやトークンは先に隠されますが、それ以外はそのまま送信されます。</string>
     <string name="settings_ai_custom_url">ベース URL</string>
     <string name="settings_ai_custom_url_error">https:// で始まるアドレスを入力してください。http:// は localhost でのみ使えます。</string>
     <string name="settings_ai_custom_key">API キー（任意）</string>

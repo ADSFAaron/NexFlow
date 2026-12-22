@@ -28,14 +28,14 @@ If this English version and the Chinese version differ, the Chinese version prev
 
 | Case | Sent to | What is sent | Triggered by | How to stop | Details |
 |---|---|---|---|---|---|
-| AI assistant | The AI service you choose: Google Gemini, or an OpenAI-compatible service you configure | What you type, the conversation, attached images, the flow you ask it to edit, app and shortcut lookups | You sending a message | Clear the key and endpoint in the AI settings | [A.1](#a1-ai-assistant) |
+| AI assistant | The AI service you choose: Google Gemini, OpenAI, Anthropic (Claude), OpenRouter, or an OpenAI-compatible service you configure | What you type, the conversation, attached images, the flow you ask it to edit, app and shortcut lookups | You sending a message | Clear the key and endpoint in the AI settings | [A.1](#a1-ai-assistant) |
 | Voice input | The device's system speech recognition service (usually Google) | Your voice | You tapping the microphone | Don't use voice input | [A.2](#a2-voice-input-and-system-services) |
 | Flow Store | GitHub Pages | Ordinary file download requests containing none of your data | Opening the store; if you have store flows installed, opening the app checks the revocation list | Don't use the store and remove store flows | [A.3](#a3-flow-store) |
 | Submissions and reports | GitHub (**public**) | What you paste and type, and your GitHub username | You submitting on GitHub | Don't submit | [A.4](#a4-submissions-and-reports) |
 | Flow actions | The destination set in the flow | Whatever the flow is set to send, e.g. HTTP requests, SMS, calls, opening URLs, sharing | Flows you enable | Disable or delete the flow | [A.5](#a5-flow-actions-and-external-content) |
 | Geofences | Google Play services location APIs | Processed by Google's location services | You enabling a flow with a geofence | Disable the flow or revoke location permission | [A.2](#a2-voice-input-and-system-services) |
 | Sharing or exporting a flow | The app or location you pick | The flow's contents | You exporting or sharing | Don't export | [A.6](#a6-export-sharing-and-import) |
-| Opening external links | That website (GitHub, Google AI Studio, Google Play, etc.) | An ordinary browser request | You tapping a link | Don't tap it | — |
+| Opening external links | That website (GitHub, the AI services' key pages, Google Play, etc.) | An ordinary browser request | You tapping a link | Don't tap it | — |
 | Update check | GitHub build: GitHub (`api.github.com`); Google Play build: Google Play | An ordinary request for the latest version number, with none of your data | Opening the app (at most once every 24 hours), or you tapping "Check for updates" | Turn off "About → Check for updates automatically" | [A.8](#a8-update-check) |
 | "About" screen | GitHub (`avatars.githubusercontent.com`) | An ordinary request for the developer avatar | Opening the About screen | Don't open it | — |
 | System backup and device transfer | Your Google account backup, or your new device | Settings and files not excluded (see Section 5) | Android | Backup options in system settings | — |
@@ -105,7 +105,7 @@ This data is stored on GitHub and governed by the [GitHub General Privacy Statem
 
 ## 8. Age
 
-The app is not designed for children under 13, and we do not knowingly collect personal data from children. Some third-party services the app connects to have higher age limits. For example, **the Google Gemini API requires users to be at least 18** (see [A.1](#a1-ai-assistant)). Use them only if you meet their requirements.
+The app is not designed for children under 13, and we do not knowingly collect personal data from children. Some third-party services the app connects to have higher age limits. For example, **the Google Gemini API and OpenRouter require users to be at least 18**, and the OpenAI and Anthropic API terms are written for businesses and developers (see [A.1](#a1-ai-assistant)). Use them only if you meet their requirements.
 
 ## 9. Changes to this policy
 
@@ -132,6 +132,9 @@ The AI assistant builds flows from a text description or edits existing ones. **
 | Service | Recipient | Terms that apply |
 |---|---|---|
 | Google Gemini | Google (Generative Language API) | [Gemini API Additional Terms of Service](https://aistudio.google.com/docs/terms), [Google APIs Terms of Service](https://developers.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy) |
+| OpenAI | OpenAI (`api.openai.com`) | [OpenAI Services Agreement](https://openai.com/policies/business-terms), [OpenAI Privacy Policy](https://openai.com/policies/privacy-policy), [API data controls](https://developers.openai.com/api/docs/guides/your-data) |
+| Anthropic (Claude) | Anthropic (`api.anthropic.com`) | [Anthropic Commercial Terms](https://www.anthropic.com/legal/commercial-terms), [Anthropic Privacy Policy](https://www.anthropic.com/legal/privacy), [data retention](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) |
+| OpenRouter | OpenRouter (`openrouter.ai`), **which passes it on to the model's provider** | [OpenRouter Terms](https://openrouter.ai/terms), [OpenRouter Privacy Policy](https://openrouter.ai/privacy), [data collection](https://openrouter.ai/docs/guides/privacy/data-collection) |
 | Custom (OpenAI-compatible) | **The service at the URL you enter.** We do not know or review that service | That service's terms and privacy policy |
 
 Because you use **your own key and account**, the transfer is between you and that service. We cannot see the content and keep no copy.
@@ -159,6 +162,28 @@ Because you use **your own key and account**, the transfer is between you and th
 - Data may be processed outside Taiwan.
 
 You are responsible for making sure your plan, age and location meet Google's requirements.
+
+**How OpenAI uses data** (summary; [OpenAI's data controls guide](https://developers.openai.com/api/docs/guides/your-data) and [Services Agreement](https://openai.com/policies/business-terms) prevail)
+
+- **Training**: OpenAI states that data sent to the API since March 1, 2023 is not used to train or improve its models by default.
+- **Retention**: by default OpenAI generates abuse-monitoring logs and keeps them for **up to 30 days**. Access is limited to authorized employees and to specialized third-party contractors who review for abuse.
+- **What this app does**: every request to OpenAI carries `store: false`, asking OpenAI not to keep the response for later retrieval (the Responses API otherwise keeps it for 30 days). That limits stored responses only; the abuse-monitoring logs above are still handled under OpenAI's rules.
+- **Eligibility**: OpenAI's Services Agreement applies to business and developer customers.
+
+**How Anthropic (Claude) uses data** (summary; Anthropic's [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and [retention page](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) prevail)
+
+- **Training**: by default Anthropic does not use API inputs and outputs to train its models; feedback you choose to report is an exception.
+- **Retention**: per Anthropic, API inputs and outputs are automatically deleted within 30 days of receipt or generation; content flagged by its automated safety systems may be kept for up to 2 years. Some services (such as the Files API) keep data for different periods.
+- **Eligibility**: Anthropic's Commercial Terms state they are "not for consumer use", and use must fall within the countries and regions Anthropic supports.
+
+**How OpenRouter uses data** (summary; OpenRouter's [Terms](https://openrouter.ai/terms) and [Privacy Policy](https://openrouter.ai/privacy) prevail)
+
+- **Retention**: by default OpenRouter does not store your prompts or responses, unless you turn on logging or "OpenRouter use of inputs/outputs" in your OpenRouter account (both off by default), or the content is flagged by its systems. Metadata such as token counts and latency is always stored.
+- **Passed on to model providers**: OpenRouter forwards the request to the **provider** of the model you chose. Each provider has its own data policy and may keep and use your inputs and outputs under its own terms. You can limit which providers may be used in your OpenRouter privacy settings; this app does not set that for you.
+- **Training**: OpenRouter states that it does not use your inputs or outputs to train models.
+- **Age**: OpenRouter requires users to be at least **18**.
+
+Each service sets and may change its own training, retention and eligibility rules; the summaries above were put together in December 2026. Data may be processed outside Taiwan. **Whichever service you choose, you are responsible for making sure your plan, age and location meet that service's requirements.**
 
 **Flows made by AI**: flows created or changed by the AI are **always saved disabled**; you review them and turn them on yourself.
 

@@ -31,8 +31,8 @@ import com.nexflow.ui.common.SettingsTopAppBar
 import com.nexflow.ui.theme.NexFlowTheme
 
 /**
- * The AI settings page in its two shapes. The service choice is shown in both (as in debug
- * builds): the chosen tile's selected colour is the thing to judge in light and dark. Gemini is
+ * The AI settings page in its shapes. The service choice is shown in all of them: the chosen
+ * tile's selected colour is the thing to judge in light and dark. Gemini is
  * set up; the custom service is half filled in, so its missing model carries the warning mark
  * and its footer — the longest text here — is in view.
  */
@@ -47,7 +47,6 @@ private fun AiSettingsPreview(state: AiSettingsState) {
         ) { innerPadding ->
             AiSettingsContent(
                 state = state,
-                showProviderChoice = true,
                 contentPadding = PaddingValues(top = innerPadding.calculateTopPadding(), bottom = 24.dp),
                 onProviderSelected = {},
                 onEdit = {},

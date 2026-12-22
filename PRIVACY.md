@@ -28,14 +28,14 @@
 
 | 情況 | 送往 | 送出的內容 | 由誰觸發 | 如何停止 | 細節 |
 |---|---|---|---|---|---|
-| AI 助手 | 您選擇的 AI 服務：Google Gemini，或您自行設定的 OpenAI 相容服務 | 您輸入的文字、對話紀錄、附加的圖片、要修改的流程內容、App 與捷徑的查詢結果 | 您送出訊息時 | 清空 AI 設定中的金鑰與端點 | [A.1](#a1-ai-助手) |
+| AI 助手 | 您選擇的 AI 服務：Google Gemini、OpenAI、Anthropic（Claude）、OpenRouter，或您自行設定的 OpenAI 相容服務 | 您輸入的文字、對話紀錄、附加的圖片、要修改的流程內容、App 與捷徑的查詢結果 | 您送出訊息時 | 清空 AI 設定中的金鑰與端點 | [A.1](#a1-ai-助手) |
 | 語音輸入 | 裝置的系統語音辨識服務（通常是 Google） | 您說話的聲音 | 您按下麥克風時 | 不使用語音輸入 | [A.2](#a2-語音輸入與系統服務) |
 | 流程商店 | GitHub Pages | 一般的檔案下載請求，不含您的資料 | 打開商店頁；裝過商店流程時，打開 App 會檢查下架名單 | 不使用商店，並移除商店流程 | [A.3](#a3-流程商店) |
 | 投稿與檢舉 | GitHub（**公開**） | 您貼上與填寫的內容，以及您的 GitHub 帳號名稱 | 您在 GitHub 上送出時 | 不送出 | [A.4](#a4-投稿與檢舉) |
 | 流程的動作 | 流程設定的目的地 | 依流程設定，例如 HTTP 請求、簡訊、撥號、開啟網址、分享 | 您啟用的流程 | 停用或刪除該流程 | [A.5](#a5-流程動作與外部內容) |
 | 地理圍欄 | Google Play 服務的定位 API | 依 Google 的定位服務處理 | 您啟用含地理圍欄的流程 | 停用該流程或撤銷定位權限 | [A.2](#a2-語音輸入與系統服務) |
 | 分享或匯出流程 | 您選擇的 App 或位置 | 流程內容 | 您操作匯出或分享時 | 不匯出 | [A.6](#a6-匯出分享與匯入) |
-| 開啟外部連結 | 該網站（GitHub、Google AI Studio、Google Play 等） | 瀏覽器的一般請求 | 您點選連結時 | 不點選 | — |
+| 開啟外部連結 | 該網站（GitHub、各 AI 服務的金鑰頁面、Google Play 等） | 瀏覽器的一般請求 | 您點選連結時 | 不點選 | — |
 | 檢查更新 | GitHub 版：GitHub（`api.github.com`）；Google Play 版：Google Play | 查詢最新版本編號的一般請求，不含您的資料 | 開啟 App 時（最多每 24 小時一次），或您按「檢查更新」時 | 關閉「關於 → 自動檢查更新」 | [A.8](#a8-檢查更新) |
 | 「關於」頁 | GitHub（`avatars.githubusercontent.com`） | 下載開發者頭像的一般請求 | 打開「關於」頁時 | 不打開該頁 | — |
 | 系統備份與換機 | 您的 Google 帳號備份，或新裝置 | 未排除的設定與檔案（見第 5 節） | Android 系統 | 系統設定中的備份選項 | — |
@@ -105,7 +105,7 @@
 
 ## 8. 年齡限制
 
-本應用程式不針對 13 歲以下兒童設計，我們也不會故意蒐集兒童的個人資料。部分功能所連接的第三方服務有更高的年齡要求，例如 **Google Gemini API 要求使用者年滿 18 歲**（見 [A.1](#a1-ai-助手)）。請在符合該服務規定的前提下使用。
+本應用程式不針對 13 歲以下兒童設計，我們也不會故意蒐集兒童的個人資料。部分功能所連接的第三方服務有更高的年齡要求，例如 **Google Gemini API 與 OpenRouter 要求使用者年滿 18 歲**，OpenAI 與 Anthropic 的 API 條款則是針對企業與開發者訂定的（見 [A.1](#a1-ai-助手)）。請在符合該服務規定的前提下使用。
 
 ## 9. 政策變更
 
@@ -132,6 +132,9 @@ AI 助手可以用文字描述來建立流程，或修改既有流程。**必須
 | 服務 | 接收方 | 適用條款 |
 |---|---|---|
 | Google Gemini | Google（Generative Language API） | [Gemini API 附加服務條款](https://aistudio.google.com/docs/terms)、[Google API 服務條款](https://developers.google.com/terms)、[Google 隱私權政策](https://policies.google.com/privacy) |
+| OpenAI | OpenAI（`api.openai.com`） | [OpenAI 服務協議](https://openai.com/policies/business-terms)、[OpenAI 隱私權政策](https://openai.com/policies/privacy-policy)、[API 資料說明](https://developers.openai.com/api/docs/guides/your-data) |
+| Anthropic（Claude） | Anthropic（`api.anthropic.com`） | [Anthropic 商業條款](https://www.anthropic.com/legal/commercial-terms)、[Anthropic 隱私權政策](https://www.anthropic.com/legal/privacy)、[資料保存說明](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) |
+| OpenRouter | OpenRouter（`openrouter.ai`），**再由它轉給模型的提供者** | [OpenRouter 條款](https://openrouter.ai/terms)、[OpenRouter 隱私權政策](https://openrouter.ai/privacy)、[資料蒙集說明](https://openrouter.ai/docs/guides/privacy/data-collection) |
 | 自訂（OpenAI 相容） | **您自行填入網址的服務**；我們不知道、也不審查該服務 | 該服務的條款與隱私權政策 |
 
 由於使用的是**您自己的金鑰與帳號**，傳輸是您與該服務之間的關係。我們看不到這些內容，也不會留存。
@@ -159,6 +162,28 @@ AI 助手可以用文字描述來建立流程，或修改既有流程。**必須
 - 資料可能在台灣以外的地區處理。
 
 您需要自行確認您使用的方案、年齡與地區符合 Google 的規定。
+
+**OpenAI 的資料使用**（摘要；以 OpenAI 的 [API 資料說明](https://developers.openai.com/api/docs/guides/your-data)與[服務協議](https://openai.com/policies/business-terms)原文為準）
+
+- **訓練**：OpenAI 說明，2023 年 3 月 1 日起送到 API 的資料預設不會用來訓練或改進其模型。
+- **保存**：OpenAI 預設會為偵測濫用產生紀錄，**最長保存 30 天**，只有經授權的員工，以及專門審查濫用的第三方承包商可以存取。
+- **本 App 的設定**：送往 OpenAI 的每個請求都帶 `store: false`，要求 OpenAI 不要保存回應供日後取用（Responses API 預設會保存 30 天）。這只是限制回應的保存，上一項的濫用監控紀錄仍依 OpenAI 的規定處理。
+- **使用資格**：OpenAI 的服務協議適用於企業與開發者客戶。
+
+**Anthropic（Claude）的資料使用**（摘要；以 Anthropic 的[商業條款](https://www.anthropic.com/legal/commercial-terms)與[資料保存說明](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)原文為準）
+
+- **訓練**：預設不會用 API 的輸入與輸出訓練其模型；您主動回報的意見回饋不在此限。
+- **保存**：依 Anthropic 的說明，API 的輸入與輸出會在收到或產生後 30 天內自動刪除；被其自動安全系統標記的內容最長保存 2 年。有些服務（例如 Files API）的保存期限不同。
+- **使用資格**：Anthropic 的商業條款寫明「不供消費者使用」，且須符合 Anthropic 支援的國家與地區。
+
+**OpenRouter 的資料使用**（摘要；以 OpenRouter 的[條款](https://openrouter.ai/terms)與[隱私權政策](https://openrouter.ai/privacy)原文為準）
+
+- **保存**：OpenRouter 預設不儲存您的提示與回覆，除非您在 OpenRouter 帳戶中自行開啟記錄或「允許 OpenRouter 使用輸入輸出」（兩者預設都關閉），或內容被其系統標記。Token 數、延遲等中繼資料一律保存。
+- **轉給模型提供者**：OpenRouter 會把請求轉給您選的模型的**提供者**。每個提供者有自己的資料政策，可能依其條款保存並使用您的輸入與輸出。您可以在 OpenRouter 帳戶的隱私設定中限制可以使用哪些提供者；本 App 不會替您設定。
+- **訓練**：OpenRouter 說明自己不用您的輸入與輸出訓練模型。
+- **年齡**：OpenRouter 要求使用者年滿 **18 歲**。
+
+這些服務的訓練、保存與資格規定都由各服務自行訂定並可能變更，上述摘要的整理日期是 2026 年 12 月。資料可能在台灣以外的地區處理。**無論選哪一個服務，您都需要自行確認您的方案、年齡與地區符合該服務的規定。**
 
 **AI 產生的流程**：AI 建立或修改的流程，儲存後**一律是停用狀態**，需要您確認內容後再自行啟用。
 

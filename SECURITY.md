@@ -61,7 +61,7 @@ NexFlow 會要求無障礙服務、通知存取、簡訊、精確定位等高風
 - **匯入解析** — 惡意的 `.flow` / `.mdr` 檔造成崩潰、路徑穿越、寫入非預期位置，或**繞過「匯入的流程一律停用」的安全閘門**
 - **變數插值** — 透過 `{{變數}}` 把資料注入 HTTP 請求、檔案路徑、簡訊內容等造成的注入問題
 - **Android 元件曝露** — export 的 Activity／Service／BroadcastReceiver／ContentProvider 讓第三方 App 能觸發流程、讀寫資料
-- **敏感資料處理** — Gemini API 金鑰、通知／簡訊／剪貼簿內容的儲存與外流（含寫進 log、進入雲端備份）
+- **敏感資料處理** — AI 服務的 API 金鑰（Gemini、OpenAI、Anthropic、OpenRouter、自訂端點）、通知／簡訊／剪貼簿內容的儲存與外流（含寫進 log、進入雲端備份）
 - **權限提升** — 讓 App 取得使用者未授權的能力，或誤導使用者授予 `WRITE_SECURE_SETTINGS`
 - **發佈通道** — Release APK 的簽章、校驗值或建置流程的問題
 
