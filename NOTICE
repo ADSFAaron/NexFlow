@@ -24,3 +24,8 @@ Ktor, kotlinx.coroutines, kotlinx.serialization, Coil, play-services-location,
 and others) and the MIT License. Each component retains its own copyright and
 license; see the dependency declarations in `gradle/libs.versions.toml` and the
 `app/build.gradle.kts` / `core/*/build.gradle.kts` files.
+
+The Chinese icon search terms (app/src/main/res/raw-zh-*/icon_names.txt) are
+derived from Material-Icons-CN-Search (https://github.com/30Blog/Material-Icons-CN-Search),
+Copyright (c) 2025 30Blog, MIT License. The full license text is at the top of
+each of those files.

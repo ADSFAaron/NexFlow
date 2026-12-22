@@ -6,6 +6,9 @@
 
 ### 新增（Added）
 
+- **圖示選擇器可以用中文、日文搜尋**：以前 2132 個圖示只有英文名字，打「車」找不到任何東西。現在每種語言有一份常用詞對照表（約 430 個概念：車、鬧鐘、電池、咖啡…），打「車」會找到汽車、公車、火車、腳踏車的圖示。
+  沒有列在表上的圖示仍然可以用英文搜尋；英文介面也多了同義詞（打 vehicle 找得到 car）。對照表在 `res/values*/icon_keywords.xml`，`IconKeywordsResourcesTest` 檢查每個詞都真的對應到圖示
+  中文另外有逐一圖示的關鍵字（2121 個），打「夜間」「簡訊」這類詞表沒收的說法也找得到。資料來自 [30Blog/Material-Icons-CN-Search](https://github.com/30Blog/Material-Icons-CN-Search)（MIT），繁體版是用 OpenCC 轉成台灣用詞
 - **AI 助手可以用 OpenAI 和 OpenRouter**（除了 Gemini 與自訂服務）：貼上 API 金鑰，模型從服務回報的清單裡挑（可搜尋，也可以直接輸入模型名稱）
   - OpenAI 走 Responses API：較新的 OpenAI 推理模型在 Chat Completions 不支援函式呼叫（會回「use /v1/responses」），所以不能再靠「其他服務」填 `api.openai.com`。
     送出時要求 OpenAI **不儲存回應**（`store: false`）；推理內容以加密形式在本機對話中保存、只回傳給寫出它的同一個模型
