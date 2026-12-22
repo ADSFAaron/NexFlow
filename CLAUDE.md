@@ -63,6 +63,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 | 寫檔路徑來自流程 | 擋 `..` 不夠：絕對路徑就能寫進 `dataDir`（`shared_prefs/nexflow_ai.xml` 存著 AI key 與 endpoint），影響在流程刪除後仍存在 | `WriteFileActionExecutor.isAppPrivate()` 用 canonicalPath 比對 `dataDir` 與 device-protected `dataDir` |
 | `Regex(使用者的 pattern)` 比對外部文字 | java.util.regex 會回溯，`(a+)+$` 加一則特製通知就能卡住觸發器串流 | 用 `TextMatcher.matches`：pattern 長度上限、比對有字元讀取預算，用完就當不符合 |
 | SMS／撥號／HTTP 的次數 | REPEAT 上限 10 000，疊在 SEND_SMS 上就是帳單 | `SlidingWindowRateLimiter`（每流程每分鐘：SMS 5、撥號 5、HTTP 60），超過就略過那一步、不中止流程；`LAUNCH_SHORTCUT` 的 ACTION_CALL 也算撥號 |
+| 會執行流程的 `exported` 元件 | `exported` 就代表任何 App 都能送 intent 進來，intent 裡的 `flow_id`、NFC tag 都不能當作來源證明；手動執行也不看 `enabled` | 每一個這種元件都要擇一：驗 `ShortcutApproval` 的 proof（NexFlow 自己發的捷徑），或掛只有系統拿得到的 `android:permission`（NFC：`DISPATCH_NFC_MESSAGE`）。不分 schema 版本。改捷徑的 intent 格式時，`ShortcutSyncManager.refreshPublishedShortcuts()` 要能把舊的改寫掉 |
 | Room `@Insert(onConflict = REPLACE)` 用在有子表的 entity | SQLite 的 REPLACE 是**先刪再插**，刪除會觸發子表的 `ON DELETE CASCADE`：`flows` 用它的時候，每存一次流程，該流程的執行紀錄就全被清空 | 父表一律用 `@Upsert`（撞主鍵改走 UPDATE）。只有沒有子表、或主鍵每次都是新 UUID 的表才可用 REPLACE |
 | `registerReceiver` 註冊 sticky broadcast（Wi-Fi 狀態、`ACTION_HEADSET_PLUG`、`ACTION_BATTERY_CHANGED`） | 註冊當下系統會把目前的值「as if it had just been broadcast」送進 `onReceive`。引擎每次啟動都會重新註冊，所以不處理就會把「目前狀態」當成新事件觸發 | `isInitialStickyBroadcast` 為 true 時只記錄狀態、不觸發；Wi-Fi 還要比對前一次狀態，一次斷線會連發好幾個中間狀態 |
 | `GeofencingRequest` 的 initial trigger | 預設是 `INITIAL_TRIGGER_ENTER \| INITIAL_TRIGGER_DWELL`：註冊時人在圍欄內就立刻報 ENTER，每次重新註冊都會再報一次 | `setInitialTrigger(0)`：只報真正的進出 |

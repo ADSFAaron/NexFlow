@@ -22,6 +22,7 @@ import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.prefs.AutoStartPrefs
 import com.nexflow.prefs.ServiceEnabledPrefs
 import com.nexflow.service.FlowExecutionService
+import com.nexflow.shortcut.ShortcutSyncManager
 import com.nexflow.trigger.BootTriggerHandler
 import com.nexflow.trigger.TimeTriggerScheduler
 import dagger.hilt.android.AndroidEntryPoint
@@ -48,6 +49,7 @@ class BootReceiver : BroadcastReceiver() {
     @Inject lateinit var bootTriggerHandler: BootTriggerHandler
     @Inject lateinit var repository: FlowRepository
     @Inject lateinit var timeTriggerScheduler: TimeTriggerScheduler
+    @Inject lateinit var shortcutSync: ShortcutSyncManager
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
@@ -63,6 +65,8 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
                 timeTriggerScheduler.sync(repository.observeEnabled().first())
+                // A shortcut from an older version carries no proof and would stop working.
+                shortcutSync.refreshPublishedShortcuts()
             } finally {
                 pending.finish()
             }

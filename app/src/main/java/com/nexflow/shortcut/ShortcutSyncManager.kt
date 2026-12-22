@@ -19,6 +19,7 @@ import android.content.Context
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
+import android.util.Log
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.widget.NexFlowWidget
@@ -28,6 +29,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -103,6 +106,28 @@ class ShortcutSyncManager @Inject constructor(
         // The batch paths' caches no longer describe what is published.
         lastDynamicSignature = null
         lastPinnedSignature = null
+    }
+
+    /**
+     * Rewrites every shortcut already published, pinned or dynamic, with the intent this version
+     * builds. [ShortcutRunActivity] refuses an intent without a proof, which is what shortcuts
+     * made by older versions carry. Does not depend on the engine running, unlike [startSync].
+     */
+    suspend fun refreshPublishedShortcuts() = withContext(Dispatchers.Default) {
+        try {
+            val manager = shortcutManager ?: return@withContext
+            val ids = (manager.pinnedShortcuts + manager.dynamicShortcuts).mapTo(HashSet()) { it.id }
+            if (ids.isEmpty()) return@withContext
+            val published = flowRepository.observeAll().first()
+                .filter { PinShortcutHelper.shortcutId(it.id) in ids }
+            if (published.isNotEmpty()) {
+                manager.updateShortcuts(published.map { buildShortcut(it).build() })
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("ShortcutSyncManager", "Could not refresh published shortcuts", error)
+        }
     }
 
     private fun buildShortcut(flow: Flow): ShortcutInfo.Builder =
