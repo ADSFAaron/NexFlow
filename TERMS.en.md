@@ -50,7 +50,7 @@ You must not use the app or the Flow Store to:
 
 ## 6. Third-party services and content
 
-1. Some features depend on third-party services, including Google (the Gemini API, Google Play services, speech recognition), GitHub (the Flow Store, submissions and reports), any AI service you configure, and any website or app your flows connect to. These services are run by their providers under their own terms and privacy policies. We do not control them and are not responsible for their content, availability or data handling.
+1. Some features depend on third-party services, including Google (the Gemini API, Google Play services, speech recognition), GitHub (the Flow Store, submissions and reports), any AI service you choose or configure (for example OpenAI, Anthropic or OpenRouter), and any website or app your flows connect to. These services are run by their providers under their own terms and privacy policies. We do not control them and are not responsible for their content, availability or data handling.
 2. Third-party flows (installed from the Flow Store or shared by others) are provided by their authors, not by us. Our review of the store is a limited check, not a guarantee or endorsement (see Appendix B).
 3. AI output is produced by third-party AI services and may be wrong (see Appendix A).
 
@@ -107,8 +107,8 @@ The app is **not suitable** for emergency calls, medical use, personal safety, t
 
 # Appendix A: AI assistant
 
-1. **Your own account and key.** The AI assistant needs a key or endpoint for an AI service you provide (Google Gemini, or an OpenAI-compatible service you configure). Your relationship with that service, including costs, quotas, data use and account security, is governed by its terms.
-2. **Eligibility.** To use Google Gemini, you must meet Google's [Additional Terms of Service](https://aistudio.google.com/docs/terms), including being at least **18**. Google also allows only Paid Services for users in the European Economic Area, Switzerland or the United Kingdom. If you do not meet these requirements, do not use this feature.
+1. **Your own account and key.** The AI assistant needs a key or endpoint for an AI service you provide (Google Gemini, OpenAI, Anthropic (Claude), OpenRouter, or an OpenAI-compatible service you configure). Your relationship with that service, including costs, quotas, data use and account security, is governed by its terms.
+2. **Eligibility.** To use Google Gemini, you must meet Google's [Additional Terms of Service](https://aistudio.google.com/docs/terms), including being at least **18**. Google also allows only Paid Services for users in the European Economic Area, Switzerland or the United Kingdom. Other services have their own terms and eligibility rules too (for example, OpenRouter requires users to be at least 18, and the OpenAI and Anthropic API terms are written for businesses and developers). If you do not meet these requirements, do not use this feature.
 3. **Don't send what you shouldn't.** What you send to the AI (including a flow you ask it to edit) goes to that service; see Privacy Policy A.1. Do not send other people's personal data without their consent.
 4. **AI output may be wrong.** The AI may misunderstand you and produce flows that are wrong, incomplete or risky, such as sending SMS to the wrong person or data to the wrong URL. Flows made by AI are always saved disabled; **you review them before enabling them**. Results after you enable them are governed by Sections 4 and 8.
 

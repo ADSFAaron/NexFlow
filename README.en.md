@@ -44,7 +44,7 @@ To have an AI add a trigger or a notification (“run this when I tap an NFC tag
 - 🔋 Battery under 20% → battery saver on, Bluetooth off
 - 🏠 Home Wi‑Fi connected → restore volume, turn on Do Not Disturb
 - 📷 Tap an NFC tag → open an app, read today’s agenda aloud
-- 🤖 Rather not build it? Describe it to the built-in **Gemini assistant** (bring your own API key)
+- 🤖 Rather not build it? Describe it to the built-in **AI assistant** (Gemini, OpenAI, Claude, OpenRouter or your own service; bring your own API key)
 
 | My flows | WHEN → THEN | Actions | Logs | Permissions |
 |:---:|:---:|:---:|:---:|:---:|

@@ -173,13 +173,13 @@
     <string name="settings_ai_anthropic_desc">Messages go to api.anthropic.com and are billed to your Anthropic account.</string>
     <string name="settings_ai_openrouter_desc">Messages go to openrouter.ai, which passes them on to the model\'s provider, and are billed to your OpenRouter account.</string>
     <string name="settings_ai_provider_custom">Other service (OpenAI-compatible)</string>
-    <string name="settings_ai_custom_desc">For other services that copy OpenAI\'s Chat Completions format, such as Ollama or Groq; how well it works depends on the model. Your messages, any images you attach, and the full settings of flows you edit with AI, including tokens or passwords in them, go to this address.</string>
+    <string name="settings_ai_custom_desc">For other services that copy OpenAI\'s Chat Completions format, such as Ollama or Groq; how well it works depends on the model. To use OpenAI itself, choose OpenAI above. Your messages, any images you attach, and the settings of flows you edit with AI go to this address. Passwords and tokens in those flows are hidden first; everything else is sent as it is.</string>
     <string name="settings_ai_custom_url">Base URL</string>
     <string name="settings_ai_custom_url_error">Enter an https:// address. http:// only works for localhost.</string>
     <string name="settings_ai_custom_key">API key (optional)</string>
     <string name="settings_ai_custom_model">Model name</string>
     <string name="settings_ai_custom_model_error">Enter the model name.</string>
-    <string name="settings_ai_custom_url_hint" translatable="false">https://api.openai.com/v1</string>
+    <string name="settings_ai_custom_url_hint" translatable="false">https://api.groq.com/openai/v1</string>
     <string name="action_retry">Retry</string>
     <string name="ai_chat_title">AI assistant</string>
     <string name="ai_greeting">What should your phone do for you?</string>

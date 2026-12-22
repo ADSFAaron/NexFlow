@@ -218,7 +218,7 @@ adb shell am set-standby-bucket $PKG active
 - 上架產物：`./gradlew :app:bundlePlayRelease`（AAB）。`assemblePlayRelease` 出的是 APK，Play 不收
 - **沒有** gradle-play-publisher / fastlane，上傳是 Play Console 的人工步驟，不要嘗試自動化
 - Play Console 端的聲明（無障礙使用聲明、背景定位示範影片與表單、Data safety、隱私權政策 URL）**在 1.1.0 首次上架時就已完成並過審**，不是待辦事項。隱私權政策用公開 repo 的 GitHub blob URL 即可，Play 接受
-- Gemini 助手自 **1.1.0** 起就會把資料送到 Google，「對外傳輸」不是後來才新增的。只有在**傳輸內容的範圍**改變時（例如 1.3.0 開始把既有流程的完整設定值送出）才需要重新評估 Data safety 表單，而那是使用者才看得到的東西
+- AI 助手自 **1.1.0** 起就會把資料送到 Google（Gemini），「對外傳輸」不是後來才新增的。現在使用者還可以改送到 OpenAI、Anthropic、OpenRouter 或自訂端點（各服務的接收方與資料規則寫在 `PRIVACY.md` A.1）；傳輸內容的範圍沒變，所以是「多了接收方」，不是「多送了資料」。只有在**傳輸內容的範圍**改變時（例如 1.3.0 開始把既有流程的完整設定值送出）才需要重新評估 Data safety 表單，而那是使用者才看得到的東西
 
 ---
 
