@@ -17,6 +17,7 @@ package com.nexflow.ui.store
 
 import com.nexflow.core.flowschema.StoreIndex
 import com.nexflow.data.store.StoreListing
+import com.nexflow.ui.common.SearchMatch
 import java.util.Locale
 
 /** What the store list shows: the featured row, and everything else that matches. */
@@ -30,17 +31,17 @@ object StoreFilter {
      * tag gives one flat list, featured flows first.
      *
      * The query matches the title and description in the language shown, the tags and the slug,
-     * ignoring case; every word of it has to match somewhere.
+     * by [SearchMatch]'s rule (the one every search box in the app uses): case, spacing and
+     * hyphens do not matter, and every word of it has to match somewhere.
      */
     fun sections(state: StoreUiState, query: String, tag: String?, locale: Locale): StoreSections {
         val index = StoreIndex(generatedAt = "", flows = state.items.map { it.entry }, featured = state.featured)
         val bySlug = state.items.associateBy { it.entry.slug }
         val ordered = StoreListing.ordered(index, locale).map { bySlug.getValue(it.slug) }
-        val words = query.trim().lowercase(locale).split(Regex("\\s+")).filter { it.isNotEmpty() }
         val matching = ordered.filter { item ->
-            (tag == null || tag in item.entry.tags) && words.all { word -> word in haystack(item, locale) }
+            (tag == null || tag in item.entry.tags) && matches(item, query, locale)
         }
-        if (words.isNotEmpty() || tag != null) return StoreSections(emptyList(), matching)
+        if (query.isNotBlank() || tag != null) return StoreSections(emptyList(), matching)
         val featured = state.featured.toSet()
         return StoreSections(
             featured = matching.filter { it.entry.slug in featured },
@@ -48,10 +49,14 @@ object StoreFilter {
         )
     }
 
-    private fun haystack(item: StoreItem, locale: Locale): String {
+    private fun matches(item: StoreItem, query: String, locale: Locale): Boolean {
         val text = StoreListing.text(item.entry.languages, locale)?.text
-        return listOfNotNull(text?.title, text?.description, item.entry.slug, *item.entry.tags.toTypedArray())
-            .joinToString("\n")
-            .lowercase(locale)
+        return SearchMatch.matches(
+            query,
+            text?.title,
+            text?.description,
+            item.entry.slug,
+            *item.entry.tags.toTypedArray(),
+        )
     }
 }

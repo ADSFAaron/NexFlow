@@ -98,7 +98,7 @@
     <plurals name="fd_logic_all_hint">
         <item quantity="other">ALL：すべてのトリガーが %1$d 分以内に作動したときだけ実行されます。</item>
     </plurals>
-    <string name="fd_clear_search">検索をクリア</string>
+    <string name="search_clear">検索をクリア</string>
     <string name="fd_nothing_matches">「%1$s」に一致する項目はありません</string>
     <string name="fd_no_config_needed">このタイプに設定は不要です。</string>
     <string name="fd_switch_to_dial">ダイヤルに切り替え</string>
@@ -149,9 +149,8 @@
     <string name="settings_ai_model">AI モデル</string>
     <string name="settings_ai_model_need_key">先に API キーを設定してください</string>
     <string name="settings_ai_model_choose">モデルを選択</string>
-    <string name="settings_ai_model_search">モデルを検索</string>
-    <string name="settings_ai_model_type">またはモデル名を入力</string>
-    <string name="settings_ai_model_use">使用</string>
+    <string name="settings_ai_model_search">モデルを検索または入力</string>
+    <string name="settings_ai_model_use_typed">「%1$s」を使う</string>
     <string name="settings_ai_model_load_failed">モデル一覧を読み込めませんでした</string>
     <string name="settings_ai_provider">AI サービス</string>
     <string name="settings_ai_section_service">サービス</string>
@@ -1221,7 +1220,6 @@
     <string name="store_title">フローストア</string>
     <string name="store_open">ストアから入手</string>
     <string name="store_search">フローを検索</string>
-    <string name="store_clear_search">検索をクリア</string>
     <string name="store_featured">おすすめ</string>
     <string name="store_all">すべてのフロー</string>
     <string name="store_official">公式</string>

@@ -36,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,7 +45,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -137,24 +135,17 @@ fun ShortcutPickerDialog(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, scrimColor = Color.Transparent) {
         val app = selectedApp
         if (app == null) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.app_picker_search)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            NexSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = stringResource(R.string.app_picker_search),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             if (loadingApps) {
                 LoadingBox()
             } else {
                 val filtered = if (query.isBlank()) apps
-                else apps.filter {
-                    it.label.contains(query, ignoreCase = true) ||
-                        it.packageName.contains(query, ignoreCase = true)
-                }
+                else apps.filter { SearchMatch.matches(query, it.label, it.packageName) }
                 LazyColumn {
                     items(filtered, key = { it.packageName }) { item ->
                         ListItem(

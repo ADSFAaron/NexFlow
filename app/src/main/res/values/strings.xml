@@ -101,7 +101,7 @@
         <item quantity="one">ALL: every trigger must fire within %1$d minute of each other.</item>
         <item quantity="other">ALL: every trigger must fire within %1$d minutes of each other.</item>
     </plurals>
-    <string name="fd_clear_search">Clear search</string>
+    <string name="search_clear">Clear search</string>
     <string name="fd_nothing_matches">Nothing matches “%1$s”</string>
     <string name="fd_no_config_needed">No configuration needed for this type.</string>
     <string name="fd_switch_to_dial">Switch to dial</string>
@@ -152,9 +152,8 @@
     <string name="settings_ai_model">AI model</string>
     <string name="settings_ai_model_need_key">Set your API key first</string>
     <string name="settings_ai_model_choose">Choose a model</string>
-    <string name="settings_ai_model_search">Search models</string>
-    <string name="settings_ai_model_type">Or type a model name</string>
-    <string name="settings_ai_model_use">Use</string>
+    <string name="settings_ai_model_search">Search or type a model</string>
+    <string name="settings_ai_model_use_typed">Use “%1$s”</string>
     <string name="settings_ai_model_load_failed">Couldn\'t load the model list</string>
     <string name="settings_ai_provider">AI service</string>
     <string name="settings_ai_section_service">Service</string>
@@ -1254,7 +1253,6 @@
     <string name="store_title">Flow Store</string>
     <string name="store_open">Get from the store</string>
     <string name="store_search">Search flows</string>
-    <string name="store_clear_search">Clear search</string>
     <string name="store_featured">Featured</string>
     <string name="store_all">All flows</string>
     <string name="store_official">Official</string>

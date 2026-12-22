@@ -17,6 +17,7 @@ package com.nexflow.ai
 
 import android.util.Log
 import com.nexflow.prefs.AiProvider
+import com.nexflow.ui.common.SearchMatch
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -150,10 +151,7 @@ object ModelFilters {
         else -> models.sortedBy { it.id }
     }
 
-    /** Case-insensitive match on the id or the friendly name; blank matches everything. */
-    fun search(models: List<ModelOption>, query: String): List<ModelOption> {
-        val needle = query.trim().lowercase()
-        if (needle.isEmpty()) return models
-        return models.filter { needle in it.id.lowercase() || needle in it.name.orEmpty().lowercase() }
-    }
+    /** The id or the friendly name, by the rule every search box uses; blank matches everything. */
+    fun search(models: List<ModelOption>, query: String): List<ModelOption> =
+        models.filter { SearchMatch.matches(query, it.id, it.name) }
 }

@@ -98,7 +98,7 @@
     <plurals name="fd_logic_all_hint">
         <item quantity="other">ALL：所有觸發器都要在 %1$d 分鐘內響應，流程才會執行。</item>
     </plurals>
-    <string name="fd_clear_search">清除搜尋</string>
+    <string name="search_clear">清除搜尋</string>
     <string name="fd_nothing_matches">找不到符合「%1$s」的項目</string>
     <string name="fd_no_config_needed">此類型不需要設定。</string>
     <string name="fd_switch_to_dial">切換為撥盤</string>
@@ -149,9 +149,8 @@
     <string name="settings_ai_model">AI 模型</string>
     <string name="settings_ai_model_need_key">請先設定 API 金鑰</string>
     <string name="settings_ai_model_choose">選擇模型</string>
-    <string name="settings_ai_model_search">搜尋模型</string>
-    <string name="settings_ai_model_type">或輸入模型名稱</string>
-    <string name="settings_ai_model_use">使用</string>
+    <string name="settings_ai_model_search">搜尋或輸入模型</string>
+    <string name="settings_ai_model_use_typed">使用「%1$s」</string>
     <string name="settings_ai_model_load_failed">無法載入模型清單</string>
     <string name="settings_ai_provider">AI 服務</string>
     <string name="settings_ai_section_service">服務</string>
@@ -1221,7 +1220,6 @@
     <string name="store_title">流程商店</string>
     <string name="store_open">從商店取得</string>
     <string name="store_search">搜尋流程</string>
-    <string name="store_clear_search">清除搜尋</string>
     <string name="store_featured">精選</string>
     <string name="store_all">全部流程</string>
     <string name="store_official">官方</string>
