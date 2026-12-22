@@ -43,9 +43,28 @@ import com.nexflow.prefs.AiProvider
 import com.nexflow.ui.common.inContainerColors
 import com.nexflow.ui.settings.label
 
+/** Longest model name worth showing in the header; past this the chip names only the service. */
+private const val CHIP_MODEL_MAX_CHARS = 16
+
+private val CLAUDE_ID = Regex("""^claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$""")
+
+/**
+ * The model as the header should write it: Claude's ids become what people call them
+ * (`claude-sonnet-5-5` → "Sonnet 5.5"), anything else is shown as it is. The sheet below keeps
+ * the exact id, which is what a request uses.
+ */
+internal fun shortModelName(provider: AiProvider, model: String): String {
+    if (provider != AiProvider.ANTHROPIC) return model
+    val match = CLAUDE_ID.matchEntire(model) ?: return model
+    val (line, major, minor) = match.destructured
+    val version = if (minor.isEmpty()) major else "$major.$minor"
+    return "${line.replaceFirstChar { it.uppercase() }} $version"
+}
+
 /**
  * Which service and model the next message goes to, in the chat's header. It is a button: the
- * answer to "which AI am I talking to" is also the way to change it.
+ * answer to "which AI am I talking to" is also the way to change it. Like the chat apps it only
+ * carries a short name; a model whose name would not fit is left to the sheet.
  */
 @Composable
 internal fun ServiceChip(service: ServiceChoice, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -55,7 +74,8 @@ internal fun ServiceChip(service: ServiceChoice, enabled: Boolean, onClick: () -
     } else {
         service.provider.label()
     }
-    val text = listOfNotNull(name, service.model).joinToString(" · ")
+    val model = service.model?.let { shortModelName(service.provider, it) }?.takeIf { it.length <= CHIP_MODEL_MAX_CHARS }
+    val text = listOfNotNull(name, model).joinToString(" · ")
     AssistChip(
         onClick = onClick,
         enabled = enabled,

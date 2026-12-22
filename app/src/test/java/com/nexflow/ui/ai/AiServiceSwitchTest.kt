@@ -122,6 +122,23 @@ class AiServiceSwitchTest {
     }
 
     @Test
+    fun `Claude's ids are written the way people say them, and a name too long for the chip is left to the sheet`() {
+        assertEquals("Sonnet 5.5", shortModelName(AiProvider.ANTHROPIC, "claude-sonnet-5-5"))
+        assertEquals("Opus 5", shortModelName(AiProvider.ANTHROPIC, "claude-opus-5"))
+        assertEquals("Haiku 4.5", shortModelName(AiProvider.ANTHROPIC, "claude-haiku-4-5-20251001"))
+        // Anything it does not recognise, and every other service's model, is shown as it is.
+        assertEquals("claude-next-gen", shortModelName(AiProvider.ANTHROPIC, "claude-next-gen"))
+        assertEquals("claude-sonnet-5-5", shortModelName(AiProvider.OPENAI, "claude-sonnet-5-5"))
+
+        val service = mutableStateOf(ServiceChoice(AiProvider.ANTHROPIC, "claude-sonnet-5-5"))
+        rule.setContent { ServiceChip(service.value, enabled = true, onClick = {}) }
+        rule.onNodeWithText("Claude · Sonnet 5.5").assertExists()
+
+        service.value = ServiceChoice(AiProvider.OPENAI, "a-model-name-far-too-long-for-a-header")
+        rule.onNodeWithText("OpenAI").assertExists()
+    }
+
+    @Test
     fun `the sheet lists the services, marks the current one, and hands back the choice`() {
         val gemini = ServiceChoice(AiProvider.GEMINI, "gemini-3.5-flash")
         val openAi = ServiceChoice(AiProvider.OPENAI, "gpt-a")
