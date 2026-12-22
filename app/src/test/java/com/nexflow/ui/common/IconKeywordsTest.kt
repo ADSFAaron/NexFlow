@@ -64,6 +64,31 @@ class IconKeywordsTest {
     }
 
     @Test
+    fun `an icon named one by one is found by its own term, and only that icon`() {
+        val k = IconKeywords.parse(items = emptyList(), iconNames = listOf("nightlight|夜燈,夜間照明"))
+
+        assertEquals(listOf("nightlight"), FlowIcons.search("夜間", k))
+    }
+
+    @Test
+    fun `the two tables are added together, once each, in catalog order`() {
+        val k = IconKeywords.parse(listOf("car|車"), listOf("directions_car|車", "nightlight|車燈"))
+
+        val found = FlowIcons.search("車", k)
+
+        assertTrue("car_rental" in found)
+        assertTrue("nightlight" in found)
+        assertEquals(FlowIcons.keys.filter { it in found }, found)
+    }
+
+    @Test
+    fun `a comment line is not an entry, even with a bar in it`() {
+        val k = IconKeywords.parse(emptyList(), listOf("# each line is icon_key|term,term"))
+
+        assertTrue(k.iconsFor("term").isEmpty())
+    }
+
+    @Test
     fun `wordOf reads the left of an item`() {
         assertEquals("car", IconKeywords.wordOf("Car|車"))
         assertNull(IconKeywords.wordOf("車"))

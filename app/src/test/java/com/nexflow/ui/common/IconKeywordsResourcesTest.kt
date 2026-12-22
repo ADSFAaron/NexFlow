@@ -16,6 +16,7 @@
 package com.nexflow.ui.common
 
 import android.content.res.Configuration
+import android.content.res.Resources
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nexflow.R
@@ -38,11 +39,17 @@ class IconKeywordsResourcesTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val pieces: Set<String> = FlowIcons.keys.flatMap { it.split('_') }.toSet()
 
-    /** The table a user of [tag] gets. */
-    private fun items(tag: String): List<String> {
+    private fun resources(tag: String): Resources {
         val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
-        return context.createConfigurationContext(config).resources.getStringArray(R.array.icon_keywords).asList()
+        return context.createConfigurationContext(config).resources
     }
+
+    /** The table a user of [tag] gets. */
+    private fun items(tag: String): List<String> = resources(tag).getStringArray(R.array.icon_keywords).asList()
+
+    /** The icon-by-icon lines a user of [tag] gets, without the comments. */
+    private fun iconNames(tag: String): List<String> = resources(tag).openRawResource(R.raw.icon_names)
+        .bufferedReader().use { it.readLines() }.filterNot { it.startsWith('#') }
 
     private val languages = listOf("en", "zh-TW", "zh-CN", "ja")
 
@@ -83,6 +90,35 @@ class IconKeywordsResourcesTest {
             val words = items(tag).mapNotNull { IconKeywords.wordOf(it) }.toSet()
             assertEquals("$tag differs from zh-TW only in: ${(words - zhTw) + (zhTw - words)}", zhTw, words)
         }
+    }
+
+    @Test
+    fun `every icon-by-icon line names a different icon in the catalog`() {
+        val catalog = FlowIcons.keys.toSet()
+        listOf("zh-TW", "zh-CN").forEach { tag ->
+            val keys = iconNames(tag).map { line ->
+                val key = IconKeywords.wordOf(line)
+                assertNotNull("$tag: not key|terms: $line", key)
+                key!!
+            }
+            assertTrue("$tag: nothing loaded", keys.size > 2000)
+            assertEquals("$tag: listed twice", keys.size, keys.toSet().size)
+            assertTrue("$tag: not in the catalog: ${keys - catalog}", catalog.containsAll(keys))
+        }
+        listOf("en", "ja").forEach { tag -> assertEquals(tag, emptyList<String>(), iconNames(tag)) }
+    }
+
+    @Test
+    fun `Chinese finds icons the word table does not reach`() {
+        fun finds(tag: String, query: String, key: String) =
+            key in FlowIcons.search(query, IconKeywords.load(resources(tag)))
+
+        assertTrue(finds("zh-TW", "夜間", "nightlight"))
+        assertTrue(finds("zh-CN", "夜间", "nightlight"))
+        assertTrue(finds("zh-TW", "簡訊", "textsms"))
+        assertTrue(finds("zh-CN", "短信", "textsms"))
+        // The word table still answers for what the generated one does not have.
+        assertTrue(finds("zh-TW", "車", "car_rental"))
     }
 
     @Test

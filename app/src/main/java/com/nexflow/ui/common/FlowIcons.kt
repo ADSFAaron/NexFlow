@@ -129,15 +129,18 @@ object FlowIcons {
      *
      * With [keywords] it also finds what the query means in the user's language: the icons whose
      * name has one of [IconKeywords.wordsFor] as a whole piece (so "車" finds `directions_car`
-     * and `directions_bus` but not `credit_card`, whose pieces are `credit` and `card`). The two
-     * kinds of match are added together, in catalog order.
+     * and `directions_bus` but not `credit_card`, whose pieces are `credit` and `card`), and the
+     * icons [IconKeywords.iconsFor] names. All matches are added together, in catalog order.
      */
     fun search(query: String, keywords: IconKeywords = IconKeywords.EMPTY): List<String> {
         val needle = query.normalizeForSearch()
         if (needle.isEmpty()) return keys
         val words = keywords.wordsFor(query)
+        val named = keywords.iconsFor(query)
         return searchIndex.mapNotNull { entry ->
-            entry.key.takeIf { entry.haystack.contains(needle) || words.any { it in entry.pieces } }
+            entry.key.takeIf {
+                entry.haystack.contains(needle) || it in named || words.any { word -> word in entry.pieces }
+            }
         }
     }
 

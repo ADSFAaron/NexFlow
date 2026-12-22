@@ -47,7 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
@@ -70,8 +71,8 @@ fun FlowIconPickerDialog(
     var query by rememberSaveable { mutableStateOf("") }
     // The catalog is ~2000 keys, so filter only when the query actually changes.
     // What people call an icon in this language ("車" for the car), so the search is not English only.
-    val keywordItems = stringArrayResource(R.array.icon_keywords)
-    val keywords = remember(keywordItems.contentHashCode()) { IconKeywords.parse(keywordItems.asList()) }
+    val resources = LocalResources.current
+    val keywords = remember(resources, LocalConfiguration.current) { IconKeywords.load(resources) }
     val visibleIcons = remember(query, keywords) { FlowIcons.search(query, keywords) }
 
     AlertDialog(
