@@ -157,6 +157,7 @@ NexExposedMenu(expanded, onDismissRequest, items)
 | 改資料庫 schema | `data/local/` ＋ migration；`DatabaseModule` **沒有** destructive fallback | `NexFlowDatabaseMigrationTest` |
 | 新增一個畫面 | `ui/<功能>/` ＋ `AppNavigation.kt` 加 route | 截圖預覽（`app/src/screenshotTest`），對話框改用 Robolectric |
 | 新增或改一個選單（overflow、下拉、挑選清單） | 用 `ui/common/ExpressiveMenu.kt` 的 `NexMenu`／`NexExposedMenu`，**不要直接寫 `DropdownMenu`**；為什麼見下面「選單」 | `ExpressiveMenuTest`；畫面要看截圖時用實機或模擬器（選單是獨立 window，截圖測試拍不到） |
+| 新增或改一個搜尋欄（篩選清單用的） | 用 `ui/common/NexSearchField.kt`，比對一律走 `ui/common/SearchMatch.kt`；**不要再手刻 `OutlinedTextField`**。對話框（底色與搜尋欄相同）要傳 `containerColor` 深一階；為什麼不直接用 `SearchBar` 見該檔 KDoc | `SearchMatchTest`、`NexSearchFieldScreenshotTest`；AI 模型面板的內容與行為是 `ModelPickerContent`（`ModelPickerContentTest`） |
 | 新增 UI 文字 | `values/`、`values-zh-rTW/`、`values-zh-rCN/`、`values-ja/` 四份 | Lint（`warningsAsErrors`，缺翻譯會擋） |
 | 改 `.flow` 格式 | `core/flow-schema`；先改 [FLOW_SCHEMA.md](FLOW_SCHEMA.md)／[v2 契約](ui-automation/FLOW_SCHEMA_V2.md) | `core/flow-schema` 的測試（含 golden 範例） |
 | 新增 MacroDroid 對照 | `core/macrodroid-compat`，先看 [MACRODROID_IMPORT.md](MACRODROID_IMPORT.md) | `MdrToFlowConverterTest` |

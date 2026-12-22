@@ -98,7 +98,7 @@
     <plurals name="fd_logic_all_hint">
         <item quantity="other">ALL：所有觸發器都要在 %1$d 分鐘內響應，流程才會執行。</item>
     </plurals>
-    <string name="fd_clear_search">清除搜尋</string>
+    <string name="search_clear">清除搜尋</string>
     <string name="fd_nothing_matches">找不到符合「%1$s」的項目</string>
     <string name="fd_no_config_needed">此類型不需要設定。</string>
     <string name="fd_switch_to_dial">切換為撥盤</string>
@@ -149,9 +149,8 @@
     <string name="settings_ai_model">AI 模型</string>
     <string name="settings_ai_model_need_key">請先設定 API 金鑰</string>
     <string name="settings_ai_model_choose">選擇模型</string>
-    <string name="settings_ai_model_search">搜尋模型</string>
-    <string name="settings_ai_model_type">或輸入模型名稱</string>
-    <string name="settings_ai_model_use">使用</string>
+    <string name="settings_ai_model_search">搜尋或輸入模型</string>
+    <string name="settings_ai_model_use_typed">使用「%1$s」</string>
     <string name="settings_ai_model_load_failed">無法載入模型清單</string>
     <string name="settings_ai_provider">AI 服務</string>
     <string name="settings_ai_section_service">服務</string>
@@ -211,8 +210,9 @@
     <string name="ai_start_over_desc_flow">清除這段對話，重新開始編輯這個流程</string>
     <string name="ai_editing_flow_intro">我已載入「%1$s」。告訴我你想怎麼調整 — 例如新增一個步驟、改時間,或換成開啟另一個 App。</string>
     <string name="ai_disclosure_title">送出之前</string>
-    <string name="ai_disclosure_gemini">你的訊息，以及正在編輯的流程（步驟與設定），會送到 Google 的 Gemini 服務來產生回覆。\n\n標頭、網址與變數裡的密碼、權杖和金鑰會自動遮住。電話號碼與聯絡人也會遮住（可在 AI 設定關閉）。其他內容，例如訊息文字，以及你在這裡輸入的字，都會照原樣送出。\n\n使用 Gemini 的免費方案時，Google 可能把收到的內容用來改善產品，也可能由人員閱讀。請不要送出機密資訊。使用 Gemini 須年滿 18 歲。</string>
-    <string name="ai_disclosure_custom">你的訊息，以及正在編輯的流程（步驟與設定），會送到你設定的服務 %1$s 來產生回覆。\n\n標頭、網址與變數裡的密碼、權杖和金鑰會自動遮住。電話號碼與聯絡人也會遮住（可在 AI 設定關閉）。其他內容，例如訊息文字，以及你在這裡輸入的字，都會照原樣送出。</string>
+    <string name="ai_disclosure_gemini">你的訊息和正在編輯的流程會送到 Google 的 Gemini。\n\n流程裡的密碼、權杖和金鑰會先遮住；電話號碼與聯絡人也會遮住，除非你在 AI 設定關閉。其他內容，包括你在這裡輸入的字，都會照原樣送出。\n\n使用 Gemini 的免費方案時，Google 可能把收到的內容用來改善產品，也可能由人員閱讀。請不要送出機密資訊。使用 Gemini 須年滿 18 歲。</string>
+    <string name="ai_disclosure_custom">你的訊息和正在編輯的流程會送到 %1$s。\n\n流程裡的密碼、權杖和金鑰會先遮住；電話號碼與聯絡人也會遮住，除非你在 AI 設定關閉。其他內容，包括你在這裡輸入的字，都會照原樣送出。</string>
+    <string name="ai_disclosure_openrouter">你的訊息和正在編輯的流程會送到 OpenRouter，再由它轉給你所選模型的提供者；各提供者有自己的資料規定。\n\n流程裡的密碼、權杖和金鑰會先遮住；電話號碼與聯絡人也會遮住，除非你在 AI 設定關閉。其他內容，包括你在這裡輸入的字，都會照原樣送出。</string>
     <string name="ai_disclosure_accept">同意並送出</string>
     <string name="ai_update_flow">更新流程</string>
     <string name="ai_save_flow">儲存流程</string>
@@ -1221,7 +1221,6 @@
     <string name="store_title">流程商店</string>
     <string name="store_open">從商店取得</string>
     <string name="store_search">搜尋流程</string>
-    <string name="store_clear_search">清除搜尋</string>
     <string name="store_featured">精選</string>
     <string name="store_all">全部流程</string>
     <string name="store_official">官方</string>

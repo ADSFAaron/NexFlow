@@ -43,11 +43,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -56,7 +53,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -77,6 +73,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nexflow.R
+import com.nexflow.ui.common.NexSearchField
+import com.nexflow.ui.common.SearchMatch
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.inContainerColors
 import com.nexflow.ui.common.settingsItemPadding
@@ -327,22 +325,11 @@ internal fun <T : Any> SearchPickerSheet(
                 .fillMaxHeight(0.92f)
                 .imePadding(),
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(searchPlaceholder) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.fd_clear_search))
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
+            NexSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = searchPlaceholder,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 4.dp),
             )
@@ -369,8 +356,7 @@ internal fun <T : Any> SearchPickerSheet(
                     }
                 } else {
                     val matches = entries.filter { entry ->
-                        entry.label.contains(q, ignoreCase = true) ||
-                            entry.description.contains(q, ignoreCase = true)
+                        SearchMatch.matches(q, entry.label, entry.description)
                     }
                     if (matches.isEmpty()) {
                         item {

@@ -138,8 +138,7 @@ object FlowIcons {
         keys.map { it to it.normalizeForSearch() }
     }
 
-    private fun String.normalizeForSearch(): String =
-        filter { it.isLetterOrDigit() }.lowercase()
+    private fun String.normalizeForSearch(): String = SearchMatch.normalize(this)
 
     /** Parses a stored "#AARRGGBB" string; null/invalid yields null (use theme default). */
     fun color(hex: String?): Color? = hex

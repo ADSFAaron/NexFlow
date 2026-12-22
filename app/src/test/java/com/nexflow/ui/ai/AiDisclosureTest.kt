@@ -122,7 +122,7 @@ class AiDisclosureTest {
     }
 
     @Test
-    fun `OpenAI and OpenRouter each name where the messages go`() {
+    fun `OpenAI names its host, OpenRouter gets its own notice because it passes the request on`() {
         AiPrefs.setApiKey(context, "AIza-test-key")
         val vm = viewModel()
         vm.sendMessage("a")
@@ -135,7 +135,16 @@ class AiDisclosureTest {
 
         AiPrefs.setProvider(context, AiProvider.OPENROUTER)
         vm.sendMessage("c")
-        assertEquals(AiDisclosure.Custom("openrouter.ai"), vm.disclosure.value)
+        assertEquals(AiDisclosure.OpenRouter, vm.disclosure.value)
+    }
+
+    @Test
+    fun `the OpenRouter notice says it hands the messages to the model's provider`() {
+        rule.setContent {
+            AiDisclosureDialog(AiDisclosure.OpenRouter, onAccept = {}, onDecline = {})
+        }
+
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_openrouter)).assertExists()
     }
 
     @Test

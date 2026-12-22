@@ -35,15 +35,20 @@ internal fun AiDisclosureDialog(disclosure: AiDisclosure, onAccept: () -> Unit, 
     AlertDialog(
         onDismissRequest = onDecline,
         title = { Text(stringResource(R.string.ai_disclosure_title)) },
-        text = {
-            Text(
-                when (disclosure) {
-                    AiDisclosure.Gemini -> stringResource(R.string.ai_disclosure_gemini)
-                    is AiDisclosure.Custom -> stringResource(R.string.ai_disclosure_custom, disclosure.host)
-                },
-            )
-        },
+        text = { AiDisclosureText(disclosure) },
         confirmButton = { TextButton(onClick = onAccept) { Text(stringResource(R.string.ai_disclosure_accept)) } },
         dismissButton = { TextButton(onClick = onDecline) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** What the notice says for [disclosure]; its own function so it can be drawn without the dialog. */
+@Composable
+internal fun AiDisclosureText(disclosure: AiDisclosure) {
+    Text(
+        when (disclosure) {
+            AiDisclosure.Gemini -> stringResource(R.string.ai_disclosure_gemini)
+            AiDisclosure.OpenRouter -> stringResource(R.string.ai_disclosure_openrouter)
+            is AiDisclosure.Custom -> stringResource(R.string.ai_disclosure_custom, disclosure.host)
+        },
     )
 }

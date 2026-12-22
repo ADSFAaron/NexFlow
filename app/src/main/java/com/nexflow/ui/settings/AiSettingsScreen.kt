@@ -17,17 +17,13 @@ package com.nexflow.ui.settings
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -39,17 +35,12 @@ import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,7 +52,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -70,7 +60,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -82,8 +71,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.R
 import com.nexflow.ai.AiServices
 import com.nexflow.ai.CustomEndpoint
-import com.nexflow.ai.ModelFilters
-import com.nexflow.ai.ModelOption
 import com.nexflow.prefs.AiPrefs
 import com.nexflow.prefs.AiProvider
 import com.nexflow.ui.common.SettingsDefaults
@@ -92,7 +79,6 @@ import com.nexflow.ui.common.SettingsItem
 import com.nexflow.ui.common.SettingsRadioItem
 import com.nexflow.ui.common.SettingsSwitchItem
 import com.nexflow.ui.common.SettingsTopAppBar
-import com.nexflow.ui.common.inContainerColors
 import kotlinx.coroutines.delay
 
 /**
@@ -575,9 +561,8 @@ internal fun SettingsTextFieldDialog(
 }
 
 /**
- * The models [provider] says its key can reach, fetched when the sheet opens, with a search box
- * (OpenRouter lists hundreds) and, always, a way to type a name instead: a list can fail to load,
- * and any filtering of it is a guess about what a model is for.
+ * The models [provider] says its key can reach, fetched when the sheet opens. The content, and
+ * why one box both searches and takes a typed name, is [ModelPickerContent].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -590,120 +575,25 @@ private fun ModelPickerSheet(
 ) {
     val modelsState by vm.modelsState.collectAsState()
     var query by remember { mutableStateOf("") }
-    var typed by remember { mutableStateOf("") }
     LaunchedEffect(provider) { vm.loadModels(provider) }
-    ModalBottomSheet(
-        onDismissRequest = {
-            onDismiss()
-            vm.resetModels()
-        },
-        scrimColor = Color.Transparent,
-    ) {
-        Text(
-            text = stringResource(R.string.settings_ai_model),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+    val close = {
+        onDismiss()
+        vm.resetModels()
+    }
+    ModalBottomSheet(onDismissRequest = close, scrimColor = Color.Transparent) {
+        ModelPickerContent(
+            state = modelsState,
+            query = query,
+            onQueryChange = { query = it },
+            selectedModel = selectedModel,
+            onPick = { model ->
+                onPicked(model)
+                close()
+            },
+            onRetry = { vm.loadModels(provider) },
         )
-        when (val state = modelsState) {
-            AiSettingsViewModel.ModelsState.Idle,
-            AiSettingsViewModel.ModelsState.Loading,
-            -> Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 32.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) { CircularProgressIndicator() }
-
-            is AiSettingsViewModel.ModelsState.Error -> Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_ai_model_load_failed) +
-                        (state.message?.let { "\n$it" } ?: ""),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = { vm.loadModels(provider) }) {
-                    Text(stringResource(R.string.action_retry))
-                }
-            }
-
-            is AiSettingsViewModel.ModelsState.Loaded -> {
-                if (state.models.size > SEARCH_FROM) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.settings_ai_model_search)) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
-                    )
-                }
-                val shown = ModelFilters.search(state.models, query)
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .selectableGroup(),
-                ) {
-                    items(shown.size) { index ->
-                        val model = shown[index]
-                        ListItem(
-                            headlineContent = { Text(model.name ?: model.id) },
-                            supportingContent = if (model.name != null) {
-                                { Text(model.id) }
-                            } else {
-                                null
-                            },
-                            leadingContent = { RadioButton(selected = selectedModel == model.id, onClick = null) },
-                            colors = ListItemDefaults.inContainerColors(),
-                            modifier = Modifier.selectable(
-                                selected = selectedModel == model.id,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    onPicked(model.id)
-                                    onDismiss()
-                                    vm.resetModels()
-                                },
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-        // Always there, even when the list is: the service decides what a key can use, and a
-        // model this app's filter hid, or one not yet listed, is still one to type.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-        ) {
-            OutlinedTextField(
-                value = typed,
-                onValueChange = { typed = it },
-                singleLine = true,
-                label = { Text(stringResource(R.string.settings_ai_model_type)) },
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(
-                enabled = typed.isNotBlank(),
-                onClick = {
-                    onPicked(typed.trim())
-                    onDismiss()
-                    vm.resetModels()
-                },
-            ) { Text(stringResource(R.string.settings_ai_model_use)) }
-        }
-        Spacer(Modifier.height(16.dp))
     }
 }
-
-/** More models than this are worth a search box. */
-private const val SEARCH_FROM = 8
 
 @Composable
 internal fun AiProvider.label(): String = stringResource(

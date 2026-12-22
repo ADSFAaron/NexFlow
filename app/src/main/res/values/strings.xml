@@ -101,7 +101,7 @@
         <item quantity="one">ALL: every trigger must fire within %1$d minute of each other.</item>
         <item quantity="other">ALL: every trigger must fire within %1$d minutes of each other.</item>
     </plurals>
-    <string name="fd_clear_search">Clear search</string>
+    <string name="search_clear">Clear search</string>
     <string name="fd_nothing_matches">Nothing matches “%1$s”</string>
     <string name="fd_no_config_needed">No configuration needed for this type.</string>
     <string name="fd_switch_to_dial">Switch to dial</string>
@@ -152,9 +152,8 @@
     <string name="settings_ai_model">AI model</string>
     <string name="settings_ai_model_need_key">Set your API key first</string>
     <string name="settings_ai_model_choose">Choose a model</string>
-    <string name="settings_ai_model_search">Search models</string>
-    <string name="settings_ai_model_type">Or type a model name</string>
-    <string name="settings_ai_model_use">Use</string>
+    <string name="settings_ai_model_search">Search or type a model</string>
+    <string name="settings_ai_model_use_typed">Use “%1$s”</string>
     <string name="settings_ai_model_load_failed">Couldn\'t load the model list</string>
     <string name="settings_ai_provider">AI service</string>
     <string name="settings_ai_section_service">Service</string>
@@ -216,8 +215,9 @@
     <string name="ai_start_over_desc_flow">Clear this conversation and start editing this flow afresh</string>
     <string name="ai_editing_flow_intro">I\'ve loaded \"%1$s\". Tell me what you\'d like to change — for example add a step, change a time, or swap the app it opens.</string>
     <string name="ai_disclosure_title">Before you send this</string>
-    <string name="ai_disclosure_gemini">Your messages, and the flow you are editing (its steps and settings), are sent to Google\'s Gemini service to write a reply.\n\nPasswords, tokens and keys in headers, web addresses and variables are hidden automatically. Phone numbers and contacts are hidden too, unless you turn that off in the AI settings. Everything else, such as message text and what you type here, is sent as it is.\n\nOn Gemini\'s free tier, Google may use what it receives to improve its products, and people may read it. Do not send anything confidential. Gemini requires you to be 18 or older.</string>
-    <string name="ai_disclosure_custom">Your messages, and the flow you are editing (its steps and settings), are sent to %1$s, the service you set up, to write a reply.\n\nPasswords, tokens and keys in headers, web addresses and variables are hidden automatically. Phone numbers and contacts are hidden too, unless you turn that off in the AI settings. Everything else, such as message text and what you type here, is sent as it is.</string>
+    <string name="ai_disclosure_gemini">Your messages and the flow you are editing are sent to Google\'s Gemini.\n\nPasswords, tokens and keys in the flow are hidden first, and so are phone numbers and contacts unless you turn that off in the AI settings. Everything else, including what you type here, is sent as it is.\n\nOn Gemini\'s free tier, Google may use what it receives to improve its products, and people may read it. Do not send anything confidential. Gemini requires you to be 18 or older.</string>
+    <string name="ai_disclosure_custom">Your messages and the flow you are editing are sent to %1$s.\n\nPasswords, tokens and keys in the flow are hidden first, and so are phone numbers and contacts unless you turn that off in the AI settings. Everything else, including what you type here, is sent as it is.</string>
+    <string name="ai_disclosure_openrouter">Your messages and the flow you are editing are sent to OpenRouter, which passes them to the provider of the model you chose. Each provider has its own data rules.\n\nPasswords, tokens and keys in the flow are hidden first, and so are phone numbers and contacts unless you turn that off in the AI settings. Everything else, including what you type here, is sent as it is.</string>
     <string name="ai_disclosure_accept">Agree and send</string>
     <string name="ai_update_flow">Update flow</string>
     <string name="ai_save_flow">Save flow</string>
@@ -1254,7 +1254,6 @@
     <string name="store_title">Flow Store</string>
     <string name="store_open">Get from the store</string>
     <string name="store_search">Search flows</string>
-    <string name="store_clear_search">Clear search</string>
     <string name="store_featured">Featured</string>
     <string name="store_all">All flows</string>
     <string name="store_official">Official</string>

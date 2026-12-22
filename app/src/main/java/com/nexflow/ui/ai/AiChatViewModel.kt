@@ -116,6 +116,9 @@ data class ServiceChoice(val provider: AiProvider, val model: String?)
 /** Where the user's messages are about to go, for the notice before the first one is sent there. */
 sealed interface AiDisclosure {
     data object Gemini : AiDisclosure
+
+    /** OpenRouter hands the request on to the provider of the model, which has its own rules. */
+    data object OpenRouter : AiDisclosure
     data class Custom(val host: String) : AiDisclosure
 }
 
@@ -241,7 +244,8 @@ class AiChatViewModel @Inject constructor(
         pendingSend = send
         _disclosure.value = when (AiPrefs.getProvider(context)) {
             AiProvider.GEMINI -> AiDisclosure.Gemini
-            // OpenAI, OpenRouter and an own address all say the same thing: who gets it.
+            AiProvider.OPENROUTER -> AiDisclosure.OpenRouter
+            // OpenAI, Claude and an own address all say the same thing: who gets it.
             else -> AiDisclosure.Custom(AiPrefs.serviceHost(context))
         }
     }
