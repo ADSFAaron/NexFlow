@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!--
+        Icon search: word → what people type for it. Left is the English word in the icon's name
+        (the car of directions_car), right is what someone in this language would search by,
+        comma-separated. Typing any part of one of them finds it. Only common concepts are covered;
+        every icon can still be found by its English name. Run IconKeywordsResourcesTest after a change.
+
+        English only needs synonyms (the icon names are already English), so this is shorter.
+        InconsistentArrays is ignored on purpose: lint assumes the items of an array line up by
+        position across languages, but here each item names its own word and is looked up by it.
+    -->
+    <string-array name="icon_keywords" tools:ignore="InconsistentArrays">
+        <item>car|vehicle,auto,automobile,driving</item>
+        <item>bus|coach,transit</item>
+        <item>taxi|cab</item>
+        <item>train|rail</item>
+        <item>subway|metro,underground</item>
+        <item>tram|streetcar</item>
+        <item>bike|bicycle,cycling</item>
+        <item>motorcycle|motorbike</item>
+        <item>scooter|moped</item>
+        <item>truck|lorry</item>
+        <item>boat|ship</item>
+        <item>airplane|plane,aeroplane</item>
+        <item>airplanemode|airplane mode,flight mode</item>
+        <item>flight|plane</item>
+        <item>directions|route,navigate</item>
+        <item>navigation|navigate,gps</item>
+        <item>location|gps,position,where</item>
+        <item>place|pin,spot</item>
+        <item>gas|fuel,petrol</item>
+        <item>parking|garage</item>
+        <item>home|house</item>
+        <item>house|home</item>
+        <item>bedtime|sleep,night</item>
+        <item>bed|sleep</item>
+        <item>work|job,office</item>
+        <item>business|company,work</item>
+        <item>medication|medicine,pill,drug</item>
+        <item>store|shop</item>
+        <item>shop|store</item>
+        <item>bathroom|toilet</item>
+        <item>restroom|toilet</item>
+        <item>bathtub|bath</item>
+        <item>dining|eat,meal</item>
+        <item>restaurant|eat,dining</item>
+        <item>cafe|coffee</item>
+        <item>coffee|cafe,tea</item>
+        <item>cake|birthday</item>
+        <item>wine|alcohol,drink</item>
+        <item>liquor|alcohol,drink</item>
+        <item>beverage|drink</item>
+        <item>light|lamp,lighting</item>
+        <item>lightbulb|idea,bulb</item>
+        <item>flashlight|torch</item>
+        <item>hvac|ac,air conditioning</item>
+        <item>thermostat|temperature</item>
+        <item>lock|secure,padlock</item>
+        <item>key|password</item>
+        <item>security|safe,protect</item>
+        <item>shield|protect</item>
+        <item>warning|alert,caution</item>
+        <item>sos|emergency,help</item>
+        <item>fire|flame</item>
+        <item>heart|love,like</item>
+        <item>favorite|like,love,star</item>
+        <item>star|favorite,rate</item>
+        <item>thumbs|like</item>
+        <item>sports|exercise</item>
+        <item>soccer|football</item>
+        <item>run|jog</item>
+        <item>running|jog</item>
+        <item>walk|stroll</item>
+        <item>sunny|sun,weather</item>
+        <item>cloudy|weather</item>
+        <item>umbrella|rain</item>
+        <item>storm|weather</item>
+        <item>moon|night</item>
+        <item>eco|green,environment</item>
+        <item>phone|call,mobile,telephone</item>
+        <item>smartphone|mobile,cell</item>
+        <item>call|phone,ring</item>
+        <item>contacts|address book,people</item>
+        <item>message|text,chat</item>
+        <item>sms|text message,text</item>
+        <item>mail|email,letter</item>
+        <item>email|mail</item>
+        <item>chat|talk,conversation</item>
+        <item>notification|alert,notify</item>
+        <item>notifications|alert,notify</item>
+        <item>alarm|wake</item>
+        <item>timer|countdown,stopwatch</item>
+        <item>clock|time</item>
+        <item>schedule|plan,agenda</item>
+        <item>calendar|date,day</item>
+        <item>history|recent,log</item>
+        <item>watch|wearable</item>
+        <item>laptop|notebook,pc</item>
+        <item>computer|pc</item>
+        <item>monitor|display,screen</item>
+        <item>headphones|earphones</item>
+        <item>earbuds|earphones</item>
+        <item>speaker|sound</item>
+        <item>mic|microphone</item>
+        <item>mute|silent</item>
+        <item>music|song,audio</item>
+        <item>movie|film</item>
+        <item>movies|film</item>
+        <item>video|film,clip</item>
+        <item>camera|photo,shoot</item>
+        <item>photo|picture,image</item>
+        <item>picture|photo,image</item>
+        <item>gallery|album,photos</item>
+        <item>screenshot|screen capture</item>
+        <item>record|capture</item>
+        <item>repeat|loop</item>
+        <item>wifi|wi-fi,wireless</item>
+        <item>bluetooth|bt</item>
+        <item>cellular|mobile data,4g,5g,lte</item>
+        <item>tethering|hotspot</item>
+        <item>cast|mirror</item>
+        <item>sync|synchronize</item>
+        <item>backup|save copy</item>
+        <item>share|send</item>
+        <item>link|url</item>
+        <item>scan|qr,barcode</item>
+        <item>battery|power,charge</item>
+        <item>charging|plug</item>
+        <item>bolt|lightning,flash</item>
+        <item>saver|save,economy</item>
+        <item>brightness|screen light</item>
+        <item>dark|night,theme</item>
+        <item>settings|preferences,options,gear</item>
+        <item>tune|adjust,sliders</item>
+        <item>tool|wrench</item>
+        <item>search|find,look</item>
+        <item>filter|funnel</item>
+        <item>add|new,create,plus</item>
+        <item>plus|add</item>
+        <item>remove|minus</item>
+        <item>delete|trash,bin,erase</item>
+        <item>trash|bin,garbage,delete</item>
+        <item>edit|pencil,change</item>
+        <item>refresh|reload</item>
+        <item>restart|reboot</item>
+        <item>check|tick,okay</item>
+        <item>done|finish,complete</item>
+        <item>cancel|abort</item>
+        <item>info|information</item>
+        <item>help|support</item>
+        <item>visibility|eye,view</item>
+        <item>fullscreen|expand</item>
+        <item>touch|tap</item>
+        <item>pin|tack</item>
+        <item>flag|mark</item>
+        <item>label|tag</item>
+        <item>tag|label</item>
+        <item>folder|directory</item>
+        <item>file|document</item>
+        <item>note|memo</item>
+        <item>notes|memo</item>
+        <item>newspaper|news</item>
+        <item>account|profile,user</item>
+        <item>person|user,profile</item>
+        <item>people|users</item>
+        <item>group|team</item>
+        <item>child|kid</item>
+        <item>family|relatives</item>
+        <item>pets|dog,cat,animal</item>
+        <item>money|cash</item>
+        <item>payment|pay</item>
+        <item>card|credit card</item>
+        <item>wallet|purse</item>
+        <item>savings|piggy bank</item>
+        <item>discount|coupon,sale</item>
+        <item>receipt|invoice,bill</item>
+        <item>delivery|courier</item>
+        <item>shipping|parcel</item>
+        <item>luggage|baggage,suitcase</item>
+        <item>travel|trip,vacation</item>
+        <item>web|internet,website</item>
+        <item>browser|internet</item>
+        <item>translate|language</item>
+        <item>code|programming</item>
+        <item>bug|insect</item>
+        <item>auto|automatic</item>
+        <item>widgets|gadgets</item>
+        <item>apps|applications</item>
+        <item>shortcut|quick</item>
+        <item>switch|toggle</item>
+        <item>toggle|switch</item>
+        <item>disturb|dnd,do not disturb,silent</item>
+        <item>vibration|vibrate,haptic</item>
+        <item>snooze|later,delay</item>
+        <item>recycling|recycle</item>
+        <item>repair|fix</item>
+        <item>cleaning|clean,tidy</item>
+    </string-array>
+</resources>

@@ -126,16 +126,26 @@ object FlowIcons {
      * Keys containing [query] as a substring, with separators stripped from both sides — so
      * "wbsunny", "wb sunny" and "wb_sunny" all find `wb_sunny`, and "car" finds both
      * `directions_car` and `car_rental`. A blank query returns the whole catalog.
+     *
+     * With [keywords] it also finds what the query means in the user's language: the icons whose
+     * name has one of [IconKeywords.wordsFor] as a whole piece (so "車" finds `directions_car`
+     * and `directions_bus` but not `credit_card`, whose pieces are `credit` and `card`). The two
+     * kinds of match are added together, in catalog order.
      */
-    fun search(query: String): List<String> {
+    fun search(query: String, keywords: IconKeywords = IconKeywords.EMPTY): List<String> {
         val needle = query.normalizeForSearch()
         if (needle.isEmpty()) return keys
-        return searchIndex.mapNotNull { (key, haystack) -> key.takeIf { haystack.contains(needle) } }
+        val words = keywords.wordsFor(query)
+        return searchIndex.mapNotNull { entry ->
+            entry.key.takeIf { entry.haystack.contains(needle) || words.any { it in entry.pieces } }
+        }
     }
 
-    /** key to its searchable form, built once — [search] runs on every keystroke. */
-    private val searchIndex: List<Pair<String, String>> by lazy {
-        keys.map { it to it.normalizeForSearch() }
+    /** An icon's key, its searchable form, and the pieces of its name — built once; [search] runs on every keystroke. */
+    private class Indexed(val key: String, val haystack: String, val pieces: Set<String>)
+
+    private val searchIndex: List<Indexed> by lazy {
+        keys.map { Indexed(it, it.normalizeForSearch(), it.split('_').toSet()) }
     }
 
     private fun String.normalizeForSearch(): String = SearchMatch.normalize(this)
