@@ -63,6 +63,17 @@ class AiCatalogTest {
     }
 
     @Test
+    fun `a draft built in the chat keeps its look only if the model repeats it`() {
+        // Found on a real phone: asked to "make it red", the model resent the draft without its
+        // icon, and a draft has no saved flow for the app to merge it with. Only a flow the
+        // user opened from their saved ones is kept by the app.
+        val instruction = AiCatalog.systemInstruction(context)
+
+        assertTrue("repeat the same icon and icon_color" in instruction)
+        assertTrue("only for a saved flow" in instruction.lowercase())
+    }
+
+    @Test
     fun `create_flow offers icon and icon_color, with the colours as the only choices`() {
         val schema = AiTools.tools().single().functionDeclarations.first { it.name == AiTools.CREATE_FLOW }.parameters!!
         val properties = schema["properties"]!!.jsonObject

@@ -17,9 +17,14 @@ package com.nexflow.prefs
 
 import android.content.Context
 import androidx.core.content.edit
+import com.nexflow.ai.AiServices
 import com.nexflow.ai.CustomEndpoint
 
-enum class AiProvider { GEMINI, CUSTOM }
+/**
+ * The service the assistant talks to. Each keeps its own key and model, so choosing another and
+ * coming back costs nothing to re-enter. The names are what is stored: never rename one.
+ */
+enum class AiProvider { GEMINI, OPENAI, OPENROUTER, CUSTOM }
 
 object AiPrefs {
     // Separate prefs file (not "nexflow_settings") so the user-supplied API key can be
@@ -32,17 +37,20 @@ object AiPrefs {
     private const val KEY_CUSTOM_BASE_URL = "custom_base_url"
     private const val KEY_CUSTOM_API_KEY = "custom_api_key"
     private const val KEY_CUSTOM_MODEL = "custom_model"
+    private const val KEY_OPENAI_API_KEY = "openai_api_key"
+    private const val KEY_OPENAI_MODEL = "openai_model"
+    private const val KEY_OPENROUTER_API_KEY = "openrouter_api_key"
+    private const val KEY_OPENROUTER_MODEL = "openrouter_model"
     private const val KEY_DISCLOSED_SERVICE = "disclosed_service"
     private const val KEY_HIDE_PERSONAL = "hide_personal"
 
     const val DEFAULT_MODEL = "gemini-3.5-flash"
 
+    /** The chosen service; Gemini until one is chosen, and for any value this build does not know. */
     fun getProvider(context: Context): AiProvider =
-        if (prefs(context).getString(KEY_PROVIDER, null) == AiProvider.CUSTOM.name) {
-            AiProvider.CUSTOM
-        } else {
-            AiProvider.GEMINI
-        }
+        prefs(context).getString(KEY_PROVIDER, null)
+            ?.let { stored -> AiProvider.entries.firstOrNull { it.name == stored } }
+            ?: AiProvider.GEMINI
 
     fun setProvider(context: Context, provider: AiProvider) {
         prefs(context).edit { putString(KEY_PROVIDER, provider.name) }
@@ -96,19 +104,89 @@ object AiPrefs {
         prefs(context).edit { putString(KEY_CUSTOM_MODEL, model.trim()) }
     }
 
-    /** Whether the assistant can run at all with the service that's selected. */
-    fun isConfigured(context: Context): Boolean = when (getProvider(context)) {
-        AiProvider.GEMINI -> getApiKey(context) != null
-        AiProvider.CUSTOM -> getCustomEndpoint(context) != null
+    /*
+     * The services with a fixed address (OpenAI, OpenRouter): a key and a model each. The model
+     * has no default, because what a key can use is for the service to say, not for this app to
+     * guess: the picker fills it in.
+     */
+
+    fun getServiceKey(context: Context, provider: AiProvider): String? = when (provider) {
+        AiProvider.GEMINI -> getApiKey(context)
+        AiProvider.CUSTOM -> getCustomApiKey(context)
+        AiProvider.OPENAI -> prefs(context).getString(KEY_OPENAI_API_KEY, null)?.takeIf { it.isNotBlank() }
+        AiProvider.OPENROUTER -> prefs(context).getString(KEY_OPENROUTER_API_KEY, null)?.takeIf { it.isNotBlank() }
+    }
+
+    /** Blank clears it. */
+    fun setServiceKey(context: Context, provider: AiProvider, key: String?) {
+        when (provider) {
+            AiProvider.GEMINI -> setApiKey(context, key)
+            AiProvider.CUSTOM -> setCustomApiKey(context, key)
+            AiProvider.OPENAI -> prefs(context).edit { putOrRemove(KEY_OPENAI_API_KEY, key) }
+            AiProvider.OPENROUTER -> prefs(context).edit { putOrRemove(KEY_OPENROUTER_API_KEY, key) }
+        }
+    }
+
+    /** The model chosen for [provider], or null when none has been chosen yet (Gemini always has one). */
+    fun getServiceModel(context: Context, provider: AiProvider): String? = when (provider) {
+        AiProvider.GEMINI -> getModel(context)
+        AiProvider.CUSTOM -> getCustomModel(context)
+        AiProvider.OPENAI -> prefs(context).getString(KEY_OPENAI_MODEL, null)?.takeIf { it.isNotBlank() }
+        AiProvider.OPENROUTER -> prefs(context).getString(KEY_OPENROUTER_MODEL, null)?.takeIf { it.isNotBlank() }
+    }
+
+    fun setServiceModel(context: Context, provider: AiProvider, model: String) {
+        when (provider) {
+            AiProvider.GEMINI -> setModel(context, model)
+            AiProvider.CUSTOM -> setCustomModel(context, model)
+            AiProvider.OPENAI -> prefs(context).edit { putString(KEY_OPENAI_MODEL, model.trim()) }
+            AiProvider.OPENROUTER -> prefs(context).edit { putString(KEY_OPENROUTER_MODEL, model.trim()) }
+        }
+    }
+
+    private fun android.content.SharedPreferences.Editor.putOrRemove(name: String, value: String?) {
+        if (value.isNullOrBlank()) remove(name) else putString(name, value.trim())
     }
 
     /**
-     * Who the selected service is, for telling the user where their messages go and for noticing
-     * when that changes: `gemini`, or `custom:<host>` for an own endpoint.
+     * Where an OpenAI-style request for [provider] goes, or null when it can't be sent yet (no
+     * key, no model, no address). Not for Gemini, which has its own client.
      */
-    fun serviceId(context: Context): String = when (getProvider(context)) {
+    fun chatEndpoint(context: Context, provider: AiProvider): CustomEndpoint? = when (provider) {
+        AiProvider.GEMINI -> null
+        AiProvider.CUSTOM -> getCustomEndpoint(context)
+        AiProvider.OPENAI, AiProvider.OPENROUTER -> {
+            val baseUrl = AiServices.of(provider).baseUrl
+            val key = getServiceKey(context, provider)
+            val model = getServiceModel(context, provider)
+            if (baseUrl != null && key != null && model != null) CustomEndpoint(baseUrl, key, model) else null
+        }
+    }
+
+    /** Whether [provider] has everything the assistant needs to run with it. */
+    fun isConfigured(context: Context, provider: AiProvider): Boolean = when (provider) {
+        AiProvider.GEMINI -> getApiKey(context) != null
+        else -> chatEndpoint(context, provider) != null
+    }
+
+    /** Whether the assistant can run at all with the service that's selected. */
+    fun isConfigured(context: Context): Boolean = isConfigured(context, getProvider(context))
+
+    /**
+     * Who the selected service is, for telling the user where their messages go and for noticing
+     * when that changes: `gemini`, `openai`, `openrouter`, or `custom:<host>` for an own endpoint.
+     */
+    fun serviceId(context: Context): String = when (val provider = getProvider(context)) {
         AiProvider.GEMINI -> "gemini"
+        AiProvider.OPENAI, AiProvider.OPENROUTER -> provider.name.lowercase()
         AiProvider.CUSTOM -> "custom:" + (customHost(getCustomBaseUrl(context)) ?: "")
+    }
+
+    /** The domain the selected service's messages go to; empty when a custom service has no address yet. */
+    fun serviceHost(context: Context): String = when (val provider = getProvider(context)) {
+        AiProvider.GEMINI -> "generativelanguage.googleapis.com"
+        AiProvider.CUSTOM -> customHost(getCustomBaseUrl(context)).orEmpty()
+        else -> AiServices.of(provider).host.orEmpty()
     }
 
     /** The domain a custom endpoint points at, or null when none is set. */

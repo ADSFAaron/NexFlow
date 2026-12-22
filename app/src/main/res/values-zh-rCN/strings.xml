@@ -139,8 +139,8 @@
     <string name="settings_title">设置</string>
     <string name="settings_section_general">通用</string>
     <string name="settings_section_ai">AI 助手</string>
-    <string name="settings_ai_api_key">Gemini API 密钥</string>
-    <string name="settings_ai_api_key_desc">仅存储在此设备,且不会随备份上传。可在 aistudio.google.com 免费获取。</string>
+    <string name="settings_ai_api_key">API 密钥</string>
+    <string name="settings_ai_api_key_desc">仅存储在此设备,且不会随备份上传。</string>
     <string name="settings_ai_api_key_hint">粘贴您的 API 密钥</string>
     <string name="settings_ai_api_key_set">已设置</string>
     <string name="settings_ai_api_key_unset">尚未设置 — AI 助手需要此密钥</string>
@@ -148,6 +148,10 @@
     <string name="settings_ai_api_key_hide">隐藏 API 密钥</string>
     <string name="settings_ai_model">AI 模型</string>
     <string name="settings_ai_model_need_key">请先设置 API 密钥</string>
+    <string name="settings_ai_model_choose">选择模型</string>
+    <string name="settings_ai_model_search">搜索模型</string>
+    <string name="settings_ai_model_type">或输入模型名称</string>
+    <string name="settings_ai_model_use">使用</string>
     <string name="settings_ai_model_load_failed">无法加载模型列表</string>
     <string name="settings_ai_provider">AI 服务</string>
     <string name="settings_ai_section_service">服务</string>
@@ -159,8 +163,12 @@
     <!-- "Google Gemini · gemini-3.5-flash": the service in use and its model -->
     <string name="settings_ai_summary">%1$s · %2$s</string>
     <string name="settings_ai_provider_gemini">Google Gemini</string>
+    <string name="settings_ai_provider_openai">OpenAI</string>
+    <string name="settings_ai_provider_openrouter">OpenRouter</string>
+    <string name="settings_ai_openai_desc">消息会发送到 api.openai.com，并计入您的 OpenAI 账户费用。NexFlow 会要求 OpenAI 不要存储响应。</string>
+    <string name="settings_ai_openrouter_desc">消息会发送到 openrouter.ai，再由它转给模型的提供方，并计入您的 OpenRouter 账户费用。</string>
     <string name="settings_ai_provider_custom">其他服务（OpenAI 兼容）</string>
-    <string name="settings_ai_custom_desc">实验功能。适用于 OpenAI、OpenRouter、Ollama 等服务，效果取决于模型。您的消息、附加的图片，以及用 AI 修改的流程的完整设置（包括其中的令牌或密码）都会发送到这个地址。</string>
+    <string name="settings_ai_custom_desc">实验功能。适用于 Ollama、Groq 等沿用 OpenAI Chat Completions 格式的其他服务，效果取决于模型。您的消息、附加的图片，以及用 AI 修改的流程的完整设置（包括其中的令牌或密码）都会发送到这个地址。</string>
     <string name="settings_ai_custom_url">服务地址</string>
     <string name="settings_ai_custom_url_error">请输入以 https:// 开头的地址。http:// 只能用于 localhost。</string>
     <string name="settings_ai_custom_key">API 密钥（选填）</string>
@@ -188,7 +196,7 @@
         <item quantity="other">已用 %1$d tokens</item>
     </plurals>
     <string name="ai_retry">重试</string>
-    <string name="ai_key_get">免费获取 API 密钥</string>
+    <string name="ai_key_get">获取 API 密钥</string>
     <string name="ai_thinking">思考中…</string>
     <string name="ai_step_contacting">正在与 AI 服务通信…</string>
     <string name="ai_step_searching_apps">正在搜索已安装的应用…</string>
@@ -208,8 +216,8 @@
     <string name="ai_save_flow">保存流程</string>
     <string name="ai_flow_saved">已保存</string>
     <string name="ai_flow_disabled_note">流程以停用状态保存 — 请先查看内容、授予所需权限后再启用。</string>
-    <string name="ai_key_missing_title">需要 Gemini API 密钥</string>
-    <string name="ai_key_missing_body">请先在设置中添加您的 Gemini API 密钥。可在 aistudio.google.com 免费获取。</string>
+    <string name="ai_key_missing_title">尚未设置 AI 服务</string>
+    <string name="ai_key_missing_body">请先在设置中选择 AI 服务并添加它的 API 密钥，才能使用 AI 助手。</string>
     <string name="ai_key_missing_button">打开设置</string>
     <string name="ai_error_invalid_key">API 密钥被拒绝。请到设置检查。</string>
     <string name="ai_error_rate_limited">等待后仍超过服务每分钟的请求上限。请过一分钟再试，或到设置换一个模型——每个模型的额度是分开计算的。</string>
@@ -224,6 +232,11 @@
     </plurals>
     <string name="ai_error_unavailable">AI 服务当前负载过高，自动重试后仍无法处理。这是服务端的情况，通常几分钟内就会恢复。请稍后再试，或到设置中改用其他模型。</string>
     <string name="ai_error_model_not_found">找不到模型。请到设置选择其他模型。</string>
+    <string name="ai_service_title">AI 服务</string>
+    <string name="ai_service_custom_short">其他</string>
+    <string name="ai_service_settings">到设置管理密钥与模型</string>
+    <string name="ai_error_out_of_credit">这个 API 密钥所属账户的额度或余额已用完。请向该服务确认计费，或到设置改用其他服务。</string>
+    <string name="ai_error_needs_responses">这个 OpenAI 模型无法通过“其他服务”使用，因为它只支持 OpenAI 较新的 Responses API。请到设置把服务改选为“OpenAI”。</string>
     <string name="ai_error_network">网络错误。请检查连接后再试。</string>
     <string name="ai_error_generic">发生错误:%1$s</string>
     <string name="ai_mic_content_desc">语音输入</string>

@@ -69,6 +69,12 @@ sealed class GeminiException(message: String) : Exception(message) {
      */
     class Unavailable(message: String) : GeminiException(message)
     class ModelNotFound(message: String) : GeminiException(message)
+
+    /**
+     * An OpenAI model that Chat Completions cannot serve with tools (the newer reasoning models).
+     * The fix is the OpenAI service, which speaks the Responses API, not another attempt.
+     */
+    class NeedsResponsesApi(message: String) : GeminiException(message)
     class Network(message: String) : GeminiException(message)
     class Unknown(message: String) : GeminiException(message)
 }
@@ -92,7 +98,7 @@ class GeminiClient @Inject constructor(
         model: String,
         request: GenerateContentRequest,
     ): Result<GenerateContentResponse> = runCatching {
-        val requestBody = json.encodeToString(GenerateContentRequest.serializer(), request)
+        val requestBody = json.encodeToString(GenerateContentRequest.serializer(), request.withoutProviderItems())
         Log.d(TAG, "generateContent → model=$model, ${request.contents.size} contents, ${requestBody.length} chars")
         logLongDebug("generateContent request", requestBody)
         val response = try {
@@ -136,7 +142,7 @@ class GeminiClient @Inject constructor(
         model: String,
         request: GenerateContentRequest,
     ): Flow<GenerateContentResponse> = flow {
-        val requestBody = json.encodeToString(GenerateContentRequest.serializer(), request)
+        val requestBody = json.encodeToString(GenerateContentRequest.serializer(), request.withoutProviderItems())
         Log.d(TAG, "streamGenerateContent → model=$model, ${request.contents.size} contents")
         logLongDebug("streamGenerateContent request", requestBody)
         val statement = httpClient.preparePost("$BASE_URL/models/$model:streamGenerateContent") {

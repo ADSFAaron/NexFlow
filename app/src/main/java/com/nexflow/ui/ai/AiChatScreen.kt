@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.key
-import androidx.core.net.toUri
 import com.nexflow.ui.common.inContainerColors
 import androidx.compose.material.icons.outlined.RestartAlt
 import com.nexflow.ui.common.SettingsGroupTitle
@@ -122,7 +121,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -242,6 +240,8 @@ fun AiChatScreen(
     val conversationId by vm.conversationId.collectAsState()
     val listState = remember(conversationId) { LazyListState() }
     var showMenu by remember { mutableStateOf(false) }
+    var showServices by remember { mutableStateOf(false) }
+    val service by vm.service.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -328,6 +328,22 @@ fun AiChatScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    if (showServices) {
+        ServiceSheet(
+            choices = remember { vm.serviceChoices() },
+            current = service,
+            onPick = {
+                vm.selectService(it.provider)
+                showServices = false
+            },
+            onOpenSettings = {
+                showServices = false
+                onOpenSettings()
+            },
+            onDismiss = { showServices = false },
+        )
     }
 
     // In flow-edit mode the bar carries the flow's own icon and name — they are what identify
@@ -453,6 +469,12 @@ fun AiChatScreen(
                     scrolledContainerColor = Color.Transparent,
                 ),
                 navigationIcon = { SettingsBackButton(onBack) },
+                actions = {
+                    // Nothing to switch before a service is set up; the screen says so by itself.
+                    if (!uiState.apiKeyMissing) {
+                        ServiceChip(service, enabled = !uiState.isThinking, onClick = { showServices = true })
+                    }
+                },
                 title = {
                     if (editingFlow == null) {
                         Text(stringResource(R.string.ai_chat_title))
@@ -1043,7 +1065,6 @@ internal fun GreetingContent(
 
 @Composable
 private fun ApiKeyMissingContent(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1069,23 +1090,10 @@ private fun ApiKeyMissingContent(onOpenSettings: () -> Unit, modifier: Modifier 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
+            // Where to get a key depends on the service chosen, and the settings page links to
+            // it; this screen only has to get the user there.
             Button(onClick = onOpenSettings) {
                 Text(stringResource(R.string.ai_key_missing_button))
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                "https://aistudio.google.com/apikey".toUri(),
-                            ),
-                        )
-                    }
-                },
-            ) {
-                Text(stringResource(R.string.ai_key_get))
             }
         }
     }

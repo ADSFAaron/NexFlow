@@ -142,8 +142,8 @@
     <string name="settings_title">Settings</string>
     <string name="settings_section_general">General</string>
     <string name="settings_section_ai">AI assistant</string>
-    <string name="settings_ai_api_key">Gemini API key</string>
-    <string name="settings_ai_api_key_desc">Stored only on this device and excluded from backups. Get a free key at aistudio.google.com.</string>
+    <string name="settings_ai_api_key">API key</string>
+    <string name="settings_ai_api_key_desc">Stored only on this device and excluded from backups.</string>
     <string name="settings_ai_api_key_hint">Paste your API key</string>
     <string name="settings_ai_api_key_set">Configured</string>
     <string name="settings_ai_api_key_unset">Not set — required for the AI assistant</string>
@@ -151,6 +151,10 @@
     <string name="settings_ai_api_key_hide">Hide API key</string>
     <string name="settings_ai_model">AI model</string>
     <string name="settings_ai_model_need_key">Set your API key first</string>
+    <string name="settings_ai_model_choose">Choose a model</string>
+    <string name="settings_ai_model_search">Search models</string>
+    <string name="settings_ai_model_type">Or type a model name</string>
+    <string name="settings_ai_model_use">Use</string>
     <string name="settings_ai_model_load_failed">Couldn\'t load the model list</string>
     <string name="settings_ai_provider">AI service</string>
     <string name="settings_ai_section_service">Service</string>
@@ -162,8 +166,12 @@
     <!-- "Google Gemini · gemini-3.5-flash": the service in use and its model -->
     <string name="settings_ai_summary">%1$s · %2$s</string>
     <string name="settings_ai_provider_gemini">Google Gemini</string>
+    <string name="settings_ai_provider_openai">OpenAI</string>
+    <string name="settings_ai_provider_openrouter">OpenRouter</string>
+    <string name="settings_ai_openai_desc">Messages go to api.openai.com and are billed to your OpenAI account. NexFlow asks OpenAI not to store the responses.</string>
+    <string name="settings_ai_openrouter_desc">Messages go to openrouter.ai, which passes them on to the model\'s provider, and are billed to your OpenRouter account.</string>
     <string name="settings_ai_provider_custom">Other service (OpenAI-compatible)</string>
-    <string name="settings_ai_custom_desc">Experimental. Works with OpenAI, OpenRouter, Ollama and similar services; how well depends on the model. Your messages, any images you attach, and the full settings of flows you edit with AI, including tokens or passwords in them, go to this address.</string>
+    <string name="settings_ai_custom_desc">For other services that copy OpenAI\'s Chat Completions format, such as Ollama or Groq; how well it works depends on the model. Your messages, any images you attach, and the full settings of flows you edit with AI, including tokens or passwords in them, go to this address.</string>
     <string name="settings_ai_custom_url">Base URL</string>
     <string name="settings_ai_custom_url_error">Enter an https:// address. http:// only works for localhost.</string>
     <string name="settings_ai_custom_key">API key (optional)</string>
@@ -193,7 +201,7 @@
         <item quantity="other">%1$d tokens used</item>
     </plurals>
     <string name="ai_retry">Retry</string>
-    <string name="ai_key_get">Get a free API key</string>
+    <string name="ai_key_get">Get an API key</string>
     <string name="ai_thinking">Thinking…</string>
     <string name="ai_step_contacting">Contacting the AI service…</string>
     <string name="ai_step_searching_apps">Searching installed apps…</string>
@@ -213,8 +221,8 @@
     <string name="ai_save_flow">Save flow</string>
     <string name="ai_flow_saved">Saved</string>
     <string name="ai_flow_disabled_note">The flow is saved disabled — review it, grant any permissions, then enable it.</string>
-    <string name="ai_key_missing_title">Gemini API key required</string>
-    <string name="ai_key_missing_body">Add your Gemini API key in Settings to use the AI assistant. You can get a free key at aistudio.google.com.</string>
+    <string name="ai_key_missing_title">AI service not set up</string>
+    <string name="ai_key_missing_body">Choose an AI service and add its API key in Settings to use the AI assistant.</string>
     <string name="ai_key_missing_button">Open Settings</string>
     <string name="ai_error_invalid_key">The API key was rejected. Check it in Settings.</string>
     <string name="ai_error_rate_limited">The service\'s per-minute request limit was still reached after waiting. Try again in a minute, or pick another model in Settings — each model has its own quota.</string>
@@ -230,6 +238,11 @@
     </plurals>
     <string name="ai_error_unavailable">The AI service is overloaded and didn\'t respond after several retries. This is on the service\'s side and usually clears up within minutes. Try again shortly, or pick another model in Settings.</string>
     <string name="ai_error_model_not_found">Model not found. Pick another model in Settings.</string>
+    <string name="ai_service_title">AI service</string>
+    <string name="ai_service_custom_short">Other</string>
+    <string name="ai_service_settings">Keys and models in Settings</string>
+    <string name="ai_error_out_of_credit">The account behind this API key is out of credit or quota. Check billing with the service, or pick another service in Settings.</string>
+    <string name="ai_error_needs_responses">This OpenAI model can\'t be used through \"Other service\", because it only works with OpenAI\'s newer Responses API. Choose \"OpenAI\" as the service in Settings instead.</string>
     <string name="ai_error_network">Network error. Check your connection and try again.</string>
     <string name="ai_error_generic">Something went wrong: %1$s</string>
     <string name="ai_mic_content_desc">Voice input</string>

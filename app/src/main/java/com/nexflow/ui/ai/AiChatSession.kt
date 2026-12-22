@@ -29,6 +29,7 @@ import com.nexflow.data.store.FlowSecrets
 import com.nexflow.data.store.SecretMask
 import com.nexflow.data.toFlowJson
 import com.nexflow.prefs.AiPrefs
+import com.nexflow.prefs.AiProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.ZoneId
@@ -393,12 +394,17 @@ class AiChatSession @Inject constructor(
     private fun GeminiException.toUserMessage(): String = when (this) {
         is GeminiException.InvalidKey -> context.getString(R.string.ai_error_invalid_key)
         is GeminiException.RateLimited -> when {
-            noQuota -> context.getString(R.string.ai_error_quota_not_in_tier)
+            // Google's "this model is not in your plan" advice is about Google; the other
+            // services mean "out of credit" by the same signal.
+            noQuota && AiPrefs.getProvider(context) == AiProvider.GEMINI ->
+                context.getString(R.string.ai_error_quota_not_in_tier)
+            noQuota -> context.getString(R.string.ai_error_out_of_credit)
             daily -> context.getString(R.string.ai_error_quota_daily, dailyQuotaResetTime())
             else -> context.getString(R.string.ai_error_rate_limited)
         }
         is GeminiException.Unavailable -> context.getString(R.string.ai_error_unavailable)
         is GeminiException.ModelNotFound -> context.getString(R.string.ai_error_model_not_found)
+        is GeminiException.NeedsResponsesApi -> context.getString(R.string.ai_error_needs_responses)
         is GeminiException.Network -> context.getString(R.string.ai_error_network)
         is GeminiException.Unknown -> context.getString(R.string.ai_error_generic, message ?: "")
     }

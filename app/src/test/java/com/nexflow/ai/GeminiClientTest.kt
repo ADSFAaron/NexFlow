@@ -16,7 +16,16 @@
 package com.nexflow.ai
 
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
 import io.mockk.mockk
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
@@ -26,6 +35,36 @@ import org.junit.jupiter.api.Test
 class GeminiClientTest {
 
     private val client = GeminiClient(mockk<HttpClient>())
+
+    @Test
+    fun `what another service wrote into the history is not sent to Gemini`() = runTest {
+        var sent = ""
+        val gemini = GeminiClient(
+            HttpClient(
+                MockEngine { request ->
+                    sent = (request.body as TextContent).text
+                    respond("data: {}\n\n", io.ktor.http.HttpStatusCode.OK, headersOf())
+                },
+            ) { install(HttpTimeout) },
+        )
+        val history = GenerateContentRequest(
+            contents = listOf(
+                GeminiContent(role = "user", parts = listOf(GeminiPart(text = "hi"))),
+                GeminiContent(
+                    role = "model",
+                    parts = listOf(
+                        GeminiPart(thought = true, providerItem = ProviderItem("gpt-test", buildJsonObject {})),
+                        GeminiPart(text = "hello"),
+                    ),
+                ),
+            ),
+        )
+
+        gemini.streamGenerateContent("key", "gemini-test", history).toList()
+
+        assertTrue("hello" in sent)
+        assertFalse("providerItem" in sent, sent)
+    }
 
     // --- HTTP error mapping -------------------------------------------------
 

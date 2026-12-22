@@ -51,8 +51,8 @@ private fun AiSettingsPreview(state: AiSettingsState) {
                 contentPadding = PaddingValues(top = innerPadding.calculateTopPadding(), bottom = 24.dp),
                 onProviderSelected = {},
                 onEdit = {},
-                onPickGeminiModel = {},
-                onGetGeminiKey = {},
+                onPickModel = {},
+                onGetKey = {},
             )
         }
     }
@@ -70,6 +70,25 @@ fun AiSettingsGemini() {
             customUrl = null,
             customKeySet = false,
             customModel = null,
+        ),
+    )
+}
+
+/** OpenAI with its key in but no model chosen yet: the model row carries the warning. */
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun AiSettingsOpenAiNeedsModel() {
+    AiSettingsPreview(
+        AiSettingsState(
+            provider = AiProvider.OPENAI,
+            geminiKeySet = true,
+            geminiModel = "gemini-3.5-flash",
+            customUrl = null,
+            customKeySet = false,
+            customModel = null,
+            openAiKeySet = true,
+            openAiModel = null,
         ),
     )
 }

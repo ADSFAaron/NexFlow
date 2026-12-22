@@ -122,6 +122,23 @@ class AiDisclosureTest {
     }
 
     @Test
+    fun `OpenAI and OpenRouter each name where the messages go`() {
+        AiPrefs.setApiKey(context, "AIza-test-key")
+        val vm = viewModel()
+        vm.sendMessage("a")
+        vm.acceptDisclosure()
+
+        AiPrefs.setProvider(context, AiProvider.OPENAI)
+        vm.sendMessage("b")
+        assertEquals(AiDisclosure.Custom("api.openai.com"), vm.disclosure.value)
+        vm.acceptDisclosure()
+
+        AiPrefs.setProvider(context, AiProvider.OPENROUTER)
+        vm.sendMessage("c")
+        assertEquals(AiDisclosure.Custom("openrouter.ai"), vm.disclosure.value)
+    }
+
+    @Test
     fun `the dialog names the service and answers through its buttons`() {
         var accepted = false
         rule.setContent {

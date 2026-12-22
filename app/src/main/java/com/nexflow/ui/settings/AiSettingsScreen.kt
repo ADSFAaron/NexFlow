@@ -61,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -80,7 +81,10 @@ import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.BuildConfig
 import com.nexflow.R
+import com.nexflow.ai.AiServices
 import com.nexflow.ai.CustomEndpoint
+import com.nexflow.ai.ModelFilters
+import com.nexflow.ai.ModelOption
 import com.nexflow.prefs.AiPrefs
 import com.nexflow.prefs.AiProvider
 import com.nexflow.ui.common.SettingsDefaults
@@ -91,8 +95,6 @@ import com.nexflow.ui.common.SettingsSwitchItem
 import com.nexflow.ui.common.SettingsTopAppBar
 import com.nexflow.ui.common.inContainerColors
 import kotlinx.coroutines.delay
-
-private const val GEMINI_KEY_URL = "https://aistudio.google.com/apikey"
 
 /**
  * Everything the AI settings page shows, read in one go from [AiPrefs] — and re-read after
@@ -106,11 +108,32 @@ internal data class AiSettingsState(
     val customKeySet: Boolean,
     val customModel: String?,
     val hidePersonal: Boolean = true,
+    val openAiKeySet: Boolean = false,
+    val openAiModel: String? = null,
+    val openRouterKeySet: Boolean = false,
+    val openRouterModel: String? = null,
 ) {
+    /** The model chosen for [provider], or null when it has none yet. */
+    fun modelOf(provider: AiProvider): String? = when (provider) {
+        AiProvider.GEMINI -> geminiModel
+        AiProvider.OPENAI -> openAiModel
+        AiProvider.OPENROUTER -> openRouterModel
+        AiProvider.CUSTOM -> customModel
+    }
+
+    fun keySetOf(provider: AiProvider): Boolean = when (provider) {
+        AiProvider.GEMINI -> geminiKeySet
+        AiProvider.OPENAI -> openAiKeySet
+        AiProvider.OPENROUTER -> openRouterKeySet
+        AiProvider.CUSTOM -> customKeySet
+    }
+
     /** Whether the assistant can run with the selected service — same rule as AiPrefs.isConfigured. */
     val configured: Boolean
         get() = when (provider) {
             AiProvider.GEMINI -> geminiKeySet
+            AiProvider.OPENAI -> openAiKeySet && openAiModel != null
+            AiProvider.OPENROUTER -> openRouterKeySet && openRouterModel != null
             AiProvider.CUSTOM -> customUrl != null && customModel != null
         }
 
@@ -123,23 +146,33 @@ internal data class AiSettingsState(
             customKeySet = AiPrefs.getCustomApiKey(context) != null,
             customModel = AiPrefs.getCustomModel(context),
             hidePersonal = AiPrefs.hidesPersonal(context),
+            openAiKeySet = AiPrefs.getServiceKey(context, AiProvider.OPENAI) != null,
+            openAiModel = AiPrefs.getServiceModel(context, AiProvider.OPENAI),
+            openRouterKeySet = AiPrefs.getServiceKey(context, AiProvider.OPENROUTER) != null,
+            openRouterModel = AiPrefs.getServiceModel(context, AiProvider.OPENROUTER),
         )
     }
 }
 
 /** The fields edited one at a time, each in a dialog of its own. */
-internal enum class AiField { GEMINI_KEY, CUSTOM_URL, CUSTOM_KEY, CUSTOM_MODEL }
+internal enum class AiField(val keyOf: AiProvider? = null) {
+    GEMINI_KEY(AiProvider.GEMINI),
+    OPENAI_KEY(AiProvider.OPENAI),
+    OPENROUTER_KEY(AiProvider.OPENROUTER),
+    CUSTOM_URL,
+    CUSTOM_KEY,
+    CUSTOM_MODEL,
+}
 
 /**
  * Which AI service the assistant uses, and that service's settings.
  *
- * Its own page because the two services need different things: Gemini a key and a model picked
- * from what the key can reach; an OpenAI-compatible service an address, an optional key and a
- * model name typed in. On the Settings page they were a Gemini-only key and model row plus a
- * dialog that crammed the choice and all three custom fields together.
+ * Its own page because the services need different things: Gemini, OpenAI and OpenRouter a key
+ * and a model picked from what the key can reach; another OpenAI-compatible service an address,
+ * an optional key and a model name typed in.
  *
  * Choosing a service takes effect at once, as Android's own settings do. Each service keeps its
- * values when the other is chosen, so switching back costs nothing; only the chosen service's
+ * own values when another is chosen, so switching back costs nothing; only the chosen service's
  * settings are shown, so the page never asks about a service that is not in use.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -151,7 +184,8 @@ fun AiSettingsScreen(
     val context = LocalContext.current
     var state by remember { mutableStateOf(AiSettingsState.read(context)) }
     var editing by remember { mutableStateOf<AiField?>(null) }
-    var showModelSheet by remember { mutableStateOf(false) }
+    // The service whose model list is open.
+    var modelSheetFor by remember { mutableStateOf<AiProvider?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     editing?.let { field ->
@@ -161,22 +195,27 @@ fun AiSettingsScreen(
             onSaved = {
                 editing = null
                 // Which models are available depends on the key; refetch next time.
-                if (field == AiField.GEMINI_KEY) vm.resetModels()
+                vm.resetModels()
                 state = AiSettingsState.read(context)
+                // A key with no model chosen yet is half a setup, and the list is the next
+                // step: it only exists now that the service can be asked.
+                field.keyOf?.takeIf { it != AiProvider.GEMINI }?.let { provider ->
+                    if (state.keySetOf(provider) && state.modelOf(provider) == null) modelSheetFor = provider
+                }
             },
         )
     }
 
-    if (showModelSheet) {
-        GeminiModelSheet(
+    modelSheetFor?.let { provider ->
+        ModelPickerSheet(
+            provider = provider,
             vm = vm,
-            apiKey = AiPrefs.getApiKey(context),
-            selectedModel = state.geminiModel,
+            selectedModel = state.modelOf(provider),
             onPicked = { model ->
-                AiPrefs.setModel(context, model)
+                AiPrefs.setServiceModel(context, provider, model)
                 state = AiSettingsState.read(context)
             },
-            onDismiss = { showModelSheet = false },
+            onDismiss = { modelSheetFor = null },
         )
     }
 
@@ -203,9 +242,11 @@ fun AiSettingsScreen(
                 AiPrefs.setHidesPersonal(context, hide)
                 state = AiSettingsState.read(context)
             },
-            onPickGeminiModel = { showModelSheet = true },
-            onGetGeminiKey = {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, GEMINI_KEY_URL.toUri())) }
+            onPickModel = { modelSheetFor = it },
+            onGetKey = { provider ->
+                AiServices.of(provider).keyUrl?.let { url ->
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+                }
             },
         )
     }
@@ -219,8 +260,8 @@ internal fun AiSettingsContent(
     contentPadding: PaddingValues,
     onProviderSelected: (AiProvider) -> Unit,
     onEdit: (AiField) -> Unit,
-    onPickGeminiModel: () -> Unit,
-    onGetGeminiKey: () -> Unit,
+    onPickModel: (AiProvider) -> Unit,
+    onGetKey: (AiProvider) -> Unit,
     onHidePersonal: (Boolean) -> Unit = {},
 ) {
     val unset = stringResource(R.string.settings_ai_value_unset)
@@ -246,43 +287,59 @@ internal fun AiSettingsContent(
         }
 
         when (state.provider) {
-            AiProvider.GEMINI -> item {
+            // These three are set up the same way: a key, then a model picked from what the
+            // key can reach.
+            AiProvider.GEMINI, AiProvider.OPENAI, AiProvider.OPENROUTER -> item {
+                val provider = state.provider
+                val keySet = state.keySetOf(provider)
+                val model = state.modelOf(provider)
                 SettingsGroup(
-                    title = AiProvider.GEMINI.label(),
-                    footer = stringResource(R.string.settings_ai_api_key_desc),
+                    title = provider.label(),
+                    footer = stringResource(
+                        when (provider) {
+                            AiProvider.OPENAI -> R.string.settings_ai_openai_desc
+                            AiProvider.OPENROUTER -> R.string.settings_ai_openrouter_desc
+                            else -> R.string.settings_ai_api_key_desc
+                        },
+                    ),
                 ) {
                     item { shapes ->
                         SettingsItem(
                             shapes = shapes,
                             title = stringResource(R.string.settings_ai_api_key),
                             summary = stringResource(
-                                if (state.geminiKeySet) R.string.settings_ai_api_key_set
-                                else R.string.settings_ai_api_key_unset,
+                                if (keySet) R.string.settings_ai_api_key_set else R.string.settings_ai_api_key_unset,
                             ),
                             leading = { Icon(Icons.Outlined.Key, contentDescription = null) },
-                            trailing = missingMark(!state.geminiKeySet),
-                            onClick = { onEdit(AiField.GEMINI_KEY) },
+                            trailing = missingMark(!keySet),
+                            onClick = { onEdit(provider.keyField()) },
                         )
                     }
                     item { shapes ->
                         SettingsItem(
                             shapes = shapes,
                             title = stringResource(R.string.settings_ai_model),
-                            summary = if (state.geminiKeySet) state.geminiModel
-                            else stringResource(R.string.settings_ai_model_need_key),
+                            summary = when {
+                                !keySet -> stringResource(R.string.settings_ai_model_need_key)
+                                model == null -> stringResource(R.string.settings_ai_model_choose)
+                                else -> model
+                            },
                             leading = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
-                            enabled = state.geminiKeySet,
-                            onClick = onPickGeminiModel,
+                            trailing = missingMark(keySet && model == null),
+                            enabled = keySet,
+                            onClick = { onPickModel(provider) },
                         )
                     }
-                    item { shapes ->
-                        SettingsItem(
-                            shapes = shapes,
-                            title = stringResource(R.string.ai_key_get),
-                            summary = "aistudio.google.com",
-                            leading = { Icon(Icons.Outlined.OpenInBrowser, contentDescription = null) },
-                            onClick = onGetGeminiKey,
-                        )
+                    AiServices.of(provider).keyHost?.let { keyHost ->
+                        item { shapes ->
+                            SettingsItem(
+                                shapes = shapes,
+                                title = stringResource(R.string.ai_key_get),
+                                summary = keyHost,
+                                leading = { Icon(Icons.Outlined.OpenInBrowser, contentDescription = null) },
+                                onClick = { onGetKey(provider) },
+                            )
+                        }
                     }
                 }
             }
@@ -359,19 +416,22 @@ private fun missingMark(missing: Boolean): (@Composable () -> Unit)? = if (missi
 internal fun AiFieldDialog(field: AiField, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
     when (field) {
-        AiField.GEMINI_KEY -> SettingsTextFieldDialog(
-            title = stringResource(R.string.settings_ai_api_key),
-            initialValue = AiPrefs.getApiKey(context).orEmpty(),
-            description = stringResource(R.string.settings_ai_api_key_desc),
-            placeholder = stringResource(R.string.settings_ai_api_key_hint),
-            secret = true,
-            onDismiss = onDismiss,
-            // Blank clears the key — the way to remove one.
-            onSave = {
-                AiPrefs.setApiKey(context, it)
-                onSaved()
-            },
-        )
+        AiField.GEMINI_KEY, AiField.OPENAI_KEY, AiField.OPENROUTER_KEY -> {
+            val provider = checkNotNull(field.keyOf)
+            SettingsTextFieldDialog(
+                title = stringResource(R.string.settings_ai_api_key),
+                initialValue = AiPrefs.getServiceKey(context, provider).orEmpty(),
+                description = stringResource(R.string.settings_ai_api_key_desc),
+                placeholder = stringResource(R.string.settings_ai_api_key_hint),
+                secret = true,
+                onDismiss = onDismiss,
+                // Blank clears the key — the way to remove one.
+                onSave = {
+                    AiPrefs.setServiceKey(context, provider, it)
+                    onSaved()
+                },
+            )
+        }
 
         AiField.CUSTOM_URL -> SettingsTextFieldDialog(
             title = stringResource(R.string.settings_ai_custom_url),
@@ -512,18 +572,24 @@ internal fun SettingsTextFieldDialog(
     )
 }
 
-/** The models the Gemini key can reach, fetched when the sheet opens. */
+/**
+ * The models [provider] says its key can reach, fetched when the sheet opens, with a search box
+ * (OpenRouter lists hundreds) and, always, a way to type a name instead: a list can fail to load,
+ * and any filtering of it is a guess about what a model is for.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GeminiModelSheet(
+private fun ModelPickerSheet(
+    provider: AiProvider,
     vm: AiSettingsViewModel,
-    apiKey: String?,
-    selectedModel: String,
+    selectedModel: String?,
     onPicked: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val modelsState by vm.modelsState.collectAsState()
-    LaunchedEffect(apiKey) { apiKey?.let { vm.loadModels(it) } }
+    var query by remember { mutableStateOf("") }
+    var typed by remember { mutableStateOf("") }
+    LaunchedEffect(provider) { vm.loadModels(provider) }
     ModalBottomSheet(
         onDismissRequest = {
             onDismiss()
@@ -556,45 +622,101 @@ private fun GeminiModelSheet(
                     color = MaterialTheme.colorScheme.error,
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = { apiKey?.let { vm.loadModels(it) } }) {
+                OutlinedButton(onClick = { vm.loadModels(provider) }) {
                     Text(stringResource(R.string.action_retry))
                 }
             }
 
-            is AiSettingsViewModel.ModelsState.Loaded -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 480.dp)
-                    .selectableGroup(),
-            ) {
-                items(state.models.size) { index ->
-                    val model = state.models[index]
-                    ListItem(
-                        headlineContent = { Text(model.displayName ?: model.modelId) },
-                        supportingContent = { Text(model.modelId) },
-                        leadingContent = { RadioButton(selected = selectedModel == model.modelId, onClick = null) },
-                        colors = ListItemDefaults.inContainerColors(),
-                        modifier = Modifier.selectable(
-                            selected = selectedModel == model.modelId,
-                            role = Role.RadioButton,
-                            onClick = {
-                                onPicked(model.modelId)
-                                onDismiss()
-                                vm.resetModels()
-                            },
-                        ),
+            is AiSettingsViewModel.ModelsState.Loaded -> {
+                if (state.models.size > SEARCH_FROM) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.settings_ai_model_search)) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 8.dp),
                     )
                 }
+                val shown = ModelFilters.search(state.models, query)
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .selectableGroup(),
+                ) {
+                    items(shown.size) { index ->
+                        val model = shown[index]
+                        ListItem(
+                            headlineContent = { Text(model.name ?: model.id) },
+                            supportingContent = if (model.name != null) {
+                                { Text(model.id) }
+                            } else {
+                                null
+                            },
+                            leadingContent = { RadioButton(selected = selectedModel == model.id, onClick = null) },
+                            colors = ListItemDefaults.inContainerColors(),
+                            modifier = Modifier.selectable(
+                                selected = selectedModel == model.id,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    onPicked(model.id)
+                                    onDismiss()
+                                    vm.resetModels()
+                                },
+                            ),
+                        )
+                    }
+                }
             }
+        }
+        // Always there, even when the list is: the service decides what a key can use, and a
+        // model this app's filter hid, or one not yet listed, is still one to type.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+        ) {
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { typed = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.settings_ai_model_type)) },
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                enabled = typed.isNotBlank(),
+                onClick = {
+                    onPicked(typed.trim())
+                    onDismiss()
+                    vm.resetModels()
+                },
+            ) { Text(stringResource(R.string.settings_ai_model_use)) }
         }
         Spacer(Modifier.height(16.dp))
     }
 }
 
+/** More models than this are worth a search box. */
+private const val SEARCH_FROM = 8
+
 @Composable
 internal fun AiProvider.label(): String = stringResource(
     when (this) {
         AiProvider.GEMINI -> R.string.settings_ai_provider_gemini
+        AiProvider.OPENAI -> R.string.settings_ai_provider_openai
+        AiProvider.OPENROUTER -> R.string.settings_ai_provider_openrouter
         AiProvider.CUSTOM -> R.string.settings_ai_provider_custom
     },
 )
+
+/** The field that holds this service's key. */
+internal fun AiProvider.keyField(): AiField = when (this) {
+    AiProvider.GEMINI -> AiField.GEMINI_KEY
+    AiProvider.OPENAI -> AiField.OPENAI_KEY
+    AiProvider.OPENROUTER -> AiField.OPENROUTER_KEY
+    AiProvider.CUSTOM -> AiField.CUSTOM_KEY
+}

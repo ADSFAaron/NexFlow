@@ -158,30 +158,10 @@ class OpenAiCompatibleClient @Inject constructor(
     }
 
     /** Same exception types as Gemini's, so the retry logic and error messages carry over. */
-    internal fun mapHttpError(statusCode: Int, body: String, retryAfter: String?): GeminiException {
-        val error = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()?.get("error")
-        val message = error?.let(::errorMessage) ?: "HTTP $statusCode"
-        val code = ((error as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull
-        return when (statusCode) {
-            401, 403 -> GeminiException.InvalidKey(message)
-            404 -> GeminiException.ModelNotFound(message)
-            429 -> GeminiException.RateLimited(
-                message = message,
-                retryAfterMillis = retryAfter?.toDoubleOrNull()?.let { (it * 1000).toLong() },
-                // OpenAI's out-of-credit answer. Waiting can't fix it, unlike a real rate limit.
-                noQuota = code == "insufficient_quota",
-            )
-            500, 502, 503 -> GeminiException.Unavailable(message)
-            else -> GeminiException.Unknown(message)
-        }
-    }
+    internal fun mapHttpError(statusCode: Int, body: String, retryAfter: String?): GeminiException =
+        OpenAiErrors.mapHttpError(statusCode, body, retryAfter)
 
-    /** OpenAI nests the message in an object; Ollama's own errors are a bare string. */
-    private fun errorMessage(error: JsonElement): String? = when (error) {
-        is JsonObject -> (error["message"] as? JsonPrimitive)?.contentOrNull
-        is JsonPrimitive -> error.contentOrNull
-        else -> null
-    }
+    private fun errorMessage(error: JsonElement): String? = OpenAiErrors.errorMessage(error)
 
     private companion object {
         const val TAG = "OpenAiCompatibleClient"
