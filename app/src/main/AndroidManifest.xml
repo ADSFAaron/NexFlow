@@ -140,11 +140,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/json" />
             </intent-filter>
-            <!-- App Shortcut: run a specific flow by ID -->
-            <intent-filter>
-                <action android:name="com.nexflow.action.RUN_FLOW" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
         </activity>
 
         <!-- Background execution engine -->
@@ -187,7 +182,8 @@
             android:name=".nfc.NfcTagDispatchAlias"
             android:targetActivity=".nfc.NfcTagRunActivity"
             android:enabled="false"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.DISPATCH_NFC_MESSAGE">
             <intent-filter>
                 <action android:name="android.nfc.action.TECH_DISCOVERED" />
             </intent-filter>
@@ -365,8 +361,8 @@
 
         <!-- What a home-screen / long-press shortcut opens: runs the flow without showing the
              app, and hosts the SHOW_MENU sheet over the launcher (see ShortcutRunActivity).
-             exported: the launcher starts it; it accepts nothing but a flow id, the same as
-             MainActivity's RUN_FLOW filter already did.
+             exported: the launcher starts it. Anything else can too, so it runs a flow only when
+             the intent carries the proof NexFlow put in its own shortcut (ShortcutApproval).
              configChanges: a rotation must not tear down the host and re-run the flow. -->
         <activity
             android:name=".shortcut.ShortcutRunActivity"

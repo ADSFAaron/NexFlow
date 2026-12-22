@@ -50,6 +50,7 @@ import com.nexflow.nfc.NfcTagDispatcher
 import com.nexflow.prefs.OnboardingPrefs
 import com.nexflow.prefs.ServiceEnabledPrefs
 import com.nexflow.service.FlowExecutionService
+import com.nexflow.shortcut.ShortcutSyncManager
 import androidx.navigation.compose.rememberNavController
 import com.nexflow.ui.navigation.NexFlowNavigationScaffold
 import com.nexflow.ui.navigation.NexFlowNavHost
@@ -68,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     @Inject lateinit var repository: FlowRepository
     @Inject lateinit var storeRevocations: StoreRevocationChecker
     @Inject lateinit var updateChecker: UpdateChecker
+    @Inject lateinit var shortcutSync: ShortcutSyncManager
 
     private var nfcAdapter: NfcAdapter? = null
 
@@ -83,6 +85,11 @@ class MainActivity : AppCompatActivity() {
         // Same rule for the update check: only while the app is in front, throttled to once a day.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { updateChecker.checkIfDue() }
+        }
+        // Here as well as in BootReceiver: a background caller can be rate-limited, and a
+        // shortcut restored onto a new phone carries a proof this installation did not sign.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { shortcutSync.refreshPublishedShortcuts() }
         }
         // Respect the persistent master switch: if the user stopped the automation
         // service, opening the app must not silently restart it.
@@ -122,7 +129,6 @@ class MainActivity : AppCompatActivity() {
         }
         if (savedInstanceState == null) {
             handleShareIntent(intent)
-            handleRunFlowIntent(intent)
         }
     }
 
@@ -185,23 +191,6 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShareIntent(intent)
-        handleRunFlowIntent(intent)
-    }
-
-    private fun handleRunFlowIntent(intent: Intent?) {
-        if (intent?.action != FlowExecutionService.ACTION_RUN_FLOW) return
-        val flowId = try {
-            intent.getStringExtra(FlowExecutionService.EXTRA_FLOW_ID)?.takeIf { it.length <= 100 }
-        } catch (_: BadParcelableException) {
-            null
-        } ?: return
-        lifecycleScope.launch {
-            // Existing launchers may still have a v1 shortcut targeting MainActivity.
-            // A v2 run requires the proof provided by ShortcutRunActivity.
-            if (repository.getById(flowId)?.schemaVersion == 1) {
-                FlowExecutionService.runFlow(this@MainActivity, flowId)
-            }
-        }
     }
 
     private fun handleShareIntent(intent: Intent?) {
