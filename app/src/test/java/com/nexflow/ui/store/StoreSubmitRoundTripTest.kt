@@ -30,6 +30,7 @@ import com.nexflow.data.repository.GlobalVariableRepositoryImpl
 import com.nexflow.data.store.StoreInstaller
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.toDomain
+import com.nexflow.testing.decodeV1
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -93,8 +94,8 @@ class StoreSubmitRoundTripTest {
     """
 
     private fun authorsViewModel(): StoreSubmitViewModel {
-        val flows = FlowRepositoryImpl(authorDb, authorDb.flowDao(), authorDb.executionLogDao(), authorDb.executionStepDao(), false)
-        val flow = FlowSerializer.decode(authorsFlow).getOrThrow().toDomain(forceDisabled = false)
+        val flows = FlowRepositoryImpl(authorDb, authorDb.flowDao(), authorDb.executionLogDao(), authorDb.executionStepDao())
+        val flow = decodeV1(authorsFlow).getOrThrow().toDomain(forceDisabled = false)
         runBlocking { flows.save(flow) }
         val vm = StoreSubmitViewModel(
             SavedStateHandle(mapOf(StoreSubmitViewModel.ARG_FLOW_ID to flow.id)),
@@ -137,7 +138,7 @@ class StoreSubmitRoundTripTest {
         assertEquals("eight personal values, eight questions", 8, meta.setup.size)
 
         // A different phone: its own empty database, and an answer for every question.
-        val flows = FlowRepositoryImpl(installerDb, installerDb.flowDao(), installerDb.executionLogDao(), installerDb.executionStepDao(), false)
+        val flows = FlowRepositoryImpl(installerDb, installerDb.flowDao(), installerDb.executionLogDao(), installerDb.executionStepDao())
         val installer = StoreInstaller(flows, GlobalVariableRepositoryImpl(installerDb.globalVariableDao()), installerDb.storeInstallDao())
         val answers = meta.setup.associate { it.id to "answer-for-${it.target.key}-${it.target.item.takeLast(2)}" }
 

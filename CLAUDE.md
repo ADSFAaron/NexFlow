@@ -85,7 +85,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 #### JVM 單元 + Robolectric
 
 - `./gradlew :app:testGithubDebugUnitTest --quiet --console=plain --warning-mode=none`（`:app` 有 flavor，`testDebugUnitTest` 會因名稱歧義失敗）
-- **CI 只把 github flavor 的測試完整跑一遍**；play 只跑「結果會隨 flavor 改變」的測試（`ci.yml` 的 `--tests` 清單：`ImportViewModelTest`、`AiCatalogTest`、`RecordedFlowStorageTest`），其餘測試的參數與 flavor 無關、結果相同，不跑第二遍。**新增依 `BuildConfig.FLAVOR`／`FlavorFeatures` 分支的測試，要加進那份清單**；play 的編譯是否過由這一步一併把關
+- **CI 只把 github flavor 的測試完整跑一遍**；play 只跑「結果會隨 flavor 改變」的測試（`ci.yml` 的 `--tests` 清單：`ImportViewModelTest`、`AiCatalogTest`），其餘測試的參數與 flavor 無關、結果相同，不跑第二遍。**新增依 `BuildConfig.FLAVOR`／`FlavorFeatures` 分支的測試，要加進那份清單**；play 的編譯是否過由這一步一併把關
 - 新增 JVM 測試模組時，`testRuntimeOnly(libs.junit5.platform.launcher)` 不能漏，否則 Gradle 9 會報 `Failed to load JUnit Platform`
 - **Robolectric 與 Compose 測試是 JUnit 4，整個專案卻是 `useJUnitPlatform()`**：靠 `testRuntimeOnly(libs.junit5.vintage.engine)` 才跑得起來，漏了會「測試不見了但 build 成功」
 - `app/src/test/resources/robolectric.properties` 釘了 `sdk=37`（跟 targetSdk 一致；Robolectric 4.16 只到 API 36，所以以前釘 36，4.18 起能跑 37）與 `application=android.app.Application`（避免每個測試都去啟動 `@HiltAndroidApp` 的 `NexFlowApplication`）。要注入的 Robolectric 測試自己標 `@Config(application = HiltTestApplication::class)`

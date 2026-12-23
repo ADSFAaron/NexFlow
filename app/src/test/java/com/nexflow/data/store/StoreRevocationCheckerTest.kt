@@ -19,7 +19,6 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.StoreIndex
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -27,6 +26,9 @@ import com.nexflow.core.flowschema.StoreRevoked
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
+import com.nexflow.testing.decodeV1
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -36,8 +38,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.IOException
 
 /**
  * What the revocation check does to installed flows, and — as much — when it does not touch the
@@ -68,7 +68,7 @@ class StoreRevocationCheckerTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).allowMainThreadQueries().build()
-        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), false)
+        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
         installer = StoreInstaller(flows, GlobalVariableRepositoryImpl(db.globalVariableDao()), db.storeInstallDao())
         checker = StoreRevocationChecker(
             loadIndex = {
@@ -98,7 +98,7 @@ class StoreRevocationCheckerTest {
             StoreMeta.serializer(),
             """{"slug":"home-notes","version":1,"languages":{"en":{"title":"Home notes"}},"setup":[]}""",
         )
-        val flow = FlowSerializer.decode(
+        val flow = decodeV1(
             """
             {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"Home notes","description":"",
              "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",

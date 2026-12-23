@@ -21,16 +21,21 @@ import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
+import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.core.flowschema.ValidationError
+import com.nexflow.core.flowschema.typedConfig
 import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.entity.StoreInstallEntity
 import com.nexflow.data.toDomain
 import com.nexflow.data.toFlowJson
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -39,9 +44,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Why a store flow could not be installed. */
 sealed interface StoreInstallError {
@@ -179,11 +181,15 @@ class StoreInstaller @Inject constructor(
                 .filter { !setupValues[it.id].isNullOrBlank() }
                 .associate { Triple(it.target.kind, it.target.item, it.target.key) to setupValues.getValue(it.id).trim() }
 
-            fun config(kind: String, id: String, config: JsonObject) = JsonObject(
+            // An answer is typed by the user as text; the field may be a number or a switch.
+            fun config(kind: String, id: String, config: JsonObject, definition: FlowCatalog.StepEntry?) = JsonObject(
                 config.mapValues { (key, value) ->
-                    values[Triple(kind, id, key)]?.let(::JsonPrimitive) ?: renameGlobals(key, value, renames)
+                    values[Triple(kind, id, key)]
+                        ?.let { typedConfig(JsonObject(mapOf(key to JsonPrimitive(it))), definition).getValue(key) }
+                        ?: renameGlobals(key, value, renames)
                 },
             )
+            val catalog = FlowCatalog.bundled
 
             return Prepared.Ready(
                 flow.copy(
@@ -191,9 +197,15 @@ class StoreInstaller @Inject constructor(
                     name = text?.title?.takeIf { it.isNotBlank() } ?: flow.name,
                     description = text?.description?.takeIf { it.isNotBlank() } ?: flow.description,
                     enabled = false,
-                    triggers = flow.triggers.map { it.copy(config = config("trigger", it.id, it.config)) },
-                    conditions = flow.conditions.map { it.copy(config = config("condition", it.id, it.config)) },
-                    actions = flow.actions.map { it.copy(config = config("action", it.id, it.config)) },
+                    triggers = flow.triggers.map {
+                        it.copy(config = config("trigger", it.id, it.config, catalog.triggers[it.type]))
+                    },
+                    conditions = flow.conditions.map {
+                        it.copy(config = config("condition", it.id, it.config, catalog.conditions[it.type]))
+                    },
+                    actions = flow.actions.map {
+                        it.copy(config = config("action", it.id, it.config, catalog.actions[it.type]))
+                    },
                     globalVariables = flow.globalVariables.map { it.copy(name = renames.getValue(it.name)) },
                 ),
             )

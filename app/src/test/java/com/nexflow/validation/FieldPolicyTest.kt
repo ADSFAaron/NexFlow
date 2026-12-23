@@ -23,6 +23,7 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.ConditionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.FieldPolicy
+import com.nexflow.ui.flows.detail.config.ActionKind
 import com.nexflow.ui.flows.detail.config.info
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,6 +46,10 @@ class FieldPolicyTest {
         TriggerType.entries.forEach { collect("trigger ${it.name}", AiCatalog.capturableKeys(it.info(context).fields)) }
         ConditionType.entries.forEach { collect("condition ${it.name}", AiCatalog.capturableKeys(it.info(context).fields)) }
         ActionType.entries.forEach { collect("action ${it.name}", AiCatalog.capturableKeys(it.info(context).fields)) }
+        // A tap or swipe at coordinates has its own form under the same type.
+        ActionKind.screenKinds.forEach {
+            collect("action ${it.type.name} at coordinates", AiCatalog.capturableKeys(it.info(context).fields))
+        }
     }
 
     @Test

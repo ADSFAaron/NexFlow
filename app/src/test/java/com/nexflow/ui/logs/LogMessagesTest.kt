@@ -77,7 +77,7 @@ class LogMessagesTest {
     /** Each message, in each language, with as many arguments as any of them takes. */
     @Test
     fun everyMessageRendersInEveryLanguage() {
-        val args = arrayOf("SIMULATE_TAP", "x", "y", "z")
+        val args = arrayOf("UI_TAP", "x", "y", "z")
         for (tag in locales) {
             val context = localized(tag)
             for (code in LogMessages.SPECS.keys) {
@@ -109,8 +109,8 @@ class LogMessagesTest {
     @Test
     fun actionAndConditionNamesAreShownAsTheirLabels() {
         val zh = localized("zh-TW")
-        val tap = LogMessages.render(zh, LogText.of("needs_accessibility", "SIMULATE_TAP"))!!
-        assertFalse(tap, "SIMULATE_TAP" in tap)
+        val tap = LogMessages.render(zh, LogText.of("needs_accessibility", "UI_TAP"))!!
+        assertFalse(tap, "UI_TAP" in tap)
         val charging = LogMessages.render(zh, LogText.of("cond_not_met", "CHARGING"))!!
         assertFalse(charging, "CHARGING" in charging)
     }

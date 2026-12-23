@@ -22,13 +22,13 @@ import com.nexflow.core.flowschema.FlowCapabilities
 import com.nexflow.core.flowschema.FlowCatalog
 
 internal fun deviceFlowCapabilities(): FlowCapabilities {
-    val acceptsTypes = supportsV2Flows
+    val acceptsTypes = supportsUiSteps
     return FlowCapabilities(
         appVersion = BuildConfig.VERSION_NAME,
         flavor = BuildConfig.FLAVOR,
         androidApi = Build.VERSION.SDK_INT,
-        currentSchema = if (acceptsTypes) 2 else 1,
-        acceptedSchemas = if (acceptsTypes) listOf(1, 2) else listOf(1),
+        currentSchema = 2,
+        acceptedSchemas = listOf(2),
         typedActions = if (acceptsTypes) FlavorGates.TYPED_ACTIONS.map { it.name }.sorted() else emptyList(),
         typedLocators = if (acceptsTypes) listOf("NODE", "POINT", "OCR") else emptyList(),
         typedCapabilities = if (acceptsTypes) listOf(

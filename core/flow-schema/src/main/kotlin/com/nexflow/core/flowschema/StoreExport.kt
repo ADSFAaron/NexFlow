@@ -114,7 +114,10 @@ object StoreExport {
             author = null,
             triggers = export.triggers.map { it.copy(config = strip("trigger", it.id, it.config)) },
             conditions = export.conditions.map { it.copy(config = strip("condition", it.id, it.config)) },
-            actions = export.actions.map { it.copy(config = strip("action", it.id, it.config)) },
+            actions = export.actions.map { it.copy(config = strip("action", it.id, it.config), origin = null) },
+            // Where and how a flow was made, and the apps it was made on, are the author's own.
+            source = null,
+            execution = export.execution?.copy(allowedPackages = emptyList()),
         )
         val meta = StoreMeta(
             slug = slug,

@@ -37,7 +37,6 @@ object FlowEditMerge {
     /** [existing] as stored (secrets real), [proposal] with its placeholders already restored. */
     fun apply(existing: FlowJson, proposal: FlowJson): FlowJson {
         val merged = lay(existing, proposal)
-        if (merged.schemaVersion != 2) return merged
         return merged.copy(requirements = FlowCatalog.bundled.requirementsFor(merged))
     }
 

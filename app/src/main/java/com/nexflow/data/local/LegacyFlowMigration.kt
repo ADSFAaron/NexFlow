@@ -54,12 +54,12 @@ import kotlinx.serialization.json.jsonPrimitive
  * No single row may make this throw: a failed migration keeps the app from opening at all. A row
  * that cannot be read is left as it was, which the app already handles by not listing it.
  */
-internal object LegacyFlowMigration : Migration(9, 10) {
-    private const val TAG = "LegacyFlowMigration"
+internal class LegacyFlowMigration(private val onUpgraded: (flows: Int) -> Unit = {}) : Migration(9, 10) {
 
     override fun migrate(db: SupportSQLiteDatabase) {
+        var upgraded = 0
         for (id in db.strings("SELECT id FROM flows WHERE schema_version = 1")) {
-            attempt("flow $id") { upgradeFlow(db, id) }
+            attempt("flow $id") { if (upgradeFlow(db, id)) upgraded++ }
         }
         for (id in db.strings("SELECT flow_id FROM store_installs WHERE previous_flow_json IS NOT NULL")) {
             attempt("snapshot of $id") { upgradeSnapshot(db, id) }
@@ -68,15 +68,17 @@ internal object LegacyFlowMigration : Migration(9, 10) {
             attempt("conversation of $id") { upgradeConversation(db, id) }
         }
         renameRunHistory(db)
+        if (upgraded > 0) onUpgraded(upgraded)
     }
 
-    private fun upgradeFlow(db: SupportSQLiteDatabase, id: String) {
+    /** True once the row holds the new format. */
+    private fun upgradeFlow(db: SupportSQLiteDatabase, id: String): Boolean {
         val old = db.query(
             "SELECT name, description, author, icon, icon_color, tags, enabled, triggers, trigger_logic, " +
                 "conditions, actions, variables, metadata_json FROM flows WHERE id = ?",
             arrayOf<Any>(id),
         ).use { row ->
-            if (!row.moveToFirst() || !row.isNull(12)) return
+            if (!row.moveToFirst() || !row.isNull(12)) return false
             FlowJson(
                 schemaVersion = 1,
                 id = id,
@@ -97,7 +99,7 @@ internal object LegacyFlowMigration : Migration(9, 10) {
             )
         }
         val new = LegacyFlowUpgrade.upgrade(old)
-        if (new.schemaVersion != 2) return
+        if (new.schemaVersion != 2) return false
         db.execSQL(
             "UPDATE flows SET schema_version = 2, triggers = ?, conditions = ?, actions = ?, variables = ?, " +
                 "metadata_json = ? WHERE id = ?",
@@ -111,6 +113,7 @@ internal object LegacyFlowMigration : Migration(9, 10) {
             ),
         )
         attempt("install record of $id") { rehashInstall(db, id, old, new) }
+        return true
     }
 
     /**
@@ -240,5 +243,9 @@ internal object LegacyFlowMigration : Migration(9, 10) {
         } catch (error: Exception) {
             Log.w(TAG, "Left $what as it was (${error.javaClass.simpleName})")
         }
+    }
+
+    private companion object {
+        const val TAG = "LegacyFlowMigration"
     }
 }

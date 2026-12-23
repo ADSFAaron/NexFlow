@@ -20,7 +20,9 @@ import com.nexflow.R
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.ConditionType
 import com.nexflow.core.automation.model.TriggerType
+import com.nexflow.core.flowschema.ScreenGestures
 import com.nexflow.core.flowschema.StoreExport
+import com.nexflow.ui.flows.detail.config.ActionKind
 import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.info
 
@@ -46,7 +48,12 @@ internal fun fieldTitle(context: Context, candidate: StoreExport.Candidate): Fie
         when (candidate.kind) {
             "trigger" -> TriggerType.valueOf(candidate.stepType).info(context).let { it.label to it.fields }
             "condition" -> ConditionType.valueOf(candidate.stepType).info(context).let { it.label to it.fields }
-            "action" -> ActionType.valueOf(candidate.stepType).info(context).let { it.label to it.fields }
+            "action" -> {
+                val type = ActionType.valueOf(candidate.stepType)
+                // Only a coordinate step has a personal value under one of these keys.
+                val screen = candidate.key in ScreenGestures.keys(type.name)
+                ActionKind(type, screen).info(context).let { it.label to it.fields }
+            }
             else -> null
         }
     }.getOrNull() ?: return FieldTitle(candidate.stepType, spelledOut)

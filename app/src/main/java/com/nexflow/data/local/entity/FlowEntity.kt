@@ -29,7 +29,7 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "flows")
 data class FlowEntity(
     @PrimaryKey val id: String,
-    @ColumnInfo(name = "schema_version") val schemaVersion: Int = 1,
+    @ColumnInfo(name = "schema_version") val schemaVersion: Int = 2,
     val name: String,
     val description: String,
     val author: String?,

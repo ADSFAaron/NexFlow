@@ -32,15 +32,18 @@ class FlowSchemaValidatorTest {
     private fun uuid() = "00000000-0000-4000-8000-%012d".format(n++)
 
     private fun valid() = FlowJson(
-        schemaVersion = 1, id = uuid(), name = "Morning", description = "", tags = emptyList(),
+        schemaVersion = 2, id = uuid(), name = "Morning", description = "", tags = emptyList(),
         enabled = false, createdAt = "2026-01-01T00:00:00Z", updatedAt = "2026-01-01T00:00:00Z",
         triggers = listOf(TriggerJson(uuid(), "TIME", JsonObject(emptyMap()))),
         triggerLogic = "ANY", conditions = emptyList(),
         actions = listOf(ActionJson(uuid(), "TOAST", JsonObject(emptyMap()), order = 0, enabled = true)),
         variables = emptyList(),
+        execution = FlowExecution(),
     )
 
-    private fun FlowJson.problems() = FlowSchemaValidator.validate(this)
+    /** With what the steps need filled in, as every producer of a flow does. */
+    private fun FlowJson.problems() =
+        FlowSchemaValidator.validate(copy(requirements = FlowCatalog.bundled.requirementsFor(this)))
 
     @Test
     fun `catalog checks the selected unit on the JVM`() {
@@ -62,17 +65,17 @@ class FlowSchemaValidatorTest {
             actions = listOf(flow.actions.single().copy(type = type)),
         ))
         assertEquals(listOf("ui.foreground"), needs("OPEN_APP").capabilities)
-        assertEquals(listOf("ui.gestures"), needs("SIMULATE_TAP").capabilities)
         assertTrue(needs("HTTP_REQUEST").capabilities.isEmpty())
         assertEquals(listOf("github"), needs("CALL_PHONE").flavors)
     }
 
     @Test
     fun `client version is checked against the same requirements used by the index`() {
-        val catalog = FlowCatalog.bundled.copy(formatSince = mapOf(1 to "1.8.0"))
-        val problems = FlowSchemaValidator.validate(valid(), catalog, appVersion = "1.7.3")
+        val catalog = FlowCatalog.bundled.copy(formatSince = mapOf(2 to "1.8.0"))
+        val flow = valid().let { it.copy(requirements = catalog.requirementsFor(it)) }
+        val problems = FlowSchemaValidator.validate(flow, catalog, appVersion = "1.7.3")
         assertEquals("requirements.min_app_version", problems.single().field)
-        assertTrue(FlowSchemaValidator.validate(valid(), catalog, appVersion = "1.10.0").isEmpty())
+        assertTrue(FlowSchemaValidator.validate(flow, catalog, appVersion = "1.10.0").isEmpty())
     }
 
     private fun blocks(vararg types: String): List<ValidationError> = valid().copy(

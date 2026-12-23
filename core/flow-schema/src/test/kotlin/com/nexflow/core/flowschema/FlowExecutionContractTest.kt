@@ -33,7 +33,7 @@ class FlowExecutionContractTest {
     private fun readFixture(name: String): String =
         checkNotNull(javaClass.getResourceAsStream("/flows/$name")).bufferedReader().use { it.readText() }
 
-    private fun decode(text: String) = decodeFlowObject(Json.parseToJsonElement(text).jsonObject, version = 2)
+    private fun decode(text: String) = decodeFlowObject(Json.parseToJsonElement(text).jsonObject)
 
     private fun validateFlowExecution(flow: FlowJson) = inspectFlowExecution(flow).errors
 
@@ -51,7 +51,7 @@ class FlowExecutionContractTest {
         assertEquals(emptyList<ValidationError>(), FlowSchemaValidator.validateContract(flow, flavor = "github", appVersion = "1.8.0"))
         assertEquals(flow.requirements, FlowCatalog.bundled.requirementsFor(flow))
         assertEquals(flow, decode(FlowSerializer.encode(flow)))
-        assertTrue(FlowSerializer.decode(fixture).exceptionOrNull()?.message.orEmpty().startsWith("/schema_version"))
+        assertEquals(flow, FlowSerializer.decode(fixture).getOrThrow())
     }
 
     @Test
@@ -147,12 +147,10 @@ class FlowExecutionContractTest {
     }
 
     @Test
-    fun `v1 rejects v2 policy or root fields instead of ignoring them`() {
-        val flow = decode(fixture).copy(schemaVersion = 1)
-        val rootOnly = flow.copy(actions = emptyList())
-        assertTrue(FlowSerializer.decode(FlowSerializer.encode(rootOnly)).exceptionOrNull()?.message.orEmpty().startsWith("/requirements"))
-        val policyOnly = flow.copy(requirements = null, execution = null)
-        assertTrue(FlowSerializer.decode(FlowSerializer.encode(policyOnly)).exceptionOrNull()?.message.orEmpty().startsWith("/actions/0/policy"))
+    fun `a 1_x document is not read`() {
+        val old = decode(fixture).copy(schemaVersion = 1, requirements = null, execution = null, actions = emptyList())
+        val failure = FlowSerializer.decode(FlowSerializer.encode(old)).exceptionOrNull()
+        assertEquals(1, (failure as UnsupportedFlowSchemaVersion).actualVersion)
     }
 
     @Test
@@ -207,9 +205,9 @@ class FlowExecutionContractTest {
 
     @Test
     fun `deeply nested config is rejected before decoding`()  {
-        val deep = """{"schema_version":1,"actions":""" + "[".repeat(70) + "]".repeat(70) + "}"
+        val deep = """{"schema_version":2,"actions":""" + "[".repeat(70) + "]".repeat(70) + "}"
         assertTrue(FlowSerializer.decode(deep).exceptionOrNull()?.message.orEmpty().contains("nesting exceeds"))
-        val quoted = """{"schema_version":1,"unrecognized":"${"[".repeat(70)}"}"""
+        val quoted = """{"schema_version":2,"unrecognized":"${"[".repeat(70)}"}"""
         assertTrue(FlowSerializer.decode(quoted).exceptionOrNull()?.message.orEmpty().contains("unrecognized"))
     }
 }

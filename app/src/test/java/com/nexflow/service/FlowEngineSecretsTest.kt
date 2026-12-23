@@ -69,7 +69,7 @@ class FlowEngineSecretsTest {
     private fun run(mask: SecretMask): Pair<ExecutionLog, List<ExecutionStep>> {
         val repository = mockk<FlowRepository>(relaxed = true)
         val flow = Flow(
-            id = "f1", schemaVersion = 1, name = "t", description = "", author = null, tags = emptyList(),
+            id = "f1", schemaVersion = 2, name = "t", description = "", author = null, tags = emptyList(),
             enabled = true, createdAt = 0L, updatedAt = 0L, triggers = emptyList(), triggerLogic = TriggerLogic.ANY,
             conditions = emptyList(),
             actions = listOf(Action("a0", ActionType.TOAST, mapOf("message" to "x"), 0, true)),

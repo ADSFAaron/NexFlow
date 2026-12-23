@@ -21,7 +21,7 @@ import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
-import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.testing.decodeV1
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
@@ -38,7 +38,7 @@ class FlowSecretsTest {
     private val tokenMask = SecretMask(mapOf("token" to "sk-live-12345"))
 
     private fun flow(actions: List<Action> = emptyList(), variables: List<Variable> = emptyList()) = Flow(
-        id = "f", schemaVersion = 1, name = "n", description = "", author = null,
+        id = "f", schemaVersion = 2, name = "n", description = "", author = null,
         tags = emptyList(), enabled = true, createdAt = 0L, updatedAt = 0L,
         triggers = emptyList(), triggerLogic = TriggerLogic.ANY, conditions = emptyList(),
         actions = actions, variables = variables,
@@ -180,7 +180,7 @@ class FlowSecretsTest {
 
     @Test
     fun `a whole flow is cleaned in every field and comes back unchanged`() {
-        val flow = FlowSerializer.decode(
+        val flow = decodeV1(
             """
             {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"",
              "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",

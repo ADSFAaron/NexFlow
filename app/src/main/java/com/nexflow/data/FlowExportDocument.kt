@@ -55,7 +55,6 @@ object FlowExportDocument {
      * A narrower set of builds that the flow declared is kept.
      */
     private fun FlowJson.withDerivedRequirements(): FlowJson {
-        if (schemaVersion != 2) return this
         val derived = FlowCatalog.bundled.requirementsFor(this)
         val declared = requirements?.flavors.orEmpty().filter { it in derived.flavors }
         return copy(requirements = derived.copy(flavors = declared.ifEmpty { derived.flavors }))

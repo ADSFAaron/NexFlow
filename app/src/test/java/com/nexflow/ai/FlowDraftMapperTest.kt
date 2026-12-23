@@ -67,7 +67,7 @@ class FlowDraftMapperTest {
         assertNotNull(result.flow)
         val flow = result.flow!!
         assertFalse(flow.enabled, "AI-generated flows must be saved disabled")
-        assertEquals(1, flow.schemaVersion)
+        assertEquals(2, flow.schemaVersion)
         assertTrue(uuidRegex.matches(flow.id), "flow id must be a v4 UUID, was ${flow.id}")
         flow.triggers.forEach { assertTrue(uuidRegex.matches(it.id)) }
         flow.actions.forEachIndexed { i, action ->

@@ -245,8 +245,8 @@ $body</main></body>
         "CALL_PHONE" to "places calls",
         "HTTP_REQUEST" to "talks to a web server",
         "LAUNCH_SHORTCUT" to "opens an app screen",
-        "SIMULATE_TAP" to "taps the screen",
-        "SIMULATE_SWIPE" to "swipes the screen",
+        "UI_TAP" to "taps the screen",
+        "UI_GESTURE" to "swipes the screen",
         "WRITE_FILE" to "writes files",
         "SET_WALLPAPER" to "changes the wallpaper",
     )

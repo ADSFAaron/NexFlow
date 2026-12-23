@@ -18,19 +18,20 @@ package com.nexflow.ui.ai
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Condition
 import com.nexflow.core.automation.model.Flow
-import com.nexflow.core.automation.model.Variable
-import com.nexflow.core.automation.model.VariableType
-import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.Trigger
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
+import com.nexflow.core.automation.model.Variable
+import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.repository.FlowRepository
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.data.store.SecretMask
 import com.nexflow.prefs.AiPrefs
+import com.nexflow.testing.decodeV1
+import com.nexflow.testing.testMetadata
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -70,7 +71,7 @@ class AiChatEditKeepsFieldsTest {
     /** A flow the user has been working on by hand: icon, colour, tags, a guard, a variable, a switched-off step. */
     private val stored = Flow(
         id = flowId,
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = "Old name",
         description = "Old description",
         author = "Someone",
@@ -91,10 +92,11 @@ class AiChatEditKeepsFieldsTest {
         variables = listOf(
             Variable("who", VariableType.STRING, "world", askOnRun = true, prompt = "Who to greet?"),
         ),
+        metadata = testMetadata,
     )
 
     /** What the model sends back after "change the toast text": a draft that knows nothing of the above. */
-    private val proposal = FlowSerializer.decode(
+    private val proposal = decodeV1(
         """
         {"schema_version":1,"id":"$flowId","name":"New name","description":"New description",
          "tags":[],"enabled":false,"created_at":"2026-12-20T00:00:00Z","updated_at":"2026-12-20T00:00:00Z",

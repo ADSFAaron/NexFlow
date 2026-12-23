@@ -37,8 +37,7 @@ val appVersionOrder: Comparator<String> = Comparator { a, b ->
 
 /** Unknown steps and fields are reported by FlowSchemaValidator. */
 fun FlowCatalog.requirementsFor(flow: FlowJson): FlowRequirements {
-    val uiCapabilities = if (flow.schemaVersion == 2) inspectFlowExecution(flow).capabilities else emptySet()
-    return requirementsFor(flow, uiCapabilities)
+    return requirementsFor(flow, inspectFlowExecution(flow).capabilities)
 }
 
 internal fun FlowCatalog.requirementsFor(flow: FlowJson, uiCapabilities: Set<String>): FlowRequirements {
@@ -56,7 +55,7 @@ internal fun FlowCatalog.requirementsFor(flow: FlowJson, uiCapabilities: Set<Str
         capabilities.addAll(entry.capabilities)
     }
     flow.triggers.forEach { include(triggers[it.type], it.config) }
-    flow.conditions.forEach { include(conditions[it.type.trim().uppercase()], it.config) }
+    flow.conditions.forEach { include(conditions[it.type], it.config) }
     flow.actions.forEach { include(actions[it.type], it.config) }
     return FlowRequirements(minimum, supported.sorted(), capabilities.toList())
 }

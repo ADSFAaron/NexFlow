@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test
 class FlowEditMergeTest {
 
     private val existing = FlowJson(
-        schemaVersion = 1,
+        schemaVersion = 2,
         id = "f1",
         name = "Old",
         description = "Old description",

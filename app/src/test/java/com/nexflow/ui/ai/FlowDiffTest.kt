@@ -41,7 +41,7 @@ class FlowDiffTest {
     )
 
     private fun flow(vararg actions: ActionJson, triggers: List<TriggerJson> = emptyList()) = FlowJson(
-        schemaVersion = 1,
+        schemaVersion = 2,
         id = "flow-1",
         name = "Drive mode",
         description = "",

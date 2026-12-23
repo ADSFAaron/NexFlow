@@ -26,6 +26,7 @@ import com.nexflow.data.local.dao.AiConversationDao
 import com.nexflow.data.local.dao.GlobalVariableDao
 import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.dao.VariableDao
+import com.nexflow.prefs.UpgradeNoticePrefs
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -44,7 +45,7 @@ object DatabaseModule {
             context,
             NexFlowDatabase::class.java,
             "nexflow.db",
-        ).addMigrations(LegacyFlowMigration).build()
+        ).addMigrations(LegacyFlowMigration { UpgradeNoticePrefs.set(context, it) }).build()
 
     @Provides
     fun provideFlowDao(db: NexFlowDatabase): FlowDao = db.flowDao()

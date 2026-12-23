@@ -48,7 +48,7 @@ class TimeAlarmHandlerTest {
     private var startSucceeds = true
 
     private fun flow(enabled: Boolean = true, repeat: String = "DAILY") = Flow(
-        id = "f", schemaVersion = 1, name = "Morning", description = "", author = null,
+        id = "f", schemaVersion = 2, name = "Morning", description = "", author = null,
         icon = null, iconColor = null, tags = emptyList(), enabled = enabled,
         createdAt = 0L, updatedAt = 0L,
         triggers = listOf(Trigger("t", TriggerType.TIME, mapOf("time" to "09:00", "repeat" to repeat))),

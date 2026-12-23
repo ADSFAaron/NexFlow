@@ -28,7 +28,7 @@ class FlowContextFormatterTest {
 
     private fun flow(conditions: List<Condition>) = Flow(
         id = "f1",
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = "Morning",
         description = "",
         author = null,

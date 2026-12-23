@@ -27,7 +27,7 @@
     ]
   },
   "flow": {
-    "schema_version": 1,
+    "schema_version": 2,
     "id": "77719cf5-92f7-4c1b-a17e-8522c1c0d841",
     "name": "Bedtime quiet",
     "description": "At 23:00 every night, turns on Do Not Disturb, lowers media volume to 20% and dims the screen. Change the time after installing if you go to bed earlier or later.",
@@ -46,7 +46,7 @@
         "config": {
           "time": "23:00",
           "repeat": "DAILY",
-          "days": ""
+          "days": []
         }
       }
     ],
@@ -67,7 +67,7 @@
         "type": "VOLUME_ADJUST",
         "config": {
           "stream": "MEDIA",
-          "volume_percent": "20"
+          "volume_percent": 20
         },
         "order": 1,
         "enabled": true
@@ -76,14 +76,23 @@
         "id": "2820879b-1812-4a5f-9b53-bfb60bea2812",
         "type": "BRIGHTNESS_ADJUST",
         "config": {
-          "level": "20",
+          "level": 20,
           "brightness_unit": "PCT",
-          "extra_dim": "false"
+          "extra_dim": false
         },
         "order": 2,
         "enabled": true
       }
     ],
-    "variables": []
+    "variables": [],
+    "requirements": {
+      "min_app_version": "1.8.0",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "capabilities": []
+    },
+    "execution": {}
   }
 }

@@ -59,7 +59,7 @@ class ExactAlarmPermissionTest {
 
     private fun flowWith(vararg triggers: Trigger) = Flow(
         id = "f1",
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = "morning",
         description = "",
         author = null,

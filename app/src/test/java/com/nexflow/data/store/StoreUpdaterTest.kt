@@ -21,12 +21,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.ExecutionStatus
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
+import com.nexflow.testing.decodeV1
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -56,7 +56,7 @@ class StoreUpdaterTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).allowMainThreadQueries().build()
-        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), false)
+        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
         val globals = GlobalVariableRepositoryImpl(db.globalVariableDao())
         installer = StoreInstaller(flows, globals, db.storeInstallDao())
         updater = StoreUpdater(flows, globals, db.storeInstallDao())
@@ -73,7 +73,7 @@ class StoreUpdaterTest {
         """,
     )
 
-    private fun flow(message: String, extraAction: String = "") = FlowSerializer.decode(
+    private fun flow(message: String, extraAction: String = "") = decodeV1(
         """
         {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"Home notes","description":"",
          "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",

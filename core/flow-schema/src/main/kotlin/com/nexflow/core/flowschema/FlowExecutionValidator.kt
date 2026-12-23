@@ -45,17 +45,6 @@ private class ExecutionValidation(private val flow: FlowJson) {
     }
 
     private fun validate() {
-        if (flow.schemaVersion == 1) {
-            check(flow.requirements == null, "requirements", "Requires schema 2")
-            check(flow.execution == null, "execution", "Requires schema 2")
-            check(flow.source == null, "source", "Requires schema 2")
-            flow.actions.forEachIndexed { index, action ->
-                check(action.policy == null, "actions[$index].policy", "Requires schema 2")
-                check(action.origin == null, "actions[$index].origin", "Requires schema 2")
-            }
-            return
-        }
-
         val requirements = flow.requirements
         if (requirements == null) {
             check(false, "requirements", "Required")

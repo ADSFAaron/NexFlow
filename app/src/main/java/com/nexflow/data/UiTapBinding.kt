@@ -58,7 +58,7 @@ internal fun Flow.validateV2Edit(): Flow {
     val requirements = FlowCatalog.bundled.requirementsFor(toFlowJson())
     val permitted = currentMetadata.requirements.flavors.filter { it in requirements.flavors }
     val candidate = copy(metadata = currentMetadata.copy(requirements = requirements.copy(flavors = permitted)))
-    val issues = FlowSchemaValidator.validate(candidate.toFlowJson(), expectedVersion = 2)
+    val issues = FlowSchemaValidator.validate(candidate.toFlowJson())
         .filter { it.isError }
     require(issues.isEmpty()) { issues.joinToString("\n") { "${it.field}: ${it.message}" } }
     return candidate

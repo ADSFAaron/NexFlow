@@ -25,7 +25,7 @@ import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.model.ActionType
 
 /**
- * Shared plumbing for the gesture actions (SIMULATE_TAP / SIMULATE_SWIPE): they all end up
+ * Shared plumbing for the screen-coordinate steps (see [com.nexflow.core.flowschema.ScreenGestures]): they all end up
  * as one stroke handed to NexFlowAccessibilityService, and all fail the same way when the
  * accessibility service is off.
  */

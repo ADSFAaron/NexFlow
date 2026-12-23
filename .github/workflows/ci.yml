@@ -62,7 +62,6 @@ jobs:
           ./gradlew :app:testPlayDebugUnitTest
           --tests '*ImportViewModelTest'
           --tests '*AiCatalogTest'
-          --tests '*RecordedFlowStorageTest'
 
       # Renders the @PreviewTest composables in app/src/screenshotTest and diffs them against
       # the PNGs in app/src/screenshotTestGithubDebug/reference. Layoutlib renders off-device,

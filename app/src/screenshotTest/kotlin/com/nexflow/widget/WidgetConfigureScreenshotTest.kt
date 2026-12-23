@@ -37,7 +37,7 @@ private fun flow(
     color: String = "#FF6750A4",
 ) = Flow(
     id = id,
-    schemaVersion = 1,
+    schemaVersion = 2,
     name = name,
     description = description,
     author = null,

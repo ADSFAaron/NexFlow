@@ -29,19 +29,20 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
-import com.nexflow.ui.flows.detail.config.info
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nexflow.R
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.toDomain
+import com.nexflow.testing.decodeV1
+import com.nexflow.ui.flows.detail.config.info
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -60,7 +61,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.Locale
 
 /**
  * The submission wizard: what it offers from a real saved flow, that nothing of the author's can
@@ -83,7 +83,7 @@ class StoreSubmitTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val app = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(app, NexFlowDatabase::class.java).allowMainThreadQueries().build()
-        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), false)
+        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
     }
 
     @After
@@ -93,7 +93,7 @@ class StoreSubmitTest {
     }
 
     private fun saveFlow(name: String = "Home arrival"): String {
-        val json = FlowSerializer.decode(
+        val json = decodeV1(
             """
             {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"$name","description":"Tell me I am home",
              "tags":["Home"],"enabled":true,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",
@@ -124,7 +124,7 @@ class StoreSubmitTest {
 
     /** A flow that opens one app, as the screenshot that prompted this showed: its package is what is personal. */
     private fun saveFlowOpening(packageName: String): String {
-        val json = FlowSerializer.decode(
+        val json = decodeV1(
             """
             {"schema_version":1,"id":"22222222-2222-4222-8222-222222222222","name":"Music","description":"",
              "tags":[],"enabled":true,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",

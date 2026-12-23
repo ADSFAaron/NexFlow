@@ -350,10 +350,12 @@ class NexFlowDatabaseMigrationTest {
             )
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, 10, true, LegacyFlowMigration).close()
+        var converted = 0
+        helper.runMigrationsAndValidate(TEST_DB, 10, true, LegacyFlowMigration { converted = it }).close()
+        assertEquals("the unreadable row is not counted", 2, converted)
 
         val db = Room.databaseBuilder(instrumentation.targetContext, NexFlowDatabase::class.java, TEST_DB)
-            .addMigrations(LegacyFlowMigration)
+            .addMigrations(LegacyFlowMigration())
             .build()
         try {
             val flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
@@ -459,7 +461,7 @@ class NexFlowDatabaseMigrationTest {
             )
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, LATEST_VERSION, true, LegacyFlowMigration).close()
+        helper.runMigrationsAndValidate(TEST_DB, LATEST_VERSION, true, LegacyFlowMigration()).close()
 
         // Reopen through the real builder — this is the code path DatabaseModule uses, and it
         // makes Room compare the migrated database's identity hash against the latest schema. A hash
@@ -468,7 +470,7 @@ class NexFlowDatabaseMigrationTest {
             instrumentation.targetContext,
             NexFlowDatabase::class.java,
             TEST_DB,
-        ).addMigrations(LegacyFlowMigration).build()
+        ).addMigrations(LegacyFlowMigration()).build()
 
         try {
             db.openHelper.readableDatabase

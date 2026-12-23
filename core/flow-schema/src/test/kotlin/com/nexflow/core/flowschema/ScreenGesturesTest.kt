@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
 class ScreenGesturesTest {
     private val fixture: FlowJson by lazy {
         val text = checkNotNull(javaClass.getResourceAsStream("/flows/v2-ui-tap.flow")).bufferedReader().use { it.readText() }
-        decodeFlowObject(Json.parseToJsonElement(text).jsonObject, version = 2)
+        decodeFlowObject(Json.parseToJsonElement(text).jsonObject)
     }
 
     private fun config(vararg fields: Pair<String, String>) =
@@ -66,7 +66,7 @@ class ScreenGesturesTest {
             val end = repeat.copy(id = "end", type = "END_REPEAT", config = JsonObject(emptyMap()), order = 1)
             val time = TriggerJson("time", "TIME", config("time" to "08:00", "days" to days))
             val flow = fixture.copy(actions = listOf(repeat, end), triggers = listOf(time))
-            return FlowSchemaValidator.validate(flow.copy(requirements = FlowCatalog.bundled.requirementsFor(flow)), expectedVersion = 2)
+            return FlowSchemaValidator.validate(flow.copy(requirements = FlowCatalog.bundled.requirementsFor(flow)))
                 .filter { it.isError }.map { it.field }
         }
 

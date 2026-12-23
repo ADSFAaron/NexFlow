@@ -22,10 +22,12 @@ import com.nexflow.core.flowschema.FieldPolicy
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
-import com.nexflow.core.flowschema.requirementsFor
+import com.nexflow.core.flowschema.ScreenGestures
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
+import com.nexflow.core.flowschema.V2Actions
+import com.nexflow.core.flowschema.requirementsFor
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -72,6 +74,7 @@ class StoreValidator(
         val steps = flow.triggers.mapIndexed { i, t -> Step("trigger", i, t.id, t.type, t.config) } +
             flow.conditions.mapIndexed { i, c -> Step("condition", i, c.id, c.type, c.config) } +
             flow.actions.mapIndexed { i, a -> Step("action", i, a.id, a.type, a.config) }
+        checkStorable(flow, problems)
         val setupTargets = checkSetup(meta, steps, problems)
         val entries = steps.associateWith { step -> catalogEntry(step) }
 
@@ -106,8 +109,32 @@ class StoreValidator(
 
     private fun catalogEntry(step: Step): FlowCatalog.StepEntry? = when (step.kind) {
         "trigger" -> catalog.triggers[step.type]
-        "condition" -> catalog.conditions[step.type.uppercase()]
-        else -> catalog.actions[step.type]
+        "condition" -> catalog.conditions[step.type]
+        else -> if (ScreenGestures.matches(step.type, step.config)) screenEntry(step.type) else catalog.actions[step.type]
+    }
+
+    /** A tap or swipe at coordinates is not in the catalog, but its settings are checked like any step's. */
+    private fun screenEntry(type: String) = FlowCatalog.StepEntry(
+        since = "0",
+        flavors = listOf("github"),
+        keys = ScreenGestures.keys(type).associateWith { FlowCatalog.KeyEntry(since = "0", input = "TextInput") },
+    )
+
+    /**
+     * What a schema 2 flow can hold that the rules below do not look into. A step that finds things
+     * on screen, or reworks text into a variable, would pass them unread.
+     */
+    private fun checkStorable(flow: FlowJson, problems: MutableList<String>) {
+        flow.actions.forEachIndexed { i, a ->
+            if (V2Actions.contains(a.type) && !ScreenGestures.matches(a.type, a.config)) {
+                problems += "flow.json actions[$i].type: the store does not take ${a.type} steps"
+            }
+            if (a.origin != null) problems += "flow.json actions[$i].origin: must be removed"
+        }
+        if (flow.source != null) problems += "flow.json source: must be removed"
+        if (!flow.execution?.allowedPackages.isNullOrEmpty()) {
+            problems += "flow.json execution.allowed_packages: must be empty"
+        }
     }
 
     private fun checkMeta(

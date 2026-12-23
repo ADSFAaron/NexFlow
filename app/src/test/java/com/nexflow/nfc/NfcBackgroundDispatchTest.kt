@@ -49,7 +49,7 @@ class NfcBackgroundDispatchTest {
 
     private fun flow(enabled: Boolean, type: TriggerType) = Flow(
         id = "f-${type.name}-$enabled",
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = "test",
         description = "",
         author = null,

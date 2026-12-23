@@ -3,7 +3,7 @@
      typeWindowStateChanged the service gets NO events and onAccessibilityEvent never runs
      (the screenshot action alone needs none).
      canPerformGestures is mandatory for dispatchGesture() — without it the call just
-     returns false and SIMULATE_TAP / SIMULATE_SWIPE silently do nothing. -->
+     returns false and taps and swipes at coordinates silently do nothing. -->
 <accessibility-service
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"

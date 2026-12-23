@@ -54,7 +54,7 @@ class LegacyFlowUpgradeTest {
         }
     }
 
-    private fun configErrors(flow: FlowJson) = FlowSchemaValidator.validate(flow, expectedVersion = 2)
+    private fun configErrors(flow: FlowJson) = FlowSchemaValidator.validate(flow)
         .filter { it.isError && (".config" in it.field || it.field.startsWith("requirements") || it.field.startsWith("execution")) }
 
     @Test
@@ -114,7 +114,7 @@ class LegacyFlowUpgradeTest {
         assertEquals("UI_GESTURE", swipe.type)
         assertEquals(config("x1" to "1", "y1" to "2", "x2" to "{{x}}", "y2" to "4"), swipe.config)
         assertTrue(ScreenGestures.matches(empty.type, empty.config))
-        assertEquals(emptyList<ValidationError>(), FlowSchemaValidator.validate(after, expectedVersion = 2).filter { it.isError })
+        assertEquals(emptyList<ValidationError>(), FlowSchemaValidator.validate(after).filter { it.isError })
         // Coordinates still need the build that can press the screen.
         assertEquals(listOf("github"), after.requirements!!.flavors)
         assertEquals(listOf("ui.gestures"), after.requirements!!.capabilities)
@@ -171,7 +171,7 @@ class LegacyFlowUpgradeTest {
             listOf("5", "\"\"", "\"yes\"", "12345678901234567890.5", "\"7\""),
             after.variables.map { FlowSerializer.encode(flow(variables = listOf(it))).substringAfter("\"default_value\":").substringBefore('}') },
         )
-        assertEquals(emptyList<ValidationError>(), FlowSchemaValidator.validate(after, expectedVersion = 2).filter { it.isError })
+        assertEquals(emptyList<ValidationError>(), FlowSchemaValidator.validate(after).filter { it.isError })
     }
 
     @Test
