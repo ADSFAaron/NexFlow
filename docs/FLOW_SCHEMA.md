@@ -1,6 +1,6 @@
 # NexFlow `.flow` Format Specification
 
-> Schema Version: 1  
+> Schema Version: 2  
 > File Extension: `.flow`  
 > Encoding: UTF-8 JSON
 
@@ -8,9 +8,16 @@
 
 ## Overview
 
-A `.flow` file is a UTF-8 encoded JSON document describing a single automation flow. The root object contains metadata, trigger definitions, optional conditions, and an ordered action list.
+A `.flow` file is a UTF-8 encoded JSON document describing a single automation flow. The root object contains metadata, what the flow needs from the app that runs it, trigger definitions, optional conditions, and an ordered action list.
 
-The next format has a [Flow v2 development contract](ui-automation/FLOW_SCHEMA_V2.md) and a generated [JSON Schema](ui-automation/flow-schema-v2.json).
+Only schema 2 exists. A file written by NexFlow 1.x (`schema_version: 1`) is refused with a message saying so; flows already stored on a device are converted when the app is updated.
+
+Two companions to this page:
+
+- [JSON Schema](ui-automation/flow-schema-v2.json), generated from the same Kotlin definitions the app uses.
+- [Screen steps](ui-automation/FLOW_SCHEMA_V2.md): the `UI_*` actions that find something on screen, their targets and policies, and the diagnostic archive.
+
+The config keys of every trigger, condition and action are listed by machine in [flow-catalog.json](flow-catalog.json); where this page and the catalog disagree, the catalog is right.
 
 ---
 
@@ -18,12 +25,15 @@ The next format has a [Flow v2 development contract](ui-automation/FLOW_SCHEMA_V
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `schema_version` | `integer` | ✅ | Schema revision (currently `1`). Increment when breaking changes occur. |
+| `schema_version` | `integer` | ✅ | Schema revision, `2`. |
 | `id` | `string (UUID v4)` | ✅ | Globally unique identifier for this flow. Must conform to UUID v4 format: `xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx`. |
 | `name` | `string` | ✅ | Human-readable display name. Max 100 characters. |
 | `description` | `string` | ✅ | Detailed description of what this flow does. May be empty string. Max 2000 characters. |
 | `author` | `string \| null` | ❌ | Display name of the flow author. `null` if anonymous. Max 50 characters. |
 | `tags` | `string[]` | ✅ | Array of lowercase tag strings for search/filter. May be empty array `[]`. Each tag max 30 chars. |
+| `requirements` | `Requirements` | ✅ | What the flow needs from the app. See below. |
+| `execution` | `Execution` | ✅ | Run settings. `{}` takes every default. |
+| `source` | `object` | ❌ | Where a recorded or generated flow came from. |
 | `enabled` | `boolean` | ✅ | Whether this flow is active. Disabled flows are stored but not monitored. |
 | `created_at` | `string (ISO 8601)` | ✅ | Creation timestamp in UTC. Format: `2026-06-03T12:00:00Z`. |
 | `updated_at` | `string (ISO 8601)` | ✅ | Last modification timestamp in UTC. Must be ≥ `created_at`. |
@@ -33,6 +43,34 @@ The next format has a [Flow v2 development contract](ui-automation/FLOW_SCHEMA_V
 | `actions` | `Action[]` | ✅ | Ordered list of actions to execute. Must contain at least 1 item. |
 | `variables` | `Variable[]` | ✅ | Flow-scoped variables. May be empty array `[]`. |
 | `global_variables` | `GlobalVariable[]` | ❌ | Declarations of the global variables this flow references as `{{g:name}}`. Omitted when the flow uses none, and absent from files written before globals existed. |
+
+---
+
+## Requirements and Execution
+
+`requirements` is worked out from the steps in the file, and NexFlow writes it on export. A file whose declaration does not match its steps is refused.
+
+| Field | Type | Description |
+|---|---|---|
+| `min_app_version` | `string` | Oldest NexFlow that can run every step. |
+| `flavors` | `("github" \| "play")[]` | Builds that can run it. |
+| `capabilities` | `string[]` | For example `ui.gestures`, `ui.nodes`; empty for flows that touch no screen. |
+
+`execution` matters only to steps that find something on screen. Every other flow runs directly, with no queue, time limit or pause control.
+
+| Field | Default | Description |
+|---|---|---|
+| `ui_session` | `"AUTO"` | |
+| `queue_timeout_ms` | `30000` | How long a run waits for its turn on the screen. |
+| `run_timeout_ms` | `300000` | Longest one run may take. |
+| `pause_expiry_ms` | `1800000` | A run left paused this long is abandoned. |
+| `allowed_packages` | `[]` | Every app such a step may touch. |
+
+---
+
+## Config Values
+
+Values are JSON strings, except where a key is marked **int** or **bool** below: those are JSON integers or booleans. A marked key may still be an empty string (not set) or a string containing `{{variable}}`, resolved when the step runs.
 
 ---
 
@@ -46,22 +84,24 @@ The next format has a [Flow v2 development contract](ui-automation/FLOW_SCHEMA_V
 
 ### TriggerType Values
 
-| Value | Description | Example `config` |
+| Value | Fires when | `config` keys |
 |---|---|---|
-| `TIME` | Time-based trigger (one-shot or recurring) | `{"hour": 7, "minute": 30, "repeat": "DAILY"}` |
-| `BATTERY` | Battery level crosses threshold | `{"threshold": 20, "direction": "BELOW"}` |
-| `BLUETOOTH` | Bluetooth device connected/disconnected | `{"device_name": "My Headphones", "event": "CONNECTED"}` |
-| `WIFI` | Wi-Fi network connected/disconnected | `{"ssid": "HomeWifi", "event": "CONNECTED"}` |
-| `SCREEN` | Screen turned on or off | `{"event": "ON"}` |
-| `APP_LAUNCH` | Specific app moved to foreground | `{"package": "com.example.app"}` |
-| `INCOMING_CALL` | Incoming phone call | `{"contact_filter": null}` |
-| `SMS_RECEIVED` | SMS received | `{"sender": "0912", "body_keyword": "code", "match_mode": "CONTAINS"}` |
-| `NOTIFICATION_RECEIVED` | Notification posted by an app | `{"package_name": "com.example.app", "keyword": "urgent", "match_field": "ANY", "match_mode": "CONTAINS"}` |
-| `DEVICE_BOOT` | Device finished booting | `{}` |
-| `HEADSET_PLUG` | Headset plugged or unplugged | `{"event": "PLUGGED"}` |
-| `NFC_TAG` | NFC tag scanned | `{"tag_id": null}` |
-| `GEOFENCE` | Device enters/exits geographic area | `{"lat": 25.033, "lng": 121.565, "radius_m": 200, "event": "ENTER"}` |
-| `MANUAL` | User-triggered (Widget / Quick Tile) | `{}` |
+| `TIME` | A clock time comes round | `time` (`HH:mm`), `repeat` (`DAILY`, `WEEKDAYS`, `WEEKENDS`, `CUSTOM`, `ONCE`), `days` (`"MON,FRI"`, for `CUSTOM`) |
+| `BATTERY` | The battery crosses a level | `level` (**int**), `direction` (`BELOW`, `ABOVE`), `charging` (`ANY`, `CHARGING`, `DISCHARGING`) |
+| `BLUETOOTH` | A Bluetooth device connects or disconnects | `device_name`, `event` (`CONNECTED`, `DISCONNECTED`) |
+| `WIFI` | Wi-Fi connects or disconnects | `ssid`, `event` (`CONNECTED`, `DISCONNECTED`) |
+| `SCREEN` | The screen changes | `event` (`ON`, `OFF`, `UNLOCKED`) |
+| `APP_LAUNCH` | An app comes to the foreground | `package_name` |
+| `INCOMING_CALL` | The phone rings (GitHub build) | `contact` |
+| `SMS_RECEIVED` | A text message arrives (GitHub build) | `sender`, `body_keyword`, `match_mode` (`CONTAINS`, `EXACT`, `REGEX`) |
+| `NOTIFICATION_RECEIVED` | An app posts a notification | `package_name`, `keyword`, `match_field` (`ANY`, `TITLE`, `TEXT`), `match_mode` |
+| `HEADSET_PLUG` | A headset is plugged or unplugged | `event` (`CONNECTED`, `DISCONNECTED`) |
+| `NFC_TAG` | An NFC tag is scanned | `tag_id` |
+| `GEOFENCE` | The device enters or leaves an area | `lat`, `lng`, `radius_m` (**int**), `event` (`ENTER`, `EXIT`) |
+| `SHAKE` | The device is shaken | `sensitivity` (`LOW`, `MEDIUM`, `HIGH`) |
+| `AMBIENT_LIGHT` | The light level crosses a threshold | `threshold_lux`, `mode` (`BELOW`, `ABOVE`) |
+| `DEVICE_BOOT` | The device finished booting | none |
+| `MANUAL` | Run by hand (button, widget, tile) | none |
 
 ### trigger_logic = ALL
 
@@ -72,17 +112,6 @@ Triggers are moments, not states, so "all of them" means "all of them recently".
 - The partial state is in memory only: disabling the flow, editing it, or restarting the app starts the combination over.
 - Manual runs (Run button, widget, tile, pinned shortcut) ignore `ALL` entirely — pressing Run means run.
 - A flow with a single trigger behaves identically under `ANY` and `ALL`.
-
-### TIME config fields
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `hour` | `integer (0–23)` | ✅ | Hour of day in 24h format |
-| `minute` | `integer (0–59)` | ✅ | Minute |
-| `repeat` | `"ONCE" \| "DAILY" \| "WEEKLY" \| "WEEKDAYS" \| "WEEKENDS"` | ✅ | Repetition pattern |
-| `days_of_week` | `integer[] (0–6)` | ❌ | Required when `repeat = "WEEKLY"`. 0 = Sunday, 6 = Saturday. |
-
----
 
 ## Condition Object
 
@@ -97,11 +126,13 @@ Conditions are the flow's constraints: the triggers say *when* to run, the condi
 
 ### ConditionType Values
 
+Every condition also accepts `_negate` (**bool**), the editor's copy of `negate`.
+
 | Value | Holds when | `config` |
 |---|---|---|
 | `TIME_RANGE` | The local clock is in `[start, end)`; a range whose end precedes its start wraps past midnight | `{"start": "22:00", "end": "07:00"}` |
-| `DAY_OF_WEEK` | Today is one of `days`; an empty list is no restriction | `{"days": "MON,TUE,WED,THU,FRI"}` |
-| `BATTERY_LEVEL` | Charge is at or above/below `level`; a missing `level` is no restriction | `{"direction": "ABOVE", "level": "30"}` |
+| `DAY_OF_WEEK` | Today is one of `days`; an empty value is no restriction | `{"days": "MON,TUE,WED,THU,FRI"}` |
+| `BATTERY_LEVEL` | Charge is at or above/below `level`; an empty `level` is no restriction | `{"direction": "ABOVE", "level": 30}` |
 | `CHARGING` | The device is (or is not) charging | `{"state": "CHARGING"}` |
 | `WIFI_CONNECTED` | Wi-Fi is connected, optionally to `ssid` | `{"state": "CONNECTED", "ssid": "HomeWifi"}` |
 | `BLUETOOTH_CONNECTED` | A Bluetooth **audio** device is connected, optionally matching `device_name` | `{"state": "CONNECTED", "device_name": "Car"}` |
@@ -126,34 +157,38 @@ Matching an SSID needs location permission, and Bluetooth needs the Bluetooth pe
 
 ### ActionType Values
 
-| Value | Description | Example `config` |
+| Value | Does | `config` keys |
 |---|---|---|
-| `OPEN_APP` | Launch an application | `{"package": "com.example.app"}` |
-| `SEND_SMS` | Send SMS message | `{"to": "{{phone}}", "body": "Hello"}` |
-| `CALL_PHONE` | Initiate phone call | `{"to": "+886912345678"}` |
-| `WIFI_TOGGLE` | Enable/disable Wi-Fi | `{"state": "ON"}` |
-| `BLUETOOTH_TOGGLE` | Enable/disable Bluetooth | `{"state": "OFF"}` |
-| `DND_TOGGLE` | Toggle Do Not Disturb | `{"state": "ON", "duration_min": 60}` |
-| `VOLUME_ADJUST` | Set media/ring/alarm volume | `{"stream": "MEDIA", "level": 5}` |
-| `NOTIFICATION` | Post a local notification, optionally with a tap target | `{"title": "NexFlow", "message": "{{message}}", "tap_action": "OPEN_APP", "tap_package": "com.example.app"}` |
-| `TOAST` | Show a brief Toast message | `{"text": "Done!"}` |
-| `HTTP_REQUEST` | Perform an HTTP call (Webhook) | `{"url": "https://...", "method": "POST", "body": "{{json}}"}` |
-| `CLIPBOARD_COPY` | Copy text to clipboard | `{"text": "{{content}}"}` |
-| `OPEN_URL` | Open URL in browser | `{"url": "https://..."}` |
-| `MEDIA_PLAY_PAUSE` | Toggle media playback | `{}` |
-| `TTS` | Text-to-speech | `{"text": "It is {{time}}", "locale": "en-US"}` |
-| `BRIGHTNESS_ADJUST` | Set screen brightness | `{"level": 128}` |
-| `AIRPLANE_TOGGLE` | Toggle airplane mode (requires root) | `{"state": "ON"}` |
-| `DELAY` | Wait for a duration | `{"duration_ms": 2000}` |
-| `IF_BLOCK` | Begin conditional block | `{"expression": "{{battery}} < 20"}` |
-| `ELSE_BLOCK` | Begin else branch | `{}` |
-| `END_IF` | Close conditional block | `{}` |
-| `REPEAT_BLOCK` | Begin repeat loop | `{"count": 3}` |
-| `END_REPEAT` | Close repeat loop | `{}` |
-| `SET_VARIABLE` | Assign a value to a flow variable | `{"name": "counter", "value": "{{counter}} + 1"}` |
-| `WRITE_FILE` | Write text to a file | `{"path": "/sdcard/log.txt", "content": "{{log}}", "append": true}` |
-| `SHARE` | Share text or file | `{"type": "TEXT", "content": "{{text}}"}` |
-| `SCREENSHOT` | Take a screenshot (requires Accessibility) | `{"save_path": "/sdcard/screenshots/"}` |
+| `OPEN_APP` | Launches an app | `package_name`, `fresh_start` (**bool**) |
+| `LAUNCH_SHORTCUT` | Opens an app shortcut | `intent_uri`, `package_name`, `label` |
+| `OPEN_URL` | Opens a link | `url` |
+| `SEND_SMS` | Sends a text message (GitHub build) | `number`, `message` |
+| `CALL_PHONE` | Places a call (GitHub build) | `number` |
+| `HTTP_REQUEST` | Calls a URL | `url`, `method` (`GET`, `POST`, `PUT`, `DELETE`, `PATCH`), `headers`, `body`, `json_path`, `response_var` |
+| `NOTIFICATION` | Posts a notification | `title`, `message`, `tap_action` and its keys (below) |
+| `TOAST` | Shows a short message | `message` |
+| `TTS` | Speaks | `text` |
+| `SHARE` | Shares text | `text` |
+| `CLIPBOARD_COPY` | Copies text | `text` |
+| `WRITE_FILE` | Writes a text file | `path`, `content` |
+| `SET_VARIABLE` | Assigns a variable | `variable_name`, `value` |
+| `DELAY` | Waits | `duration_value` (**int**), `duration_unit` (`MS`, `SEC`) |
+| `WIFI_TOGGLE`, `BLUETOOTH_TOGGLE`, `DND_TOGGLE` | Switches the setting | `state` (`ON`, `OFF`, `TOGGLE`) |
+| `AIRPLANE_TOGGLE` | Airplane mode (GitHub build) | `state` |
+| `SPEAKERPHONE` | Speakerphone | `state` (`ON`, `OFF`) |
+| `VOLUME_ADJUST` | Sets a volume | `stream` (`RING`, `MEDIA`, `ALARM`, `NOTIFICATION`), `volume_percent` (**int**) |
+| `BRIGHTNESS_ADJUST` | Sets brightness | `level` (**int**), `brightness_unit` (`PCT`, `RAW`), `extra_dim` (**bool**) |
+| `MEDIA_PLAY_PAUSE` | Controls playback | `action` (`PLAY`, `PAUSE`, `TOGGLE`) |
+| `SET_WALLPAPER` | Sets the wallpaper | `image`, `target` (`BOTH`, `HOME`, `LOCK`) |
+| `SCREENSHOT` | Takes a screenshot | none |
+| `IF_BLOCK` / `ELSE_BLOCK` / `END_IF` | Conditional block | `expression` on `IF_BLOCK` |
+| `REPEAT_BLOCK` / `END_REPEAT` | Loop | `count` (**int**) on `REPEAT_BLOCK` |
+| `SHOW_MENU` / `MENU_CASE` / `END_MENU` | Asks the user to pick a branch | `title`, `options` on `SHOW_MENU`; `option` on `MENU_CASE` |
+| `UI_TAP` | Taps | by coordinate: `x`, `y`, `duration`; or a [target](ui-automation/FLOW_SCHEMA_V2.md) |
+| `UI_GESTURE` | Swipes | by coordinate: `x1`, `y1`, `x2`, `y2`, `duration`; or a [target](ui-automation/FLOW_SCHEMA_V2.md) |
+| other `UI_*`, `TEXT_TRANSFORM` | Work on what is on screen | see [screen steps](ui-automation/FLOW_SCHEMA_V2.md) |
+
+A coordinate `UI_TAP` or `UI_GESTURE` takes all its values as strings, `{{variables}}` allowed. It does not check which screen is showing.
 
 ---
 
@@ -178,7 +213,7 @@ A target that no longer resolves (app uninstalled, blank URL) still posts the no
 |---|---|---|---|
 | `name` | `string` | ✅ | Variable identifier. Used as `{{name}}` in action/trigger configs. Alphanumeric + underscore only. Max 30 chars. |
 | `type` | `"STRING" \| "INTEGER" \| "BOOLEAN" \| "DECIMAL"` | ✅ | Runtime type of the variable. |
-| `default_value` | `string \| number \| boolean` | ✅ | Initial value. Must be compatible with `type`. |
+| `default_value` | `string \| number \| boolean` | ✅ | Initial value, in the JSON type of `type`: a string for `STRING`, a number for `INTEGER` and `DECIMAL`, a boolean for `BOOLEAN`. |
 
 ### Variable Interpolation
 
@@ -260,32 +295,33 @@ Import rules:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
   "name": "Morning Routine",
-  "description": "At 7:30 AM on weekdays, disable DND and set media volume to 7.",
+  "description": "At 7:30 AM on weekdays, turn off Do Not Disturb and set the media volume.",
   "author": "nexflow_user",
   "tags": ["morning", "volume", "daily"],
+  "requirements": {
+    "min_app_version": "1.8.0",
+    "flavors": ["github", "play"],
+    "capabilities": []
+  },
+  "execution": {},
   "enabled": true,
   "created_at": "2026-06-03T00:00:00Z",
   "updated_at": "2026-06-03T00:00:00Z",
   "triggers": [
     {
-      "id": "t1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c",
+      "id": "b1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b5c",
       "type": "TIME",
-      "config": {
-        "hour": 7,
-        "minute": 30,
-        "repeat": "WEEKLY",
-        "days_of_week": [1, 2, 3, 4, 5]
-      }
+      "config": { "time": "07:30", "repeat": "WEEKDAYS" }
     }
   ],
   "trigger_logic": "ANY",
   "conditions": [],
   "actions": [
     {
-      "id": "ac1b2c3d-e4f5-4a6b-7c8d-9e0f1a2b3c4d",
+      "id": "ac1b2c3d-e4f5-4a6b-8c8d-9e0f1a2b3c4d",
       "type": "DND_TOGGLE",
       "config": { "state": "OFF" },
       "order": 0,
@@ -294,13 +330,12 @@ Import rules:
     {
       "id": "ac2c3d4e-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
       "type": "VOLUME_ADJUST",
-      "config": { "stream": "MEDIA", "level": 7 },
+      "config": { "stream": "MEDIA", "volume_percent": 50 },
       "order": 1,
       "enabled": true
     }
   ],
-  "variables": [],
-  "trigger_logic": "ANY"
+  "variables": []
 }
 ```
 
@@ -308,14 +343,15 @@ Import rules:
 
 ## Validation Rules
 
-1. `id` must be a valid UUID v4 string.
-2. `triggers` must contain at least one item.
-3. `actions` must contain at least one item. If `IF_BLOCK` appears, a matching `END_IF` must exist at the same nesting level.
-4. `REPEAT_BLOCK` must be closed by `END_REPEAT` at the same nesting depth.
-5. `variable.name` must match `[a-zA-Z_][a-zA-Z0-9_]*`.
-6. `variable.default_value` type must match `variable.type`.
-7. `action.order` values are non-negative integers; ties are broken by declaration order.
-8. `updated_at` must be greater than or equal to `created_at`.
+1. `schema_version` is `2`.
+2. `name` is not blank; `trigger_logic` is `ANY` or `ALL`.
+3. Every trigger, condition and action type is one the app knows, and marked config values have their JSON type.
+4. `IF_BLOCK`, `REPEAT_BLOCK` and `SHOW_MENU` are closed by their `END_*` at the same depth.
+5. `requirements` matches the steps in the file.
+6. `variable.default_value` has the JSON type of `variable.type`.
+7. `action.order` values are non-negative; ties are broken by declaration order.
+
+A flow with no trigger or no action is accepted with a warning, because the editor can save one.
 
 ---
 

@@ -202,6 +202,7 @@ class FlowStoreClient(
         val version = root["index_version"]?.jsonPrimitive?.intOrNull
             ?: return Checked.Refused(StoreProblem.MALFORMED)
         if (version > StoreIndex.CURRENT_VERSION) return Checked.Refused(StoreProblem.NEEDS_APP_UPDATE)
+        if (version < StoreIndex.CURRENT_VERSION) return Checked.Refused(StoreProblem.MALFORMED)
         val index = runCatching { StoreJson.json.decodeFromJsonElement(StoreIndex.serializer(), root) }
             .getOrElse { return Checked.Refused(StoreProblem.MALFORMED) }
         if (parseInstant(index.generatedAt) == null) return Checked.Refused(StoreProblem.MALFORMED)

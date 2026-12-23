@@ -35,7 +35,7 @@
 | P3a #22 `NetworkModule`＋`FlowStoreClient` | 完成 | Ed25519 用 Tink（`subtle.Ed25519Verify`）；快取在 `filesDir/flow_store/<網址 hash>/`；`StoreListing` 處理版本／flavor 與語系 |
 | P3b #23–#29 畫面、安裝、遮蔽、字串 | 完成（#46、#47、#48 已合併，實機驗證過） | 列表、詳情、安裝器；`setup` 欄位可標 `optional`（留白沿用作者的值，詳情頁與商店網站都標「選填」）；安裝後流程名稱與描述換成使用者 App 語言的商店文字；安裝後返回回到商店列表；機密值遮蔽（`store_installs.secret_ids`，v8 尚未發版所以直接加欄）；刪除時一併刪變數（復原會補回安裝紀錄）；debug 版 `dev_store_url`／`dev_store_key.pem`；`store-compat.yml`；列表、離線、詳情各 8 張截圖。**下架橫幅屬於 P4**，P3b 沒有這個 UI，截圖也未含。機密值只遮 4 字元以上，更短的值不遮 |
 | P4 #30–#34 更新、還原、下架 | 完成（#51 已合併；尚未實機驗證） | 更新只在開商店時；改過的流程不覆寫；風險變多會先停用；還原可來回；下架檢查只在 MainActivity 前景、每 6 小時一次，不在 Application.onCreate。DB v9。更新畫面只顯示版本號，更新說明等商店 issue #14 |
-| P5 #35–#37 匯出到商店（投稿精靈） | 程式完成，PR 待合併；**尚未實機投稿**（和商店 #5 一起驗） | 流程頁溢出選單「投稿到商店」（只有 v1 流程）；三步：個資欄位 → 標題／說明／代號／標籤 → 本機檢查與輸出。輸出是投稿包 `{flow, meta}`，複製到剪貼簿並開啟預填代號與語言的商店表單，或存成檔案 |
+| P5 #35–#37 匯出到商店（投稿精靈） | 程式完成，PR 待合併；**尚未實機投稿**（和商店 #5 一起驗） | 流程頁溢出選單「投稿到商店」（不含畫面步驟的流程）；三步：個資欄位 → 標題／說明／代號／標籤 → 本機檢查與輸出。輸出是投稿包 `{flow, meta}`，複製到剪貼簿並開啟預填代號與語言的商店表單，或存成檔案 |
 | P6 #38、P7 #44 | 未開始 | |
 
 ---
@@ -48,7 +48,7 @@
 |---|---|
 | 安裝時要填的值 | 用 `setup`，**整欄由使用者填** |
 | 機密值 | `secret: true` 的值在 UI、匯出、送給 AI、執行紀錄、錯誤訊息裡一律遮蔽或清掉；AI 修改流程時不得覆寫。存放維持 Room，不另外加密 |
-| 高風險動作 | SIMULATE_*、LAUNCH_SHORTCUT 可以上架，但座標、intent、package 一律在 setup 由使用者填 |
+| 高風險動作 | 座標模式的 UI_TAP／UI_GESTURE、LAUNCH_SHORTCUT 可以上架，但座標、intent、package 一律在 setup 由使用者填 |
 | 全域變數 | 只能用自己宣告的，安裝時改名為 `g:store_<slug 轉底線>[_<n>]__<name>` |
 | 外傳資料 | 外部可控的變數只能放進 HTTP 的 body 與 header。URL 要嘛寫死為 https 加固定 host，要嘛整欄由使用者填 |
 | 個資 key 能不能放 `{{變數}}` | 一律不行，**不開例外**，所以「自動回覆給寄件者」這類流程不能上架 |
@@ -240,7 +240,7 @@
 **`index.json`**（`build-index` 產生，publish 時簽章）
 ```json
 {
-  "index_version": 1,
+  "index_version": 2,
   "generated_at": "2026-11-09T00:00:00Z",
   "flows": [
     {
@@ -259,7 +259,7 @@
 - `bundle` 是 `{ "meta": …, "flow": … }` 合併成一個檔，App 一次下載一個檔、比一次 sha256。
 - `min_app_version` 取流程用到的每個步驟與 key 在 catalog 裡 `since` 的最大值；`flavors` 是所有步驟的交集。
 - `risks` 列出流程用到的高風險動作：SEND_SMS、CALL_PHONE、HTTP_REQUEST、LAUNCH_SHORTCUT、
-  SIMULATE_TAP、SIMULATE_SWIPE、WRITE_FILE、SET_WALLPAPER。
+  UI_TAP、UI_GESTURE、WRITE_FILE、SET_WALLPAPER。
 
 **外部可控的變數（taint 來源）**：`{{trigger.*}}`、HTTP_REQUEST 的 `response_var` 與 `__http_status__`，
 以及值引用到上述任一者的 SET_VARIABLE 目標（反覆傳遞到不再變動為止）。這些變數不能出現在 `FieldPolicy.SINKS` 的欄位。
@@ -278,7 +278,7 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 .github/ISSUE_TEMPLATE/{submit-flow.yml, report-flow.yml, config.yml}, PULL_REQUEST_TEMPLATE.md, CODEOWNERS
 ```
 
-- **CLI 版本**：validate 與 submission 用 repo 變數 `NEXFLOW_REF`（未設＝`master`）；publish 只用 `.github/nexflow-tools.ref` 裡的 SHA，改它要走 PR。
+- **CLI 版本**：投稿、PR 驗證與發布都用 `.github/nexflow-tools.ref` 裡固定的 SHA，改它要走 PR；repo 變數 `NEXFLOW_REF` 只影響每週的相容性檢查。
 - **issue 投稿**接受兩種貼上內容：一般 `.flow` 匯出檔（表單填 slug／語言／標題，跑 `from-export`），或 P5 的投稿包 `{meta, flow}`。
 
 - **`validate.yml`**：`pull_request` ＋ 每週排程。checkout NexFlow `master` 跑 CLI，權限唯讀、沒有 secret。結果寫進 job summary 與 annotation。每週排程失敗時（通常是 App 改了 catalog）自動開 issue 並加入 Project。
@@ -297,14 +297,14 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 
 錄製功能（#43）帶進了 Flow v2（`schema_version: 2`、UI_* 步驟、typed config）。對商店的影響：
 
-- **商店的格式仍是 v1**（`FlowSerializer.CURRENT_SCHEMA_VERSION = 1`）。App 本身由檔案的 `schema_version` 決定 v1 或 v2，
-  github 版能儲存、匯入並執行 v2（單一開關 `supportsV2Flows`），play 版不能。
-- **所以 P3–P6 的商店只收 v1**，`StoreFormat`、CLI `validate`、bundle 都不變；`validate-v2` 是另外的指令，
-  不參與商店。（`.flowpack`／`pack-v2` 已移除，流程只有 `.flow` 一種檔案。）商店 CI 用 NexFlow master 的 CLI，#43 合併後仍全數通過。
-- **App 端的防護**：bundle 的 flow 一律用 `FlowSerializer.decode`（只收 v1）解析；解不開、或含此 build 不支援的類型，
+- **2.0 起商店只有 v2**：`flow.json`、bundle 是 schema 2，`index_version` 是 2。App 只收這個版本；
+  1.x 看到 2 會提示更新 App。商店 repo 的切換要和 2.0 發布同一天（太早合併，1.9.0 使用者的商店會立刻停用，撤下通知也收不到）。
+- **座標模式的 `UI_TAP`／`UI_GESTURE`** 和以前的模擬點擊、滑動同一待遇：高風險，座標列為個資。
+- **拒絕需要找畫面元件的步驟**，以及 `source`、動作的 `origin`、非空的 `execution.allowedPackages`。
+  要收它們是 P7（#44），得先解決：setup 指向巢狀設定（需要像 JSON pointer 的定址）、錄到的目標文字本身可能是個資、
+  play 版不相容、UI_* 列入 `risks`。
+- **App 端的防護**：bundle 的 flow 用 `FlowSerializer.decode` 解析；解不開、或含此 build 不支援的類型，
   列表與詳情顯示「此版本無法使用」，不提供安裝。
-- **v2 上架另開 P7（#44）**，要先解決：setup 指向 v2 巢狀設定（需要像 JSON pointer 的定址）、錄到的目標文字
-  本身可能是個資（Wi‑Fi 名稱、聯絡人）、`index_version` 2 與舊版 App 的相容、play 版不相容、UI_* 列入 `risks`。
 
 ### P3（NexFlow）：瀏覽、安裝、檢舉 — [#20](https://github.com/ADSFAaron/NexFlow/issues/20)
 

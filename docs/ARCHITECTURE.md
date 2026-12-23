@@ -65,7 +65,7 @@ core/flow-schema ◄── core/automation ◄──┐
 | `src/screenshotTest*` | Compose 截圖測試與參考圖（只維護 github） |
 
 - 一個能力在兩版是否存在，由 `FlavorGates`（main）與各 flavor 的 `FlavorFeatures` 決定；**不要在業務程式碼裡到處寫 `BuildConfig.FLAVOR`**。
-- 「這個 build 收不收 v2 流程」只有一個開關：`supportsV2Flows`（`data/FlowFileFormats.kt`）。
+- 兩版都用同一種流程格式（schema 2）。只差在需要找畫面元件的步驟：`supportsUiSteps`（`data/FlowFileFormats.kt`）為假的版本在匯入時拒絕。
 - Play 版**不能出現** GitHub 網址或字串（Play 政策）。
 
 ---
@@ -119,7 +119,7 @@ NexExposedMenu(expanded, onDismissRequest, items)
 - Material 3 Expressive 的選單，每一列的形狀由「它是第幾列、共幾列」決定（第一列貼著群組的上緣圓角、
   最後一列貼著下緣、中間列圓角小；被選中的那列換成選中形狀、加勾號）。官方 API 是
   `MenuDefaults.itemShape(index, count)`，呼叫端得自己帶 index 與總數。
-- 這些選單裡有不少列是**有條件的**（例如流程詳情的選單，依 v1／v2、有沒有可還原版本，列數會變）。
+- 這些選單裡有不少列是**有條件的**（例如流程詳情的選單，依有沒有畫面步驟、有沒有可還原版本，列數會變）。
   直接寫一排 `DropdownMenuItem`，條件列一出現，index 與總數就對不上，圓角會錯，而且不會有人發現。
 - 所以選單改成「先組出一個 `List<NexMenuItem>`，再一次畫出來」：位置與總數由清單決定，
   呼叫端只管列裡有什麼。這也是為什麼不能把它改回自由堆疊的 composable。
@@ -170,8 +170,9 @@ NexExposedMenu(expanded, onDismissRequest, items)
 1. **流程可以被分享，作者不一定是執行的人**。流程裡的值要當成不可信輸入：intent 走 `SafeIntents.parse()`、
    描述「完整要做什麼」的 key 進 `ActionPolicy.LITERAL_ONLY_KEYS`、寫檔路徑要擋 `dataDir`、外部文字不直接當 regex 或算式。
    完整清單在 [CLAUDE.md](../CLAUDE.md) 的「已知的 API 陷阱」。
-2. **v1 與 v2 流程並存**（過渡狀態，2.0 要收掉，見 [IMPLEMENTATION_STATUS](ui-automation/IMPLEMENTATION_STATUS.md)）。
-   `FlowSerializer.decodeAnyVersion` 依檔內 `schema_version` 分流；`SIMULATE_TAP`／`SIMULATE_SWIPE` 是舊手勢動作，2.0 會刪，**新功能不要依賴它們**。
+2. **流程格式只有 schema 2**。唯一讀 1.x 的地方是 `LegacyFlowUpgrade`（`core/flow-schema`）和呼叫它的 Room migration
+   `LegacyFlowMigration`；MacroDroid 轉換器也借它產生 v2。其他地方不要再認得舊格式。
+   執行期不看版本號，看流程有沒有需要定位畫面的步驟（`hasGuardedUiSteps`）：有才排隊、限時、可暫停。
 3. **畫面操作需要解鎖**，鎖屏時會等到逾時並失敗，不繞過。
 4. **背景執行靠前景服務**，被省電機制掐住的路徑與驗證方法見 CLAUDE.md 的 Doze 檢查表。
 5. **Gradle 一律帶 flavor**：`:app:testGithubDebugUnitTest`、`:app:assembleGithubDebug`。
