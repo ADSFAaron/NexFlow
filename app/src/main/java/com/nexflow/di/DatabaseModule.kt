@@ -17,6 +17,7 @@ package com.nexflow.di
 
 import android.content.Context
 import androidx.room.Room
+import com.nexflow.data.local.LegacyFlowMigration
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.local.dao.ExecutionLogDao
 import com.nexflow.data.local.dao.ExecutionStepDao
@@ -43,7 +44,7 @@ object DatabaseModule {
             context,
             NexFlowDatabase::class.java,
             "nexflow.db",
-        ).build()
+        ).addMigrations(LegacyFlowMigration).build()
 
     @Provides
     fun provideFlowDao(db: NexFlowDatabase): FlowDao = db.flowDao()
