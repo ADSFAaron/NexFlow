@@ -29,8 +29,8 @@ import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.DoNotDisturb
+import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.List
 import androidx.compose.material.icons.outlined.MergeType
 import androidx.compose.material.icons.outlined.Notifications
@@ -42,8 +42,8 @@ import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sms
-import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.SpeakerPhone
+import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.TravelExplore
@@ -52,10 +52,13 @@ import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nexflow.R
+import com.nexflow.core.automation.model.Action
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.flowschema.ScreenGestures
+import com.nexflow.executor.NotificationActionExecutor
 import com.nexflow.executor.OpenAppActionExecutor
 import com.nexflow.executor.VolumeActionExecutor
-import com.nexflow.core.automation.model.ActionType
-import com.nexflow.executor.NotificationActionExecutor
+import java.util.UUID
 
 data class ActionInfo(
     val label: String,
@@ -110,6 +113,29 @@ val ActionType.category: ActionCategory
         ActionType.WRITE_FILE, ActionType.CLIPBOARD_COPY,
         -> ActionCategory.FILES_DATA
     }
+
+/**
+ * The type whose form and wording a step is shown with. A screen-coordinate UI_TAP or UI_GESTURE
+ * looks and edits like the 1.x step it replaces; see [ScreenGestures].
+ */
+val Action.editorType: ActionType
+    get() = when {
+        !ScreenGestures.matches(type.name, configJson) -> type
+        type == ActionType.UI_TAP -> ActionType.SIMULATE_TAP
+        else -> ActionType.SIMULATE_SWIPE
+    }
+
+/** A step made from the picker's [type]. Flow v2 writes the two coordinate steps as UI actions. */
+fun editorAction(schemaVersion: Int, type: ActionType, values: Map<String, String>, order: Int): Action {
+    val stored = when {
+        schemaVersion != 2 -> type
+        type == ActionType.SIMULATE_TAP -> ActionType.UI_TAP
+        type == ActionType.SIMULATE_SWIPE -> ActionType.UI_GESTURE
+        else -> type
+    }
+    val config = if (stored == type) values else ScreenGestures.complete(stored.name, values)
+    return Action(UUID.randomUUID().toString(), stored, config, order, true)
+}
 
 private fun toggleOptions(context: Context) = listOf(
     "ON" to context.getString(R.string.opt_on),

@@ -117,6 +117,17 @@ private class ExecutionValidation(private val flow: FlowJson) {
             return
         }
 
+        if (ScreenGestures.matches(action.type, action.config)) {
+            capabilities += "ui.gestures"
+            val allowed = ScreenGestures.keys(action.type)
+            check(allowed.containsAll(action.config.keys), "$path.config",
+                "A screen-coordinate step takes only ${allowed.joinToString()}")
+            check(policy == null, "$path.policy", "A screen-coordinate step takes no policy")
+            return
+        }
+        if (config is UiTapConfig || config is UiGestureConfig) {
+            check("duration" !in action.config, "$path.config.duration", "Only for screen coordinates")
+        }
         if (config !is TextTransformConfig) capabilities += "ui.foreground"
         val pending = origin?.bindingStatus == BindingStatus.NEEDS_BINDING
         if (config is TargetActionConfig) {

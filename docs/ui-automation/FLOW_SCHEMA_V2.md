@@ -22,7 +22,7 @@ Schema 使用 JSON Schema Draft 2020-12。結構檢查涵蓋根欄位、設定�
 
 - `schema_version` 為整數 `2`。每條 Flow 都有 `requirements`、`execution`。`source` 可提供來源。
 - `requirements` 記錄最低 App 版本、可執行的 flavor 和能力。最低版本由格式及使用的步驟推導。需要新 UI 能力的流程只支援 `github`。
-- `execution.ui_session` 為 `AUTO`。佇列預設等候 30 秒，單次執行預設 300 秒，人工暫停預設 30 分鐘後到期。所有觸及的目標 package 都須列在 `allowed_packages`。
+- `execution.ui_session` 為 `AUTO`。佇列預設等候 30 秒，單次執行預設 300 秒，人工暫停預設 30 分鐘後到期。這些只用於含「需要找畫面元件」步驟的流程；其他流程直接執行，沒有佇列、逾時與暫停控制。所有觸及的目標 package 都須列在 `allowed_packages`。
 - 圖片比對（`IMAGE` locator）與隨流程攜帶圖片素材的 `.flowpack` 已移除，不再有 `assets` 欄位。舊匯出檔裡的 `"assets": []` 仍可讀；非空的 `assets` 會被拒絕。
 
 ## 診斷包（只匯出）
@@ -43,5 +43,6 @@ Schema 使用 JSON Schema Draft 2020-12。結構檢查涵蓋根欄位、設定�
 
 - `config` 保存動作參數。Boolean、整數與陣列使用 JSON 原生型別。`policy` 保存前後條件、步驟逾時、穩定時間、重試及證據規則。省略 `UI_ASSERT` 的穩定時間時使用 0。
 - 目標包含 `primary` 和依序查詢的 `alternatives`。locator 的 `kind` 為 `NODE`、`OCR` 或 `POINT`，各備援使用同一個 package 和 window。
+- `UI_TAP` 和 `UI_GESTURE` 另有**純座標模式**，對應 1.x 的模擬點擊與滑動，讓舊流程升級後行為不變。`config` 改帶 `x`／`y`（點擊）或 `x1`／`y1`／`x2`／`y2`（滑動）與選填的 `duration`，全部是字串、可用 `{{變數}}`。只要出現任一座標鍵（值可以空白）就是這個模式：不能同時帶 `target`、`gesture` 或 `policy`，能力只有 `ui.gestures`。它不確認目前是哪個畫面，所以不需要 `allowed_packages`，也不排隊等畫面、沒有執行逾時。
 - `POINT` 和手勢須有同視窗的 `screen_guard`。可用節點或文字辨識目前畫面。絕對像素帶來源尺寸和旋轉，內容座標使用 0–1 的比值。
 - `origin.binding_status` 為 `NEEDS_BINDING` 時可以省略尚未設定的目標。已填的目標仍須合法。校正前的流程匯入後須停用。檔案內容只在匯入時檢查；執行時不做整條流程的預檢，流程跑到第一個待綁定步驟才停止並記錄該步驟。一般動作（非 `UI_*`、`TEXT_TRANSFORM`）帶 `policy` 會在匯入時被拒絕。

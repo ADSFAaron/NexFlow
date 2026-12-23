@@ -74,6 +74,27 @@ class FlowInterpreterTest {
         Action(id = "a$order", type = type, config = config, order = order, enabled = true)
 
     @Test
+    fun `screen coordinates take variables the way the 1_x tap did`() = runTest {
+        var seen: Map<String, String> = emptyMap()
+        val executor = object : ActionExecutor {
+            override val supportedType = ActionType.UI_TAP
+            override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
+                seen = action.config.toMap()
+                return ActionResult.Success
+            }
+        }
+        val tap = action(ActionType.UI_TAP, 0, mapOf("x" to "{{column}}", "y" to "{{column}}0", "duration" to "{{hold}}"))
+        val flow = flow(
+            listOf(tap),
+            listOf(Variable("column", VariableType.INTEGER, "54"), Variable("hold", VariableType.INTEGER, "80")),
+        ).copy(schemaVersion = 2)
+
+        FlowInterpreter(mapOf(executor.supportedType to executor)).execute(flow)
+
+        assertEquals(mapOf("x" to "54", "y" to "540", "duration" to "80"), seen)
+    }
+
+    @Test
     fun `executor and step observer share the submitted run identity`() = runTest {
         val ids = mutableListOf<String?>()
         val executor = object : ActionExecutor {

@@ -53,7 +53,7 @@ class SimulateSwipeActionExecutor @Inject constructor(
             return ActionResult.Failure(LogText.of("swipe_same_point"))
         }
         if (!GestureActionSupport.accessibilityEnabled(context)) {
-            return GestureActionSupport.accessibilityFailure(ActionType.SIMULATE_SWIPE)
+            return GestureActionSupport.accessibilityFailure(action.type)
         }
         val dispatched = GestureActionSupport.dispatch(
             coordinator,

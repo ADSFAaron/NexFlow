@@ -48,7 +48,7 @@ class SimulateTapActionExecutor @Inject constructor(
             return ActionResult.Failure(LogText.of("tap_coords"))
         }
         if (!GestureActionSupport.accessibilityEnabled(context)) {
-            return GestureActionSupport.accessibilityFailure(ActionType.SIMULATE_TAP)
+            return GestureActionSupport.accessibilityFailure(action.type)
         }
         val dispatched = GestureActionSupport.dispatch(
             coordinator,

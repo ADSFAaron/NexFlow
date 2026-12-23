@@ -19,6 +19,7 @@ import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
+import com.nexflow.core.automation.model.hasGuardedUiSteps
 import java.util.UUID
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -44,7 +45,8 @@ class RunContext(
     var pendingUiDispatch: UiDispatch? = null
         private set
 
-    val control: RunControl? = if (flow.schemaVersion == 2) {
+    /** Null for a plain run, which nothing can pause; see [hasGuardedUiSteps]. */
+    val control: RunControl? = if (flow.hasGuardedUiSteps || debug != RunDebugOptions()) {
         RunControl(debug) { state -> events?.update(id, state) }
     } else null
 
