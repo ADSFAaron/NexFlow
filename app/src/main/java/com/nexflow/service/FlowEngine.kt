@@ -35,8 +35,7 @@ import com.nexflow.core.automation.interpreter.SlidingWindowRateLimiter
 import com.nexflow.core.automation.interpreter.StepReport
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
-import com.nexflow.core.flowschema.FlowCatalog
-import com.nexflow.core.flowschema.V2Actions
+import com.nexflow.core.automation.model.hasGuardedUiSteps
 import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.Flow as AutomationFlow
@@ -326,7 +325,7 @@ class FlowEngine @Inject constructor(
     ): ExecutionStatus? {
         // Skip if this flow is already executing — rapid repeated triggers must not stack
         // overlapping runs of the same flow.
-        val run = RunContext(flow, events = executionJournal.takeIf { flow.schemaVersion == 2 }, debug = debug)
+        val run = RunContext(flow, events = executionJournal, debug = debug)
         if (!beginRun(run, currentCoroutineContext().job)) return null
         var failureToast: String? = null
         try {
@@ -335,7 +334,7 @@ class FlowEngine @Inject constructor(
             val startMs = System.currentTimeMillis()
             val outcome = (try {
                 if (run.control != null) {
-                    executionJournal?.begin(run, startMs, triggerVariables["trigger.type"] ?: "MANUAL")
+                    executionJournal?.begin(run, startMs, triggerVariables["trigger.type"] ?: "MANUAL", mask)
                 }
                 scheduledExecution(run, triggerVariables, onActionStart, steps, mask)
             } catch (e: CancellationException) {
@@ -385,12 +384,9 @@ class FlowEngine @Inject constructor(
         mask: SecretMask,
     ): RunOutcome {
         val flow = run.flow
-        if (flow.schemaVersion != 2) return executeFlow(run, triggerVariables, onActionStart, steps, mask)
+        if (run.control == null) return executeFlow(run, triggerVariables, onActionStart, steps, mask)
         val execution = flow.metadata?.execution ?: return scheduleFailure("EXECUTION_REQUIRED")
-        val needsScreen = flow.actions.any { action ->
-            action.enabled && (V2Actions.contains(action.type.name) && action.type != ActionType.TEXT_TRANSFORM ||
-                FlowCatalog.bundled.actions[action.type.name]?.capabilities.orEmpty().any { it.startsWith("ui.") })
-        }
+        val needsScreen = flow.copy(actions = flow.actions.filter { it.enabled }).hasGuardedUiSteps
         return when (val scheduled = scheduler.run(execution, needsScreen, run.control) {
             executeFlow(run, triggerVariables, onActionStart, steps, mask)
         }) {
@@ -411,7 +407,7 @@ class FlowEngine @Inject constructor(
         mask: SecretMask,
     ): RunOutcome {
         val flow = run.flow
-        val needsTypedOutputs = flow.schemaVersion == 2 && flow.actions.any {
+        val needsTypedOutputs = flow.actions.any {
             it.enabled && (it.type == ActionType.TEXT_TRANSFORM || it.type == ActionType.UI_QUERY)
         }
         val typedGlobals = if (needsTypedOutputs) globalVariableRepository.observeAll().first() else null
@@ -425,8 +421,7 @@ class FlowEngine @Inject constructor(
         }
 
         // The foreground notification reports progress without covering pixels used by a v2 read.
-        val usesVisualEvidence = flow.schemaVersion == 2 &&
-            "ui.screenshot" in flow.metadata?.requirements?.capabilities.orEmpty()
+        val usesVisualEvidence = "ui.screenshot" in flow.metadata?.requirements?.capabilities.orEmpty()
         if (!usesVisualEvidence && ExecutionFeedbackPrefs.isToastEnabled(context)) {
             withContext(Dispatchers.Main) {
                 Toast.makeText(

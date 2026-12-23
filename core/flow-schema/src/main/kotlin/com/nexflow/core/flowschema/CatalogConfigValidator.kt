@@ -39,6 +39,11 @@ fun FlowCatalog.StepEntry.validateConfig(
         }
 
         val path = "$prefix.config.$key"
+        val primitive = value as? JsonPrimitive
+        // An unfilled field has nothing to check, and one filled from a variable is only known
+        // when the flow runs: neither its type nor its range can be judged here.
+        if (allowBlank && primitive?.content?.isBlank() == true) continue
+        if (strictTypes && primitive?.isString == true && "{{" in primitive.content) continue
         if (strictTypes && !field.valueType.matches(value)) {
             add(ValidationError(path, "expected ${field.valueType.name.lowercase()}"))
             continue

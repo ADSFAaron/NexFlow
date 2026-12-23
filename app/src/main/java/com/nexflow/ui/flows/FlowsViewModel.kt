@@ -20,14 +20,15 @@ import androidx.lifecycle.viewModelScope
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.GlobalVariable
-import com.nexflow.data.local.entity.StoreInstallEntity
-import com.nexflow.data.store.StoreCleanup
 import com.nexflow.core.automation.model.Trigger
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
+import com.nexflow.core.automation.model.hasGuardedUiSteps
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.data.local.entity.StoreInstallEntity
 import com.nexflow.data.saveRunAnswers
+import com.nexflow.data.store.StoreCleanup
 import com.nexflow.permissions.FlowPermissionChecker
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.permissions.PermissionSetup
@@ -199,7 +200,7 @@ class FlowsViewModel @Inject constructor(
             // If something is missing, guide the user to grant it rather than running a flow
             // that would silently no-op (or throw). Otherwise run it now.
             if (!remindIfMissingPermissions(id, autoEnable = false)) {
-                if (repository.getById(id)?.schemaVersion == 2) {
+                if (repository.getById(id)?.hasGuardedUiSteps == true) {
                     flowEngine.requestUserRun(id)
                 } else if (flowEngine.runNow(id) == ExecutionStatus.SKIPPED) {
                     _runSkipped.tryEmit(Unit)

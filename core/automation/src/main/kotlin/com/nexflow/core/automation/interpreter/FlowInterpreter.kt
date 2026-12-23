@@ -20,6 +20,7 @@ import com.nexflow.core.automation.execution.RunPosition
 import com.nexflow.core.automation.execution.RunOutputs
 import com.nexflow.core.automation.executor.TextTransformExecutor
 import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.flowschema.ScreenGestures
 import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionPreflight
@@ -538,6 +539,7 @@ class FlowInterpreter(
             ActionType.TEXT_TRANSFORM -> key == "input"
             ActionType.UI_SET_TEXT -> key == "text"
             ActionType.UI_WAIT_FOR_USER -> key == "message"
+            ActionType.UI_TAP, ActionType.UI_GESTURE -> key in ScreenGestures.keys(type.name)
             else -> !V2Actions.contains(type.name)
         }
 
