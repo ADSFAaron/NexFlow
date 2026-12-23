@@ -75,6 +75,8 @@
 
 **發版那次才做**：`versionName` 2.0.0 與 catalog `format_since` 2.0.0（同一個 commit；目前推導出的 `min_app_version` 是 `1.8.0`，
 但沒有任何一個 release 版真的收得了 v2）、合併商店 repo 的切換 PR、公開 security advisory。
+版本號改了之後，商店流程裡宣告的 `requirements.min_app_version` 要一起改成 `2.0.0`、`nexflow-tools.ref` 指到改版號的那個 commit，
+否則商店的驗證會以 `Expected 2.0.0` 拒絕。
 
 ---
 
