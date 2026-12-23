@@ -21,14 +21,16 @@ import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.ActionJson
+import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.ScreenGestures
 import com.nexflow.core.flowschema.TriggerJson
+import com.nexflow.core.flowschema.requirementsFor
+import com.nexflow.core.flowschema.typedConfig
 import com.nexflow.ui.common.FlowIcons
 import com.nexflow.validation.FlowConfigValidator
-import java.time.Instant
-import java.util.UUID
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -37,6 +39,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import java.time.Instant
+import java.util.UUID
 
 /**
  * Maps `create_flow` function-call arguments into a [FlowJson] the app owns: the AI supplies
@@ -57,12 +61,17 @@ object FlowDraftMapper {
      *   refuses to run it, so it has to go back to Gemini for repair instead of shipping.
      * @param isInstalled whether a package name is real on this device. A made-up one is
      *   well-formed, so without this it passes validation and the flow only fails when it runs.
+     * @param base the flow being revised. When it is a v2 flow the result is one too, carrying its
+     *   screen steps, conditions, variables and run settings.
      */
     fun fromArgs(
         args: JsonObject,
         knownGlobals: Set<String> = emptySet(),
         isInstalled: (String) -> Boolean = { true },
+        base: FlowJson? = null,
     ): DraftResult {
+        val v2 = base?.takeIf { it.schemaVersion == 2 }
+        val kept = v2?.actions.orEmpty().filter { AssistantSteps.isKept(it.type, it.config) }.associateBy { it.id }
         val errors = mutableListOf<String>()
 
         val name = args.stringValue("name")?.trim().orEmpty()
@@ -73,11 +82,23 @@ object FlowDraftMapper {
 
         val triggers = (args["triggers"] as? JsonArray).orEmpty()
             .mapIndexedNotNull { i, element -> parseTrigger(element, i, isInstalled, errors) }
+            .map { if (v2 == null) it else it.copy(config = typedConfig(it.config, FlowCatalog.bundled.triggers[it.type])) }
         if (triggers.isEmpty()) errors += "triggers: at least one trigger is required"
 
         val actions = (args["actions"] as? JsonArray).orEmpty()
-            .mapIndexedNotNull { i, element -> parseAction(element, i, isInstalled, errors) }
+            .mapIndexedNotNull { i, element ->
+                if ((element as? JsonObject)?.stringValue("type")?.uppercase() == AssistantSteps.KEPT) {
+                    keptAction(element, i, kept, errors)
+                } else {
+                    parseAction(element, i, isInstalled, errors)?.let { if (v2 == null) it else it.inV2() }
+                }
+            }
         if (actions.isEmpty()) errors += "actions: at least one action is required"
+        kept.keys.forEach { id ->
+            if (actions.count { it.id == id } != 1) {
+                errors += "actions: send ${AssistantSteps.KEPT} with ${AssistantSteps.REF} \"$id\" exactly once"
+            }
+        }
 
         errors += validateMenuMarkers(actions)
         errors += validateGlobalWrites(actions, knownGlobals)
@@ -88,8 +109,8 @@ object FlowDraftMapper {
         if (errors.isNotEmpty()) return DraftResult(flow = null, errors = errors)
 
         val now = Instant.now().toString()
-        val flow = FlowJson(
-            schemaVersion = FlowSerializer.CURRENT_SCHEMA_VERSION,
+        val draft = FlowJson(
+            schemaVersion = v2?.schemaVersion ?: FlowSerializer.CURRENT_SCHEMA_VERSION,
             id = UUID.randomUUID().toString(),
             name = name.take(100),
             description = description.take(2000),
@@ -104,12 +125,20 @@ object FlowDraftMapper {
             updatedAt = now,
             triggers = triggers,
             triggerLogic = triggerLogic,
-            conditions = emptyList(),
+            conditions = v2?.conditions.orEmpty(),
             actions = actions,
-            variables = emptyList(),
+            variables = v2?.variables.orEmpty(),
+            execution = v2?.execution,
+            source = v2?.source,
         )
+        val flow = if (v2 == null) draft else draft.copy(requirements = FlowCatalog.bundled.requirementsFor(draft))
 
-        val schemaErrors = FlowSchemaValidator.validate(flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME).map { "${it.field}: ${it.message}" }
+        val schemaErrors = FlowSchemaValidator.validate(
+            flow,
+            flavor = BuildConfig.FLAVOR,
+            appVersion = BuildConfig.VERSION_NAME,
+            expectedVersion = flow.schemaVersion,
+        ).filter { it.isError }.map { "${it.field}: ${it.message}" }
         return DraftResult(flow = flow.takeIf { schemaErrors.isEmpty() }, errors = schemaErrors)
     }
 
@@ -194,6 +223,27 @@ object FlowDraftMapper {
             // shown to the model as "(disabled)" and may send that back as `enabled: false`.
             enabled = (obj["enabled"] as? JsonPrimitive)?.booleanOrNull ?: true,
         )
+    }
+
+    private fun keptAction(
+        element: JsonObject,
+        index: Int,
+        kept: Map<String, ActionJson>,
+        errors: MutableList<String>,
+    ): ActionJson? {
+        val ref = parseConfig(element["config"], "actions[$index].config", errors).stringValue(AssistantSteps.REF)
+        val original = kept[ref] ?: return null.also {
+            errors += "actions[$index]: no ${AssistantSteps.KEPT} has ${AssistantSteps.REF} \"$ref\""
+        }
+        return original.copy(order = index, enabled = (element["enabled"] as? JsonPrimitive)?.booleanOrNull ?: original.enabled)
+    }
+
+    /** A step as flow v2 writes it: typed values, and the coordinate steps as UI actions. */
+    private fun ActionJson.inV2(): ActionJson {
+        val screen = AssistantSteps.screenType(type)
+            ?: return copy(config = typedConfig(config, FlowCatalog.bundled.actions[type]))
+        val text = config.mapValues { (_, value) -> (value as? JsonPrimitive)?.contentOrNull ?: value.toString() }
+        return copy(type = screen, config = JsonObject(ScreenGestures.complete(screen, text).mapValues { JsonPrimitive(it.value) }))
     }
 
     // `config` is declared to Gemini as a JSON-encoded string (see AiTools), but tolerate a

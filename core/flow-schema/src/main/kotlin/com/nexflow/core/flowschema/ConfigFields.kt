@@ -18,6 +18,7 @@ package com.nexflow.core.flowschema
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -49,3 +50,18 @@ fun encodeTextConfig(
         else -> null
     } ?: JsonPrimitive(text)
 })
+
+/**
+ * [config] with each value in the JSON type its field declares, as flow v2 requires. A value that
+ * cannot be read as that type, blank and `{{variable}}` included, stays the text it was.
+ */
+fun typedConfig(config: JsonObject, definition: FlowCatalog.StepEntry?): JsonObject =
+    JsonObject(config.mapValues { (key, value) ->
+        val field = definition?.keys?.get(key)
+        if (field == null || value !is JsonPrimitive || value is JsonNull) return@mapValues value
+        when {
+            field.valueType == FlowCatalog.ValueType.STRING -> JsonPrimitive(value.content)
+            value.isString -> encodeTextConfig(mapOf(key to value.content), definition).getValue(key)
+            else -> value
+        }
+    })

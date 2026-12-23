@@ -58,6 +58,7 @@ import com.nexflow.core.flowschema.ScreenGestures
 import com.nexflow.executor.NotificationActionExecutor
 import com.nexflow.executor.OpenAppActionExecutor
 import com.nexflow.executor.VolumeActionExecutor
+import kotlinx.serialization.json.JsonObject
 import java.util.UUID
 
 data class ActionInfo(
@@ -119,11 +120,13 @@ val ActionType.category: ActionCategory
  * looks and edits like the 1.x step it replaces; see [ScreenGestures].
  */
 val Action.editorType: ActionType
-    get() = when {
-        !ScreenGestures.matches(type.name, configJson) -> type
-        type == ActionType.UI_TAP -> ActionType.SIMULATE_TAP
-        else -> ActionType.SIMULATE_SWIPE
-    }
+    get() = editorType(type, configJson)
+
+fun editorType(type: ActionType, config: JsonObject): ActionType = when {
+    !ScreenGestures.matches(type.name, config) -> type
+    type == ActionType.UI_TAP -> ActionType.SIMULATE_TAP
+    else -> ActionType.SIMULATE_SWIPE
+}
 
 /** A step made from the picker's [type]. Flow v2 writes the two coordinate steps as UI actions. */
 fun editorAction(schemaVersion: Int, type: ActionType, values: Map<String, String>, order: Int): Action {

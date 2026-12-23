@@ -300,6 +300,7 @@ class AiChatSession @Inject constructor(
                         imageNames,
                         onProgress = { thinkingStep.value = it },
                         onDelta = { streamingText.value = it },
+                        base = baselineFlow.value,
                     )
                 }
                 messages.value += when (result) {
