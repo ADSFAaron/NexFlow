@@ -526,24 +526,19 @@ class FlowDetailViewModel @Inject constructor(
     }
 
     private fun edit(transform: Flow.() -> Flow) {
-        val current = flow.value ?: return
-        if (current.schemaVersion == 2) {
-            viewModelScope.launch {
-                try {
-                    repository.updateExisting(flowId) {
-                        val next = it.transform()
-                        // A flow that looks for things on screen must stay runnable after every
-                        // edit. Any other saves as typed, half-filled steps included.
-                        val checked = if (it.hasGuardedUiSteps || next.hasGuardedUiSteps) next.validateV2Edit() else next
-                        checked.copy(updatedAt = System.currentTimeMillis())
-                    }
-                } catch (error: IllegalArgumentException) {
-                    _editRejected.emit(error.message.orEmpty())
+        if (flow.value == null) return
+        viewModelScope.launch {
+            try {
+                repository.updateExisting(flowId) {
+                    val next = it.transform()
+                    // A flow that looks for things on screen must stay runnable after every
+                    // edit. Any other saves as typed, half-filled steps included.
+                    val checked = if (it.hasGuardedUiSteps || next.hasGuardedUiSteps) next.validateV2Edit() else next
+                    checked.copy(updatedAt = System.currentTimeMillis())
                 }
+            } catch (error: IllegalArgumentException) {
+                _editRejected.emit(error.message.orEmpty())
             }
-        } else {
-            val updated = current.transform().copy(updatedAt = System.currentTimeMillis())
-            viewModelScope.launch { repository.save(updated) }
         }
     }
 

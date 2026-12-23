@@ -84,7 +84,7 @@ class MdrToFlowConverterTest {
         val action = convertAction("TouchScreenAction", """{"m_xLocation":540,"m_yLocation":1200}""")
             .flow.actions[0]
 
-        assertEquals("SIMULATE_TAP", action.type)
+        assertEquals("UI_TAP", action.type)
         assertEquals("540", action.value("x"))
         assertEquals("1200", action.value("y"))
     }
@@ -95,14 +95,14 @@ class MdrToFlowConverterTest {
             "UIInteractionAction",
             """{"uiInteractionConfiguration":{"type":"Click","xyPoint":{"x":100,"y":200}}}""",
         ).flow.actions[0]
-        assertEquals("SIMULATE_TAP", tap.type)
+        assertEquals("UI_TAP", tap.type)
         assertEquals("100", tap.value("x"))
 
         val swipe = convertAction(
             "UIInteractionAction",
             """{"uiInteractionConfiguration":{"type":"Gesture","startX":10,"startY":20,"endX":30,"endY":40,"durationMs":250}}""",
         ).flow.actions[0]
-        assertEquals("SIMULATE_SWIPE", swipe.type)
+        assertEquals("UI_GESTURE", swipe.type)
         assertEquals("10", swipe.value("x1"))
         assertEquals("40", swipe.value("y2"))
         assertEquals("250", swipe.value("duration"))

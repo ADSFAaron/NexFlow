@@ -18,10 +18,9 @@ package com.nexflow.data
 import com.nexflow.BuildConfig
 
 /**
- * Whether this build can store, import and run v2 flows (`schema_version: 2`: recorded UI steps).
- * It is the one gate for all of them, and the file's own `schema_version` is the only thing that
- * says which kind a flow is. Only the github flavor has the UI executors a v2 flow needs; play
- * cannot run one, so it never stores one.
+ * Whether this build has UI steps: elements found on screen, recording, and the editors for both,
+ * plus adding a tap or swipe at coordinates. Only the github flavor has the accessibility reach
+ * they need. Every build stores, imports and runs flow v2; play refuses a file that needs these.
  */
-internal val supportsV2Flows: Boolean
+internal val supportsUiSteps: Boolean
     get() = BuildConfig.FLAVOR == "github"

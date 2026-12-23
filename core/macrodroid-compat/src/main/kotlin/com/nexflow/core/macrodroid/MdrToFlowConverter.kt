@@ -18,7 +18,7 @@ package com.nexflow.core.macrodroid
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ConditionJson
 import com.nexflow.core.flowschema.FlowCatalog
-import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.LegacyFlowUpgrade
 import com.nexflow.core.flowschema.encodeTextConfig
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.ImportItemKind
@@ -67,7 +67,7 @@ object MdrToFlowConverter {
         macro.actionList.forEach { actions += convertAction(it, actions.size, warnings) }
 
         val flowJson = FlowJson(
-            schemaVersion = FlowSerializer.CURRENT_SCHEMA_VERSION,
+            schemaVersion = 1,
             id = flowId,
             name = flowName,
             description = macro.description,
@@ -82,7 +82,8 @@ object MdrToFlowConverter {
             actions = actions,
             variables = emptyList(),
         )
-        return ConversionResult(flowJson, warnings.all)
+        // MacroDroid's steps map onto the simpler 1.x shape, which the upgrader turns into schema 2.
+        return ConversionResult(LegacyFlowUpgrade.upgrade(flowJson), warnings.all)
     }
 
     /** Collects warnings already tagged with the flow and item they belong to. */

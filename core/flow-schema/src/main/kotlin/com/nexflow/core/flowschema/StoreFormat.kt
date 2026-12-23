@@ -68,7 +68,7 @@ object StoreRisk {
     /** Actions that cost money, send data off the phone, act for the user, or write files. */
     val HIGH_RISK = setOf(
         "SEND_SMS", "CALL_PHONE", "HTTP_REQUEST", "LAUNCH_SHORTCUT",
-        "SIMULATE_TAP", "SIMULATE_SWIPE", "WRITE_FILE", "SET_WALLPAPER",
+        "UI_TAP", "UI_GESTURE", "WRITE_FILE", "SET_WALLPAPER",
     )
 }
 

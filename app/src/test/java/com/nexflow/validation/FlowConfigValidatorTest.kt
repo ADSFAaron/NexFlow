@@ -36,7 +36,7 @@ class FlowConfigValidatorTest {
     private fun config(vararg pairs: Pair<String, String>) = JsonObject(pairs.associate { (k, v) -> k to JsonPrimitive(v) })
 
     private fun flow(vararg conditions: ConditionJson) = FlowJson(
-        schemaVersion = 1, id = "f", name = "f", description = "", tags = emptyList(), enabled = false,
+        schemaVersion = 2, id = "f", name = "f", description = "", tags = emptyList(), enabled = false,
         createdAt = "", updatedAt = "",
         triggers = listOf(TriggerJson("t", "MANUAL", config())),
         triggerLogic = "ANY", conditions = conditions.toList(),

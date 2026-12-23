@@ -49,7 +49,7 @@ class PublishedShortcutRefreshTest {
     }
 
     private fun flow(id: String) = Flow(
-        id = id, schemaVersion = 1, name = "Flow $id", description = "", author = null,
+        id = id, schemaVersion = 2, name = "Flow $id", description = "", author = null,
         tags = emptyList(), enabled = true, createdAt = 0L, updatedAt = 0L, triggers = emptyList(),
         triggerLogic = TriggerLogic.ANY, conditions = emptyList(), actions = emptyList(),
         variables = emptyList(),

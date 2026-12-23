@@ -28,9 +28,7 @@ import com.nexflow.data.saveRunAnswers
 import com.nexflow.data.toDomain
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import com.nexflow.BuildConfig
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -54,7 +52,6 @@ class RecordedFlowStorageTest {
         db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).allowMainThreadQueries().build()
         repository = FlowRepositoryImpl(
             db, db.flowDao(), db.executionLogDao(), db.executionStepDao(),
-            storesV2 = true,
         )
     }
 
@@ -64,10 +61,11 @@ class RecordedFlowStorageTest {
     /**
      * The repository the app really builds, not one with the draft switch forced on. Recordings
      * were failing with "could not be saved" on the regular github build because only the uitest
-     * build accepted a v2 flow, and every other test here forced the switch on.
+     * build accepted a v2 flow, and every other test here forced the switch on. Play refuses UI
+     * steps where a flow comes in (import), not here.
      */
     @Test
-    fun regularGithubBuildStoresARecording() = runBlocking<Unit> {
+    fun theRealRepositoryStoresARecording() = runBlocking<Unit> {
         val production = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
         val chrome = "com.android.chrome"
         val json = RecordingFlowBuilder.build(
@@ -77,15 +75,8 @@ class RecordedFlowStorageTest {
             ),
             uuid(), "r", "2026-12-02T08:00:00Z", emptySet(), ::uuid,
         )
-        if (BuildConfig.FLAVOR == "github") {
-            assertTrue(production.insertIfAbsent(json.toDomain()))
-            assertEquals(2, production.getById(json.id)?.schemaVersion)
-        } else {
-            // Play has no UI executors, so it never keeps a flow it could not run.
-            assertThrows(IllegalArgumentException::class.java) {
-                runBlocking { production.insertIfAbsent(json.toDomain()) }
-            }
-        }
+        assertTrue(production.insertIfAbsent(json.toDomain()))
+        assertEquals(2, production.getById(json.id)?.schemaVersion)
     }
 
     @Test

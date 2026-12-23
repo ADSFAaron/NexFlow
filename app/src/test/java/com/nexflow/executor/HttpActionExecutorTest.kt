@@ -323,7 +323,7 @@ class HttpActionExecutorTest {
 
     private fun flowOf(vararg actions: Action) = Flow(
         id = "f1",
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = "weather",
         description = "",
         author = null,

@@ -62,7 +62,7 @@ class RecordingEditsTest {
 
     @Test
     fun `the stored form of a recorded flow keeps ask on run and its question`() {
-        val stored = kotlinx.serialization.json.Json.encodeToString(parking.variables.map { it.toVariableJson(2) })
+        val stored = kotlinx.serialization.json.Json.encodeToString(parking.variables.map { it.toVariableJson() })
         assertTrue("\"ask_on_run\":true" in stored, stored)
         assertTrue("\"prompt\":\"輸入車牌號碼\"" in stored, stored)
     }

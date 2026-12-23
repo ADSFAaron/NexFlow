@@ -30,7 +30,7 @@ class FlowExportDocumentTest {
 
         assertEquals(listOf("github"), exported.requirements?.flavors)
         assertEquals(listOf("ui.gestures"), exported.requirements?.capabilities)
-        val reread = FlowSerializer.decodeForVersion(FlowSerializer.encode(exported), 2).getOrThrow()
-        assertEquals(emptyList<Any>(), FlowSchemaValidator.validate(reread, expectedVersion = 2).filter { it.isError })
+        val reread = FlowSerializer.decode(FlowSerializer.encode(exported)).getOrThrow()
+        assertEquals(emptyList<Any>(), FlowSchemaValidator.validate(reread).filter { it.isError })
     }
 }

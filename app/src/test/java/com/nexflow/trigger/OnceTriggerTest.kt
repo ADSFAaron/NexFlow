@@ -83,7 +83,7 @@ class OnceTriggerTest {
     }
 
     private fun flowWith(vararg triggers: Trigger) = Flow(
-        id = "f", schemaVersion = 1, name = "f", description = "", author = null, tags = emptyList(),
+        id = "f", schemaVersion = 2, name = "f", description = "", author = null, tags = emptyList(),
         enabled = true, createdAt = 0L, updatedAt = 0L, triggers = triggers.toList(),
         triggerLogic = TriggerLogic.ANY, conditions = emptyList(), actions = emptyList(), variables = emptyList(),
     )

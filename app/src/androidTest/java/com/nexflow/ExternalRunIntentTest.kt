@@ -26,6 +26,9 @@ import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.FlowMetadata
+import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.prefs.ServiceEnabledPrefs
 import com.nexflow.service.FlowExecutionService
 import com.nexflow.shortcut.PinShortcutHelper
@@ -78,7 +81,7 @@ class ExternalRunIntentTest {
         ServiceEnabledPrefs.set(context, false)
         repository.save(
             Flow(
-                id = flowId, schemaVersion = 1, name = "External run", description = "", author = null,
+                id = flowId, schemaVersion = 2, name = "External run", description = "", author = null,
                 icon = null, iconColor = null, tags = emptyList(), enabled = false,
                 createdAt = 0L, updatedAt = 0L, triggers = emptyList(),
                 triggerLogic = TriggerLogic.ANY, conditions = emptyList(),
@@ -86,6 +89,7 @@ class ExternalRunIntentTest {
                     Action("a", ActionType.SET_VARIABLE, mapOf("variable_name" to "x", "value" to "1"), 0, true),
                 ),
                 variables = emptyList(),
+                metadata = FlowMetadata(FlowRequirements("1.8.0", listOf("github", "play"), emptyList()), FlowExecution()),
             ),
         )
     }

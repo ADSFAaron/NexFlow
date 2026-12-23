@@ -24,8 +24,8 @@ import com.nexflow.core.automation.ui.UiControlExecutor
 import com.nexflow.core.automation.ui.UiGestureExecutor
 import com.nexflow.core.automation.ui.UiTapExecutor
 import com.nexflow.executor.ScreenOrGuardedExecutor
-import com.nexflow.executor.SimulateSwipeActionExecutor
-import com.nexflow.executor.SimulateTapActionExecutor
+import com.nexflow.executor.ScreenSwipeActionExecutor
+import com.nexflow.executor.ScreenTapActionExecutor
 import com.nexflow.uiautomation.AndroidUiNodeDriver
 import com.nexflow.uiautomation.MlKitUiTextReader
 import com.nexflow.uiautomation.ScreenshotRegionReader
@@ -40,7 +40,7 @@ import dagger.multibindings.IntoSet
 object UiAutomationModule {
     @Provides
     @IntoSet
-    fun provideUiTap(driver: AndroidUiNodeDriver, screen: SimulateTapActionExecutor): ActionExecutor =
+    fun provideUiTap(driver: AndroidUiNodeDriver, screen: ScreenTapActionExecutor): ActionExecutor =
         ScreenOrGuardedExecutor(screen, UiTapExecutor(driver))
 
     @Provides @IntoSet
@@ -78,7 +78,7 @@ object UiAutomationModule {
     fun provideUiLongPress(driver: AndroidUiNodeDriver): ActionExecutor = UiGestureExecutor(ActionType.UI_LONG_PRESS, driver)
 
     @Provides @IntoSet
-    fun provideUiGesture(driver: AndroidUiNodeDriver, screen: SimulateSwipeActionExecutor): ActionExecutor =
+    fun provideUiGesture(driver: AndroidUiNodeDriver, screen: ScreenSwipeActionExecutor): ActionExecutor =
         ScreenOrGuardedExecutor(screen, UiGestureExecutor(ActionType.UI_GESTURE, driver))
 
     @Provides @IntoSet

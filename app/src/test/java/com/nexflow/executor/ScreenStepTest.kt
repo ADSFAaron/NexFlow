@@ -7,8 +7,8 @@ import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
-import com.nexflow.ui.flows.detail.config.editorAction
-import com.nexflow.ui.flows.detail.config.editorType
+import com.nexflow.ui.flows.detail.config.ActionKind
+import com.nexflow.ui.flows.detail.config.kind
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -16,20 +16,18 @@ import org.junit.jupiter.api.Test
 
 class ScreenStepTest {
     @Test
-    fun `a new coordinate step is a UI action in v2 and reads back as the form it was made with`() {
-        val tap = editorAction(2, ActionType.SIMULATE_TAP, mapOf("x" to "540"), 0)
+    fun `a new coordinate step is a UI action and reads back as the form it was made with`() {
+        val tap = ActionKind(ActionType.UI_TAP, screen = true).toAction(mapOf("x" to "540"), 0)
         assertEquals(ActionType.UI_TAP, tap.type)
         assertEquals(mapOf("x" to "540", "y" to ""), tap.config.toMap())
-        assertEquals(ActionType.SIMULATE_TAP, tap.editorType)
+        assertEquals(ActionKind(ActionType.UI_TAP, screen = true), tap.kind)
 
         // Nothing typed yet must not turn it into a step that looks for an element.
-        val swipe = editorAction(2, ActionType.SIMULATE_SWIPE, emptyMap(), 1)
-        assertEquals(ActionType.UI_GESTURE, swipe.type)
-        assertEquals(ActionType.SIMULATE_SWIPE, swipe.editorType)
+        val swipe = ActionKind(ActionType.UI_GESTURE, screen = true).toAction(emptyMap(), 1)
+        assertEquals(ActionKind(ActionType.UI_GESTURE, screen = true), swipe.kind)
 
-        assertEquals(ActionType.SIMULATE_TAP, editorAction(1, ActionType.SIMULATE_TAP, emptyMap(), 2).type)
-        val guarded = editorAction(2, ActionType.UI_TAP, emptyMap(), 3)
-        assertEquals(ActionType.UI_TAP, guarded.editorType)
+        val guarded = ActionKind(ActionType.UI_TAP).toAction(emptyMap(), 3)
+        assertEquals(ActionKind(ActionType.UI_TAP), guarded.kind)
     }
 
     @Test
@@ -45,8 +43,8 @@ class ScreenStepTest {
         }
         val screen: ActionExecutor = record("screen")
         val executor = ScreenOrGuardedExecutor(screen, record("guarded"))
-        val screenTap = editorAction(2, ActionType.SIMULATE_TAP, emptyMap(), 0)
-        val elementTap = editorAction(2, ActionType.UI_TAP, emptyMap(), 1)
+        val screenTap = ActionKind(ActionType.UI_TAP, screen = true).toAction(emptyMap(), 0)
+        val elementTap = ActionKind(ActionType.UI_TAP).toAction(emptyMap(), 1)
 
         executor.execute(screenTap, mutableMapOf())
         executor.execute(elementTap, mutableMapOf())

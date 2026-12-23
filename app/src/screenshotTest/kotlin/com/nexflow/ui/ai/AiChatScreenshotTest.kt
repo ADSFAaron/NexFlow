@@ -127,7 +127,7 @@ private fun flowJson(
     icon: String? = null,
     iconColor: String? = null,
 ) = FlowJson(
-    schemaVersion = 1,
+    schemaVersion = 2,
     id = "drive",
     name = name,
     icon = icon,

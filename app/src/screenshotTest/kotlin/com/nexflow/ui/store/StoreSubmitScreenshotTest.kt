@@ -62,10 +62,11 @@ private val submission = StoreExport.Submission(
                      {"id":"headers","target":{"kind":"action","item":"a1","key":"headers"},"label":{"en":"Headers"},"secret":true}]}""",
     ),
     flow = FlowSerializer.decode(
-        """{"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"","tags":[],
+        """{"schema_version":2,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"","tags":[],
             "enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",
             "triggers":[{"id":"t1","type":"MANUAL","config":{}}],"trigger_logic":"ANY","conditions":[],
-            "actions":[],"variables":[]}""",
+            "actions":[],"variables":[],
+            "requirements":{"min_app_version":"1.8.0","flavors":["github","play"],"capabilities":[]},"execution":{}}""",
     ).getOrThrow(),
 )
 

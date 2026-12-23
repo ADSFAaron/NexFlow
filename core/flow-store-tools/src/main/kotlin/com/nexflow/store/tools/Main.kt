@@ -106,14 +106,14 @@ class Cli(private val out: (String) -> Unit) {
         require(device == null || device.flavor == flavor && device.appVersion == appVersion) {
             "Explicit version or flavor does not match capabilities.json"
         }
-        val document = FlowSerializer.decodeForVersion(
-            source.inputStream().use(FlowSerializer::readDocument), expectedVersion = 2,
+        val document = FlowSerializer.decode(
+            source.inputStream().use(FlowSerializer::readDocument),
         ).getOrElse { error ->
             out("error ${oneLine(error.message.orEmpty())}")
             return 1
         }
         val errors = FlowSchemaValidator.validate(
-            document, flavor = flavor, appVersion = appVersion, expectedVersion = 2,
+            document, flavor = flavor, appVersion = appVersion,
         ).filter { it.isError }
         errors.forEach { out("FAIL ${jsonPointer(it.field)}: ${oneLine(it.message)}") }
         if (errors.isNotEmpty()) return 1

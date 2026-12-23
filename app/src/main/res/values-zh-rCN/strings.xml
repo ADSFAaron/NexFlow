@@ -1187,6 +1187,7 @@
     <string name="fd_typed_policy">步骤条件（可选 JSON）</string>
     <string name="fd_typed_complete_binding">标记目标校准完成</string>
     <string name="fd_typed_save_failed">无法保存此步骤。</string>
+    <string name="flows_import_v1_unsupported">此文件是 1.x 的旧版流程格式，已无法导入。</string>
     <string name="flows_import_v2_unsupported">此流程会操作其他应用的界面，此版本的 NexFlow 无法运行。请改用 GitHub 版导入。</string>
     <string name="flows_import_parse_failed">此文件不是有效的流程。</string>
     <string name="flows_import_archive_unsupported">不再支持导入 zip 或流程包文件。请选择 .flow 文件。</string>
@@ -1333,4 +1334,7 @@
     <string name="store_delete_body">这个流程创建了 %1$d 个没有其他流程在用的变量：</string>
     <string name="store_delete_variables">一并删除这些变量</string>
     <string name="store_setup_optional">选填，不填就用作者设置的默认值</string>
+    <plurals name="flows_upgraded_banner">
+        <item quantity="other">已将 %d 个流程转换为新格式。旧版导出的 .flow 文件无法再导入，如有备份请重新导出。</item>
+    </plurals>
 </resources>

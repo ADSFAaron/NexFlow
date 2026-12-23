@@ -1220,6 +1220,7 @@
     <string name="fd_typed_policy">Step policy (optional JSON)</string>
     <string name="fd_typed_complete_binding">Mark target binding complete</string>
     <string name="fd_typed_save_failed">Could not save this step.</string>
+    <string name="flows_import_v1_unsupported">This file uses the old 1.x flow format, which can no longer be imported.</string>
     <string name="flows_import_v2_unsupported">This flow records taps on other apps, which this version of NexFlow cannot run. Use the GitHub version to import it.</string>
     <string name="flows_import_parse_failed">This file is not a valid flow.</string>
     <string name="flows_import_archive_unsupported">Zip and flowpack files can no longer be imported. Choose a .flow file.</string>
@@ -1367,4 +1368,8 @@
     <string name="store_delete_body">Variables this flow created that no other flow uses (%1$d):</string>
     <string name="store_delete_variables">Also delete these variables</string>
     <string name="store_setup_optional">Optional — left as the author set it</string>
+    <plurals name="flows_upgraded_banner">
+        <item quantity="one">%d flow was converted to the new format. .flow files exported by earlier versions can no longer be imported, so export again if you keep backups.</item>
+        <item quantity="other">%d flows were converted to the new format. .flow files exported by earlier versions can no longer be imported, so export again if you keep backups.</item>
+    </plurals>
 </resources>

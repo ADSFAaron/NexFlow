@@ -34,8 +34,6 @@ import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.core.flowschema.VariableJson
 import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.FlowSerializer
-import com.nexflow.core.flowschema.V2Actions
-import com.nexflow.data.supportsV2Flows
 import com.nexflow.data.toActionJson
 import com.nexflow.data.toDomainAction
 import com.nexflow.data.toVariableJson
@@ -57,19 +55,12 @@ import android.util.Log
 import androidx.room.withTransaction
 import com.nexflow.data.local.NexFlowDatabase
 
-class FlowRepositoryImpl internal constructor(
+class FlowRepositoryImpl @Inject constructor(
     private val db: NexFlowDatabase,
     private val flowDao: FlowDao,
     private val logDao: ExecutionLogDao,
     private val stepDao: ExecutionStepDao,
-    private val storesV2: Boolean,
 ) : FlowRepository {
-    @Inject constructor(
-        db: NexFlowDatabase,
-        flowDao: FlowDao,
-        logDao: ExecutionLogDao,
-        stepDao: ExecutionStepDao,
-    ) : this(db, flowDao, logDao, stepDao, supportsV2Flows)
 
     private val json = Json
 
@@ -155,7 +146,7 @@ class FlowRepositoryImpl internal constructor(
     // --- Entity → Domain ---
 
     private fun FlowEntity.readFlow(): AutomationFlow? = try {
-        require(supportsFormat(schemaVersion)) { "Unsupported Flow schema" }
+        require(schemaVersion == FlowSerializer.CURRENT_SCHEMA_VERSION) { "Unsupported Flow schema" }
         toDomain().also { it.requireFormat() }
     } catch (error: IllegalArgumentException) {
         // A malformed row must never subscribe a trigger or lose a condition while decoding.
@@ -248,17 +239,9 @@ class FlowRepositoryImpl internal constructor(
         durationMs = durationMs,
     )
 
-    private fun supportsFormat(version: Int): Boolean =
-        version == FlowSerializer.CURRENT_SCHEMA_VERSION || (storesV2 && version == 2)
-
     private fun AutomationFlow.requireFormat() {
-        require(supportsFormat(schemaVersion)) { "Unsupported Flow schema" }
-        require((metadata != null) == (schemaVersion == 2)) { "Flow metadata does not match its schema" }
-        if (schemaVersion == 1) {
-            require(actions.none { it.policy != null || it.origin != null || V2Actions.contains(it.type.name) }) {
-                "Flow actions do not match schema 1"
-            }
-        }
+        require(schemaVersion == FlowSerializer.CURRENT_SCHEMA_VERSION) { "Unsupported Flow schema" }
+        require(metadata != null) { "Flow metadata is missing" }
     }
 
     private fun AutomationFlow.toEntity(): FlowEntity {
@@ -279,7 +262,7 @@ class FlowRepositoryImpl internal constructor(
             triggerLogic = triggerLogic.name,
             conditions = json.encodeToString(conditions.map { it.toJson() }),
             actions = json.encodeToString(actions.map { it.toActionJson() }),
-            variables = json.encodeToString(variables.map { it.toVariableJson(schemaVersion) }),
+            variables = json.encodeToString(variables.map { it.toVariableJson() }),
             metadataJson = metadata?.let { json.encodeToString(it) },
         )
     }

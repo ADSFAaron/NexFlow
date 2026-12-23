@@ -132,7 +132,7 @@ class FlowEngineSubscriptionTest {
     }
 
     private fun flowWith(id: String, type: TriggerType, config: Map<String, String> = emptyMap()) = Flow(
-        id = id, schemaVersion = 1, name = id, description = "", author = null, tags = emptyList(),
+        id = id, schemaVersion = 2, name = id, description = "", author = null, tags = emptyList(),
         enabled = true, createdAt = 0L, updatedAt = 0L,
         triggers = listOf(Trigger(id = "t-$id", type = type, config = config)),
         triggerLogic = TriggerLogic.ANY, conditions = emptyList(),

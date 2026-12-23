@@ -50,7 +50,7 @@ class ExecutionJournalTest {
     @Test
     fun restartDistinguishesInterruptedRunsFromUncertainDispatch() = runBlocking {
         withDatabase { db ->
-            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), storesV2 = true)
+            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
             val flow = fixture()
             repo.save(flow)
             val second = flow.copy(id = "other-flow")
@@ -71,7 +71,7 @@ class ExecutionJournalTest {
             assertEquals(RunPhase.OUTCOME_UNKNOWN.name, unknown.phase)
             assertEquals(second.actions.single().id, unknown.pendingActionId)
             assertEquals(64, unknown.flowRevision.length)
-            assertEquals(second.id, FlowSerializer.decodeForVersion(unknown.flowJson, 2).getOrThrow().id)
+            assertEquals(second.id, FlowSerializer.decode(unknown.flowJson).getOrThrow().id)
             repo.delete(second.id)
             assertNull(dao.find(mayHaveDispatched.id))
         }
@@ -80,7 +80,7 @@ class ExecutionJournalTest {
     @Test
     fun stepEvidenceKeepsTheHeadAndTailAndClearsKnownDispatches() = runBlocking {
         withDatabase { db ->
-            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), storesV2 = true)
+            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
             val flow = fixture()
             repo.save(flow)
             val run = RunContext(flow)
@@ -106,7 +106,7 @@ class ExecutionJournalTest {
     @Test
     fun theSavedCopyOfTheFlowHasNoCredentials() = runBlocking {
         withDatabase { db ->
-            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), storesV2 = true)
+            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
             val base = fixture()
             val request = Action(
                 "request", ActionType.HTTP_REQUEST,
@@ -128,7 +128,7 @@ class ExecutionJournalTest {
     @Test
     fun diagnosticUsesTheFrozenFlowAndExcludesRuntimeErrorArguments() = runBlocking {
         withDatabase { db ->
-            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), storesV2 = true)
+            val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
             val flow = fixture()
             repo.save(flow)
             val journal = ExecutionJournal(db)
@@ -164,7 +164,7 @@ class ExecutionJournalTest {
 
     private fun fixture() = instrumentation.context.assets
         .open("flows/v2-ui-tap-needs-binding.flow").use(FlowSerializer::readDocument)
-        .let { FlowSerializer.decodeForVersion(it, 2).getOrThrow().toDomain() }
+        .let { FlowSerializer.decode(it).getOrThrow().toDomain() }
 
     private suspend fun withDatabase(test: suspend (NexFlowDatabase) -> Unit) {
         val db = Room.inMemoryDatabaseBuilder(instrumentation.targetContext, NexFlowDatabase::class.java).build()

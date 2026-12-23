@@ -28,6 +28,9 @@ import com.nexflow.core.automation.model.Trigger
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.FlowMetadata
+import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.prefs.ServiceEnabledPrefs
 import com.nexflow.service.FlowExecutionService
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -101,7 +104,7 @@ class TimeTriggerEndToEndTest {
     private suspend fun saveFlowAndAlarmIn(millis: Long) {
         repository.save(
             Flow(
-                id = flowId, schemaVersion = 1, name = "E2E time", description = "", author = null,
+                id = flowId, schemaVersion = 2, name = "E2E time", description = "", author = null,
                 icon = null, iconColor = null, tags = emptyList(), enabled = true,
                 createdAt = 0L, updatedAt = 0L,
                 triggers = listOf(Trigger(triggerId, TriggerType.TIME, mapOf("time" to "00:00", "repeat" to "ONCE"))),
@@ -111,6 +114,7 @@ class TimeTriggerEndToEndTest {
                     Action("e2e-action", ActionType.SET_VARIABLE, mapOf("variable_name" to "x", "value" to "1"), 0, true),
                 ),
                 variables = emptyList(),
+                metadata = FlowMetadata(FlowRequirements("1.8.0", listOf("github", "play"), emptyList()), FlowExecution()),
             ),
         )
         // A running engine reschedules every enabled TIME trigger when the flow set changes;

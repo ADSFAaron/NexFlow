@@ -160,7 +160,6 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -280,7 +279,7 @@ class PhoneNodeTapTest {
             val fixture = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
                 .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", packageName)
             val price = Json.parseToJsonElement("9007199254740993.0100")
-            val decoded = FlowSerializer.decodeForVersion(fixture, 2).getOrThrow()
+            val decoded = FlowSerializer.decode(fixture).getOrThrow()
             val counter = TargetSpec(Locator.Node(packageName, resourceId = context.resources.getResourceName(R.id.fixture_count)))
             val pending = decoded.actions.single()
             val policy = checkNotNull(pending.policy)
@@ -298,7 +297,6 @@ class PhoneNodeTapTest {
             val db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).build()
             try {
                 val repo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
-                val currentRepo = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), storesV2 = false)
                 val globals = GlobalVariableRepositoryImpl(db.globalVariableDao())
                 val importer = ImportViewModel(repo, globals)
                 val engine = FlowEngine(
@@ -317,7 +315,6 @@ class PhoneNodeTapTest {
                 assertEquals(action.id, result.warnings.single { it.code == ImportWarnings.NEEDS_BINDING }.itemId)
 
                 val draft = checkNotNull(repo.getById(file.id))
-                assertNull(currentRepo.getById(file.id))
                 assertFalse(draft.enabled)
                 assertEquals(BindingStatus.NEEDS_BINDING, draft.actions.single().origin?.bindingStatus)
                 val toastEnabled = ExecutionFeedbackPrefs.isToastEnabled(context)
@@ -346,7 +343,7 @@ class PhoneNodeTapTest {
                 observeFixture(packageName)
 
                 val reloaded = checkNotNull(repo.getById(file.id))
-                val exported = FlowSerializer.decodeForVersion(FlowSerializer.encode(reloaded.toFlowJson()), 2).getOrThrow()
+                val exported = FlowSerializer.decode(FlowSerializer.encode(reloaded.toFlowJson())).getOrThrow()
                 val calibrated = exported.actions.single()
                 assertFalse(exported.enabled)
                 assertEquals(action.id, calibrated.id)
@@ -416,7 +413,7 @@ class PhoneNodeTapTest {
                 settle.copy(stableMs = 0, preconditions = listOf(
                     UiPredicate.CheckedEquals(checkbox, true), UiPredicate.TextEquals(field, "NexFlow"),
                 )))
-            val flow = FlowSerializer.decodeForVersion(fixture, 2).getOrThrow().toDomain().copy(
+            val flow = FlowSerializer.decode(fixture).getOrThrow().toDomain().copy(
                 actions = actions,
                 variables = listOf(Variable("value", VariableType.STRING, ""), Variable("checked", VariableType.BOOLEAN, "false")),
             )
@@ -479,7 +476,7 @@ class PhoneNodeTapTest {
                 TargetSpec(Locator.Node(app, resourceId = containerId)), maxScrolls = 10)
             val scroll = Action("scroll", ActionType.UI_SCROLL_TO,
                 Json.encodeToJsonElement(config).jsonObject, 0, true)
-            val flow = FlowSerializer.decodeForVersion(document, 2).getOrThrow().toDomain().copy(actions = listOf(scroll))
+            val flow = FlowSerializer.decode(document).getOrThrow().toDomain().copy(actions = listOf(scroll))
             val result = FlowInterpreter(executors.associateBy { it.supportedType }).execute(flow)
             assertEquals(InterpreterResult.Success, result)
             scenario.onActivity { assertTrue(it.findViewById<ScrollView>(R.id.fixture_scroll).scrollY > 0) }
@@ -492,7 +489,7 @@ class PhoneNodeTapTest {
             val app = context.packageName
             val fixture = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
                 .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
-            val base = FlowSerializer.decodeForVersion(fixture, 2).getOrThrow().toDomain()
+            val base = FlowSerializer.decode(fixture).getOrThrow().toDomain()
             fun node(id: Int) = Locator.Node(app, resourceId = context.resources.getResourceName(id))
             val interpreter = FlowInterpreter(executors.associateBy { it.supportedType })
             val reports = mutableListOf<StepReport>()
@@ -543,7 +540,7 @@ class PhoneNodeTapTest {
             val app = context.packageName
             val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
                 .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
-            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val base = FlowSerializer.decode(source).getOrThrow().toDomain()
             val button = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_confirm)))
             val checkpoint = Action("checkpoint", ActionType.UI_WAIT_FOR_USER,
                 Json.encodeToJsonElement(UiWaitForUserConfig("Update fixture label")).jsonObject, 0, true,
@@ -603,7 +600,7 @@ class PhoneNodeTapTest {
             val app = context.packageName
             val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
                 .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
-            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val base = FlowSerializer.decode(source).getOrThrow().toDomain()
             val button = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_confirm)))
             val counter = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_count)))
             fun tap(index: Int) = Action(
@@ -655,7 +652,7 @@ class PhoneNodeTapTest {
             val app = context.packageName
             val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
                 .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
-            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val base = FlowSerializer.decode(source).getOrThrow().toDomain()
             val button = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_confirm)))
             val counter = TargetSpec(Locator.Node(app, resourceId = context.resources.getResourceName(R.id.fixture_count)))
             val tap = Action("repeatable-tap", ActionType.UI_TAP, Json.encodeToJsonElement(UiTapConfig(button)).jsonObject,
@@ -701,7 +698,7 @@ class PhoneNodeTapTest {
             delay(250)
             val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
                 .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
-            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val base = FlowSerializer.decode(source).getOrThrow().toDomain()
             fun read(id: String, text: String, language: OcrLanguage, roi: Region, order: Int): Action {
                 val target = TargetSpec(Locator.Ocr(app, TextMatch(TextMatchMode.EXACT, text), language, roi = roi))
                 val config = UiQueryConfig(QueryProperty.TEXT, QuerySource.OCR, id, target = target)
@@ -737,7 +734,7 @@ class PhoneNodeTapTest {
             val app = context.packageName
             val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
                 .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
-            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val base = FlowSerializer.decode(source).getOrThrow().toDomain()
             val step = Action(
                 "stable-regions", ActionType.UI_ASSERT, Json.encodeToJsonElement(UiAssertConfig).jsonObject,
                 0, true, ActionPolicy(
@@ -760,7 +757,7 @@ class PhoneNodeTapTest {
             val app = context.packageName
             val source = instrumentation.context.assets.open("flows/v2-ui-tap-needs-binding.flow")
                 .use(FlowSerializer::readDocument).replace("com.nexflow.fixture", app)
-            val base = FlowSerializer.decodeForVersion(source, 2).getOrThrow().toDomain()
+            val base = FlowSerializer.decode(source).getOrThrow().toDomain()
             val step = base.actions.single().copy(
                 type = ActionType.UI_LONG_PRESS,
                 configJson = Json.parseToJsonElement("""{"duration_ms":500}""").jsonObject,

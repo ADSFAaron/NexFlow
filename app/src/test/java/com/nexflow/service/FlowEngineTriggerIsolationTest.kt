@@ -133,7 +133,7 @@ class FlowEngineTriggerIsolationTest {
 
     private fun testFlow(id: String, triggerType: TriggerType) = Flow(
         id = id,
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = id,
         description = "",
         author = null,

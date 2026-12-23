@@ -17,14 +17,16 @@ package com.nexflow.ai
 
 import com.nexflow.BuildConfig
 import com.nexflow.FlavorFeatures
+import com.nexflow.data.supportsUiSteps
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.LegacyFlowUpgrade
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.ScreenGestures
 import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.core.flowschema.requirementsFor
@@ -61,8 +63,8 @@ object FlowDraftMapper {
      *   refuses to run it, so it has to go back to Gemini for repair instead of shipping.
      * @param isInstalled whether a package name is real on this device. A made-up one is
      *   well-formed, so without this it passes validation and the flow only fails when it runs.
-     * @param base the flow being revised. When it is a v2 flow the result is one too, carrying its
-     *   screen steps, conditions, variables and run settings.
+     * @param base the flow being revised; its screen steps, conditions, variables and run settings
+     *   are carried over.
      */
     fun fromArgs(
         args: JsonObject,
@@ -70,8 +72,7 @@ object FlowDraftMapper {
         isInstalled: (String) -> Boolean = { true },
         base: FlowJson? = null,
     ): DraftResult {
-        val v2 = base?.takeIf { it.schemaVersion == 2 }
-        val kept = v2?.actions.orEmpty().filter { AssistantSteps.isKept(it.type, it.config) }.associateBy { it.id }
+        val kept = base?.actions.orEmpty().filter { AssistantSteps.isKept(it.type, it.config) }.associateBy { it.id }
         val errors = mutableListOf<String>()
 
         val name = args.stringValue("name")?.trim().orEmpty()
@@ -82,7 +83,7 @@ object FlowDraftMapper {
 
         val triggers = (args["triggers"] as? JsonArray).orEmpty()
             .mapIndexedNotNull { i, element -> parseTrigger(element, i, isInstalled, errors) }
-            .map { if (v2 == null) it else it.copy(config = typedConfig(it.config, FlowCatalog.bundled.triggers[it.type])) }
+            .map { it.copy(config = typedConfig(it.config, FlowCatalog.bundled.triggers[it.type])) }
         if (triggers.isEmpty()) errors += "triggers: at least one trigger is required"
 
         val actions = (args["actions"] as? JsonArray).orEmpty()
@@ -90,7 +91,7 @@ object FlowDraftMapper {
                 if ((element as? JsonObject)?.stringValue("type")?.uppercase() == AssistantSteps.KEPT) {
                     keptAction(element, i, kept, errors)
                 } else {
-                    parseAction(element, i, isInstalled, errors)?.let { if (v2 == null) it else it.inV2() }
+                    parseAction(element, i, isInstalled, errors)?.stored()
                 }
             }
         if (actions.isEmpty()) errors += "actions: at least one action is required"
@@ -110,7 +111,7 @@ object FlowDraftMapper {
 
         val now = Instant.now().toString()
         val draft = FlowJson(
-            schemaVersion = v2?.schemaVersion ?: FlowSerializer.CURRENT_SCHEMA_VERSION,
+            schemaVersion = 2,
             id = UUID.randomUUID().toString(),
             name = name.take(100),
             description = description.take(2000),
@@ -125,19 +126,18 @@ object FlowDraftMapper {
             updatedAt = now,
             triggers = triggers,
             triggerLogic = triggerLogic,
-            conditions = v2?.conditions.orEmpty(),
+            conditions = base?.conditions.orEmpty(),
             actions = actions,
-            variables = v2?.variables.orEmpty(),
-            execution = v2?.execution,
-            source = v2?.source,
+            variables = base?.variables.orEmpty(),
+            execution = base?.execution ?: FlowExecution(),
+            source = base?.source,
         )
-        val flow = if (v2 == null) draft else draft.copy(requirements = FlowCatalog.bundled.requirementsFor(draft))
+        val flow = draft.copy(requirements = FlowCatalog.bundled.requirementsFor(draft))
 
         val schemaErrors = FlowSchemaValidator.validate(
             flow,
             flavor = BuildConfig.FLAVOR,
             appVersion = BuildConfig.VERSION_NAME,
-            expectedVersion = flow.schemaVersion,
         ).filter { it.isError }.map { "${it.field}: ${it.message}" }
         return DraftResult(flow = flow.takeIf { schemaErrors.isEmpty() }, errors = schemaErrors)
     }
@@ -203,20 +203,27 @@ object FlowDraftMapper {
         val obj = element as? JsonObject
             ?: return null.also { errors += "actions[$index]: must be an object" }
         val typeName = obj.stringValue("type")?.uppercase().orEmpty()
-        val type = runCatching { ActionType.valueOf(typeName) }.getOrNull()
-            ?.takeIf { it !in FlavorFeatures.hiddenActionTypes }
+        val screen = AssistantSteps.screenType(typeName)?.takeIf { supportsUiSteps }
+        val type = runCatching { ActionType.valueOf(screen ?: typeName) }.getOrNull()
+            ?.takeIf { screen != null || it !in FlavorFeatures.hiddenActionTypes }
             ?: return null.also {
+                val screenNames = if (supportsUiSteps) LegacyFlowUpgrade.screenStepNames.keys else emptySet()
                 errors += "actions[$index].type: unknown action type \"$typeName\". " +
                     "Valid: ${
-                        ActionType.entries.filter { it !in FlavorFeatures.hiddenActionTypes }
-                            .joinToString(",") { it.name }
+                        (ActionType.entries.filter { it !in FlavorFeatures.hiddenActionTypes }.map { it.name } +
+                            screenNames).joinToString(",")
                     }"
             }
         val config = parseConfig(obj["config"], "actions[$index].config", errors)
-        errors += FlowConfigValidator(isInstalled).action(type, config, "actions[$index]")
+        errors += if (screen == null) {
+            FlowConfigValidator(isInstalled).action(type, config, "actions[$index]")
+        } else {
+            val allowed = ScreenGestures.keys(screen)
+            (config.keys - allowed).map { "actions[$index].config: unknown key \"$it\". Allowed: ${allowed.joinToString(",")}" }
+        }
         return ActionJson(
             id = UUID.randomUUID().toString(),
-            type = type.name,
+            type = if (screen == null) type.name else typeName,
             config = config,
             order = index,
             // A step the user switched off stays off when the assistant revises the flow: it is
@@ -238,8 +245,8 @@ object FlowDraftMapper {
         return original.copy(order = index, enabled = (element["enabled"] as? JsonPrimitive)?.booleanOrNull ?: original.enabled)
     }
 
-    /** A step as flow v2 writes it: typed values, and the coordinate steps as UI actions. */
-    private fun ActionJson.inV2(): ActionJson {
+    /** A step as a flow stores it: typed values, and the coordinate steps as UI actions. */
+    private fun ActionJson.stored(): ActionJson {
         val screen = AssistantSteps.screenType(type)
             ?: return copy(config = typedConfig(config, FlowCatalog.bundled.actions[type]))
         val text = config.mapValues { (_, value) -> (value as? JsonPrimitive)?.contentOrNull ?: value.toString() }

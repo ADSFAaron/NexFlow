@@ -72,7 +72,7 @@ import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.ui.common.FlowIconPickerDialog
 import com.nexflow.ui.common.FlowIcons
-import com.nexflow.ui.flows.detail.config.editorType
+import com.nexflow.ui.flows.detail.config.kind
 import com.nexflow.ui.flows.detail.config.info
 import kotlinx.coroutines.delay
 
@@ -98,7 +98,7 @@ internal fun DebugStepDialog(
             LazyColumn(Modifier.heightIn(max = 320.dp)) {
                 items(actions, key = { it.id }) { action ->
                     ListItem(
-                        headlineContent = { Text(action.editorType.info(context).label) },
+                        headlineContent = { Text(action.kind.info(context).label) },
                         supportingContent = { Text(action.id) },
                         trailingContent = if (selectingBreakpoints) {
                             {

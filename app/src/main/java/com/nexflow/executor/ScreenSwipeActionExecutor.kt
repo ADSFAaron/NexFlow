@@ -21,7 +21,7 @@ import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
-import com.nexflow.executor.GestureActionSupport.DEFAULT_TAP_DURATION_MS
+import com.nexflow.executor.GestureActionSupport.DEFAULT_SWIPE_DURATION_MS
 import com.nexflow.executor.GestureActionSupport.coordinate
 import com.nexflow.executor.GestureActionSupport.durationMs
 import com.nexflow.service.GestureCoordinator
@@ -30,32 +30,37 @@ import javax.inject.Inject
 import com.nexflow.core.automation.LogText
 
 /**
- * Taps the screen at the configured pixel coordinates via the accessibility service's
- * dispatchGesture. A longer `duration` turns the tap into a long press. Coordinates are
- * device-specific — flows using this are not portable across screen sizes.
+ * Drags one finger from (x1, y1) to (x2, y2) over `duration` ms. The duration is what the
+ * receiving app reads as velocity: a fling needs a short one, a slow drag (e.g. a seek bar)
+ * a long one. Like a screen tap, coordinates are raw screen pixels and device-specific.
  */
-class SimulateTapActionExecutor @Inject constructor(
+class ScreenSwipeActionExecutor @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val coordinator: GestureCoordinator,
 ) : ActionExecutor {
 
-    override val supportedType = ActionType.SIMULATE_TAP
+    override val supportedType = ActionType.UI_GESTURE
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
-        val x = action.coordinate("x")
-        val y = action.coordinate("y")
-        if (x == null || y == null) {
-            return ActionResult.Failure(LogText.of("tap_coords"))
+        val x1 = action.coordinate("x1")
+        val y1 = action.coordinate("y1")
+        val x2 = action.coordinate("x2")
+        val y2 = action.coordinate("y2")
+        if (x1 == null || y1 == null || x2 == null || y2 == null) {
+            return ActionResult.Failure(LogText.of("swipe_coords"))
+        }
+        if (x1 == x2 && y1 == y2) {
+            return ActionResult.Failure(LogText.of("swipe_same_point"))
         }
         if (!GestureActionSupport.accessibilityEnabled(context)) {
             return GestureActionSupport.accessibilityFailure(action.type)
         }
         val dispatched = GestureActionSupport.dispatch(
             coordinator,
-            listOf(PointF(x, y)),
-            action.durationMs("duration", DEFAULT_TAP_DURATION_MS),
+            listOf(PointF(x1, y1), PointF(x2, y2)),
+            action.durationMs("duration", DEFAULT_SWIPE_DURATION_MS),
         )
         return if (dispatched) ActionResult.Success
-        else ActionResult.Failure(LogText.of("tap_not_dispatched"))
+        else ActionResult.Failure(LogText.of("swipe_not_dispatched"))
     }
 }

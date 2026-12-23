@@ -20,6 +20,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -152,6 +153,7 @@ import com.nexflow.event.ImportEventSource
 import com.nexflow.event.ImportPayload
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.prefs.ServiceEnabledPrefs
+import com.nexflow.prefs.UpgradeNoticePrefs
 import com.nexflow.ui.common.FlowIcons
 import com.nexflow.ui.common.PermissionSetupDialogs
 import com.nexflow.ui.common.SettingsDefaults
@@ -186,6 +188,8 @@ fun FlowsScreen(
     val flows by vm.flows.collectAsState()
     val updateBanner by updateVm.banner.collectAsState()
     val flowsLoaded by vm.loaded.collectAsState()
+    // Read only once the flows are in: opening the database is what runs the conversion.
+    var upgradedFlows by remember { mutableIntStateOf(0) }
     val flowsMissingPermissions by vm.flowsMissingPermissions.collectAsState()
     val runningFlows by vm.runningFlows.collectAsState()
     // What the indicators actually show: the live set, with each flow held on screen long
@@ -203,6 +207,7 @@ fun FlowsScreen(
     val compactHeight = !currentWindowAdaptiveInfo().windowSizeClass
         .isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val context = LocalContext.current
+    LaunchedEffect(flowsLoaded) { if (flowsLoaded) upgradedFlows = UpgradeNoticePrefs.get(context) }
     val resources = LocalResources.current
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -457,6 +462,18 @@ fun FlowsScreen(
                     item(key = "service_off_banner") {
                         ServiceOffBanner(
                             onStart = startService,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                if (upgradedFlows > 0) {
+                    item(key = "upgrade_notice") {
+                        UpgradeNoticeBanner(
+                            count = upgradedFlows,
+                            onDismiss = {
+                                UpgradeNoticePrefs.set(context, 0)
+                                upgradedFlows = 0
+                            },
                             modifier = Modifier.animateItem(),
                         )
                     }

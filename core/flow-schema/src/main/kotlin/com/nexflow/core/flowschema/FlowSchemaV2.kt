@@ -42,7 +42,7 @@ private class SchemaWriter(private val catalog: FlowCatalog) {
         val conditions = step(ConditionJson.serializer().descriptor, catalog.conditions)
         val actions = step(
             ActionJson.serializer().descriptor,
-            catalog.actions - setOf("SIMULATE_TAP", "SIMULATE_SWIPE"),
+            catalog.actions,
             V2Actions.configDescriptors(),
         )
         val flow = record(

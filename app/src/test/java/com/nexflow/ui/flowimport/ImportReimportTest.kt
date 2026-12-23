@@ -22,14 +22,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.flowschema.ActionJson
+import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.TriggerJson
+import com.nexflow.core.flowschema.requirementsFor
 import com.nexflow.data.local.NexFlowDatabase
-import com.nexflow.data.toDomain
-import com.nexflow.data.toFlowJson
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
+import com.nexflow.data.toDomain
+import com.nexflow.data.toFlowJson
+import com.nexflow.testing.testMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -40,12 +44,12 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,7 +98,7 @@ class ImportReimportTest {
         val id = "11111111-1111-4111-8111-111111111111"
         val file = FlowSerializer.encode(
             FlowJson(
-                schemaVersion = 1, id = id, name = "Morning", description = "", tags = emptyList(),
+                schemaVersion = 2, id = id, name = "Morning", description = "", tags = emptyList(),
                 enabled = false, createdAt = "2026-01-01T00:00:00Z", updatedAt = "2026-01-01T00:00:00Z",
                 triggers = listOf(TriggerJson("22222222-2222-4222-8222-222222222222", "TIME", JsonObject(emptyMap()))),
                 triggerLogic = "ANY", conditions = emptyList(),
@@ -102,7 +106,8 @@ class ImportReimportTest {
                     ActionJson("33333333-3333-4333-8333-333333333333", "TOAST", JsonObject(emptyMap()), order = 0, enabled = true),
                 ),
                 variables = emptyList(),
-            ),
+                execution = FlowExecution(),
+            ).let { it.copy(requirements = FlowCatalog.bundled.requirementsFor(it)) },
         )
 
         assertEquals(1, import(file).imported)
@@ -137,6 +142,8 @@ class ImportReimportTest {
             triggers = listOf(TriggerJson("start", "MANUAL", empty)), triggerLogic = "ANY", conditions = emptyList(),
             actions = listOf(ActionJson("menu", "SHOW_MENU", config, 0, true), ActionJson("end", "END_MENU", empty, 1, true)),
             variables = emptyList(),
+            requirements = testMetadata.requirements,
+            execution = testMetadata.execution,
         )
         // Keep this a persistence test. Config validators may reject unknown keys on file import.
         runBlocking { repository.save(flow.toDomain()) }

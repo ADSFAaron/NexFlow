@@ -209,9 +209,9 @@ class FlowStoreClientTest {
 
     @Test
     fun `a flow in a format this app cannot run is reported, not installed`() = runBlocking {
-        val v2 = resource("bedtime-quiet-1.json").decodeToString()
-            .replace("\"schema_version\": 1", "\"schema_version\": 2").toByteArray()
-        val load = client { respond(v2) }.loadBundle(entry(sha256 = sha256Hex(v2)))
+        val other = resource("bedtime-quiet-1.json").decodeToString()
+            .replace("\"schema_version\": 2", "\"schema_version\": 1").toByteArray()
+        val load = client { respond(other) }.loadBundle(entry(sha256 = sha256Hex(other)))
         assertEquals(StoreBundleLoad.Unreadable, load)
     }
 }

@@ -25,11 +25,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nexflow.R
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.StoreIndex
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.data.store.StoreCompatibility
+import com.nexflow.testing.decodeV1
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,7 +60,7 @@ class StoreDetailContentTest {
         """,
     )
 
-    private val flow = FlowSerializer.decode(
+    private val flow = decodeV1(
         """
         {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"",
          "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",

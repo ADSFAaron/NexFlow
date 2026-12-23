@@ -19,12 +19,12 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
+import com.nexflow.testing.decodeV1
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -50,7 +50,7 @@ class StoreInstallerTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).allowMainThreadQueries().build()
-        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), false)
+        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
         globals = GlobalVariableRepositoryImpl(db.globalVariableDao())
         installer = StoreInstaller(flows, globals, db.storeInstallDao())
     }
@@ -66,7 +66,7 @@ class StoreInstallerTest {
         """,
     )
 
-    private val flow = FlowSerializer.decode(
+    private val flow = decodeV1(
         """
         {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"Home counter","description":"",
          "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",

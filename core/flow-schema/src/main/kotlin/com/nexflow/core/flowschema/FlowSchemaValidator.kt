@@ -29,7 +29,6 @@ private val VARIABLE_NAME_REGEX = Regex("^[a-zA-Z_][a-zA-Z0-9_]*$")
 private val VARIABLE_TYPES = setOf("STRING", "INTEGER", "BOOLEAN", "DECIMAL")
 private const val MAX_ACTIONS_NESTING = 20
 private const val MAX_PROMPT_LENGTH = 100
-private val retiredGestureActions = setOf("SIMULATE_TAP", "SIMULATE_SWIPE")
 
 object FlowSchemaValidator {
     /**
@@ -44,9 +43,8 @@ object FlowSchemaValidator {
         catalog: FlowCatalog = FlowCatalog.bundled,
         flavor: String? = null,
         appVersion: String? = null,
-        expectedVersion: Int = FlowSerializer.CURRENT_SCHEMA_VERSION,
     ): List<ValidationError> {
-        if (flow.schemaVersion != expectedVersion || expectedVersion !in 1..2) {
+        if (flow.schemaVersion != FlowSerializer.CURRENT_SCHEMA_VERSION) {
             return listOf(ValidationError("schema_version", "Unsupported version: ${flow.schemaVersion}"))
         }
         return validateContract(flow, catalog, flavor, appVersion)
@@ -59,24 +57,21 @@ object FlowSchemaValidator {
         flavor: String? = null,
         appVersion: String? = null,
     ): List<ValidationError> {
-        val isV2 = flow.schemaVersion == 2
         val contract = inspectFlowExecution(flow)
         val errors = contract.errors.toMutableList()
         val requirements = catalog.requirementsFor(flow, contract.capabilities)
-        if (isV2) {
-            flow.requirements?.let { declared ->
-                if (declared.minAppVersion != requirements.minAppVersion) {
-                    errors += ValidationError("requirements.min_app_version", "Expected ${requirements.minAppVersion}")
-                }
-                if (!requirements.flavors.containsAll(declared.flavors)) {
-                    errors += ValidationError("requirements.flavors", "Supported builds: ${requirements.flavors.joinToString()}")
-                }
-                if (declared.capabilities.toSet() != requirements.capabilities.toSet()) {
-                    errors += ValidationError("requirements.capabilities", "Expected ${requirements.capabilities.joinToString()}")
-                }
-                if (flavor != null && flavor !in declared.flavors) {
-                    errors += ValidationError("requirements.flavors", "Unavailable in this build")
-                }
+        flow.requirements?.let { declared ->
+            if (declared.minAppVersion != requirements.minAppVersion) {
+                errors += ValidationError("requirements.min_app_version", "Expected ${requirements.minAppVersion}")
+            }
+            if (!requirements.flavors.containsAll(declared.flavors)) {
+                errors += ValidationError("requirements.flavors", "Supported builds: ${requirements.flavors.joinToString()}")
+            }
+            if (declared.capabilities.toSet() != requirements.capabilities.toSet()) {
+                errors += ValidationError("requirements.capabilities", "Expected ${requirements.capabilities.joinToString()}")
+            }
+            if (flavor != null && flavor !in declared.flavors) {
+                errors += ValidationError("requirements.flavors", "Unavailable in this build")
             }
         }
         val minimum = requirements.minAppVersion
@@ -105,7 +100,7 @@ object FlowSchemaValidator {
             if (flavor != null && flavor !in entry.flavors) {
                 errors += ValidationError("$path.type", "Unavailable in this build: $type")
             }
-            errors += entry.validateConfig(type, config, path, allowBlank = true, strictTypes = isV2)
+            errors += entry.validateConfig(type, config, path, allowBlank = true, strictTypes = true)
         }
 
         flow.triggers.forEachIndexed { i, t ->
@@ -115,17 +110,12 @@ object FlowSchemaValidator {
         }
 
         flow.conditions.forEachIndexed { i, condition ->
-            val type = if (isV2) condition.type else condition.type.trim().uppercase()
-            validateStep("condition", i, condition.type, condition.config, catalog.conditions[type])
+            validateStep("condition", i, condition.type, condition.config, catalog.conditions[condition.type])
         }
 
         flow.actions.forEachIndexed { i, a ->
-            when {
-                isV2 && V2Actions.contains(a.type) -> Unit // Checked by the structured action contract.
-                isV2 && a.type in retiredGestureActions ->
-                    errors += ValidationError("actions[$i].type", "Unsupported action: ${a.type}")
-                else -> validateStep("action", i, a.type, a.config, catalog.actions[a.type])
-            }
+            // UI_* and TEXT_TRANSFORM steps are checked by the structured action contract.
+            if (!V2Actions.contains(a.type)) validateStep("action", i, a.type, a.config, catalog.actions[a.type])
             if (!UUID_REGEX.matches(a.id)) errors += strict("actions[$i].id", "Invalid UUID")
             if (a.order < 0) errors += ValidationError("actions[$i].order", "Must be ≥ 0")
         }
@@ -138,7 +128,7 @@ object FlowSchemaValidator {
             }
             if (v.type !in VARIABLE_TYPES) {
                 errors += ValidationError("variables[$i].type", "Unknown type: ${v.type}")
-            } else if (isV2 && !validDefault(v.type, v.defaultValue)) {
+            } else if (!validDefault(v.type, v.defaultValue)) {
                 errors += ValidationError("variables[$i].default_value", "Expected ${v.type}")
             }
             if ((v.prompt?.length ?: 0) > MAX_PROMPT_LENGTH) {

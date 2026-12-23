@@ -20,6 +20,29 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nexflow.core.automation.LogText
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.flowschema.ActionJson
+import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.SetupField
+import com.nexflow.core.flowschema.StoreJson
+import com.nexflow.core.flowschema.TriggerJson
+import com.nexflow.core.flowschema.VariableJson
+import com.nexflow.data.repository.FlowRepositoryImpl
+import com.nexflow.data.repository.GlobalVariableRepositoryImpl
+import com.nexflow.data.store.StoreInstaller
+import com.nexflow.data.store.StoreUpdater
+import com.nexflow.data.toFlowJson
+import com.nexflow.trigger.OnceTrigger
+import com.nexflow.ui.ai.AiConversationStore
+import com.nexflow.ui.ai.ChatMessage
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,7 +58,7 @@ import org.junit.runner.RunWith
  * fallbackToDestructiveMigration, so a migration Room cannot apply is not a silent data
  * wipe — it throws on first access and the app is dead on arrival for every existing user.
  *
- * Every migration so far is an [androidx.room.AutoMigration], which is exactly why they
+ * All but the last are an [androidx.room.AutoMigration], which is exactly why they
  * need covering: nobody hand-writes the SQL, so nobody reviews it either. Room only
  * generates one when the schema delta is expressible without instructions (adding a column,
  * adding a table). The moment a change needs a @DeleteColumn/@RenameColumn/@RenameTable spec
@@ -255,6 +278,171 @@ class NexFlowDatabaseMigrationTest {
     }
 
     /**
+     * 2.0 reads only schema 2, so everything a 1.x install holds has to be rewritten in place. The
+     * result is read back through the app's own repository, the way the app will.
+     */
+    @Test
+    fun migrate9To10_turnsStoredFlowsIntoSchema2AndKeepsWhatTheyDo() = runBlocking {
+        // The flow as 1.x hands it out, which is what the store hashed at install.
+        val installed = legacyFlow(
+            id = "flow-old",
+            triggers = listOf(TriggerJson("t1", "TIME", strings("time" to "08:00", "days" to ""))),
+            actions = listOf(
+                ActionJson("a1", "SIMULATE_TAP", strings("x" to "100", "y" to "200"), 0, true),
+                ActionJson("a2", "SIMULATE_SWIPE", strings("x1" to "1", "y1" to "2", "x2" to "3", "y2" to "4"), 1, true),
+                ActionJson("a3", "HTTP_REQUEST", strings("url" to "https://example.org/mine", "method" to "GET"), 2, true),
+                ActionJson("a4", "SET_VARIABLE", strings("name" to "count", "value" to "1"), 3, false),
+            ),
+        ).copy(variables = listOf(VariableJson("count", "INTEGER", JsonPrimitive(""))))
+        val urlField = SetupField.Target("action", "a3", "url")
+        val oldHash = StoreInstaller.fingerprintOf(installed, listOf(urlField))
+        val snapshot = StoreUpdater.Snapshot(
+            version = 1,
+            flow = installed,
+            setupValues = mapOf("url" to "https://example.org/mine"),
+            secretIds = "[]",
+            fingerprint = oldHash,
+        )
+        val json = Json { encodeDefaults = true }
+
+        helper.createDatabase(TEST_DB, 9).use { db ->
+            // Armed for one moment: the stored row remembers it, the flow handed out does not.
+            val storedTriggers = listOf(
+                TriggerJson("t1", "TIME", strings("time" to "08:00", "days" to "", OnceTrigger.KEY_AT to "1900000000000")),
+            )
+            db.insertStoredFlow(installed.copy(triggers = storedTriggers))
+            db.insertStoredFlow(installed.copy(id = "flow-edited"))
+            db.insertV1Flow(id = "flow-broken", name = "Broken")
+            db.execSQL("UPDATE flows SET actions = 'not json' WHERE id = 'flow-broken'")
+            // 1.9.0 recorded no setup targets.
+            for ((flowId, hash) in listOf("flow-old" to oldHash, "flow-edited" to "changed-since")) {
+                db.execSQL(
+                    "INSERT INTO store_installs (flow_id, slug, install_seq, version, setup_values, secret_ids, " +
+                        "content_fingerprint, previous_flow_json, installed_at, revoked_handled) " +
+                        "VALUES (?, 'slug', 1, 2, ?, '[]', ?, ?, 1, 0)",
+                    arrayOf<Any>(
+                        flowId,
+                        """{"url":"https://example.org/mine"}""",
+                        hash,
+                        StoreJson.json.encodeToString(StoreUpdater.Snapshot.serializer(), snapshot),
+                    ),
+                )
+            }
+            db.execSQL(
+                "INSERT INTO ai_conversations (flow_id, messages_json, history_json, saved_flow_id, tokens_used, " +
+                    "updated_at) VALUES ('flow-old', ?, '[]', NULL, 0, 1)",
+                arrayOf<Any>(
+                    json.encodeToString(
+                        ListSerializer(ChatMessage.serializer()),
+                        listOf(ChatMessage.UserText("hi"), ChatMessage.FlowPreview(installed)),
+                    ),
+                ),
+            )
+            db.execSQL(
+                "INSERT INTO execution_logs (id, flow_id, triggered_at, status, error_message, execution_duration_ms) " +
+                    "VALUES ('log', 'flow-old', 1, 'FAIL', ?, 1)",
+                arrayOf<Any>(LogText.of("needs_accessibility", "SIMULATE_TAP")),
+            )
+            db.execSQL(
+                "INSERT INTO execution_steps (log_id, seq, action_id, action_type, depth, iteration, status, " +
+                    "error_message, note, resolved_config, duration_ms) " +
+                    "VALUES ('log', 0, 'a2', 'SIMULATE_SWIPE', 0, 0, 'SUCCESS', NULL, NULL, NULL, 3)",
+            )
+        }
+
+        var converted = 0
+        helper.runMigrationsAndValidate(TEST_DB, 10, true, LegacyFlowMigration { converted = it }).close()
+        assertEquals("the unreadable row is not counted", 2, converted)
+
+        val db = Room.databaseBuilder(instrumentation.targetContext, NexFlowDatabase::class.java, TEST_DB)
+            .addMigrations(LegacyFlowMigration())
+            .build()
+        try {
+            val flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
+            val flow = requireNotNull(flows.getById("flow-old"))
+            assertEquals(2, flow.schemaVersion)
+            assertTrue("a flow that was on stays on", flow.enabled)
+            assertEquals(1700000000000, flow.updatedAt)
+            assertEquals(
+                listOf(ActionType.UI_TAP, ActionType.UI_GESTURE, ActionType.HTTP_REQUEST, ActionType.SET_VARIABLE),
+                flow.actions.map { it.type },
+            )
+            assertEquals("100", flow.actions[0].config["x"])
+            assertEquals("count", flow.actions[3].config["variable_name"])
+            assertEquals("1900000000000", flow.triggers.single().config[OnceTrigger.KEY_AT])
+            assertEquals(VariableType.STRING, flow.variables.single().type)
+            assertNull("a row that cannot be read is left alone", flows.getById("flow-broken"))
+
+            val installs = db.storeInstallDao()
+            val install = requireNotNull(installs.find("flow-old"))
+            val targets = StoreJson.json.decodeFromString(StoreInstaller.TARGETS, requireNotNull(install.setupTargets))
+            assertEquals(listOf(urlField), targets)
+            assertEquals(
+                "an untouched store flow must still read as untouched",
+                install.contentFingerprint,
+                StoreInstaller.fingerprintOf(flow.toFlowJson(), targets),
+            )
+            assertEquals("changed-since", installs.find("flow-edited")?.contentFingerprint)
+
+            val restored = StoreUpdater(flows, GlobalVariableRepositoryImpl(db.globalVariableDao()), installs)
+                .restore("flow-old")
+            assertEquals(StoreUpdater.RestoreResult.Restored("flow-old", 1), restored)
+            val after = requireNotNull(flows.getById("flow-old"))
+            assertEquals(
+                requireNotNull(installs.find("flow-old")).contentFingerprint,
+                StoreInstaller.fingerprintOf(after.toFlowJson(), targets),
+            )
+
+            val conversation = requireNotNull(AiConversationStore(db.aiConversationDao()).load("flow-old"))
+            val preview = conversation.messages.filterIsInstance<ChatMessage.FlowPreview>().single()
+            assertEquals(2, preview.flow.schemaVersion)
+            assertEquals("UI_TAP", preview.flow.actions.first().type)
+
+            db.openHelper.readableDatabase.query(
+                "SELECT s.action_type, l.error_message FROM execution_steps s JOIN execution_logs l ON l.id = s.log_id",
+            ).use { c ->
+                c.moveToFirst()
+                assertEquals("UI_GESTURE", c.getString(0))
+                assertEquals(LogText.of("needs_accessibility", "UI_TAP"), c.getString(1))
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun strings(vararg fields: Pair<String, String>) =
+        JsonObject(fields.associate { (key, value) -> key to JsonPrimitive(value) })
+
+    private fun legacyFlow(id: String, triggers: List<TriggerJson>, actions: List<ActionJson>) = FlowJson(
+        schemaVersion = 1,
+        id = id,
+        name = "Old flow",
+        description = "",
+        tags = emptyList(),
+        enabled = true,
+        createdAt = "2023-11-14T22:13:20Z",
+        updatedAt = "2023-11-14T22:13:20Z",
+        triggers = triggers,
+        triggerLogic = "ANY",
+        conditions = emptyList(),
+        actions = actions,
+        variables = emptyList(),
+    )
+
+    private fun SupportSQLiteDatabase.insertStoredFlow(flow: FlowJson) {
+        insertV1Flow(id = flow.id, name = flow.name)
+        execSQL(
+            "UPDATE flows SET triggers = ?, actions = ?, variables = ? WHERE id = ?",
+            arrayOf<Any>(
+                Json.encodeToString(flow.triggers),
+                Json.encodeToString(flow.actions),
+                Json.encodeToString(flow.variables),
+                flow.id,
+            ),
+        )
+    }
+
+    /**
      * The upgrade path an actual user takes: 1.0 installed, every later release applied in one
      * go. Chained AutoMigrations can validate individually and still break in sequence.
      */
@@ -273,7 +461,7 @@ class NexFlowDatabaseMigrationTest {
             )
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, LATEST_VERSION, true).close()
+        helper.runMigrationsAndValidate(TEST_DB, LATEST_VERSION, true, LegacyFlowMigration()).close()
 
         // Reopen through the real builder — this is the code path DatabaseModule uses, and it
         // makes Room compare the migrated database's identity hash against the latest schema. A hash
@@ -282,7 +470,7 @@ class NexFlowDatabaseMigrationTest {
             instrumentation.targetContext,
             NexFlowDatabase::class.java,
             TEST_DB,
-        ).build()
+        ).addMigrations(LegacyFlowMigration()).build()
 
         try {
             db.openHelper.readableDatabase
@@ -342,6 +530,6 @@ class NexFlowDatabaseMigrationTest {
 
     private companion object {
         const val TEST_DB = "nexflow-migration-test.db"
-        const val LATEST_VERSION = 9
+        const val LATEST_VERSION = 10
     }
 }

@@ -1187,6 +1187,7 @@
     <string name="fd_typed_policy">ステップポリシー（任意の JSON）</string>
     <string name="fd_typed_complete_binding">対象の設定を完了にする</string>
     <string name="fd_typed_save_failed">このステップを保存できませんでした。</string>
+    <string name="flows_import_v1_unsupported">このファイルは 1.x の古いフロー形式のため、インポートできません。</string>
     <string name="flows_import_v2_unsupported">このフローは他のアプリの画面を操作するため、このバージョンの NexFlow では実行できません。GitHub 版でインポートしてください。</string>
     <string name="flows_import_parse_failed">このファイルは有効なフローではありません。</string>
     <string name="flows_import_archive_unsupported">zip やフローパックのインポートには対応していません。.flow ファイルを選択してください。</string>
@@ -1333,4 +1334,7 @@
     <string name="store_delete_body">このフローは、他のフローが使っていない変数を %1$d 個作成しました：</string>
     <string name="store_delete_variables">これらの変数も削除する</string>
     <string name="store_setup_optional">任意。空欄のままなら作成者の設定を使います</string>
+    <plurals name="flows_upgraded_banner">
+        <item quantity="other">%d 件のフローを新しい形式に変換しました。以前のバージョンでエクスポートした .flow ファイルはインポートできないため、バックアップは再度エクスポートしてください。</item>
+    </plurals>
 </resources>

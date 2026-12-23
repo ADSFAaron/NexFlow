@@ -102,11 +102,12 @@ fun StoreDetail() {
     )
     val flow = FlowSerializer.decode(
         """
-        {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"",
+        {"schema_version":2,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"",
          "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",
          "triggers":[{"id":"t1","type":"MANUAL","config":{}}],"trigger_logic":"ANY","conditions":[],
          "actions":[{"id":"a1","type":"HTTP_REQUEST","config":{"url":"https://api.telegram.org/x","method":"POST","headers":""},"order":0,"enabled":true}],
-         "variables":[]}
+         "variables":[],
+         "requirements":{"min_app_version":"1.8.0","flavors":["github","play"],"capabilities":[]},"execution":{}}
         """,
     ).getOrThrow()
     NexFlowTheme(dynamicColor = false) {
