@@ -269,7 +269,9 @@ ActionExecutor (interface)
 ### 匯入與檔案格式
 
 - **流程只有一種檔案：`.flow`（JSON）**。匯入入口只有檔案選擇器與外部開啟／分享，MacroDroid `.mdr` 另走轉換器。`.flowpack`、`.nexdemo`、圖片素材與圖片比對（IMAGE locator）已全數移除；選到 zip 會回「不支援」。`.nexdiag.zip` 只匯出（給外部 AI 診斷），App 不匯入。
-- **v1 或 v2 只由檔案裡的 `schema_version` 決定**（`FlowSerializer.decodeAnyVersion`）。這個 build 能不能存 v2 只有一個開關：`supportsV2Flows`（github 版為真、play 版為假）。匯入、儲存、能力檔（`deviceFlowCapabilities`）都讀它——不要再為「這個 build 收不收 v2」另外加旗標或建構子參數。
+- **只有 schema 2**（`FlowSerializer.decode` 拒絕其他版本）。讀 1.x 的程式只有 `LegacyFlowUpgrade`／`LegacyFlowMigration`（升級路徑），不要在別處加相容分支。
+- 兩個 flavor 都收 v2；`supportsUiSteps`（github 版為真）只管錄製、定位編輯器與匯入時擋畫面步驟——不要另外加旗標或建構子參數。
+- **不要用版本號決定執行方式**：需不需要排隊、逾時、暫停看 `hasGuardedUiSteps`。
 - 舊匯出檔的 `"assets": []` 與 Room 裡舊列的 `assets` 仍要讀得進來（匯入端剝掉、DB 端 `ignoreUnknownKeys`），非空的 `assets` 一律拒絕。
 - 依 flavor 結果不同的測試要自己分支（`BuildConfig.FLAVOR`），並列進 ci.yml 的 play `--tests` 清單。
 

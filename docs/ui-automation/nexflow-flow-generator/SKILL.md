@@ -19,5 +19,5 @@ Start from the example pair: [a recorded flow](../examples/wifi-share.recorded.f
 If the NexFlow source is available, validate before delivering:
 
 ```sh
-./gradlew -q :core:flow-store-tools:run --args="validate-v2 --flow draft.flow --flavor github --app-version 1.8.0"
+./gradlew -q :core:flow-store-tools:run --args="validate --flow draft.flow --flavor github --app-version 1.8.0"
 ```

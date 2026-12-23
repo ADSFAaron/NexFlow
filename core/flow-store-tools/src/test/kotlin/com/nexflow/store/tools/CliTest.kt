@@ -56,29 +56,29 @@ class CliTest {
     }
 
     @Test
-    fun `validate-v2 checks the file against the build and the device capabilities`() {
+    fun `validate on one file checks the file against the build and the device capabilities`() {
         val fixture = File("../flow-schema/src/test/resources/flows/v2-ui-tap-needs-binding.flow").canonicalFile
-        assertEquals(0, cli("validate-v2", "--flow", fixture.path, "--flavor", "github", "--app-version", "1.8.0"))
-        assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--flavor", "play"))
+        assertEquals(0, cli("validate", "--flow", fixture.path, "--flavor", "github", "--app-version", "1.8.0"))
+        assertEquals(1, cli("validate", "--flow", fixture.path, "--flavor", "play"))
         assertTrue(output.any { "/requirements/flavors" in it }, "$output")
 
         val caps = FlowCapabilities("1.8.0", "github", 31, 2, listOf(1, 2), listOf("UI_TAP"),
             listOf("NODE", "POINT"), listOf("ui.foreground", "ui.gestures", "ui.nodes"),
             listOf("APP"), FlowCatalog.bundled)
         val capabilities = File(tmp, "capabilities.json").apply { writeText(caps.encode()) }
-        assertEquals(0, cli("validate-v2", "--flow", fixture.path, "--capabilities", capabilities.path), "$output")
+        assertEquals(0, cli("validate", "--flow", fixture.path, "--capabilities", capabilities.path), "$output")
 
         capabilities.writeText(caps.copy(typedActions = emptyList()).encode())
-        assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--capabilities", capabilities.path))
+        assertEquals(1, cli("validate", "--flow", fixture.path, "--capabilities", capabilities.path))
         assertTrue(output.any { "/actions/0/type" in it }, "$output")
 
         capabilities.writeText(caps.copy(typedWindowTypes = emptyList()).encode())
-        assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--capabilities", capabilities.path))
+        assertEquals(1, cli("validate", "--flow", fixture.path, "--capabilities", capabilities.path))
         assertTrue(output.any { "/target/primary/window" in it }, "$output")
 
         capabilities.writeText(caps.copy(currentSchema = 1, acceptedSchemas = listOf(1)).encode())
-        assertEquals(1, cli("validate-v2", "--flow", fixture.path, "--capabilities", capabilities.path))
-        assertTrue(output.any { "cannot import Flow v2" in it }, "$output")
+        assertEquals(1, cli("validate", "--flow", fixture.path, "--capabilities", capabilities.path))
+        assertTrue(output.any { "cannot import schema 2" in it }, "$output")
     }
 
     @Test

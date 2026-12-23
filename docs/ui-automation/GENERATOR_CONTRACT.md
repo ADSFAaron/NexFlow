@@ -61,7 +61,7 @@
 1. **不要改既有的 `UI_WAIT`、`UI_TAP`、`UI_SET_TEXT` 等 `UI_*` 步驟**：它們的 `config`、`policy`、`id` 都原樣保留。這些目標是手機實際讀到的，你猜不到正確值。
 2. **不要新增 `UI_*` 步驟**，也不要編造 `resource_id`、畫面文字或座標。
 3. **保留既有項目的 `id`**。新項目的 `id` 用新的 UUID v4（小寫，`xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx`）。
-4. **保留** `schema_version`（2）、`requirements`、`execution`、`assets`。`execution.allowed_packages` 只能保留，不能刪減。
+4. **保留** `schema_version`（2）、`requirements`、`execution`。`execution.allowed_packages` 只能保留，不能刪減。
 5. `policy` 只能出現在 `UI_*` 步驟。一般動作（`NOTIFICATION`、`OPEN_APP` 等）加 `policy` 會被拒絕匯入。
 6. 只用下方表格列出的類型與欄位，不要自創欄位。
 7. `enabled` 保持 `false`；使用者匯入後自己啟用。
@@ -195,5 +195,5 @@ actions[3].config.level: expected integer
 可在 repo 內先驗證再交付：
 
 ```sh
-./gradlew -q :core:flow-store-tools:run --args="validate-v2 --flow draft.flow --flavor github --app-version 1.8.0"
+./gradlew -q :core:flow-store-tools:run --args="validate --flow draft.flow --flavor github --app-version 1.8.0"
 ```

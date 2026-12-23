@@ -1,6 +1,6 @@
 # Flow schema v2
 
-這份文件對應 Flow v2（`schema_version: 2`，錄製出來的畫面操作步驟）的契約。流程只有一種檔案：`.flow`（JSON），由檔案裡的 `schema_version` 決定是 v1 還是 v2。GitHub 版能儲存、匯入並執行 v2；Play 版沒有畫面操作的執行器，遇到 v2 檔會明說不支援。公開 Flow Store 仍只收 v1。JVM 工具可產生 v2 JSON Schema，欄位型別與動作參數由同一組 Kotlin 序列化定義和 catalog 產生。
+這份文件是 `.flow`（`schema_version: 2`，格式本身見 [FLOW_SCHEMA.md](../FLOW_SCHEMA.md)）裡「畫面步驟」的契約。兩個版本都能儲存與匯入 v2；需要找畫面元件的步驟只有 GitHub 版能執行，Play 版匯入時會明說不支援。公開 Flow Store 還不收這類步驟。JVM 工具可產生 JSON Schema，欄位型別與動作參數由同一組 Kotlin 序列化定義和 catalog 產生。
 
 - [JSON Schema](flow-schema-v2.json)
 - [欄位與行為規格](NexFlow_Android_Agent_Implementation_Plan.md#4-單一-flow-v2-契約與格式切換)

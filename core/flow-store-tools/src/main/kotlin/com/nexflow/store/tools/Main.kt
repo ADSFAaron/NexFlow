@@ -44,15 +44,15 @@ private const val USAGE = """flow-store-tools <command> [options]
                branch's checkout), also require a higher version for changed flows and refuse
                removed or renamed ones. --json writes the results for a workflow to read;
                --format github adds an error annotation per problem.
+  validate     --flow FILE [--flavor github|play] [--app-version VERSION] [--capabilities FILE]
+               Check one .flow file against the shared contract. Prints JSON Pointers.
   dry-run      --repo DIR --slug SLUG
                Run one flow with every action stubbed and print the steps it takes.
   build-index  --repo DIR --catalog FILE --out DIR [--authors FILE] [--now ISO-8601] [--source URL]
                Write index.json, the bundles, and the store's web pages. --authors is a JSON object
                of slug to login; --source is where the pages link a flow's folder to.
   schema-v2    [--catalog FILE]
-               Print the Flow v2 JSON Schema draft. App and Store still use their current format.
-  validate-v2  --flow FILE [--flavor github|play] [--app-version VERSION] [--capabilities FILE]
-               Validate one v2 flow against the shared contract. Prints JSON Pointers.
+               Print the Flow v2 JSON Schema.
   verify-evidence --archive FILE
                Check a run diagnostic archive (.nexdiag.zip) and the frozen Flow revision.
   from-export  --export FILE --slug SLUG --lang LANG --repo DIR [--json FILE]
@@ -74,11 +74,10 @@ class Cli(private val out: (String) -> Unit) {
         val options = parse(args.drop(1)) ?: return usage()
         return runCatching {
             when (command) {
-                "validate" -> validate(options)
+                "validate" -> if ("flow" in options) validateFlow(options) else validate(options)
                 "dry-run" -> dryRun(options)
                 "build-index" -> buildIndex(options)
                 "schema-v2" -> printSchemaV2(options)
-                "validate-v2" -> validateV2(options)
                 "verify-evidence" -> verifyArchive(File(options.require("archive")))
                 "from-export" -> fromExport(options)
                 else -> usage()
@@ -89,7 +88,7 @@ class Cli(private val out: (String) -> Unit) {
         }
     }
 
-    private fun validateV2(options: Map<String, String>): Int {
+    private fun validateFlow(options: Map<String, String>): Int {
         val source = File(options.require("flow"))
         val device = options["capabilities"]?.let { path ->
             val text = File(path).inputStream().use(FlowSerializer::readDocument)
@@ -97,7 +96,7 @@ class Cli(private val out: (String) -> Unit) {
             StoreJson.json.decodeFromString(FlowCapabilities.serializer(), text)
         }
         if (device != null && 2 !in device.acceptedSchemas) {
-            out("FAIL /schema_version: This build cannot import Flow v2")
+            out("FAIL /schema_version: This build cannot import schema 2")
             return 1
         }
         val flavor = options["flavor"] ?: device?.flavor

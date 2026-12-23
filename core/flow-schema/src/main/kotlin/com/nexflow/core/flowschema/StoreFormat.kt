@@ -125,7 +125,8 @@ data class StoreIndex(
     )
 
     companion object {
-        const val CURRENT_VERSION = 1
+        /** 2: the bundles carry schema v2 flows. An app refuses any other version. */
+        const val CURRENT_VERSION = 2
     }
 }
 
