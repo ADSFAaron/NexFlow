@@ -70,7 +70,7 @@ The config keys of every trigger, condition and action are listed by machine in 
 
 ## Config Values
 
-Values are JSON strings, except where a key is marked **int** or **bool** below: those are JSON integers or booleans. A marked key may still be an empty string (not set) or a string containing `{{variable}}`, resolved when the step runs.
+Values are JSON strings, except where a key is marked **int**, **bool** or **list** below: those are JSON integers, booleans or arrays of strings. A marked key may still be an empty string (not set) or a string containing `{{variable}}`, resolved when the step runs.
 
 ---
 
@@ -86,7 +86,7 @@ Values are JSON strings, except where a key is marked **int** or **bool** below:
 
 | Value | Fires when | `config` keys |
 |---|---|---|
-| `TIME` | A clock time comes round | `time` (`HH:mm`), `repeat` (`DAILY`, `WEEKDAYS`, `WEEKENDS`, `CUSTOM`, `ONCE`), `days` (`"MON,FRI"`, for `CUSTOM`) |
+| `TIME` | A clock time comes round | `time` (`HH:mm`), `repeat` (`DAILY`, `WEEKDAYS`, `WEEKENDS`, `CUSTOM`, `ONCE`), `days` (**list**, such as `["MON","FRI"]`, for `CUSTOM`) |
 | `BATTERY` | The battery crosses a level | `level` (**int**), `direction` (`BELOW`, `ABOVE`), `charging` (`ANY`, `CHARGING`, `DISCHARGING`) |
 | `BLUETOOTH` | A Bluetooth device connects or disconnects | `device_name`, `event` (`CONNECTED`, `DISCONNECTED`) |
 | `WIFI` | Wi-Fi connects or disconnects | `ssid`, `event` (`CONNECTED`, `DISCONNECTED`) |
@@ -131,7 +131,7 @@ Every condition also accepts `_negate` (**bool**), the editor's copy of `negate`
 | Value | Holds when | `config` |
 |---|---|---|
 | `TIME_RANGE` | The local clock is in `[start, end)`; a range whose end precedes its start wraps past midnight | `{"start": "22:00", "end": "07:00"}` |
-| `DAY_OF_WEEK` | Today is one of `days`; an empty value is no restriction | `{"days": "MON,TUE,WED,THU,FRI"}` |
+| `DAY_OF_WEEK` | Today is one of `days`; an empty list is no restriction | `{"days": ["MON", "TUE", "WED", "THU", "FRI"]}` |
 | `BATTERY_LEVEL` | Charge is at or above/below `level`; an empty `level` is no restriction | `{"direction": "ABOVE", "level": 30}` |
 | `CHARGING` | The device is (or is not) charging | `{"state": "CHARGING"}` |
 | `WIFI_CONNECTED` | Wi-Fi is connected, optionally to `ssid` | `{"state": "CONNECTED", "ssid": "HomeWifi"}` |
@@ -183,7 +183,7 @@ Matching an SSID needs location permission, and Bluetooth needs the Bluetooth pe
 | `SCREENSHOT` | Takes a screenshot | none |
 | `IF_BLOCK` / `ELSE_BLOCK` / `END_IF` | Conditional block | `expression` on `IF_BLOCK` |
 | `REPEAT_BLOCK` / `END_REPEAT` | Loop | `count` (**int**) on `REPEAT_BLOCK` |
-| `SHOW_MENU` / `MENU_CASE` / `END_MENU` | Asks the user to pick a branch | `title`, `options` on `SHOW_MENU`; `option` on `MENU_CASE` |
+| `SHOW_MENU` / `MENU_CASE` / `END_MENU` | Asks the user to pick a branch | `title`, `options` (**list**) on `SHOW_MENU`; `option` on `MENU_CASE` |
 | `UI_TAP` | Taps | by coordinate: `x`, `y`, `duration`; or a [target](ui-automation/FLOW_SCHEMA_V2.md) |
 | `UI_GESTURE` | Swipes | by coordinate: `x1`, `y1`, `x2`, `y2`, `duration`; or a [target](ui-automation/FLOW_SCHEMA_V2.md) |
 | other `UI_*`, `TEXT_TRANSFORM` | Work on what is on screen | see [screen steps](ui-automation/FLOW_SCHEMA_V2.md) |
