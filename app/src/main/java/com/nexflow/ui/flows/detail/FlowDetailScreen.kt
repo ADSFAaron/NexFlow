@@ -604,7 +604,7 @@ private fun FlowDetailContent(
                 isRunning = isRunning,
                 onToggle = { vm.setEnabled(it) },
                 onShare = onShare,
-                onEditWithAi = onEditWithAi.takeIf { f.schemaVersion == 1 },
+                onEditWithAi = onEditWithAi,
                 runPhase = control?.phase,
                 onPauseOrResume = vm::pauseOrResume,
                 onRun = {
