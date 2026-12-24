@@ -5,6 +5,7 @@ name: store-compat
 # 改了觸發器／動作的欄位（改名、移除、改選項），商店上已經發佈的流程可能就不合格，
 # 而商店的 CI 要等到下次排程才會發現。這裡在 PR 階段就先跑一次：抓商店目前的內容，
 # 用這個 PR 的 CLI 與 docs/flow-catalog.json 驗證。
+# 只驗 v2/（2.0 讀的那一份）；根目錄是 1.x 的商店，這裡的 catalog 本來就讀不了。
 #
 # **不擋 PR**：job 設了 continue-on-error，結果只放在 job summary 與註解。
 # 有時改 catalog 本來就是有意為之（商店那邊之後再補或下架），要不要處理由人判斷。
@@ -59,7 +60,7 @@ jobs:
         run: |
           set +e
           core/flow-store-tools/build/install/flow-store-tools/bin/flow-store-tools \
-            validate --repo store --catalog docs/flow-catalog.json --json result.json --format github
+            validate --repo store/v2 --catalog docs/flow-catalog.json --json result.json --format github
           status=$?
           set -e
           {
