@@ -46,14 +46,8 @@ class VolumeActionExecutor @Inject constructor(
         val maxVolume = am.getStreamMaxVolume(stream)
 
         val percent = action.config[PERCENT_KEY]?.toIntOrNull()
-        val target = when {
-            percent != null -> stepsFor(percent, maxVolume)
-            // Flows written before this action stored a percentage. Their number is a step on
-            // this device's scale, which is what it always was — reinterpreting it as a percent
-            // would turn every one of them down to a tenth on the spot.
-            else -> action.config[LEGACY_LEVEL_KEY]?.toIntOrNull()
-                ?: return ActionResult.Failure(LogText.of("volume_no_level"))
-        }
+            ?: return ActionResult.Failure(LogText.of("volume_no_level"))
+        val target = stepsFor(percent, maxVolume)
 
         return try {
             am.setStreamVolume(stream, target.coerceIn(0, maxVolume), 0)
@@ -66,22 +60,16 @@ class VolumeActionExecutor @Inject constructor(
     companion object {
         const val PERCENT_KEY = "volume_percent"
 
-        /** What the pre-percentage editor wrote: an absolute step. */
-        const val LEGACY_LEVEL_KEY = "level"
-
-        /**
-         * The old editor's slider only ever went to 15, so a stored 15 meant "as far as this
-         * goes" no matter what the device's real maximum was. That is the only reading the old
-         * UI supports, and it is what a legacy value converts as when a flow is next edited.
-         */
-        const val LEGACY_SLIDER_MAX = 15
-
         fun streamOf(name: String?): Int = when (name?.uppercase()) {
             "RING" -> AudioManager.STREAM_RING
             "ALARM" -> AudioManager.STREAM_ALARM
             "NOTIFICATION" -> AudioManager.STREAM_NOTIFICATION
             else -> AudioManager.STREAM_MUSIC
         }
+
+        /** How many steps [name]'s stream has on this device. */
+        fun maxVolume(context: Context, name: String?): Int =
+            (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).getStreamMaxVolume(streamOf(name))
 
         /**
          * Rounds rather than truncates: on a 7-step ringer, 100% must land on 7 and 50% on 4,

@@ -101,6 +101,7 @@ object FlowSchemaValidator {
                 errors += ValidationError("$path.type", "Unavailable in this build: $type")
             }
             errors += entry.validateConfig(type, config, path, allowBlank = true, strictTypes = true)
+                .map { it.copy(editorCanSave = true) }
         }
 
         flow.triggers.forEachIndexed { i, t ->
@@ -120,7 +121,7 @@ object FlowSchemaValidator {
             if (a.order < 0) errors += ValidationError("actions[$i].order", "Must be ≥ 0")
         }
 
-        errors += validateControlFlow(flow.actions)
+        errors += validateControlFlow(flow.actions).map { it.copy(editorCanSave = true) }
 
         flow.variables.forEachIndexed { i, v ->
             if (!VARIABLE_NAME_REGEX.matches(v.name)) {
@@ -207,6 +208,11 @@ data class ValidationError(
     val field: String,
     val message: String,
     val severity: Severity = Severity.ERROR,
+    /**
+     * Something the editor lets a user save: a half-built block or a value a step will refuse when
+     * it runs. Restoring a backup accepts these, since the device it came from held them.
+     */
+    val editorCanSave: Boolean = false,
 ) {
     enum class Severity {
         /** Cannot be stored or run as written. */

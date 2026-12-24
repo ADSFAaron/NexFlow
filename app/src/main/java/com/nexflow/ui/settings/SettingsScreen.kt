@@ -95,8 +95,6 @@ import com.nexflow.prefs.AiProvider
 import com.nexflow.prefs.AutoStartPrefs
 import com.nexflow.prefs.DetailedLogPrefs
 import com.nexflow.prefs.ExecutionFeedbackPrefs
-import com.nexflow.ui.flowimport.ImportReviewHost
-import com.nexflow.ui.flowimport.ImportViewModel
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.outlined.AccessibilityNew
@@ -137,8 +135,6 @@ fun SettingsScreen(
     onGlobalVariablesClick: () -> Unit = {},
     onAiSettingsClick: () -> Unit = {},
     /** [focusItemId] opens that trigger/condition/action's settings on arrival. */
-    onOpenFlow: (flowId: String, focusItemId: String?) -> Unit = { _, _ -> },
-    importVm: ImportViewModel = hiltViewModel(),
     backupVm: BackupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -216,15 +212,6 @@ fun SettingsScreen(
             }
         }
     }
-
-    val filePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        uri ?: return@rememberLauncherForActivityResult
-        importVm.importDocument(context.contentResolver, uri)
-    }
-
-    ImportReviewHost(importVm, onOpenItem = onOpenFlow)
 
     val backup by backupVm.state.collectAsState()
     var showReminderDialog by rememberSaveable { mutableStateOf(false) }
@@ -644,15 +631,6 @@ fun SettingsScreen(
                             summary = stringResource(backup.reminder.labelRes),
                             leading = { Icon(Icons.Outlined.Alarm, contentDescription = null) },
                             onClick = { showReminderDialog = true },
-                        )
-                    }
-                    item { shapes ->
-                        SettingsItem(
-                            shapes = shapes,
-                            title = stringResource(R.string.settings_import_flow),
-                            summary = stringResource(R.string.settings_import_flow_desc),
-                            leading = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
-                            onClick = { filePicker.launch(arrayOf("*/*")) },
                         )
                     }
                 }

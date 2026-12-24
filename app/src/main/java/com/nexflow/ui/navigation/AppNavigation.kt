@@ -208,7 +208,6 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
                 onAboutClick = { navController.navigate("about") },
                 onGlobalVariablesClick = { navController.navigate("global_variables") },
                 onAiSettingsClick = { navController.navigate(AI_SETTINGS_ROUTE) },
-                onOpenFlow = { flowId, focusItemId -> navController.navigate(flowRoute(flowId, focusItemId)) },
             )
         }
         composable(

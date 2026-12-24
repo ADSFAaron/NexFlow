@@ -34,6 +34,7 @@ import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.LegacyFlowUpgrade
 import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.core.flowschema.backupContent
@@ -47,6 +48,7 @@ import com.nexflow.data.store.StoreCleanup
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.supportsUiSteps
 import com.nexflow.data.toDomain
+import com.nexflow.executor.VolumeActionExecutor
 import com.nexflow.permissions.FlowPermissionChecker
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -225,8 +227,13 @@ class BackupService @Inject constructor(
         val decoded = FlowSerializer.decode(localPaths(entry.flow).toString()).getOrThrow()
         // What the file needs is worked out again here: the version a flow asks for moves with
         // releases, and a backup made before one must still restore after it.
-        val derived = FlowCatalog.bundled.requirementsFor(decoded)
-        val json = decoded.copy(requirements = derived)
+        val current = decoded.copy(
+            actions = decoded.actions.map {
+                LegacyFlowUpgrade.replaceRetiredFields(it, { stream -> VolumeActionExecutor.maxVolume(context, stream) })
+            },
+        )
+        val derived = FlowCatalog.bundled.requirementsFor(current)
+        val json = current.copy(requirements = derived)
         require(supportsUiSteps || json.actions.none { V2Actions.contains(it.type) }) {
             "ui_steps"
         }
@@ -234,7 +241,7 @@ class BackupService @Inject constructor(
         // engine refuses to run it, so it is not a reason to lose the flow.
         val checked = json.copy(conditions = json.conditions.filter { it.type != UNKNOWN_CONDITION })
         val error = FlowSchemaValidator.validate(checked, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME)
-            .firstOrNull { it.isError && it.severity != ValidationError.Severity.STRICT }
+            .firstOrNull { it.isError && !it.editorCanSave }
         require(error == null) { "${error?.field}: ${error?.message}" }
 
         val domain = json.toDomain(forceDisabled = true)

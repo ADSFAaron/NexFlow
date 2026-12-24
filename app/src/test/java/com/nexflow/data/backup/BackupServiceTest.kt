@@ -205,6 +205,29 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `a flow with a field an early release wrote restores in today's shape`() {
+        old.add(flow(actions = """[{"id":"a1","type":"VOLUME_ADJUST","order":0,"enabled":true,
+            "config":{"stream":"MEDIA","level":"0"}}]"""))
+
+        val inspection = inspect(backup(null).bytes, null)
+
+        assertEquals(emptyList<String>(), inspection.rejected.map { it.reason })
+        assertEquals(mapOf("stream" to "MEDIA", "volume_percent" to "0"), inspection.candidates.single().flow.actions.single().config)
+    }
+
+    @Test
+    fun `what the editor lets a user save also restores`() {
+        // An IF with no END yet, and a repeat count nobody can run.
+        old.add(flow(actions = """[
+            {"id":"a1","type":"IF_BLOCK","order":0,"enabled":true,"config":{"expression":"1 == 1"}},
+            {"id":"a2","type":"REPEAT_BLOCK","order":1,"enabled":true,"config":{"count":"many"}}]"""))
+
+        restore(inspect(backup(null).bytes, null))
+
+        assertEquals("many", new.all().single().actions.last().config["count"])
+    }
+
+    @Test
     fun `a condition the converter could not map does not lose the flow`() {
         old.add(flow(conditions = """[{"id":"c1","type":"UNKNOWN","negate":false,"config":{}}]"""))
 

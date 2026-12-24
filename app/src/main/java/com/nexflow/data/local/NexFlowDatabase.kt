@@ -48,7 +48,7 @@ import com.nexflow.data.local.entity.VariableEntity
         RunJournalStepEntity::class,
         StoreInstallEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -66,6 +66,7 @@ import com.nexflow.data.local.entity.VariableEntity
         // one with a default and one nullable.
         AutoMigration(from = 8, to = 9),
         // 9 to 10 changes no table, only what is in them: see [LegacyFlowMigration].
+        // 10 to 11 likewise: see [RetiredFieldMigration].
     ],
 )
 abstract class NexFlowDatabase : RoomDatabase() {

@@ -15,6 +15,7 @@
  */
 package com.nexflow.core.flowschema
 
+import kotlin.math.roundToInt
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -32,6 +33,8 @@ import kotlinx.serialization.json.JsonUnquotedLiteral
  * comes back unchanged.
  */
 object LegacyFlowUpgrade {
+    private const val MAX_DELAY_MILLIS = 60_000L
+
     /** The 1.x names of a tap and a swipe at raw coordinates, and the schema 2 step each becomes. */
     val screenStepNames: Map<String, String> = mapOf("SIMULATE_TAP" to "UI_TAP", "SIMULATE_SWIPE" to "UI_GESTURE")
 
@@ -51,6 +54,50 @@ object LegacyFlowUpgrade {
             execution = FlowExecution(),
         )
         return upgraded.copy(requirements = catalog.requirementsFor(upgraded))
+    }
+
+    /**
+     * Fields an earlier release wrote that schema 2 does not have. Unlike [upgrade] this needs the
+     * device: a volume step's old `level` is a step on this phone's scale, so only [volumeMax], the
+     * number of steps a stream has here, turns it into the percentage that sounds the same.
+     */
+    fun replaceRetiredFields(
+        action: ActionJson,
+        volumeMax: (stream: String?) -> Int,
+        catalog: FlowCatalog = FlowCatalog.bundled,
+    ): ActionJson {
+        val config = action.config
+        val replaced = when {
+            action.type == "VOLUME_ADJUST" && "level" in config -> {
+                if ("volume_percent" in config) {
+                    config - "level"
+                } else {
+                    val step = config.getValue("level").text().toIntOrNull() ?: return action
+                    val max = volumeMax(config["stream"]?.text())
+                    if (max <= 0) return action
+                    val percent = (step.coerceIn(0, max) * 100f / max).roundToInt()
+                    config - "level" + ("volume_percent" to JsonPrimitive(percent.toString()))
+                }
+            }
+            action.type == "DELAY" && "duration_ms" in config -> {
+                if ("duration_value" in config) {
+                    config - "duration_ms"
+                } else {
+                    var value = config.getValue("duration_ms").text()
+                    var unit = config["duration_unit"]?.text() ?: "MS"
+                    // The millisecond slider stops at a minute; a longer wait is told in seconds.
+                    val millis = value.toLongOrNull()
+                    if (unit == "MS" && millis != null && millis > MAX_DELAY_MILLIS) {
+                        value = ((millis + 500) / 1000).toString()
+                        unit = "SEC"
+                    }
+                    config - "duration_ms" + ("duration_value" to JsonPrimitive(value)) +
+                        ("duration_unit" to JsonPrimitive(unit))
+                }
+            }
+            else -> return action
+        }
+        return action.copy(config = typedConfig(JsonObject(replaced), catalog.actions[action.type]))
     }
 
     private fun action(action: ActionJson, catalog: FlowCatalog): ActionJson {
