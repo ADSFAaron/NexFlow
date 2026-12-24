@@ -150,6 +150,26 @@ class StoreDetailContentTest {
     }
 
     @Test
+    fun `an update says what the new version changed`() {
+        val state = loaded().copy(meta = meta.copy(changelog = mapOf("en" to "Sends to a chat you pick.")))
+        showUpdates(state, listOf(CopyUpdate("f1", "My notify", 2, emptyList())))
+        rule.onNodeWithText(text(R.string.store_update_changes, 3)).performScrollTo()
+        rule.onNodeWithText("Sends to a chat you pick.").performScrollTo()
+    }
+
+    @Test
+    fun `an update without a changelog shows no empty heading`() {
+        showUpdates(loaded(), listOf(CopyUpdate("f1", "My notify", 2, emptyList())))
+        rule.onNodeWithText(text(R.string.store_update_changes, 3)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `what changed is not shown to someone with nothing to update`() {
+        showUpdates(loaded().copy(meta = meta.copy(changelog = mapOf("en" to "Sends to a chat you pick."))), emptyList())
+        rule.onNodeWithText("Sends to a chat you pick.").assertDoesNotExist()
+    }
+
+    @Test
     fun `a field the new version added has to be answered before updating`() {
         val copy = CopyUpdate("f1", "My notify", 2, listOf(newField))
         showUpdates(loaded(), listOf(copy))

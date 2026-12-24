@@ -1252,6 +1252,7 @@
     <string name="store_install_again_title">もう一つインストールしますか？</string>
     <string name="store_install_again_body">このフローはインストール済みです。追加した方は独自の設定とグローバル変数を持ちます。</string>
     <string name="store_update_title">新しいバージョンがあります</string>
+    <string name="store_update_changes">バージョン %d の変更点</string>
     <string name="store_update_copy">%1$s · v%2$d → v%3$d</string>
     <string name="store_update_action">更新</string>
     <string name="store_updating">更新中…</string>

@@ -1285,6 +1285,7 @@
     <string name="store_install_again_title">Install another copy?</string>
     <string name="store_install_again_body">This flow is already installed. Another copy gets its own settings and its own global variables.</string>
     <string name="store_update_title">Update available</string>
+    <string name="store_update_changes">What changed in version %d</string>
     <string name="store_update_copy">%1$s · v%2$d → v%3$d</string>
     <string name="store_update_action">Update</string>
     <string name="store_updating">Updating…</string>

@@ -323,10 +323,8 @@ private fun Section(title: String, lines: List<String>) {
 
 internal const val SECRET_MASK = "••••••"
 
-internal fun setupLabel(field: SetupField, locale: Locale): String {
-    val order = listOf(StoreListing.storeLanguage(locale)) + com.nexflow.core.flowschema.StoreJson.LANGUAGES + field.label.keys.sorted()
-    return order.firstNotNullOfOrNull { field.label[it] } ?: field.id
-}
+internal fun setupLabel(field: SetupField, locale: Locale): String =
+    StoreListing.pick(field.label, locale) ?: field.id
 
 /**
  * The editor's own input for the field the setup takes over (a Wi‑Fi picker for `ssid`, an app

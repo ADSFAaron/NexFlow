@@ -154,6 +154,18 @@ class StoreValidator(
             if (changed && meta.version <= baseMeta.version) {
                 problems += "meta.json version: the flow changed, so version must go above ${baseMeta.version}"
             }
+            // People update a flow already running on their phone: they need to know what they agree to.
+            if (meta.version > baseMeta.version) {
+                if (meta.changelog.values.all { it.isBlank() }) {
+                    problems += "meta.json changelog: say what changed since version ${baseMeta.version}"
+                } else if (meta.changelog == baseMeta.changelog) {
+                    problems += "meta.json changelog: still describes version ${baseMeta.version}; say what changed since"
+                }
+            }
+        }
+        meta.changelog.forEach { (lang, text) ->
+            if (lang !in meta.languages) problems += "meta.json changelog.$lang: use a language listed in languages"
+            if (text.length > MAX_CHANGELOG) problems += "meta.json changelog.$lang: at most $MAX_CHANGELOG characters"
         }
         if (meta.languages.isEmpty()) problems += "meta.json languages: at least one language is required"
         meta.languages.forEach { (lang, text) ->
@@ -290,6 +302,7 @@ class StoreValidator(
         val TAG = Regex("^[a-z0-9-]{1,30}$")
         val SETUP_ID = Regex("^[a-z0-9_]{1,40}$")
 
+        private const val MAX_CHANGELOG = 500
         private val URL_KEYS = setOf("url", "tap_url")
         private val PATTERN_KEYS = listOf("keyword", "body_keyword")
         private val VARIABLE_TARGET_KEYS = setOf("variable_name", "response_var")

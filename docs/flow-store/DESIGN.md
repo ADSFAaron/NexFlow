@@ -222,6 +222,9 @@
 - `languages` 至少一種，`title` 不可空白。語言代碼用 App 支援的 `en`／`zh-TW`／`zh-CN`／`ja`。
 - `setup[].target.kind` 是 `trigger`／`condition`／`action`，`item` 是該步驟的 id，`key` 是 config key；
   每個 target 只能被一個 setup 接管，`label` 至少要有 `languages` 裡的每一種語言。
+- `changelog`（選填）：語言代碼 → 這一版改了什麼，純文字，每種語言最多 500 字，語言要在 `languages` 裡。只寫和上一版的差異，不是歷史紀錄。
+  `version` 比 base 高時必填，而且不能和 base 的一樣：更新會換掉使用者手機上正在跑的流程，要讓人看得懂再決定。
+  它跟著 bundle 走、不進 index（只有要更新時才用得到）；不認得它的舊版 App 會略過。
 - **作者不寫在 meta.json**：由 CI 依 PR 作者判定、寫進 index。
 
 **`revoked.json`**
