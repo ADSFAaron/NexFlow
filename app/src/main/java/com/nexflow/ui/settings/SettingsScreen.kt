@@ -24,6 +24,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.text.format.DateUtils
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
@@ -112,8 +113,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import com.nexflow.data.backup.BackupRequests
 import com.nexflow.prefs.BackupReminder
-import java.text.DateFormat
-import java.util.Date
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -607,8 +606,14 @@ fun SettingsScreen(
                             shapes = shapes,
                             title = stringResource(R.string.backup_export),
                             summary = backup.lastBackup?.let { last ->
-                                val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                                    .format(Date(last.atMillis))
+                                // The year is written only when it is not this one, which keeps
+                                // the summary on one line.
+                                val date = DateUtils.formatDateTime(
+                                    context,
+                                    last.atMillis,
+                                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or
+                                        DateUtils.FORMAT_ABBREV_MONTH,
+                                )
                                 pluralStringResource(R.plurals.backup_last, last.flowCount, date, last.flowCount)
                             } ?: stringResource(R.string.backup_never),
                             leading = { Icon(Icons.Outlined.Save, contentDescription = null) },

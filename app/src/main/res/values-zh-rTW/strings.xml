@@ -140,7 +140,7 @@
     <string name="settings_section_general">一般</string>
     <string name="settings_section_ai">AI 助手</string>
     <string name="settings_ai_api_key">API 金鑰</string>
-    <string name="settings_ai_api_key_desc">僅儲存在此裝置,且不會隨備份上傳。</string>
+    <string name="settings_ai_api_key_desc">僅儲存在此裝置，且不會隨備份上傳。</string>
     <string name="settings_ai_api_key_hint">貼上您的 API 金鑰</string>
     <string name="settings_ai_api_key_set">已設定</string>
     <string name="settings_ai_api_key_unset">尚未設定 — AI 助手需要此金鑰</string>
@@ -203,12 +203,12 @@
     <string name="ai_step_searching_apps">正在搜尋已安裝的應用程式…</string>
     <string name="ai_step_searching_shortcuts">正在搜尋應用程式捷徑…</string>
     <string name="ai_step_building_flow">正在產生並驗證流程…</string>
-    <string name="ai_step_repairing">正在修正驗證錯誤(第 %1$d 次)…</string>
+    <string name="ai_step_repairing">正在修正驗證錯誤（第 %1$d 次）…</string>
     <string name="ai_step_retrying">AI 服務忙碌中，重試中（%1$d/%2$d）…</string>
     <string name="ai_start_over">重新開始</string>
     <string name="ai_start_over_desc">清除這段對話</string>
     <string name="ai_start_over_desc_flow">清除這段對話，重新開始編輯這個流程</string>
-    <string name="ai_editing_flow_intro">我已載入「%1$s」。告訴我你想怎麼調整 — 例如新增一個步驟、改時間,或換成開啟另一個 App。</string>
+    <string name="ai_editing_flow_intro">我已載入「%1$s」。告訴我你想怎麼調整 — 例如新增一個步驟、改時間，或換成開啟另一個 App。</string>
     <string name="ai_disclosure_title">送出之前</string>
     <string name="ai_disclosure_gemini">你的訊息和正在編輯的流程會送到 Google 的 Gemini。\n\n流程裡的密碼、權杖和金鑰會先遮住；電話號碼與聯絡人也會遮住，除非你在 AI 設定關閉。其他內容，包括你在這裡輸入的字，都會照原樣送出。\n\n使用 Gemini 的免費方案時，Google 可能把收到的內容用來改善產品，也可能由人員閱讀。請不要送出機密資訊。使用 Gemini 須年滿 18 歲。</string>
     <string name="ai_disclosure_custom">你的訊息和正在編輯的流程會送到 %1$s。\n\n流程裡的密碼、權杖和金鑰會先遮住；電話號碼與聯絡人也會遮住，除非你在 AI 設定關閉。其他內容，包括你在這裡輸入的字，都會照原樣送出。</string>
@@ -241,11 +241,11 @@
     <string name="ai_error_needs_responses">這個 OpenAI 模型無法透過「其他服務」使用，因為它只支援 OpenAI 較新的 Responses API。請到設定把服務改選為「OpenAI」。</string>
     <string name="ai_error_refused">模型拒絕回答這個要求。請換個說法再試一次。</string>
     <string name="ai_error_network">網路錯誤。請檢查連線後再試。</string>
-    <string name="ai_error_generic">發生錯誤:%1$s</string>
+    <string name="ai_error_generic">發生錯誤：%1$s</string>
     <string name="ai_mic_content_desc">語音輸入</string>
     <string name="ai_mic_stop_content_desc">停止語音輸入</string>
     <string name="ai_listening">聆聽中…</string>
-    <string name="ai_voice_error">語音辨識失敗,請再試一次。</string>
+    <string name="ai_voice_error">語音辨識失敗，請再試一次。</string>
     <string name="ai_voice_unavailable">此裝置不支援語音辨識。</string>
     <string name="settings_section_permissions">權限</string>
     <string name="settings_section_automation">自動化</string>
@@ -260,13 +260,13 @@
     <string name="settings_notif_access_required">「收到通知」觸發器所需</string>
     <string name="settings_accessibility">無障礙服務</string>
     <string name="settings_accessibility_granted">已授予 — 應用程式啟動觸發器與截圖已啟用</string>
-    <string name="settings_accessibility_required">「應用程式啟動」觸發器與截圖動作所需</string>
+    <string name="settings_accessibility_required">「應用程式啟動」觸發器與截圖所需</string>
     <string name="accessibility_disclosure_title">啟用無障礙服務</string>
     <string name="accessibility_disclosure_continue">前往設定</string>
 
     <!-- 權限提醒標籤 (FlowPermissionChecker) -->
     <string name="perm_accessibility">無障礙服務</string>
-    <string name="perm_app_missing">尚未安裝應用程式:%1$s</string>
+    <string name="perm_app_missing">尚未安裝應用程式：%1$s</string>
     <string name="action_install">安裝</string>
     <string name="perm_notification_access">通知存取權</string>
     <string name="perm_receive_sms">接收簡訊</string>
@@ -285,7 +285,7 @@
 
     <!-- 背景定位顯著揭露 (Google Play 政策) -->
     <string name="bg_location_disclosure_title">允許背景定位</string>
-    <string name="bg_location_disclosure_body">NexFlow 會在背景使用您的位置（即使 App 已關閉），在您進入或離開地點時執行地理圍欄自動化。\n\n請在下一個畫面將「位置」設為「一律允許」。\n\n您的位置只會留在本裝置,NexFlow 不會收集、儲存或分享。</string>
+    <string name="bg_location_disclosure_body">NexFlow 會在背景使用您的位置（即使 App 已關閉），在您進入或離開地點時執行地理圍欄自動化。\n\n請在下一個畫面將「位置」設為「一律允許」。\n\n您的位置只會留在本裝置，NexFlow 不會收集、儲存或分享。</string>
     <string name="settings_write_settings">修改系統設定</string>
     <string name="settings_write_settings_required">亮度動作所需</string>
     <string name="settings_dnd">勿擾存取權</string>
@@ -293,14 +293,14 @@
     <string name="settings_adb">飛航模式（ADB）</string>
     <string name="settings_adb_granted">已授予 WRITE_SECURE_SETTINGS — 可靜默切換</string>
     <string name="settings_adb_required">透過 ADB 執行一次以啟用靜默切換飛航模式：</string>
-    <string name="settings_adb_summary">透過 ADB 授權一次，即可靜默切換飛航模式</string>
+    <string name="settings_adb_summary">透過 ADB 授權一次，即可靜默切換</string>
     <string name="settings_command_copied">指令已複製到剪貼簿</string>
     <string name="settings_copy_command">複製指令</string>
     <string name="settings_import_flow">匯入流程</string>
     <string name="settings_autostart">開機自動啟動</string>
     <string name="settings_autostart_desc">裝置重新開機後自動恢復自動化服務（服務開啟時才生效）</string>
     <string name="settings_execution_toast">流程執行時顯示提示</string>
-    <string name="settings_execution_toast_desc">短暫顯示正在執行的流程名稱,背景觸發不再無聲執行</string>
+    <string name="settings_execution_toast_desc">短暫顯示正在執行的流程名稱，背景觸發不再無聲執行</string>
     <string name="toast_flow_running">NexFlow ▶ %1$s</string>
     <string name="toast_flow_failed">NexFlow ✕ %1$s：%2$s</string>
     <string name="recording_start">錄製操作</string>
@@ -649,9 +649,9 @@
     <string name="trg_light_label">環境光線</string>
     <string name="trg_light_desc">環境變暗或變亮超過門檻時</string>
     <string name="cfg_sensitivity">靈敏度</string>
-    <string name="opt_sens_low">低(用力搖)</string>
+    <string name="opt_sens_low">低（用力搖）</string>
     <string name="opt_sens_medium">中</string>
-    <string name="opt_sens_high">高(輕輕搖)</string>
+    <string name="opt_sens_high">高（輕輕搖）</string>
     <string name="opt_darker_than">暗於</string>
     <string name="opt_brighter_than">亮於</string>
     <string name="cfg_lux_threshold">光線強度(lux)</string>
@@ -680,31 +680,31 @@
     <string name="act_tap_desc">點擊螢幕指定座標</string>
     <string name="cfg_tap_x">X 座標(px)</string>
     <string name="cfg_tap_y">Y 座標(px)</string>
-    <string name="cfg_tap_duration">按住時間(毫秒,留空為輕點)</string>
-    <string name="cfg_info_tap_body">模擬點擊需要啟用 NexFlow 無障礙服務。座標為螢幕像素,各裝置不同,建議用「從截圖選取座標」而不要手動輸入。按住時間拉長就會變成長按。</string>
+    <string name="cfg_tap_duration">按住時間（毫秒，留空為輕點）</string>
+    <string name="cfg_info_tap_body">模擬點擊需要啟用 NexFlow 無障礙服務。座標為螢幕像素，各裝置不同，建議用「從截圖選取座標」而不要手動輸入。按住時間拉長就會變成長按。</string>
     <string name="act_swipe_label">模擬滑動</string>
     <string name="act_swipe_desc">從一個位置拖曳到另一個位置</string>
     <string name="cfg_swipe_x1">起點 X(px)</string>
     <string name="cfg_swipe_y1">起點 Y(px)</string>
     <string name="cfg_swipe_x2">終點 X(px)</string>
     <string name="cfg_swipe_y2">終點 Y(px)</string>
-    <string name="cfg_swipe_duration">滑動時間(毫秒,留空為 300)</string>
-    <string name="cfg_info_swipe_body">模擬滑動需要啟用 NexFlow 無障礙服務。滑動時間就是 App 感受到的速度:時間短是快速滑動,時間長是緩慢拖曳(例如拖進度條)。</string>
+    <string name="cfg_swipe_duration">滑動時間（毫秒，留空為 300）</string>
+    <string name="cfg_info_swipe_body">模擬滑動需要啟用 NexFlow 無障礙服務。滑動時間就是 App 感受到的速度：時間短是快速滑動，時間長是緩慢拖曳（例如拖進度條）。</string>
     <string name="cfg_pick_coordinate">從截圖選取座標</string>
     <string name="cfg_pick_swipe_path">從截圖選取滑動路徑</string>
     <string name="cp_title_tap">選取座標</string>
     <string name="cp_title_swipe">選取滑動路徑</string>
-    <string name="cp_instructions">先對目標畫面截圖(電源鍵＋音量下鍵),再到這裡選那張截圖,然後直接點你要操作的位置。</string>
+    <string name="cp_instructions">先對目標畫面截圖（電源鍵＋音量下鍵），再到這裡選那張截圖，然後直接點你要操作的位置。</string>
     <string name="cp_pick_image">選擇截圖</string>
     <string name="cp_change_image">換一張截圖</string>
     <string name="cp_hint_tap">點一下圖片上要點擊的位置。</string>
     <string name="cp_hint_swipe_start">點一下圖片上滑動的起點。</string>
     <string name="cp_hint_swipe_end">再點一下滑動的終點。</string>
-    <string name="cp_point_start">起點:%1$d, %2$d</string>
-    <string name="cp_point_end">終點:%1$d, %2$d</string>
-    <string name="cp_aspect_warning">這張圖的長寬比和螢幕不同,看起來被裁切過,座標會不準。請用完整未裁切的截圖。</string>
+    <string name="cp_point_start">起點：%1$d, %2$d</string>
+    <string name="cp_point_end">終點：%1$d, %2$d</string>
+    <string name="cp_aspect_warning">這張圖的長寬比和螢幕不同，看起來被裁切過，座標會不準。請用完整未裁切的截圖。</string>
     <string name="cp_load_failed">無法讀取這張圖片。</string>
-    <string name="cfg_info_shake_battery_body">此流程啟用期間會持續監聽加速度感應器,耗電會略為增加。不需要時建議停用流程。</string>
+    <string name="cfg_info_shake_battery_body">此流程啟用期間會持續監聽加速度感應器，耗電會略為增加。不需要時建議停用流程。</string>
     <string name="act_speaker_label">擴音</string>
     <string name="act_speaker_desc">將通話音訊切換到擴音器</string>
 
@@ -1375,7 +1375,7 @@
     <string name="backup_hint_banner">流程只存在這支手機。解除安裝或遺失手機前請先備份。</string>
     <string name="backup_action">備份</string>
     <plurals name="backup_last">
-        <item quantity="other">上次備份：%1$s，%2$d 個流程</item>
+        <item quantity="other">上次備份：%1$s · %2$d\u00A0個流程</item>
     </plurals>
     <plurals name="backup_saved">
         <item quantity="other">已備份 %d 個流程</item>
