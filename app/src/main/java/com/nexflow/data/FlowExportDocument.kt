@@ -34,12 +34,18 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 object FlowExportDocument {
 
-    fun of(flow: Flow, globals: List<GlobalVariable>, mask: SecretMask = SecretMask.NONE): FlowJson =
+    /** @param keepAnswers only for a password-protected backup, which goes to no one else. */
+    fun of(
+        flow: Flow,
+        globals: List<GlobalVariable>,
+        mask: SecretMask = SecretMask.NONE,
+        keepAnswers: Boolean = false,
+    ): FlowJson =
         flow.toFlowJson().let { json ->
             // An asked-for value is the user's own answer (a plate, a name): the recipient gets the
             // question, not this device's answer.
             json.copy(variables = json.variables.map { v ->
-                if (v.askOnRun && v.type == "STRING") v.copy(defaultValue = JsonPrimitive("")) else v
+                if (!keepAnswers && v.askOnRun && v.type == "STRING") v.copy(defaultValue = JsonPrimitive("")) else v
             })
         }.copy(
             // Declare the globals this flow uses so it still runs after import elsewhere;

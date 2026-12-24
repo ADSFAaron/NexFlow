@@ -1,0 +1,388 @@
+/*
+ * Copyright 2026 NexFlow Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.nexflow.data.backup
+
+import android.content.Context
+import android.util.Base64
+import com.nexflow.BuildConfig
+import com.nexflow.core.automation.model.Flow
+import com.nexflow.core.automation.model.GlobalVariable
+import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.core.automation.repository.GlobalVariableRepository
+import com.nexflow.core.flowschema.BackupCodec
+import com.nexflow.core.flowschema.BackupDocument
+import com.nexflow.core.flowschema.BackupFile
+import com.nexflow.core.flowschema.BackupFlow
+import com.nexflow.core.flowschema.BackupGlobal
+import com.nexflow.core.flowschema.BackupStoreInstall
+import com.nexflow.core.flowschema.FieldPolicy
+import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.FlowSchemaValidator
+import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.V2Actions
+import com.nexflow.core.flowschema.ValidationError
+import com.nexflow.core.flowschema.backupContent
+import com.nexflow.core.flowschema.requirementsFor
+import com.nexflow.data.FlowExportDocument
+import com.nexflow.data.local.dao.StoreInstallDao
+import com.nexflow.data.local.entity.StoreInstallEntity
+import com.nexflow.data.store.FlowSecrets
+import com.nexflow.data.store.SecretMask
+import com.nexflow.data.store.StoreCleanup
+import com.nexflow.data.store.StoreSecrets
+import com.nexflow.data.supportsUiSteps
+import com.nexflow.data.toDomain
+import com.nexflow.permissions.FlowPermissionChecker
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.security.MessageDigest
+import java.time.Instant
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+
+/** A backup ready to be written, and what [BackupService.create] had to leave out. */
+class CreatedBackup(val bytes: ByteArray, val flowCount: Int, val failed: List<String>, val fingerprint: String)
+
+/** Why a flow in a backup cannot be restored on this build. */
+data class RejectedBackupFlow(val name: String, val reason: String)
+
+/** One restorable flow of a backup, and what the device already has under its id. */
+class BackupCandidate(
+    val flow: Flow,
+    val wasEnabled: Boolean,
+    val storeInstall: BackupStoreInstall?,
+    val match: Match,
+) {
+    enum class Match { NEW, IDENTICAL, DIFFERENT }
+}
+
+class BackupInspection(
+    val document: BackupDocument,
+    val candidates: List<BackupCandidate>,
+    val rejected: List<RejectedBackupFlow>,
+) {
+    fun count(match: BackupCandidate.Match) = candidates.count { it.match == match }
+}
+
+enum class ConflictChoice { KEEP_BOTH, REPLACE }
+
+/** @param enableable restored flows that were on when the backup was made. All are off now. */
+data class RestoreOutcome(val restored: Int, val skipped: Int, val enableable: List<String>)
+
+data class EnableOutcome(val enabled: Int, val needAttention: Int)
+
+/**
+ * Writes and reads full backups (docs/plans/BACKUP.md).
+ *
+ * A restored flow is always off: a backup file may come from anyone, and nothing in it may start
+ * sending messages by being opened. The user switches the previously enabled ones on afterwards.
+ */
+@Singleton
+class BackupService @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val flows: FlowRepository,
+    private val globals: GlobalVariableRepository,
+    private val installs: StoreInstallDao,
+    private val flowSecrets: FlowSecrets,
+    private val permissions: FlowPermissionChecker,
+    private val storeCleanup: StoreCleanup,
+) {
+    /** With no [password] the file is readable by anyone, so secrets and asked-for answers are left out. */
+    suspend fun create(password: CharArray?): CreatedBackup = withContext(Dispatchers.Default) {
+        val secrets = password != null
+        val all = flows.observeAll().first()
+        val variables = globals.observeAll().first()
+        val failed = mutableListOf<String>()
+        var mask = SecretMask.NONE
+        val entries = all.mapNotNull { flow ->
+            runCatching {
+                val flowMask = if (secrets) SecretMask.NONE else flowSecrets.maskFor(flow)
+                mask += flowMask
+                BackupFlow(
+                    flow = encode(flow, variables, flowMask, secrets),
+                    storeInstall = installs.find(flow.id)?.toBackup(secrets),
+                )
+            }.getOrElse {
+                failed += flow.name
+                null
+            }
+        }
+        val document = BackupDocument(
+            createdAt = Instant.now().toString(),
+            appVersion = BuildConfig.VERSION_NAME,
+            secretsIncluded = secrets,
+            flows = entries,
+            globals = backupGlobals(variables, all, mask, secrets),
+            files = wallpapers(all),
+        )
+        CreatedBackup(BackupCodec.encode(document, password), entries.size, failed, fingerprint(all, variables))
+    }
+
+    /** Changes when a flow or a global is added, removed or edited: "has anything changed since the backup". */
+    suspend fun currentFingerprint(): String =
+        fingerprint(flows.observeAll().first(), globals.observeAll().first())
+
+    suspend fun inspect(bytes: ByteArray, password: CharArray?): BackupInspection = withContext(Dispatchers.Default) {
+        val document = BackupCodec.decode(bytes, password)
+        val variables = globals.observeAll().first()
+        val rejected = mutableListOf<RejectedBackupFlow>()
+        val candidates = document.flows.mapNotNull { entry ->
+            val name = (entry.flow["name"] as? JsonPrimitive)?.content.orEmpty()
+            runCatching { candidate(entry, variables, document.secretsIncluded) }.getOrElse { error ->
+                rejected += RejectedBackupFlow(name, error.message.orEmpty())
+                null
+            }
+        }
+        BackupInspection(document, candidates.distinctBy { it.flow.id }, rejected)
+    }
+
+    /** @param copyName the name of a flow kept beside the one it differs from. */
+    suspend fun restore(
+        inspection: BackupInspection,
+        choice: ConflictChoice,
+        copyName: (String) -> String,
+    ): RestoreOutcome = withContext(Dispatchers.Default) {
+        restoreFiles(inspection.document.files)
+        restoreGlobals(inspection.document.globals)
+        var restored = 0
+        var skipped = 0
+        val enableable = mutableListOf<String>()
+        for (candidate in inspection.candidates) {
+            var flow = candidate.flow
+            var record = candidate.storeInstall
+            when (candidate.match) {
+                BackupCandidate.Match.IDENTICAL -> {
+                    skipped++
+                    continue
+                }
+                BackupCandidate.Match.NEW -> flow = insert(flow)
+                BackupCandidate.Match.DIFFERENT -> when (choice) {
+                    ConflictChoice.REPLACE -> flows.save(flow)
+                    ConflictChoice.KEEP_BOTH -> {
+                        flow = insert(flow.copy(id = UUID.randomUUID().toString(), name = copyName(flow.name)))
+                        // A second copy of the same store flow: its own number, so deleting it
+                        // never offers to take the first copy's variables with it.
+                        record = record?.let { it.copy(installSeq = installs.maxInstallSeq(it.slug) + 1) }
+                    }
+                }
+            }
+            record?.let { installs.upsert(it.toEntity(flow.id)) }
+            restored++
+            if (candidate.wasEnabled) enableable += flow.id
+        }
+        RestoreOutcome(restored, skipped, enableable)
+    }
+
+    /** Switches on what can run as it is. The rest keep their switch off, to be turned on one by one. */
+    suspend fun enable(ids: List<String>): EnableOutcome {
+        var enabled = 0
+        var needAttention = 0
+        for (id in ids) {
+            val flow = flows.getById(id) ?: continue
+            if (storeCleanup.isWithdrawnAsUnsafe(id) || permissions.missingPermissions(flow).isNotEmpty()) {
+                needAttention++
+            } else {
+                flows.setEnabled(id, true)
+                enabled++
+            }
+        }
+        return EnableOutcome(enabled, needAttention)
+    }
+
+    private fun encode(flow: Flow, variables: List<GlobalVariable>, mask: SecretMask, secrets: Boolean): JsonObject {
+        val document = FlowExportDocument.of(flow, variables, mask, keepAnswers = secrets)
+        return Json.encodeToJsonElement(FlowJson.serializer(), document).jsonObject
+    }
+
+    private suspend fun candidate(entry: BackupFlow, variables: List<GlobalVariable>, secrets: Boolean): BackupCandidate {
+        val decoded = FlowSerializer.decode(localPaths(entry.flow).toString()).getOrThrow()
+        // What the file needs is worked out again here: the version a flow asks for moves with
+        // releases, and a backup made before one must still restore after it.
+        val derived = FlowCatalog.bundled.requirementsFor(decoded)
+        val json = decoded.copy(requirements = derived)
+        require(supportsUiSteps || json.actions.none { V2Actions.contains(it.type) }) {
+            "ui_steps"
+        }
+        // "UNKNOWN" is a condition the MacroDroid converter could not map. It is kept, and the
+        // engine refuses to run it, so it is not a reason to lose the flow.
+        val checked = json.copy(conditions = json.conditions.filter { it.type != UNKNOWN_CONDITION })
+        val error = FlowSchemaValidator.validate(checked, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME)
+            .firstOrNull { it.isError && it.severity != ValidationError.Severity.STRICT }
+        require(error == null) { "${error?.field}: ${error?.message}" }
+
+        val domain = json.toDomain(forceDisabled = true)
+        val flow = domain.copy(updatedAt = epoch(json.updatedAt) ?: domain.updatedAt)
+        val existing = flows.getById(flow.id)
+        val match = when {
+            existing == null -> BackupCandidate.Match.NEW
+            sameContent(existing, variables, json, secrets) -> BackupCandidate.Match.IDENTICAL
+            else -> BackupCandidate.Match.DIFFERENT
+        }
+        return BackupCandidate(flow, wasEnabled = decoded.enabled, storeInstall = entry.storeInstall, match = match)
+    }
+
+    /** [existing] is written the way the backup was, so blanked secrets do not read as a change. */
+    private suspend fun sameContent(
+        existing: Flow,
+        variables: List<GlobalVariable>,
+        backup: FlowJson,
+        secrets: Boolean,
+    ): Boolean = runCatching {
+        val mask = if (secrets) SecretMask.NONE else flowSecrets.maskFor(existing)
+        val mine = FlowSerializer.decode(encode(existing, variables, mask, secrets).toString()).getOrThrow()
+        mine.backupContent() == backup.backupContent()
+    }.getOrDefault(false)
+
+    private suspend fun insert(flow: Flow): Flow {
+        var candidate = flow
+        while (!flows.insertIfAbsent(candidate)) candidate = candidate.copy(id = UUID.randomUUID().toString())
+        return candidate
+    }
+
+    private fun backupGlobals(
+        variables: List<GlobalVariable>,
+        all: List<Flow>,
+        mask: SecretMask,
+        secrets: Boolean,
+    ): List<BackupGlobal> {
+        val private = if (secrets) emptySet() else namesUsedAsSecrets(all)
+        return variables.map { v ->
+            val hidden = !secrets && (v.name in private || FlowSecrets.isSecretName(v.name))
+            BackupGlobal(
+                name = v.name,
+                type = v.type.name,
+                defaultValue = if (hidden) "" else mask.blank(v.defaultValue),
+                currentValue = if (hidden) null else mask.blank(v.currentValue),
+            )
+        }
+    }
+
+    /** Globals a flow puts in a request header: their values are credentials whatever they are called. */
+    private fun namesUsedAsSecrets(all: List<Flow>): Set<String> =
+        all.flatMap { it.triggers + it.conditions + it.actions }
+            .flatMap { step -> step.configJson.filterKeys { it in FieldPolicy.SECRET }.values }
+            .flatMap { value -> GLOBAL_REF.findAll(value.toString()).map { it.groupValues[1].trim() }.toList() }
+            .toSet()
+
+    private suspend fun restoreGlobals(backup: List<BackupGlobal>) {
+        val existing = globals.currentValues().keys.toMutableSet()
+        for (global in backup) {
+            val type = VariableType.entries.firstOrNull { it.name == global.type } ?: continue
+            if (!existing.add(global.name)) continue
+            globals.save(
+                GlobalVariable(
+                    name = global.name,
+                    type = type,
+                    defaultValue = global.defaultValue,
+                    currentValue = global.currentValue ?: global.defaultValue,
+                ),
+            )
+        }
+    }
+
+    private val wallpaperDir get() = File(context.filesDir, WALLPAPERS)
+
+    private fun wallpapers(all: List<Flow>): List<BackupFile> =
+        all.flatMap { it.actions }
+            .flatMap { it.configJson.values }
+            .mapNotNull { (it as? JsonPrimitive)?.content }
+            .filter { it.startsWith(wallpaperDir.path + "/") }
+            .map { File(it).name }
+            .distinct()
+            .mapNotNull { name ->
+                val file = File(wallpaperDir, name)
+                if (!WALLPAPER_NAME.matches(name) || !file.isFile) return@mapNotNull null
+                BackupFile(name, Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
+            }
+
+    private fun restoreFiles(files: List<BackupFile>) {
+        for (file in files) {
+            // The name comes from the file being restored: only ones this app writes are accepted.
+            if (!WALLPAPER_NAME.matches(file.name)) continue
+            val target = File(wallpaperDir.apply { mkdirs() }, file.name)
+            if (target.exists()) continue
+            runCatching { target.writeBytes(Base64.decode(file.data, Base64.NO_WRAP)) }
+        }
+    }
+
+    /** A wallpaper path written by another install of the app points into this one's folder. */
+    private fun localPaths(element: JsonElement): JsonObject {
+        fun map(value: JsonElement): JsonElement = when (value) {
+            is JsonObject -> JsonObject(value.mapValues { map(it.value) })
+            is JsonArray -> JsonArray(value.map(::map))
+            is JsonPrimitive -> {
+                val name = value.content.substringAfterLast('/')
+                if (value.isString && value.content.startsWith("/data/") &&
+                    value.content.endsWith("/$WALLPAPERS/$name") && WALLPAPER_NAME.matches(name)
+                ) {
+                    JsonPrimitive(File(wallpaperDir, name).path)
+                } else {
+                    value
+                }
+            }
+        }
+        return map(element) as JsonObject
+    }
+
+    private suspend fun fingerprint(all: List<Flow>, variables: List<GlobalVariable>): String {
+        val text = all.map { "${it.id}:${it.updatedAt}" }.sorted() + variables.map { it.name }.sorted()
+        return MessageDigest.getInstance("SHA-256").digest(text.joinToString("\n").toByteArray())
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    private fun epoch(instant: String): Long? = runCatching { Instant.parse(instant).toEpochMilli() }.getOrNull()
+
+    private fun StoreInstallEntity.toBackup(secrets: Boolean): BackupStoreInstall {
+        val values = if (secrets) setupValues else StoreSecrets.maskOf(setupValues, secretIds).blank(setupValues)
+        return BackupStoreInstall(
+            slug, installSeq, version, values, secretIds, contentFingerprint, setupTargets,
+            installedAt, revokedHandled, revokedReason,
+        )
+    }
+
+    private fun BackupStoreInstall.toEntity(flowId: String) = StoreInstallEntity(
+        flowId = flowId,
+        slug = slug,
+        installSeq = installSeq,
+        version = version,
+        setupValues = setupValues,
+        secretIds = secretIds,
+        contentFingerprint = contentFingerprint,
+        setupTargets = setupTargets,
+        installedAt = installedAt,
+        revokedHandled = revokedHandled,
+        revokedReason = revokedReason,
+    )
+
+    private companion object {
+        const val WALLPAPERS = "wallpapers"
+        const val UNKNOWN_CONDITION = "UNKNOWN"
+        val WALLPAPER_NAME = Regex("^wp_[0-9a-fA-F-]{36}\\.img$")
+        val GLOBAL_REF = Regex("\\{\\{g:([^}]+)\\}\\}")
+    }
+}
