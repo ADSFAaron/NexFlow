@@ -119,7 +119,7 @@ private fun requireObjectFields(
 private const val MAX_FLOW_JSON_DEPTH = 64
 
 /** Applies the depth cap even to unknown config fields before parsing. */
-internal fun requireFlowJsonNesting(json: String) {
+internal fun requireFlowJsonNesting(json: String, maxDepth: Int = MAX_FLOW_JSON_DEPTH) {
     var depth = 0
     var inString = false
     var escaped = false
@@ -135,7 +135,7 @@ internal fun requireFlowJsonNesting(json: String) {
                 '"' -> inString = true
                 '{', '[' -> {
                     depth++
-                    require(depth <= MAX_FLOW_JSON_DEPTH) { "Flow JSON nesting exceeds $MAX_FLOW_JSON_DEPTH" }
+                    require(depth <= maxDepth) { "Flow JSON nesting exceeds $maxDepth" }
                 }
                 '}', ']' -> depth--
             }

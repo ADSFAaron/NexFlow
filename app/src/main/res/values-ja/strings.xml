@@ -248,7 +248,6 @@
     <string name="ai_voice_error">音声認識に失敗しました。もう一度お試しください。</string>
     <string name="ai_voice_unavailable">この端末では音声認識を利用できません。</string>
     <string name="settings_section_permissions">権限</string>
-    <string name="settings_section_import_export">インポート／エクスポート</string>
     <string name="settings_section_automation">自動化</string>
     <string name="settings_section_about">情報</string>
     <string name="settings_ui_driver_trial">ユーザー補助の試行</string>
@@ -1337,4 +1336,83 @@
     <plurals name="flows_upgraded_banner">
         <item quantity="other">%d 件のフローを新しい形式に変換しました。以前のバージョンでエクスポートした .flow ファイルはインポートできないため、バックアップは再度エクスポートしてください。</item>
     </plurals>
+    <string name="settings_section_backup">バックアップと復元</string>
+    <string name="backup_footer">端末標準の Google バックアップにはフローは含まれません。</string>
+    <string name="backup_export">すべてのフローをバックアップ</string>
+    <string name="backup_never">未バックアップ</string>
+    <string name="backup_restore">バックアップから復元</string>
+    <string name="backup_restore_desc">.nexbackup ファイルを選択</string>
+    <string name="backup_reminder">バックアップの通知</string>
+    <string name="backup_reminder_off">オフ</string>
+    <string name="backup_reminder_weekly">毎週</string>
+    <string name="backup_reminder_monthly">毎月</string>
+    <string name="backup_reminder_explain">前回のバックアップ以降に変更がある場合のみ通知します。</string>
+    <string name="backup_reminder_title">フローをバックアップしましょう</string>
+    <string name="backup_reminder_text">前回のバックアップ以降にフローが変更されています。タップして保存してください。</string>
+    <string name="backup_export_explain">パスワードを設定すると、ファイルは暗号化され、トークンなどの機密情報も保存されます。設定しない場合、機密情報と「実行時に確認」の回答は空になります。Google ドライブにも保存できます。</string>
+    <string name="backup_password_optional">パスワード（任意）</string>
+    <string name="backup_password">パスワード</string>
+    <string name="backup_password_repeat">パスワード（確認）</string>
+    <string name="backup_password_warning">パスワードを忘れると復旧できず、このバックアップは開けなくなります。</string>
+    <string name="backup_export_action">バックアップ</string>
+    <string name="backup_working">処理中…</string>
+    <string name="backup_saved_partly">バックアップを保存しましたが、次のフローは含められませんでした：%s</string>
+    <string name="backup_export_failed">バックアップを保存できませんでした。</string>
+    <string name="backup_restore_failed">このファイルを NexFlow のバックアップとして読み込めませんでした。</string>
+    <string name="backup_too_large">ファイルが大きすぎます。NexFlow のバックアップではありません。</string>
+    <string name="backup_from_newer_app">新しいバージョンで作成されたバックアップです。NexFlow を更新してから復元してください。</string>
+    <string name="backup_nothing">バックアップするフローがまだありません。</string>
+    <string name="backup_wrong_password">パスワードが違います</string>
+    <string name="backup_made_at">作成日時 %s</string>
+    <string name="backup_keep_both">両方残す</string>
+    <string name="backup_replace">バックアップの内容で置き換える</string>
+    <string name="backup_reason_ui_steps">このバージョンでは画面操作の手順を実行できません</string>
+    <string name="backup_no_secrets">パスワードなしのバックアップのため、機密項目は空です。復元後に入力し直してください。</string>
+    <string name="backup_restored_off">復元したフローはオフになります。</string>
+    <string name="backup_restore_action">復元</string>
+    <string name="backup_restored_title">復元が完了しました</string>
+    <string name="backup_not_now">後で</string>
+    <string name="backup_copy_name">%s（バックアップ）</string>
+    <string name="backup_hint_banner">フローはこの端末にしか保存されていません。アンインストールや紛失の前にバックアップしてください。</string>
+    <string name="backup_action">バックアップ</string>
+    <plurals name="backup_last">
+        <item quantity="other">前回のバックアップ：%1$s、%2$d 件</item>
+    </plurals>
+    <plurals name="backup_saved">
+        <item quantity="other">%d 件のフローをバックアップしました</item>
+    </plurals>
+    <plurals name="backup_new_count">
+        <item quantity="other">新しいフロー %d 件</item>
+    </plurals>
+    <plurals name="backup_identical_count">
+        <item quantity="other">同じ内容がすでにあるもの %d 件（スキップ）</item>
+    </plurals>
+    <plurals name="backup_different_count">
+        <item quantity="other">内容が異なるもの %d 件：</item>
+    </plurals>
+    <plurals name="backup_rejected_count">
+        <item quantity="other">復元できないもの %d 件：</item>
+    </plurals>
+    <plurals name="backup_restored_count">
+        <item quantity="other">%d 件のフローを復元しました</item>
+    </plurals>
+    <plurals name="backup_skipped_count">
+        <item quantity="other">%d 件をスキップしました</item>
+    </plurals>
+    <plurals name="backup_were_enabled">
+        <item quantity="other">うち %d 件はバックアップ時にオンでした。</item>
+    </plurals>
+    <plurals name="backup_enable">
+        <item quantity="other">%d 件をオンにする</item>
+    </plurals>
+    <plurals name="backup_enabled_count">
+        <item quantity="other">%d 件のフローをオンにしました</item>
+    </plurals>
+    <plurals name="backup_need_attention">
+        <item quantity="other">%d 件は権限の許可または確認が必要です。フロー画面でオンにしてください。</item>
+    </plurals>
+    <plurals name="backup_password_rule">
+        <item quantity="other">%d 文字以上</item>
+    </plurals>
+    <string name="backup_no_file_app">保存先を選ぶファイルアプリがありません。システムの「Files」アプリを有効にしてください。</string>
 </resources>

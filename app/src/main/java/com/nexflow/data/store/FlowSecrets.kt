@@ -44,6 +44,9 @@ class FlowSecrets @Inject constructor(private val store: StoreSecrets) {
         store.maskFor(flow.id) + derive(flow, includePersonal)
 
     companion object {
+        /** A variable called this holds a credential. */
+        fun isSecretName(name: String): Boolean = VARIABLE_NAME.containsMatchIn(name)
+
         /** Mask of the credentials found in [flow] itself. */
         fun derive(flow: Flow, includePersonal: Boolean = false): SecretMask {
             val found = linkedSetOf<String>()

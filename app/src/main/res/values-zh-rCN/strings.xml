@@ -248,7 +248,6 @@
     <string name="ai_voice_error">语音识别失败,请重试。</string>
     <string name="ai_voice_unavailable">此设备不支持语音识别。</string>
     <string name="settings_section_permissions">权限</string>
-    <string name="settings_section_import_export">导入／导出</string>
     <string name="settings_section_automation">自动化</string>
     <string name="settings_section_about">关于</string>
     <string name="settings_ui_driver_trial">无障碍试跑</string>
@@ -1337,4 +1336,83 @@
     <plurals name="flows_upgraded_banner">
         <item quantity="other">已将 %d 个流程转换为新格式。旧版导出的 .flow 文件无法再导入，如有备份请重新导出。</item>
     </plurals>
+    <string name="settings_section_backup">备份与还原</string>
+    <string name="backup_footer">手机内置的 Google 备份不包含流程。</string>
+    <string name="backup_export">导出全部流程</string>
+    <string name="backup_never">尚未备份</string>
+    <string name="backup_restore">从备份还原</string>
+    <string name="backup_restore_desc">选择 .nexbackup 文件</string>
+    <string name="backup_reminder">备份提醒</string>
+    <string name="backup_reminder_off">关闭</string>
+    <string name="backup_reminder_weekly">每周</string>
+    <string name="backup_reminder_monthly">每月</string>
+    <string name="backup_reminder_explain">只有在上次备份之后内容有变动时才会提醒。</string>
+    <string name="backup_reminder_title">备份你的流程</string>
+    <string name="backup_reminder_text">上次备份之后流程有变动，点一下保存新的备份。</string>
+    <string name="backup_export_explain">设置密码时，文件会加密并保留 token 等机密值。不设密码的话，机密值与“运行时询问”的答案会留空。可以直接保存到 Google 云端硬盘。</string>
+    <string name="backup_password_optional">密码（可不填）</string>
+    <string name="backup_password">密码</string>
+    <string name="backup_password_repeat">再输入一次密码</string>
+    <string name="backup_password_warning">密码忘记后无法找回，没有密码就打不开这个备份。</string>
+    <string name="backup_export_action">备份</string>
+    <string name="backup_working">处理中…</string>
+    <string name="backup_saved_partly">备份已保存，但这些流程无法包含在内：%s</string>
+    <string name="backup_export_failed">无法保存备份。</string>
+    <string name="backup_restore_failed">无法把这个文件当作 NexFlow 备份读取。</string>
+    <string name="backup_too_large">这个文件太大，不是 NexFlow 备份。</string>
+    <string name="backup_from_newer_app">这个备份是较新版本创建的，请更新 NexFlow 后再还原。</string>
+    <string name="backup_nothing">目前没有可以备份的流程。</string>
+    <string name="backup_wrong_password">密码不正确</string>
+    <string name="backup_made_at">备份时间 %s</string>
+    <string name="backup_keep_both">保留两份</string>
+    <string name="backup_replace">用备份覆盖</string>
+    <string name="backup_reason_ui_steps">这个版本无法运行屏幕操作步骤</string>
+    <string name="backup_no_secrets">这个备份没有设密码，机密字段是空的，还原后需要重新填写。</string>
+    <string name="backup_restored_off">还原的流程一律先停用。</string>
+    <string name="backup_restore_action">还原</string>
+    <string name="backup_restored_title">还原完成</string>
+    <string name="backup_not_now">先不要</string>
+    <string name="backup_copy_name">%s（备份）</string>
+    <string name="backup_hint_banner">流程只存在这部手机。卸载或丢失手机前请先备份。</string>
+    <string name="backup_action">备份</string>
+    <plurals name="backup_last">
+        <item quantity="other">上次备份：%1$s，%2$d 个流程</item>
+    </plurals>
+    <plurals name="backup_saved">
+        <item quantity="other">已备份 %d 个流程</item>
+    </plurals>
+    <plurals name="backup_new_count">
+        <item quantity="other">新流程 %d 个</item>
+    </plurals>
+    <plurals name="backup_identical_count">
+        <item quantity="other">已经有且内容相同 %d 个（跳过）</item>
+    </plurals>
+    <plurals name="backup_different_count">
+        <item quantity="other">已经有但内容不同 %d 个：</item>
+    </plurals>
+    <plurals name="backup_rejected_count">
+        <item quantity="other">无法还原 %d 个：</item>
+    </plurals>
+    <plurals name="backup_restored_count">
+        <item quantity="other">已还原 %d 个流程</item>
+    </plurals>
+    <plurals name="backup_skipped_count">
+        <item quantity="other">跳过 %d 个</item>
+    </plurals>
+    <plurals name="backup_were_enabled">
+        <item quantity="other">其中 %d 个在备份时是启用中的。</item>
+    </plurals>
+    <plurals name="backup_enable">
+        <item quantity="other">启用这 %d 个</item>
+    </plurals>
+    <plurals name="backup_enabled_count">
+        <item quantity="other">已启用 %d 个流程</item>
+    </plurals>
+    <plurals name="backup_need_attention">
+        <item quantity="other">%d 个需要授权或确认，请到流程页开启。</item>
+    </plurals>
+    <plurals name="backup_password_rule">
+        <item quantity="other">至少 %d 个字符</item>
+    </plurals>
+    <string name="backup_no_file_app">没有可以选择位置的文件应用，请启用系统的“文件”应用。</string>
 </resources>
