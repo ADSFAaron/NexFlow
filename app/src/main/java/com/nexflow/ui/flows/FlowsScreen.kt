@@ -28,16 +28,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +45,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
@@ -61,7 +56,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
@@ -91,6 +85,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -114,15 +113,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
@@ -134,16 +128,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.window.core.layout.WindowSizeClass
 import com.nexflow.R
@@ -668,6 +653,7 @@ fun FlowsScreen(
  * @param runningFlows what the popup lists; the capsule itself also shows the count as a badge
  *   so the answer is visible without the long press.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ServiceCapsule(
     running: Boolean,
@@ -685,18 +671,28 @@ private fun ServiceCapsule(
     else
         MaterialTheme.colorScheme.onSurfaceVariant
 
-    var showRunning by remember { mutableStateOf(false) }
-    var anchorInWindow by remember { mutableStateOf(IntRect.Zero) }
+    val runningPanel = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
     val longPressLabel = stringResource(R.string.flows_running_status)
 
-    // The panel lives in a window-filling popup (so it can dim what is behind it), which means
-    // it cannot anchor itself — it has to be told where the capsule ended up. This Box, not the
-    // Surface: the Surface's own size animates as the service-state label appears, and an anchor
-    // that moves would drag the panel with it.
-    Box(
-        modifier = modifier
-            .padding(end = 8.dp)
-            .onGloballyPositioned { anchorInWindow = it.boundsInWindow().roundToIntRect() },
+    // A status readout, not a menu: nothing in it is tappable.
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = {
+            RichTooltip(
+                // Keeps the panel off the window edge, in line with the cards underneath.
+                modifier = Modifier.padding(horizontal = 16.dp),
+                title = { Text(stringResource(R.string.flows_running_title)) },
+            ) {
+                RunningFlowsList(runningFlows)
+            }
+        },
+        state = runningPanel,
+        modifier = modifier.padding(end = 8.dp),
+        // focusable so the back gesture closes the panel instead of the screen behind it.
+        focusable = true,
+        // The capsule has its own click and long press; the box must not claim the long press too.
+        enableUserInput = false,
     ) {
         Surface(
             shape = CircleShape,
@@ -708,7 +704,7 @@ private fun ServiceCapsule(
                 .combinedClickable(
                     onClick = onClick,
                     // combinedClickable performs the long-press haptic itself.
-                    onLongClick = { showRunning = true },
+                    onLongClick = { scope.launch { runningPanel.show() } },
                     onLongClickLabel = longPressLabel,
                 )
                 // Size change = spatial motion; the theme's expressive token keeps the bounce
@@ -748,12 +744,6 @@ private fun ServiceCapsule(
             }
         }
 
-        RunningFlowsIsland(
-            running = runningFlows,
-            anchorInWindow = anchorInWindow,
-            expanded = showRunning,
-            onDismiss = { showRunning = false },
-        )
     }
 }
 
@@ -782,182 +772,32 @@ private fun RunningCountBadge(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * The running-flow panel that drops out of the capsule on a long press — a status readout, not a
- * menu, so nothing in it is tappable and it never takes over the screen.
- *
- * The popup window fills the whole app window rather than wrapping the panel. A popup window
- * sized to its content leaves no room outside the surface for the surface's own drop shadow, so
- * the shadow is cut off square at the window edge — which is what the panel looked like in light
- * theme. A window-sized popup also gives the panel a scrim to sit on.
- *
- * @param anchorInWindow where the capsule ended up, in window coordinates — the same space
- *   this popup's content is laid out in, since the window is placed at the window origin.
- */
 @Composable
-private fun RunningFlowsIsland(
-    running: List<RunningFlow>,
-    anchorInWindow: IntRect,
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-) {
-    // Driving AnimatedVisibility from a MutableTransitionState (rather than composing the popup
-    // on `expanded` alone) is what lets the exit animation play: the popup window has to stay
-    // composed until the transition reports it is idle again.
-    val transitionState = remember { MutableTransitionState(false) }
-    LaunchedEffect(expanded) { transitionState.targetState = expanded }
-    if (!transitionState.currentState && !transitionState.targetState && transitionState.isIdle) return
-
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val panelTop = with(LocalDensity.current) { anchorInWindow.bottom.coerceAtLeast(0).toDp() } + 8.dp
-    val positionProvider = remember(anchorInWindow) { WindowOriginPositionProvider(anchorInWindow) }
-    val dismiss by rememberUpdatedState(onDismiss)
-
-    Popup(
-        popupPositionProvider = positionProvider,
-        onDismissRequest = onDismiss,
-        // focusable so the back gesture dismisses the popup instead of the screen behind it.
-        properties = PopupProperties(focusable = true),
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            AnimatedVisibility(
-                visibleState = transitionState,
-                enter = fadeIn(effects),
-                exit = fadeOut(effects),
-                label = "running_scrim",
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = ScrimAlpha))
-                        // pointerInput, not clickable: tapping away is not a control, and a
-                        // window-sized clickable would offer itself to TalkBack as one.
-                        // Keyed on Unit with the callback read through rememberUpdatedState:
-                        // keying on the lambda itself would tear down and restart the gesture
-                        // detector on every recomposition.
-                        .pointerInput(Unit) { detectTapGestures { dismiss() } },
-                )
-            }
-            AnimatedVisibility(
-                visibleState = transitionState,
-                // Grow out of the capsule's trailing edge, which is where the press happened.
-                enter = fadeIn(effects) + scaleIn(spatial, initialScale = 0.85f, transformOrigin = IslandOrigin),
-                exit = fadeOut(effects) + scaleOut(spatial, targetScale = 0.85f, transformOrigin = IslandOrigin),
-                // Hangs just under the capsule, kept clear of the window edges so a long flow
-                // name can never push it off screen — and so the shadow has room to fall.
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = panelTop, start = 16.dp, end = 16.dp, bottom = 24.dp),
-                label = "running_island",
-            ) {
-                RunningFlowsIslandContent(running)
-            }
-        }
+private fun RunningFlowsList(running: List<RunningFlow>) {
+    if (running.isEmpty()) {
+        Text(stringResource(R.string.flows_running_none))
+        return
     }
-}
-
-/** Top-trailing corner: the panel hangs from the capsule, so that is what it scales out of. */
-private val IslandOrigin = TransformOrigin(pivotFractionX = 1f, pivotFractionY = 0f)
-
-/** M3's scrim opacity for a modal surface. */
-private const val ScrimAlpha = 0.32f
-
-@Composable
-private fun RunningFlowsIslandContent(running: List<RunningFlow>) {
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 6.dp,
-        // The list grows and shrinks as flows come and go while the panel is open; resize it
-        // rather than letting the window jump between sizes.
+    Column(
+        // Bounded: a burst of concurrent runs scrolls inside the panel instead of
+        // growing it past the bottom of the screen.
         modifier = Modifier
-            .sizeIn(minWidth = 260.dp, maxWidth = 360.dp)
-            .animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+            .heightIn(max = 280.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        running.forEach { flow ->
+            key(flow.id) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        Icons.Filled.Bolt,
-                        contentDescription = null,
-                        modifier = Modifier.padding(7.dp).size(18.dp),
-                    )
-                }
-                Text(
-                    stringResource(R.string.flows_running_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            if (running.isEmpty()) {
-                Text(
-                    stringResource(R.string.flows_running_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Column(
-                    // Bounded: a burst of concurrent runs scrolls inside the panel instead of
-                    // growing it past the bottom of the screen.
-                    modifier = Modifier
-                        .heightIn(max = 280.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    running.forEach { flow ->
-                        key(flow.id) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                CircularProgressIndicator(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = Color.Transparent,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = flow.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    Text(flow.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
-}
-
-/**
- * Places the popup window at the app window's origin, so the popup's content is laid out in
- * window coordinates and [Modifier.fillMaxSize] inside it covers the window.
- *
- * The offset is the difference between the anchor as the popup sees it and [anchorInWindow], the
- * same anchor in window coordinates — which lands on the window origin whichever space the popup
- * is positioning in, and so survives the window not starting at the top-left of the screen
- * (split screen, freeform).
- */
-private class WindowOriginPositionProvider(private val anchorInWindow: IntRect) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset = anchorBounds.topLeft - anchorInWindow.topLeft
 }
 
 /**
