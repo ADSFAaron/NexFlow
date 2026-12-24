@@ -78,7 +78,6 @@ import com.nexflow.prefs.LogRetentionOption
 import com.nexflow.prefs.LogRetentionPrefs
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -265,7 +264,7 @@ fun SettingsScreen(
         ),
     )
     if (showReminderDialog) {
-        BackupReminderDialog(
+        BackupReminderSheet(
             current = backup.reminder,
             onSelect = { reminder ->
                 showReminderDialog = false
@@ -301,10 +300,7 @@ fun SettingsScreen(
     }
 
     if (showLogRetentionDialog) {
-        ModalBottomSheet(
-            onDismissRequest = { showLogRetentionDialog = false },
-            scrimColor = Color.Transparent,
-        ) {
+        ModalBottomSheet(onDismissRequest = { showLogRetentionDialog = false }) {
             Text(
                 text = stringResource(R.string.settings_log_retention),
                 style = MaterialTheme.typography.titleLarge,
@@ -347,7 +343,7 @@ fun SettingsScreen(
     }
 
     if (showLanguageDialog) {
-        ModalBottomSheet(onDismissRequest = { showLanguageDialog = false }, scrimColor = Color.Transparent) {
+        ModalBottomSheet(onDismissRequest = { showLanguageDialog = false }) {
             Text(
                 text = stringResource(R.string.settings_language),
                 style = MaterialTheme.typography.titleLarge,

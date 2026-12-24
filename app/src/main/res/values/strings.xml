@@ -306,7 +306,7 @@
     <string name="settings_autostart">Auto-start on boot</string>
     <string name="settings_autostart_desc">Resume the automation service after the device restarts (only while the service is switched on)</string>
     <string name="settings_execution_toast">Show a message when flows run</string>
-    <string name="settings_execution_toast_desc">Briefly shows which flow is running, so background triggers never fire silently</string>
+    <string name="settings_execution_toast_desc">Briefly shows the name of the running flow, so you know what was triggered in the background</string>
     <string name="toast_flow_running">NexFlow ▶ %1$s</string>
     <string name="toast_flow_failed">NexFlow ✕ %1$s: %2$s</string>
     <string name="recording_start">Record actions</string>

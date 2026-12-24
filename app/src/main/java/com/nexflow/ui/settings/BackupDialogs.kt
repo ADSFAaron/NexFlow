@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -27,8 +28,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -48,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.nexflow.R
 import com.nexflow.data.backup.ConflictChoice
 import com.nexflow.prefs.BackupReminder
+import com.nexflow.ui.common.inContainerColors
 import java.text.DateFormat
 import java.util.Date
 
@@ -297,23 +303,34 @@ internal val BackupReminder.labelRes: Int
         BackupReminder.MONTHLY -> R.string.backup_reminder_monthly
     }
 
+/** A sheet like the language and log retention pickers, so one choice looks like the others. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupReminderDialog(current: BackupReminder, onSelect: (BackupReminder) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.backup_reminder)) },
-        text = {
-            Column {
-                BackupReminder.entries.forEach { reminder ->
-                    ChoiceRow(reminder.labelRes, reminder == current) { onSelect(reminder) }
-                }
-                Text(
-                    stringResource(R.string.backup_reminder_explain),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
+fun BackupReminderSheet(current: BackupReminder, onSelect: (BackupReminder) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            text = stringResource(R.string.backup_reminder),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+        )
+        Text(
+            text = stringResource(R.string.backup_reminder_explain),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+        )
+        BackupReminder.entries.forEach { reminder ->
+            ListItem(
+                colors = ListItemDefaults.inContainerColors(),
+                headlineContent = { Text(stringResource(reminder.labelRes)) },
+                leadingContent = { RadioButton(selected = reminder == current, onClick = null) },
+                modifier = Modifier.selectable(
+                    selected = reminder == current,
+                    role = Role.RadioButton,
+                    onClick = { onSelect(reminder) },
+                ),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+    }
 }

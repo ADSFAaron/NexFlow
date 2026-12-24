@@ -1,14 +1,14 @@
 <resources>
-    <string name="accessibility_service_description">NexFlow 使用無障礙服務提供三項自動化功能：在流程的截圖動作執行時擷取螢幕畫面，並存到您裝置上的「Pictures/Screenshots」資料夾；在流程執行模擬點擊或模擬滑動動作時，於您指定的座標執行點擊或滑動手勢；以及偵測目前切換到前景的 App，以便觸發您的「App 啟動」條件。除了您的流程所拍的截圖之外，本服務僅讀取前景 App 的套件名稱，不會讀取畫面上的文字、按鈕或密碼，也不會將任何資料傳送到伺服器。本服務僅在您手動開啟後才會運作。</string>
+    <string name="accessibility_service_description">NexFlow 使用無障礙服務提供三項自動化功能：在流程的截圖動作執行時擷取螢幕畫面，並存到你裝置上的「Pictures/Screenshots」資料夾；在流程執行模擬點擊或模擬滑動動作時，於你指定的座標執行點擊或滑動手勢；以及偵測目前切換到前景的 App，以便觸發你的「App 啟動」條件。除了你的流程所拍的截圖之外，本服務僅讀取前景 App 的套件名稱，不會讀取畫面上的文字、按鈕或密碼，也不會將任何資料傳送到伺服器。本服務僅在你手動開啟後才會運作。</string>
 
     <!-- Widgets -->
     <string name="widget_overview_description">顯示近期或自選的流程以便快速啟動</string>
     <string name="widget_single_description">單一流程快速啟動捷徑</string>
     <string name="widget_wide_description">寬版單一流程快速啟動捷徑</string>
-    <string name="widget_not_configured">點此選擇流程</string>
+    <string name="widget_not_configured">點一下選擇流程</string>
     <string name="widget_configure_title">選擇流程</string>
     <string name="widget_no_flows">尚無流程 — 請先在 App 內建立</string>
-    <string name="widget_no_runs">尚無執行記錄</string>
+    <string name="widget_no_runs">尚無執行紀錄</string>
     <string name="widget_enabled_count">%1$d/%2$d 已啟用</string>
     <string name="widget_overview_configure_title">小工具顯示的流程</string>
     <string name="widget_overview_mode_auto">自動</string>
@@ -18,7 +18,7 @@
     <string name="widget_overview_position">第 %1$d 個</string>
     <string name="widget_overview_save">儲存</string>
     <string name="widget_overview_edit">選擇流程</string>
-    <string name="widget_overview_none_picked">尚未選擇流程，輕觸以選擇</string>
+    <string name="widget_overview_none_picked">尚未選擇流程，點一下選擇</string>
     <string name="widget_preview_count">4/6 已啟用</string>
 
     <!-- Foreground service / tile -->
@@ -32,7 +32,7 @@
 
     <!-- Bottom navigation -->
     <string name="nav_flows">流程</string>
-    <string name="nav_logs">日誌</string>
+    <string name="nav_logs">紀錄</string>
     <string name="nav_settings">設定</string>
 
     <!-- Common -->
@@ -40,7 +40,7 @@
     <string name="action_cancel">取消</string>
     <string name="action_back">返回</string>
     <string name="action_close">關閉</string>
-    <string name="action_grant">授予</string>
+    <string name="action_grant">授權</string>
     <string name="action_enable">啟用</string>
     <string name="action_save">儲存</string>
     <string name="action_edit">編輯</string>
@@ -67,16 +67,16 @@
     <string name="fd_pin_shortcut_unsupported">此啟動器不支援釘選捷徑</string>
     <string name="fd_flow_started">流程已啟動</string>
     <string name="fd_flow_stopped">流程已停止</string>
-    <string name="fd_flow_skipped">已跳過 — 限制條件不成立</string>
+    <string name="fd_flow_skipped">已略過 — 限制條件不成立</string>
     <string name="fd_export_flow">匯出流程</string>
     <string name="fd_export">匯出</string>
     <string name="fd_edit_with_ai">用 AI 修改</string>
-    <string name="fd_section_when">當…的時候</string>
-    <string name="fd_section_only_if">而且只有在</string>
+    <string name="fd_section_when">當這些發生</string>
+    <string name="fd_section_only_if">而且符合這些條件</string>
     <string name="fd_section_then">就執行</string>
     <string name="fd_section_variables">變數</string>
     <string name="fd_no_triggers">尚無觸發器，請在下方新增。</string>
-    <string name="fd_no_conditions">尚無限制條件。只要觸發器響應，流程就會執行。</string>
+    <string name="fd_no_conditions">尚無限制條件。只要觸發器一觸發，流程就會執行。</string>
     <string name="fd_no_actions">尚無動作，請在下方新增。</string>
     <string name="fd_no_variables">尚無變數。定義預設值後可在任何欄位以 {{name}} 使用。</string>
     <string name="fd_empty_value">（空白）</string>
@@ -96,7 +96,7 @@
     <string name="fd_logic_any">任一</string>
     <string name="fd_logic_all">全部</string>
     <plurals name="fd_logic_all_hint">
-        <item quantity="other">ALL：所有觸發器都要在 %1$d 分鐘內響應，流程才會執行。</item>
+        <item quantity="other">全部：所有觸發器都要在 %1$d 分鐘內觸發，流程才會執行。</item>
     </plurals>
     <string name="search_clear">清除搜尋</string>
     <string name="fd_nothing_matches">找不到符合「%1$s」的項目</string>
@@ -104,7 +104,7 @@
     <string name="fd_switch_to_dial">切換為撥盤</string>
     <string name="fd_switch_to_keyboard">切換為鍵盤</string>
     <string name="fd_ssid_blank_hint">留空表示任何網路</string>
-    <string name="fd_use_current_ssid">使用目前：%1$s</string>
+    <string name="fd_use_current_ssid">使用目前的網路：%1$s</string>
     <string name="fd_tag_blank_hint">留空表示任何標籤</string>
     <string name="fd_nfc_unavailable">此裝置不支援 NFC</string>
     <string name="fd_nfc_disabled">NFC 已停用 — 請在裝置設定中開啟</string>
@@ -113,7 +113,7 @@
     <string name="fd_rescan_tag">重新掃描標籤</string>
     <string name="fd_location_denied">位置權限遭拒</string>
     <string name="fd_location_unavailable">無法取得位置 — 請確認已開啟 GPS 或網路定位</string>
-    <string name="fd_choose_app">選擇應用程式…</string>
+    <string name="fd_choose_app">選擇 App…</string>
     <string name="fd_remove_option">移除選項</string>
     <string name="fd_add_option">新增選項</string>
     <string name="fd_add_branch_action">在此分支內新增動作</string>
@@ -129,7 +129,7 @@
     <string name="fd_default_value">預設值</string>
     <string name="fd_edit_flow_title">編輯流程</string>
     <string name="fd_icon">圖示</string>
-    <string name="fd_tap_to_customize">點按以自訂</string>
+    <string name="fd_tap_to_customize">點一下自訂</string>
 
     <!-- Language picker -->
     <string name="settings_language">語言</string>
@@ -141,7 +141,7 @@
     <string name="settings_section_ai">AI 助手</string>
     <string name="settings_ai_api_key">API 金鑰</string>
     <string name="settings_ai_api_key_desc">僅儲存在此裝置，且不會隨備份上傳。</string>
-    <string name="settings_ai_api_key_hint">貼上您的 API 金鑰</string>
+    <string name="settings_ai_api_key_hint">貼上你的 API 金鑰</string>
     <string name="settings_ai_api_key_set">已設定</string>
     <string name="settings_ai_api_key_unset">尚未設定 — AI 助手需要此金鑰</string>
     <string name="settings_ai_api_key_show">顯示 API 金鑰</string>
@@ -165,11 +165,11 @@
     <string name="settings_ai_provider_openai">OpenAI</string>
     <string name="settings_ai_provider_anthropic">Claude</string>
     <string name="settings_ai_provider_openrouter">OpenRouter</string>
-    <string name="settings_ai_openai_desc">訊息會傳送到 api.openai.com，並計入您的 OpenAI 帳戶費用。NexFlow 會要求 OpenAI 不要儲存回應。</string>
-    <string name="settings_ai_anthropic_desc">訊息會傳送到 api.anthropic.com，並計入您的 Anthropic 帳戶費用。</string>
-    <string name="settings_ai_openrouter_desc">訊息會傳送到 openrouter.ai，再由它轉給模型的提供者，並計入您的 OpenRouter 帳戶費用。</string>
+    <string name="settings_ai_openai_desc">訊息會傳送到 api.openai.com，並計入你的 OpenAI 帳戶費用。NexFlow 會要求 OpenAI 不要儲存回應。</string>
+    <string name="settings_ai_anthropic_desc">訊息會傳送到 api.anthropic.com，並計入你的 Anthropic 帳戶費用。</string>
+    <string name="settings_ai_openrouter_desc">訊息會傳送到 openrouter.ai，再由它轉給模型的提供者，並計入你的 OpenRouter 帳戶費用。</string>
     <string name="settings_ai_provider_custom">其他服務（OpenAI 相容）</string>
-    <string name="settings_ai_custom_desc">實驗功能。適用於 Ollama、Groq 等沿用 OpenAI Chat Completions 格式的其他服務，效果取決於模型。要用 OpenAI 本身，請改選上方的「OpenAI」。您的訊息、附加的圖片，以及用 AI 修改的流程的設定都會傳送到這個位址；其中的密碼與權杖會先被遮住，其餘內容原樣送出。</string>
+    <string name="settings_ai_custom_desc">實驗功能。適用於 Ollama、Groq 等沿用 OpenAI Chat Completions 格式的其他服務，效果取決於模型。要用 OpenAI 本身，請改選上方的「OpenAI」。你的訊息、附加的圖片，以及用 AI 修改的流程的設定都會傳送到這個位址；其中的密碼與權杖會先被遮住，其餘內容原樣送出。</string>
     <string name="settings_ai_custom_url">服務網址</string>
     <string name="settings_ai_custom_url_error">請輸入 https:// 開頭的網址。http:// 只能用於 localhost。</string>
     <string name="settings_ai_custom_key">API 金鑰（選填）</string>
@@ -177,8 +177,8 @@
     <string name="settings_ai_custom_model_error">請輸入模型名稱。</string>
     <string name="action_retry">重試</string>
     <string name="ai_chat_title">AI 助手</string>
-    <string name="ai_greeting">想讓手機幫您做什麼？</string>
-    <string name="ai_input_hint">描述您的自動化…</string>
+    <string name="ai_greeting">想讓手機幫你做什麼？</string>
+    <string name="ai_input_hint">描述你想自動化的事…</string>
     <string name="ai_send">傳送</string>
     <string name="ai_stop">停止</string>
     <string name="ai_stopped_note">已停止</string>
@@ -199,9 +199,9 @@
     <string name="ai_retry">重試</string>
     <string name="ai_key_get">取得 API 金鑰</string>
     <string name="ai_thinking">思考中…</string>
-    <string name="ai_step_contacting">正在與 AI 服務溝通…</string>
-    <string name="ai_step_searching_apps">正在搜尋已安裝的應用程式…</string>
-    <string name="ai_step_searching_shortcuts">正在搜尋應用程式捷徑…</string>
+    <string name="ai_step_contacting">正在連線到 AI 服務…</string>
+    <string name="ai_step_searching_apps">正在搜尋已安裝的 App…</string>
+    <string name="ai_step_searching_shortcuts">正在搜尋 App 捷徑…</string>
     <string name="ai_step_building_flow">正在產生並驗證流程…</string>
     <string name="ai_step_repairing">正在修正驗證錯誤（第 %1$d 次）…</string>
     <string name="ai_step_retrying">AI 服務忙碌中，重試中（%1$d/%2$d）…</string>
@@ -224,7 +224,7 @@
     <string name="ai_error_invalid_key">API 金鑰被拒絕。請到設定檢查。</string>
     <string name="ai_error_rate_limited">等待後仍超過服務每分鐘的請求上限。請過一分鐘再試，或到設定換一個模型——每個模型的額度是分開計算的。</string>
     <string name="ai_error_quota_daily">這個模型今天的額度已用完，將於 %1$s 重置。在那之前可以到設定換另一個模型——每個模型的額度是分開計算的。</string>
-    <string name="ai_error_quota_not_in_tier">您的 API 金鑰方案不包含這個模型（額度為 0）。請到設定換一個模型，或在 Google AI Studio 為專案啟用計費。</string>
+    <string name="ai_error_quota_not_in_tier">你的 API 金鑰方案不包含這個模型（額度為 0）。請到設定換一個模型，或在 Google AI Studio 為專案啟用計費。</string>
     <string name="ai_step_waiting_quota">已達每分鐘上限，%1$d 秒後自動繼續…</string>
     <string name="ai_attach_image">附加圖片</string>
     <string name="ai_remove_image">移除圖片</string>
@@ -252,21 +252,21 @@
     <string name="settings_section_about">關於</string>
     <string name="settings_ui_driver_trial">無障礙試跑</string>
     <string name="action_import">匯入</string>
-    <string name="settings_granted">已授予</string>
+    <string name="settings_granted">已授權</string>
     <string name="settings_notifications">通知</string>
-    <string name="settings_notifications_required">通知動作所需</string>
+    <string name="settings_notifications_required">通知動作需要</string>
     <string name="settings_notif_access">通知存取權</string>
-    <string name="settings_notif_access_granted">已授予 — 通知觸發器已啟用</string>
-    <string name="settings_notif_access_required">「收到通知」觸發器所需</string>
+    <string name="settings_notif_access_granted">已授權 — 通知觸發器已啟用</string>
+    <string name="settings_notif_access_required">「通知」觸發器需要</string>
     <string name="settings_accessibility">無障礙服務</string>
-    <string name="settings_accessibility_granted">已授予 — 應用程式啟動觸發器與截圖已啟用</string>
-    <string name="settings_accessibility_required">「應用程式啟動」觸發器與截圖所需</string>
+    <string name="settings_accessibility_granted">已授權 — App 啟動觸發器與截圖已啟用</string>
+    <string name="settings_accessibility_required">「App 啟動」觸發器與截圖需要</string>
     <string name="accessibility_disclosure_title">啟用無障礙服務</string>
     <string name="accessibility_disclosure_continue">前往設定</string>
 
     <!-- 權限提醒標籤 (FlowPermissionChecker) -->
     <string name="perm_accessibility">無障礙服務</string>
-    <string name="perm_app_missing">尚未安裝應用程式：%1$s</string>
+    <string name="perm_app_missing">尚未安裝 App：%1$s</string>
     <string name="action_install">安裝</string>
     <string name="perm_notification_access">通知存取權</string>
     <string name="perm_receive_sms">接收簡訊</string>
@@ -274,7 +274,7 @@
     <string name="perm_location">定位</string>
     <string name="perm_background_location">背景定位 — 請設為「一律允許」</string>
     <string name="perm_location_wifi">定位（Wi-Fi SSID 偵測）</string>
-    <string name="perm_bluetooth">附近的裝置（藍牙）</string>
+    <string name="perm_bluetooth">鄰近裝置（藍牙）</string>
     <string name="perm_send_sms">傳送簡訊</string>
     <string name="perm_call_phone">撥打電話</string>
     <string name="perm_notifications">通知</string>
@@ -285,22 +285,22 @@
 
     <!-- 背景定位顯著揭露 (Google Play 政策) -->
     <string name="bg_location_disclosure_title">允許背景定位</string>
-    <string name="bg_location_disclosure_body">NexFlow 會在背景使用您的位置（即使 App 已關閉），在您進入或離開地點時執行地理圍欄自動化。\n\n請在下一個畫面將「位置」設為「一律允許」。\n\n您的位置只會留在本裝置，NexFlow 不會收集、儲存或分享。</string>
+    <string name="bg_location_disclosure_body">NexFlow 會在背景使用你的位置（即使 App 已關閉），在你進入或離開地點時執行地理圍欄自動化。\n\n請在下一個畫面將「位置」設為「一律允許」。\n\n你的位置只會留在本裝置，NexFlow 不會收集、儲存或分享。</string>
     <string name="settings_write_settings">修改系統設定</string>
-    <string name="settings_write_settings_required">亮度動作所需</string>
-    <string name="settings_dnd">勿擾存取權</string>
-    <string name="settings_dnd_required">勿擾切換動作所需</string>
+    <string name="settings_write_settings_required">亮度動作需要</string>
+    <string name="settings_dnd">勿擾模式存取權</string>
+    <string name="settings_dnd_required">切換勿擾模式的動作需要</string>
     <string name="settings_adb">飛航模式（ADB）</string>
-    <string name="settings_adb_granted">已授予 WRITE_SECURE_SETTINGS — 可靜默切換</string>
-    <string name="settings_adb_required">透過 ADB 執行一次以啟用靜默切換飛航模式：</string>
-    <string name="settings_adb_summary">透過 ADB 授權一次，即可靜默切換</string>
+    <string name="settings_adb_granted">已授權 WRITE_SECURE_SETTINGS — 可在背景切換</string>
+    <string name="settings_adb_required">透過 ADB 執行一次，即可在背景切換飛航模式：</string>
+    <string name="settings_adb_summary">透過 ADB 授權一次，即可在背景切換</string>
     <string name="settings_command_copied">指令已複製到剪貼簿</string>
     <string name="settings_copy_command">複製指令</string>
     <string name="settings_import_flow">匯入流程</string>
     <string name="settings_autostart">開機自動啟動</string>
-    <string name="settings_autostart_desc">裝置重新開機後自動恢復自動化服務（服務開啟時才生效）</string>
+    <string name="settings_autostart_desc">重新開機後自動恢復自動化服務（關機前服務是開啟的才會恢復）</string>
     <string name="settings_execution_toast">流程執行時顯示提示</string>
-    <string name="settings_execution_toast_desc">短暫顯示正在執行的流程名稱，背景觸發不再無聲執行</string>
+    <string name="settings_execution_toast_desc">短暫顯示正在執行的流程名稱，讓你知道背景觸發了什麼</string>
     <string name="toast_flow_running">NexFlow ▶ %1$s</string>
     <string name="toast_flow_failed">NexFlow ✕ %1$s：%2$s</string>
     <string name="recording_start">錄製操作</string>
@@ -311,13 +311,13 @@
         <item quantity="other">錄製中 · %d 步</item>
     </plurals>
     <string name="recording_overlay_idle">打開 App，照平常操作一次</string>
-    <string name="recording_overlay_bind">點一下這一步要用的元素</string>
+    <string name="recording_overlay_bind">點一下這一步要用的元件</string>
     <string name="recording_overlay_tap">點擊「%1$s」</string>
     <string name="recording_overlay_long_press">長按「%1$s」</string>
     <string name="recording_overlay_text">填寫「%1$s」</string>
     <string name="recording_overlay_switch_on">開啟「%1$s」</string>
     <string name="recording_overlay_switch_off">關閉「%1$s」</string>
-    <string name="recording_overlay_check">人機驗證－－執行時會在這裡等你</string>
+    <string name="recording_overlay_check">人機驗證——執行時會在這裡等你</string>
     <string name="recording_overlay_stop">停止錄製</string>
     <string name="recording_flow_name">錄製 %1$s</string>
     <string name="recording_failed">錄製內容無法儲存。</string>
@@ -329,10 +329,10 @@
     <string name="fd_var_prompt">提問文字</string>
     <string name="fd_record_steps">錄製步驟</string>
     <string name="fd_record_target">錄製目標</string>
-    <string name="fd_record_target_hint">切到 App，點一下這一步要用的元素。</string>
+    <string name="fd_record_target_hint">切到 App，點一下這一步要用的元件。</string>
     <string name="recording_bind_started">切到 App 點一下目標，點完會自動停止錄製。</string>
     <string name="recording_applied">錄製的內容已存入這個流程。</string>
-    <string name="settings_log_retention">日誌保留</string>
+    <string name="settings_log_retention">紀錄保留</string>
     <string name="settings_log_retention_desc">每週自動清理一次</string>
     <string name="settings_about_nexflow">關於 NexFlow</string>
     <string name="settings_about_desc">版本、開發者、授權條款</string>
@@ -348,7 +348,7 @@
     <string name="flows_open_actions">開啟動作</string>
     <string name="flows_running">執行中：%1$s</string>
     <string name="flows_import_flow_q">要匯入流程嗎？</string>
-    <string name="flows_import_external_warning">其他應用程式傳送了流程給 NexFlow。請只匯入您信任來源的流程。匯入的流程會以停用狀態加入 — 啟用前請先檢視。</string>
+    <string name="flows_import_external_warning">其他 App 傳送了流程給 NexFlow。請只匯入你信任來源的流程。匯入的流程會以停用狀態加入 — 啟用前請先檢視。</string>
     <string name="flows_import_failed">匯入失敗</string>
     <string name="flows_import_file_too_large">檔案超過 2 MiB。</string>
     <string name="flows_import_file_encoding">檔案必須使用 UTF-8 編碼。</string>
@@ -361,7 +361,7 @@
     <string name="import_review_title">檢視匯入結果</string>
     <string name="import_review_step">第 %1$d / %2$d 項</string>
     <plurals name="import_review_pending_bindings">
-        <item quantity="other">還有 %d 個步驟需要校正</item>
+        <item quantity="other">還有 %d 個步驟需要選取目標</item>
     </plurals>
     <string name="import_review_next">下一項</string>
     <string name="import_review_skip">略過</string>
@@ -380,7 +380,7 @@
     <string name="iw_settings_dropped">有些 MacroDroid 設定被捨棄</string>
     <string name="iw_settings_dropped_body">NexFlow 沒有對應的設定：%1$s。其餘設定都有轉過來，如果這些對你很重要，請打開項目確認。</string>
     <string name="iw_tap_swipe">模擬點擊／滑動只有 GitHub 版能用</string>
-    <string name="iw_tap_swipe_body">座標已經保留，執行時需要開啟無障礙服務。Google Play 版依平台政策沒有模擬觸控功能，在那個版本執行會失敗並在執行記錄寫明原因。</string>
+    <string name="iw_tap_swipe_body">座標已經保留，執行時需要開啟無障礙服務。Google Play 版依平台政策沒有模擬觸控功能，在那個版本執行會失敗並在執行紀錄寫明原因。</string>
     <string name="iw_menu_cases">選單有轉過來，各選項的內容沒有</string>
     <string name="iw_menu_cases_body">已匯入 %1$s 個選項，每個都是空的分支。MacroDroid 把「選了之後要做什麼」放在另一個巨集裡，請自行補上每個分支要執行的動作。</string>
     <string name="iw_menu_empty">這個選單沒有任何選項</string>
@@ -436,8 +436,8 @@
     <string name="iw_unknown_action">不認得的動作類型</string>
     <string name="iw_unknown_action_body">這個流程用到動作「%1$s」，目前版本的 NexFlow 不認得。它先以只會顯示訊息的「快顯訊息」保留。請更新 NexFlow，或換成其他動作。</string>
     <string name="iw_not_in_this_build">這個版本的 NexFlow 沒有這項功能</string>
-    <string name="iw_not_in_this_build_body">「%1$s」只有 GitHub 版的 NexFlow 才有。它已經保留，但在這裡不會作用：觸發器永遠不會觸發，動作則會執行失敗並在執行記錄寫明原因。</string>
-    <string name="iw_needs_binding">目標需要校正</string>
+    <string name="iw_not_in_this_build_body">「%1$s」只有 GitHub 版的 NexFlow 才有。它已經保留，但在這裡不會作用：觸發器永遠不會觸發，動作則會執行失敗並在執行紀錄寫明原因。</string>
+    <string name="iw_needs_binding">目標需要重新選取</string>
     <string name="iw_needs_binding_body">執行此步驟前，請先在這支裝置上選取目標。</string>
     <string name="iw_schema_error">檔案格式與流程格式不符</string>
     <string name="import_rejected_step">第 %1$d 步「%2$s」含有這個版本無法使用的設定</string>
@@ -445,7 +445,7 @@
     <string name="iw_schema_error_body">%1$s：%2$s</string>
     <string name="flows_permissions_needed">需要權限</string>
     <string name="flows_missing_permission">缺少權限</string>
-    <string name="flows_missing_permission_desc">此流程已啟用但缺少權限，點擊前往授權</string>
+    <string name="flows_missing_permission_desc">此流程已啟用但缺少權限，點一下前往授權</string>
     <string name="flows_permissions_body">「%1$s」使用了需要尚未授予權限的觸發器或動作：</string>
     <string name="flows_open_settings">開啟設定</string>
     <string name="flows_start_service">啟動自動化服務</string>
@@ -453,7 +453,7 @@
     <string name="flows_service_started">已啟動</string>
     <string name="flows_service_stopped">已關閉</string>
     <string name="flows_empty_title">尚無流程</string>
-    <string name="flows_empty_subtitle">點按 + 建立您的第一個自動化，或用說的交給 AI</string>
+    <string name="flows_empty_subtitle">點一下 + 建立第一個流程，或直接告訴 AI 你想做什麼</string>
     <string name="flows_flow_running">執行中</string>
     <string name="flows_running_status">顯示執行中的流程</string>
     <string name="flows_running_title">執行中</string>
@@ -489,13 +489,13 @@
     <string name="icon_selected_color">已選色彩</string>
     <string name="icon_search_hint">搜尋圖示</string>
     <string name="icon_search_empty">找不到符合的圖示</string>
-    <string name="app_picker_search">搜尋應用程式…</string>
+    <string name="app_picker_search">搜尋 App…</string>
 
     <!-- Log retention options -->
     <string name="log_retention_light">輕量</string>
     <string name="log_retention_standard">標準</string>
     <string name="log_retention_full">完整</string>
-    <string name="log_retention_extended">延長</string>
+    <string name="log_retention_extended">最大</string>
     <string name="log_retention_detail">%1$s · %2$s</string>
     <plurals name="log_retention_days">
         <item quantity="other">%1$d 天</item>
@@ -505,13 +505,13 @@
     </plurals>
 
     <!-- Logs -->
-    <string name="logs_title">執行日誌</string>
-    <string name="logs_clear_q">清除所有日誌？</string>
-    <string name="logs_clear_body">這會移除所有執行記錄，且無法復原。</string>
+    <string name="logs_title">執行紀錄</string>
+    <string name="logs_clear_q">清除所有紀錄？</string>
+    <string name="logs_clear_body">這會移除所有執行紀錄，且無法復原。</string>
     <string name="action_clear">清除</string>
-    <string name="logs_clear_all">清除所有日誌</string>
-    <string name="logs_empty_title">尚無日誌</string>
-    <string name="logs_empty_subtitle">流程執行記錄會顯示在這裡</string>
+    <string name="logs_clear_all">清除所有紀錄</string>
+    <string name="logs_empty_title">尚無紀錄</string>
+    <string name="logs_empty_subtitle">流程執行紀錄會顯示在這裡</string>
     <string name="logs_today">今天</string>
     <string name="logs_yesterday">昨天</string>
 
@@ -522,12 +522,12 @@
     <string name="cat_communication">通訊</string>
     <string name="cat_alerts">提醒</string>
     <string name="cat_web">網路</string>
-    <string name="cat_apps_media">應用程式與媒體</string>
+    <string name="cat_apps_media">App 與媒體</string>
     <string name="cat_files_data">檔案與資料</string>
     <string name="cat_manual">手動</string>
     <string name="cat_time">時間</string>
     <string name="cat_device_state">裝置狀態</string>
-    <string name="cat_apps">應用程式</string>
+    <string name="cat_apps">App</string>
     <string name="cat_location">位置</string>
     <string name="cat_advanced">進階</string>
 
@@ -545,8 +545,8 @@
     <string name="act_dnd_desc">切換勿擾模式</string>
     <string name="act_volume_label">音量</string>
     <string name="act_volume_desc">調整音量</string>
-    <string name="act_open_app_label">開啟應用程式</string>
-    <string name="act_open_app_desc">啟動一個應用程式</string>
+    <string name="act_open_app_label">開啟 App</string>
+    <string name="act_open_app_desc">啟動一個 App</string>
     <string name="act_launch_shortcut_label">啟動 App 捷徑</string>
     <string name="act_launch_shortcut_desc">啟動其他 App 提供的捷徑</string>
     <string name="cfg_shortcut">捷徑</string>
@@ -578,13 +578,13 @@
     <string name="act_send_sms_label">傳送簡訊</string>
     <string name="act_send_sms_desc">傳送文字訊息</string>
     <string name="act_call_label">撥打電話</string>
-    <string name="act_call_desc">撥打電話</string>
+    <string name="act_call_desc">撥打指定的電話號碼</string>
     <string name="act_set_variable_label">設定變數</string>
-    <string name="act_set_variable_desc">將值指派給流程變數</string>
+    <string name="act_set_variable_desc">把值存進流程變數</string>
     <string name="act_write_file_label">寫入檔案</string>
     <string name="act_write_file_desc">將文字寫入檔案</string>
     <string name="act_share_label">分享</string>
-    <string name="act_share_desc">透過其他應用程式分享文字</string>
+    <string name="act_share_desc">透過其他 App 分享文字</string>
     <string name="act_screenshot_label">螢幕截圖</string>
     <string name="act_screenshot_desc">擷取螢幕截圖</string>
     <string name="act_set_wallpaper_label">更換桌布</string>
@@ -603,23 +603,23 @@
     <string name="act_if_desc">只有在條件成立時才執行後續動作</string>
     <string name="act_else_label">否則</string>
     <string name="act_else_desc">否則區塊</string>
-    <string name="act_end_if_label">結束如果</string>
+    <string name="act_end_if_label">「如果」結束</string>
     <string name="act_end_if_desc">如果區塊的結尾</string>
     <string name="act_repeat_label">重複</string>
     <string name="act_repeat_desc">重複區塊</string>
-    <string name="act_end_repeat_label">結束重複</string>
+    <string name="act_end_repeat_label">「重複」結束</string>
     <string name="act_end_repeat_desc">重複區塊的結尾</string>
     <string name="act_show_menu_label">顯示選單</string>
     <string name="act_show_menu_desc">請使用者選擇一個選項，然後執行對應的分支</string>
     <string name="act_menu_case_label">選單分支</string>
     <string name="act_menu_case_desc">使用者選擇此選項時執行的分支</string>
-    <string name="act_end_menu_label">結束選單</string>
+    <string name="act_end_menu_label">選單結束</string>
     <string name="act_end_menu_desc">顯示選單區塊的結尾</string>
 
     <string name="trg_manual_label">手動</string>
-    <string name="trg_manual_desc">點按播放按鈕來執行</string>
+    <string name="trg_manual_desc">點一下播放按鈕來執行</string>
     <string name="trg_time_label">時間</string>
-    <string name="trg_time_desc">在一天中的特定時間</string>
+    <string name="trg_time_desc">到了指定的時間</string>
     <string name="trg_battery_label">電池</string>
     <string name="trg_battery_desc">當電池電量變化時</string>
     <string name="trg_bluetooth_label">藍牙</string>
@@ -628,8 +628,8 @@
     <string name="trg_wifi_desc">當 Wi-Fi 網路變化時</string>
     <string name="trg_screen_label">螢幕</string>
     <string name="trg_screen_desc">當螢幕開啟或關閉時</string>
-    <string name="trg_app_launch_label">應用程式啟動</string>
-    <string name="trg_app_launch_desc">當應用程式被開啟時</string>
+    <string name="trg_app_launch_label">App 啟動</string>
+    <string name="trg_app_launch_desc">當 App 被開啟時</string>
     <string name="trg_incoming_call_label">來電</string>
     <string name="trg_incoming_call_desc">當手機接到來電時</string>
     <string name="trg_sms_label">收到簡訊</string>
@@ -654,7 +654,7 @@
     <string name="opt_sens_high">高（輕輕搖）</string>
     <string name="opt_darker_than">暗於</string>
     <string name="opt_brighter_than">亮於</string>
-    <string name="cfg_lux_threshold">光線強度(lux)</string>
+    <string name="cfg_lux_threshold">光線強度（lux）</string>
 
     <!-- 限制條件標籤與說明 -->
     <string name="cnd_time_range_label">時間範圍</string>
@@ -678,16 +678,16 @@
     <string name="act_ui_tap_label">點擊目標</string>
     <string name="act_ui_tap_desc">點擊選定的畫面目標</string>
     <string name="act_tap_desc">點擊螢幕指定座標</string>
-    <string name="cfg_tap_x">X 座標(px)</string>
-    <string name="cfg_tap_y">Y 座標(px)</string>
+    <string name="cfg_tap_x">X 座標（px）</string>
+    <string name="cfg_tap_y">Y 座標（px）</string>
     <string name="cfg_tap_duration">按住時間（毫秒，留空為輕點）</string>
     <string name="cfg_info_tap_body">模擬點擊需要啟用 NexFlow 無障礙服務。座標為螢幕像素，各裝置不同，建議用「從截圖選取座標」而不要手動輸入。按住時間拉長就會變成長按。</string>
     <string name="act_swipe_label">模擬滑動</string>
     <string name="act_swipe_desc">從一個位置拖曳到另一個位置</string>
-    <string name="cfg_swipe_x1">起點 X(px)</string>
-    <string name="cfg_swipe_y1">起點 Y(px)</string>
-    <string name="cfg_swipe_x2">終點 X(px)</string>
-    <string name="cfg_swipe_y2">終點 Y(px)</string>
+    <string name="cfg_swipe_x1">起點 X（px）</string>
+    <string name="cfg_swipe_y1">起點 Y（px）</string>
+    <string name="cfg_swipe_x2">終點 X（px）</string>
+    <string name="cfg_swipe_y2">終點 Y（px）</string>
     <string name="cfg_swipe_duration">滑動時間（毫秒，留空為 300）</string>
     <string name="cfg_info_swipe_body">模擬滑動需要啟用 NexFlow 無障礙服務。滑動時間就是 App 感受到的速度：時間短是快速滑動，時間長是緩慢拖曳（例如拖進度條）。</string>
     <string name="cfg_pick_coordinate">從截圖選取座標</string>
@@ -712,7 +712,7 @@
     <string name="cfg_title">標題</string>
     <string name="cfg_action">動作</string>
     <string name="cfg_event">事件</string>
-    <string name="cfg_app">應用程式</string>
+    <string name="cfg_app">App</string>
     <string name="cfg_url">網址</string>
     <string name="cfg_method">方法</string>
     <string name="cfg_body_optional">內文（選填）</string>
@@ -761,7 +761,7 @@
     <string name="cfg_option_label">選項標籤</string>
     <string name="cfg_delay_duration">延遲時間</string>
     <string name="cfg_volume_level">音量大小</string>
-    <string name="cfg_stream">音訊串流</string>
+    <string name="cfg_stream">音量類型</string>
     <string name="cfg_text_to_speak">要朗讀的文字</string>
     <string name="cfg_text_to_copy">要複製的文字</string>
     <string name="cfg_text_to_share">要分享的文字</string>
@@ -783,7 +783,7 @@
     <string name="cfg_network_name_optional">網路名稱（選填）</string>
     <string name="cfg_contact_optional">聯絡人（選填）</string>
     <string name="cfg_sender_optional">寄件者（選填）</string>
-    <string name="cfg_notif_app_optional">應用程式（選填——留空表示任何）</string>
+    <string name="cfg_notif_app_optional">App（選填——留空表示任何）</string>
     <string name="cfg_tag_id_optional">標籤 ID（選填）</string>
     <string name="cfg_latitude">緯度</string>
     <string name="cfg_longitude">經度</string>
@@ -805,7 +805,7 @@
     <string name="cfg_days_of_week">星期</string>
     <string name="cfg_state">狀態</string>
     <string name="cfg_battery_when">電量</string>
-    <string name="cfg_negate">反轉（NOT）</string>
+    <string name="cfg_negate">反向條件</string>
     <string name="cfg_negate_desc">只在這個條件「不成立」時執行</string>
 
     <string name="cfg_hint_any_device">留空表示任何裝置</string>
@@ -821,10 +821,10 @@
     <string name="cfg_info_screenshot_body">螢幕截圖需要啟用 NexFlow 無障礙服務。請至「設定 → 無障礙 → 已安裝的應用程式 → NexFlow」並開啟。需要 Android 12 以上。</string>
     <string name="cfg_info_wifi_ssid_body">比對網路名稱需要定位權限 — 沒有權限時 Android 會隱藏名稱，這個條件將永遠不成立。留空即接受任何 Wi-Fi 網路。</string>
     <string name="cfg_info_bluetooth_audio_body">只偵測得到音訊裝置（耳機、喇叭、車用音響），其他藍牙配件無法被這個條件偵測。</string>
-    <string name="cfg_info_battery_trigger_body">只在電量「跨過」這個門檻的那一刻觸發一次；電量一直停在門檻以下並不會再次觸發。想在別的時機檢查電量（例如定時執行時），請改用「而且只有在」區段裡的「電池電量」限制條件。</string>
+    <string name="cfg_info_battery_trigger_body">只在電量「跨過」這個門檻的那一刻觸發一次；電量一直停在門檻以下並不會再次觸發。想在別的時機檢查電量（例如定時執行時），請改用「而且符合這些條件」區段裡的「電池電量」限制條件。</string>
     <string name="cfg_info_battery_condition_body">不論是哪個觸發器叫醒流程，每次執行前都會檢查一次當下電量。它本身不會啟動任何東西——和「電池」觸發器不同，它只決定這次執行放不放行。</string>
     <string name="cfg_info_condition_label">條件</string>
-    <string name="cfg_info_condition_body">範例：{{battery}} &lt; 20 · {{status}} == ok · true。支援 ==、!=、&lt;、&gt;、&lt;=、&gt;=——數字會以數值比較。請以「結束如果」動作關閉此區塊。</string>
+    <string name="cfg_info_condition_body">範例：{{battery}} &lt; 20 · {{status}} == ok · true。支援 ==、!=、&lt;、&gt;、&lt;=、&gt;=——數字會以數值比較。請用「『如果』結束」動作關閉此區塊。</string>
 
     <string name="opt_on">開</string>
     <string name="opt_off">關</string>
@@ -837,14 +837,14 @@
     <string name="opt_notification">通知</string>
     <string name="opt_play">播放</string>
     <string name="opt_pause">暫停</string>
-    <string name="opt_play_pause">播放/暫停</string>
+    <string name="opt_play_pause">播放／暫停</string>
     <string name="opt_every_day">每天</string>
     <string name="opt_weekdays">僅平日</string>
     <string name="opt_weekends">僅週末</string>
     <string name="opt_custom_days">自訂日期…</string>
     <string name="opt_once">一次</string>
-    <string name="sum_once_passed">已過</string>
-    <string name="opt_falls_below">掉到…以下</string>
+    <string name="sum_once_passed">時間已過</string>
+    <string name="opt_falls_below">降到…以下</string>
     <string name="opt_rises_above">升到…以上</string>
     <string name="opt_any">任何</string>
     <string name="opt_charging">充電中</string>
@@ -875,26 +875,26 @@
     <string name="sum_no_path">無路徑</string>
     <string name="sum_take_screenshot">擷取螢幕截圖</string>
     <string name="sum_otherwise">否則</string>
-    <string name="sum_closes_if">結束如果</string>
-    <string name="sum_closes_repeat">結束重複</string>
+    <string name="sum_closes_if">「如果」結束</string>
+    <string name="sum_closes_repeat">「重複」結束</string>
     <string name="sum_choose_option">選擇一個選項</string>
     <string name="sum_option">選項</string>
-    <string name="sum_closes_menu">結束選單</string>
+    <string name="sum_closes_menu">選單結束</string>
     <string name="sum_no_condition">無條件</string>
-    <string name="sum_tap_to_run">點按執行</string>
+    <string name="sum_tap_to_run">點一下執行</string>
     <string name="sum_any_device">任何裝置</string>
     <string name="sum_any_network">任何網路</string>
     <string name="sum_any_caller">任何來電者</string>
     <string name="sum_any_sender">任何寄件者</string>
-    <string name="sum_any_app">任何應用程式</string>
+    <string name="sum_any_app">任何 App</string>
     <string name="sum_on_boot">開機時</string>
     <string name="sum_any_tag">任何標籤</string>
     <string name="sum_any_day">每一天</string>
-    <string name="sum_negated">非 %1$s</string>
+    <string name="sum_negated">反向：%1$s</string>
     <string name="sum_no_days">無日期</string>
     <string name="sum_level">等級：%1$s%2$s</string>
     <string name="sum_stream_level">%1$s：%2$s</string>
-    <string name="sum_battery_falls">掉到 %1$s%% 以下時</string>
+    <string name="sum_battery_falls">降到 %1$s%% 以下時</string>
     <string name="sum_battery_rises">升到 %1$s%% 以上時</string>
     <string name="sum_battery_at_or_below">電量在 %1$s%% 以下時</string>
     <string name="sum_battery_at_or_above">電量在 %1$s%% 以上時</string>
@@ -957,9 +957,9 @@
     <string name="run_detail_gone">這次執行已經不在紀錄裡了。</string>
     <string name="run_detail_steps">步驟</string>
     <string name="run_no_steps">這次執行早於逐步驟紀錄功能，因此只留下結果。</string>
-    <string name="run_step_ui_tap_dispatched">點擊已派送，畫面結果待確認</string>
+    <string name="run_step_ui_tap_dispatched">已送出點擊，畫面結果尚未確認</string>
     <string name="run_step_ui_tap_verified">畫面結果已驗證</string>
-    <string name="run_step_disabled">已關閉，略過</string>
+    <string name="run_step_disabled">已停用，略過</string>
     <plurals name="run_step_rate_limited">
         <item quantity="other">超過每分鐘 %1$d 次的上限，已略過</item>
     </plurals>
@@ -974,7 +974,7 @@
         <item quantity="other">「%2$s」一分鐘內要發出超過 %1$d 個網路請求，多出的已略過。</item>
     </plurals>
     <string name="channel_alerts_name">流程提醒</string>
-    <string name="channel_alerts_description">NexFlow 阻止流程過度頻繁地重複某個動作，或定時流程沒能執行時顯示</string>
+    <string name="channel_alerts_description">流程太頻繁地重複同一個動作而被 NexFlow 擋下，或定時流程沒有執行時顯示</string>
     <string name="time_skipped_service_off">已略過：預定時間時自動化服務是關閉的</string>
     <string name="time_blocked_background">沒有執行：Android 不允許 NexFlow 在背景啟動。允許 NexFlow 使用「鬧鐘與提醒」後，定時流程就能準時執行。</string>
     <string name="time_missed_title">「%1$s」沒有在 %2$s 執行</string>
@@ -1016,7 +1016,7 @@
     <string name="logmsg_ui_tap_failed">點擊已停止：%1$s</string>
     <string name="logmsg_ui_tap_outcome_unknown">步驟 %1$s 的點擊結果未確定。請先確認畫面再執行。</string>
     <string name="logmsg_flow_schedule_failed">流程無法執行（%1$s）</string>
-    <string name="logmsg_target_needs_binding">步驟 %1$s 需要先校正目標才能執行此流程</string>
+    <string name="logmsg_target_needs_binding">要先為步驟 %1$s 選取目標，才能執行此流程</string>
     <string name="logmsg_no_executor">這個版本無法執行「%1$s」動作</string>
     <string name="logmsg_action_threw">「%1$s」執行時發生錯誤：%2$s</string>
     <string name="logmsg_unknown_global">找不到全域變數「%1$s」，請先到「設定 → 全域變數」建立</string>
@@ -1035,7 +1035,7 @@
     <string name="logmsg_tts_init">無法啟動文字轉語音（狀態 %1$s）</string>
     <string name="logmsg_tts_error">文字轉語音朗讀時發生錯誤</string>
     <string name="logmsg_volume_no_level">沒有設定音量</string>
-    <string name="logmsg_volume_dnd">調整音量被系統擋下，請到「設定」授予勿擾存取權（%1$s）</string>
+    <string name="logmsg_volume_dnd">調整音量被系統擋下，請到「設定」授予勿擾模式存取權（%1$s）</string>
     <string name="logmsg_write_no_path">寫入檔案：沒有設定路徑</string>
     <string name="logmsg_write_dotdot">寫入檔案：路徑不能包含「..」</string>
     <string name="logmsg_write_private">寫入檔案：不能寫進 NexFlow 自己的儲存空間</string>
@@ -1053,7 +1053,7 @@
     <string name="logmsg_notif_tap_blocked_shortcut">通知點擊動作：這個捷徑無法從其他 App 開啟</string>
     <string name="logmsg_share_no_text">分享：沒有設定文字</string>
     <string name="logmsg_share_failed">分享失敗：%1$s</string>
-    <string name="logmsg_dnd_access">沒有勿擾存取權，請到「設定 → 特殊應用程式存取權 → 勿擾」開啟</string>
+    <string name="logmsg_dnd_access">沒有勿擾模式存取權，請到「設定 → 特殊應用程式存取權 → 勿擾」開啟</string>
     <string name="logmsg_url_none">沒有設定網址</string>
     <string name="logmsg_url_open_failed">無法開啟網址：%1$s</string>
     <string name="logmsg_write_settings">沒有「修改系統設定」權限，請到「設定 → 特殊應用程式存取權 → 修改系統設定」開啟</string>
@@ -1101,7 +1101,7 @@
     <string name="fd_tap_target_hint">請輸入資源 ID 或目標顯示的完整文字。</string>
     <string name="fd_tap_target_save_failed">無法儲存點擊目標。</string>
     <string name="fd_v2_edit_failed">無法儲存變更：%1$s</string>
-    <string name="fd_tap_target_pending">目標待校正</string>
+    <string name="fd_tap_target_pending">目標尚未選取</string>
     <string name="tgt_text">「%1$s」</string>
     <string name="tgt_text_starts">開頭為「%1$s」</string>
     <string name="tgt_text_contains">含有「%1$s」</string>
@@ -1183,7 +1183,7 @@
     <string name="fd_typed_edit_json">編輯 JSON</string>
     <string name="fd_typed_config">動作設定（JSON）</string>
     <string name="fd_typed_policy">步驟條件（選填 JSON）</string>
-    <string name="fd_typed_complete_binding">標記目標校正完成</string>
+    <string name="fd_typed_complete_binding">標記目標已設定完成</string>
     <string name="fd_typed_save_failed">無法儲存此步驟。</string>
     <string name="flows_import_v1_unsupported">這個檔案是 1.x 的舊版流程格式，已經無法匯入。</string>
     <string name="flows_import_v2_unsupported">這個流程會操作其他 App 的畫面，此版本的 NexFlow 無法執行。請改用 GitHub 版匯入。</string>
@@ -1194,10 +1194,10 @@
     <string name="act_ui_scroll_to_label">捲動至目標</string>
     <string name="act_ui_long_press_label">長按目標</string>
     <string name="act_ui_gesture_label">執行手勢</string>
-    <string name="run_step_ui_gesture_dispatched">手勢已完成。畫面結果尚待驗證。</string>
+    <string name="run_step_ui_gesture_dispatched">手勢已完成，畫面結果尚未確認。</string>
     <string name="act_ui_global_action_label">系統操作</string>
     <string name="act_ui_wait_for_user_label">等待使用者</string>
-    <string name="run_step_ui_global_dispatched">已送出系統操作。畫面結果尚待驗證。</string>
+    <string name="run_step_ui_global_dispatched">已送出系統操作，畫面結果尚未確認。</string>
     <string name="run_control_pause">暫停</string>
     <string name="run_control_resume">繼續</string>
     <string name="run_control_stop_run">停止此執行</string>
@@ -1205,13 +1205,13 @@
     <string name="run_control_start_failed">無法啟動此次執行。</string>
     <string name="run_debug_start">除錯執行</string>
     <string name="run_debug_breakpoints">設定斷點</string>
-    <string name="run_debug_step">單步</string>
+    <string name="run_debug_step">逐步執行</string>
     <string name="run_debug_run_to">執行到指定步驟</string>
     <string name="run_debug_iteration">第 %1$d 次迴圈</string>
-    <string name="settings_export_capabilities">匯出 Flow 能力清單</string>
-    <string name="settings_export_capabilities_failed">無法匯出 Flow 能力清單。</string>
+    <string name="settings_export_capabilities">匯出流程能力清單</string>
+    <string name="settings_export_capabilities_failed">無法匯出流程能力清單。</string>
     <string name="run_diag_export">匯出診斷</string>
-    <string name="run_diag_contents">請先檢查以下檔案。Flow 含當次執行採用的設定與預設值。</string>
+    <string name="run_diag_contents">請先檢查以下檔案。流程檔包含這次執行實際採用的設定與預設值。</string>
     <string name="run_diag_save">儲存診斷</string>
     <string name="run_diag_saved">已匯出診斷。</string>
     <string name="run_diag_failed">無法匯出診斷。</string>
@@ -1284,7 +1284,7 @@
     <string name="store_submit_keep">把我的值留在流程裡</string>
     <string name="store_submit_undecided">待決定</string>
     <string name="store_submit_part_name">%1$s（名稱）</string>
-    <string name="store_submit_part_app">%1$s（應用程式）</string>
+    <string name="store_submit_part_app">%1$s（App）</string>
     <string name="store_submit_repeat">%1$s（%2$d）</string>
     <string name="store_submit_details_intro">這些是流程在商店裡顯示的樣子。</string>
     <string name="store_submit_review_steps">按「複製並開啟表單」會複製投稿內容，並用瀏覽器開啟商店的表單。把它貼到「Flow」欄位，再送出 issue 即可。</string>
