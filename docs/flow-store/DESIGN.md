@@ -81,7 +81,7 @@
 | 驗證器 | Kotlin CLI（`core/flow-store-tools`），重用 NexFlow 的程式碼，CI 與 App 用同一套規則 |
 | `min_app_version` | 由 catalog 的 `since` 自動算出 |
 | 相容性 | NexFlow CI 加一個不擋 PR 的 `store-compat` job |
-| 網址 | `https://adsfaaron.github.io/nexflow-flow-store/`。**repo 與 GitHub 帳號 `ADSFAaron` 永遠不改名**（帳號名是 Pages 網址的一部分），不設備援來源 |
+| 網址 | 2.0 起讀 `https://adsfaaron.github.io/nexflow-flow-store/v2/`；根路徑繼續供 1.x 使用。**repo 與 GitHub 帳號 `ADSFAaron` 永遠不改名**（帳號名是 Pages 網址的一部分），不設備援來源 |
 | 完整性 | sha256 ＋ Ed25519 簽章；簽章用 `production` Environment 的 secret，要人工核准。App 內建 current 與 next 兩把公鑰供輪替 |
 | 速率限制 | 1.7.1 起套用在**所有**流程：每個流程每分鐘 SMS 5、撥號 5、HTTP 60。超過時略過那一步並記入紀錄，每個流程每小時最多通知一次，不停用（`SlidingWindowRateLimiter`） |
 
@@ -298,7 +298,9 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 錄製功能（#43）帶進了 Flow v2（`schema_version: 2`、UI_* 步驟、typed config）。對商店的影響：
 
 - **2.0 起商店只有 v2**：`flow.json`、bundle 是 schema 2，`index_version` 是 2。App 只收這個版本；
-  1.x 看到 2 會提示更新 App。商店 repo 的切換要和 2.0 發布同一天（太早合併，1.9.0 使用者的商店會立刻停用，撤下通知也收不到）。
+  兩個版本的商店同時發布：根路徑是 1.x 讀的 v1（`flows/`），`v2/` 是 2.0 讀的（`v2/flows/`），
+  所以 2.0 發布前就能測，1.9.0 也不受影響。`revoked.json` 兩邊共用；2.0 發布後投稿改收到 `v2/flows/`，
+  v1 只再處理撤下。
 - **座標模式的 `UI_TAP`／`UI_GESTURE`** 和以前的模擬點擊、滑動同一待遇：高風險，座標列為個資。
 - **拒絕需要找畫面元件的步驟**，以及 `source`、動作的 `origin`、非空的 `execution.allowedPackages`。
   要收它們是 P7（#44），得先解決：setup 指向巢狀設定（需要像 JSON pointer 的定址）、錄到的目標文字本身可能是個資、

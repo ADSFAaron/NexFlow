@@ -71,11 +71,11 @@
 | 手機上的 1.x 流程 | Room 9→10（`LegacyFlowMigration`）原地轉換；id、啟用狀態、時間戳不變。商店安裝紀錄、AI 對話、執行紀錄一併轉換 |
 | 1.x 的 `.flow` 檔 | 拒絕匯入並說明原因 |
 | `SIMULATE_TAP`／`SIMULATE_SWIPE` | 已刪除 |
-| 商店 | App 只收 `index_version` 2；商店 repo 的流程與 `nexflow-tools.ref` 要在發版當天切換 |
+| 商店 | App 只收 `index_version` 2，讀 `…/nexflow-flow-store/v2/`；根路徑的 v1 商店繼續供 1.x 使用 |
 
 **發版那次才做**：`versionName` 2.0.0 與 catalog `format_since` 2.0.0（同一個 commit；目前推導出的 `min_app_version` 是 `1.8.0`，
-但沒有任何一個 release 版真的收得了 v2）、合併商店 repo 的切換 PR、公開 security advisory。
-版本號改了之後，商店流程裡宣告的 `requirements.min_app_version` 要一起改成 `2.0.0`、`nexflow-tools.ref` 指到改版號的那個 commit，
+但沒有任何一個 release 版真的收得了 v2）、商店投稿改收到 `v2/flows/`、公開 security advisory。
+版本號改了之後，商店 `v2/flows` 裡宣告的 `requirements.min_app_version` 要一起改成 `2.0.0`、`nexflow-tools-v2.ref` 指到改版號的那個 commit，
 否則商店的驗證會以 `Expected 2.0.0` 拒絕。
 
 ---
