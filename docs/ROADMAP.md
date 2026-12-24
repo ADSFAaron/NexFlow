@@ -78,6 +78,34 @@ AI 助手提議修改流程時，預覽會標出哪些步驟是新增、刪除�
 
 **重新評估的時機**：決定做 Telegram／Slack／Discord 等通知串接，或使用者回報機密被送進 AI 對話。
 
+### 自動備份到 Google 雲端硬碟（Drive API）
+
+- **評估日期**：2026-12-24
+- **狀態**：💡 2.0 之後
+
+2.0 先做手動的整包備份（[plans/BACKUP.md](plans/BACKUP.md)）。之後要自動化的話，用 Drive API 上傳同一個備份檔，不用系統檔案授權（雲端硬碟能否長期保留寫入權限沒有驗證過）。換手機後登入同一個 Google 帳號，App 能自己找到備份。
+
+**做之前要準備**
+
+| 項目 | 內容 |
+|------|------|
+| Google Cloud | OAuth 同意畫面；debug、GitHub release、Play 簽章各一個 Android 用戶端 |
+| 相依 | `play-services-auth`；沒有 Google Play 服務的手機用不了，手動備份要留著 |
+| 範圍 | [`drive.appdata` 或 `drive.file`](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)，兩者都是非敏感範圍。前者使用者看不到檔案，後者看得到 |
+| 密碼 | 背景執行沒辦法詢問，密碼要用 Android Keystore 保護後存在手機上 |
+| 文件 | 隱私權政策、Play Data safety |
+
+**重新評估的時機**：2.0 發布後，有使用者反映忘記手動備份或想要自動備份。
+
+### SECURITY.md 寫明沒有漏洞獎金
+
+- **評估日期**：2026-12-24
+- **狀態**：💡 2.0 之後
+
+在 `SECURITY.md`「我們的回應」加一句：「本專案沒有漏洞獎金，有效的回報會在安全公告中具名感謝。」
+
+**重新評估的時機**：2.0 發布、公開安全公告時一併加上。
+
 ---
 
 ## 評估後不做

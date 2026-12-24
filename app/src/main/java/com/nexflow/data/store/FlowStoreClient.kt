@@ -88,8 +88,11 @@ data class FlowStoreConfig(val baseUrl: String, val publicKeys: List<ByteArray>)
     }
 
     companion object {
-        /** Never rename the repository or the account: this address is compiled into every app. */
-        const val DEFAULT_URL = "https://adsfaaron.github.io/nexflow-flow-store/"
+        /**
+         * Never rename the repository or the account: this address is compiled into every app.
+         * `v2/` is the schema 2 store; the root keeps serving 1.x apps.
+         */
+        const val DEFAULT_URL = "https://adsfaaron.github.io/nexflow-flow-store/v2/"
     }
 }
 
