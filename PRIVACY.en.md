@@ -1,6 +1,6 @@
 # NexFlow Privacy Policy
 
-**Last updated: December 16, 2026**　|　[中文](PRIVACY.md)
+**Last updated: December 24, 2026**　|　[中文](PRIVACY.md)
 
 This policy explains how the NexFlow Android app (including its widgets and other companion components, "the app") handles data. The app is developed and maintained by "the NexFlow maintainers" ("we", "us"). Its source code is public on [GitHub](https://github.com/ADSFAaron/NexFlow).
 
@@ -35,6 +35,7 @@ If this English version and the Chinese version differ, the Chinese version prev
 | Flow actions | The destination set in the flow | Whatever the flow is set to send, e.g. HTTP requests, SMS, calls, opening URLs, sharing | Flows you enable | Disable or delete the flow | [A.5](#a5-flow-actions-and-external-content) |
 | Geofences | Google Play services location APIs | Processed by Google's location services | You enabling a flow with a geofence | Disable the flow or revoke location permission | [A.2](#a2-voice-input-and-system-services) |
 | Sharing or exporting a flow | The app or location you pick | The flow's contents | You exporting or sharing | Don't export | [A.6](#a6-export-sharing-and-import) |
+| Backing up all flows | The location you pick in the system's save screen (e.g. Google Drive) | Flows, global variables, store install records, wallpaper images | You using "Back up all flows" | Don't back up | [A.6](#a6-export-sharing-and-import) |
 | Opening external links | That website (GitHub, the AI services' key pages, Google Play, etc.) | An ordinary browser request | You tapping a link | Don't tap it | — |
 | Update check | GitHub build: GitHub (`api.github.com`); Google Play build: Google Play | An ordinary request for the latest version number, with none of your data | Opening the app (at most once every 24 hours), or you tapping "Check for updates" | Turn off "About → Check for updates automatically" | [A.8](#a8-update-check) |
 | "About" screen | GitHub (`avatars.githubusercontent.com`) | An ordinary request for the developer avatar | Opening the About screen | Don't open it | — |
@@ -231,6 +232,7 @@ The Flow Store is a public GitHub repo ([nexflow-flow-store](https://github.com/
 - **When you export or share a flow you created, the file includes every setting value**, including any tokens or phone numbers. Check it before sharing.
 - For flows installed from the store, secret values entered at install are cleared on export.
 - Importing `.flow` or MacroDroid files happens on the device; nothing is uploaded.
+- **A full backup (`.nexbackup`)** contains every flow, the global variables, store install records and the wallpaper images flows use. It does not contain run logs, AI conversations or AI keys. With a password the whole file is encrypted and keeps tokens and other secrets; without one, secrets and ask-on-run answers are cleared, but other setting values such as phone numbers, URLs and message text are readable. The app writes it only when you ask, to the location you choose, and never backs up or uploads on its own.
 
 ## A.7 Accessibility service
 

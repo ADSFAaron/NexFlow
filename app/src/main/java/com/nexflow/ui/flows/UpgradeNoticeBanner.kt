@@ -16,6 +16,7 @@
 package com.nexflow.ui.flows
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +36,23 @@ import com.nexflow.R
  * exported by an earlier version can no longer be imported.
  */
 @Composable
-internal fun UpgradeNoticeBanner(count: Int, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+internal fun UpgradeNoticeBanner(
+    count: Int,
+    onBackup: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    NoticeBanner(pluralStringResource(R.plurals.flows_upgraded_banner, count, count), onBackup, onDismiss, modifier)
+}
+
+/** Shown, until dismissed, to someone with a few flows and no backup of them. */
+@Composable
+internal fun BackupHintBanner(onBackup: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    NoticeBanner(stringResource(R.string.backup_hint_banner), onBackup, onDismiss, modifier)
+}
+
+@Composable
+private fun NoticeBanner(text: String, onBackup: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -45,13 +62,10 @@ internal fun UpgradeNoticeBanner(count: Int, onDismiss: () -> Unit, modifier: Mo
             .padding(horizontal = 16.dp),
     ) {
         Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
-            Text(
-                pluralStringResource(R.plurals.flows_upgraded_banner, count, count),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.action_ok))
+            Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(end = 8.dp))
+            Row(modifier = Modifier.align(Alignment.End)) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) }
+                TextButton(onClick = onBackup) { Text(stringResource(R.string.backup_action)) }
             }
         }
     }

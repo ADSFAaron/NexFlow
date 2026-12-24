@@ -26,6 +26,15 @@ import com.nexflow.ui.common.SettingsDefaults
 @Composable
 fun UpgradeNotice() {
     PreviewSurface(background = { SettingsDefaults.pageColor }) {
-        UpgradeNoticeBanner(count = 12, onDismiss = {})
+        UpgradeNoticeBanner(count = 12, onBackup = {}, onDismiss = {})
+    }
+}
+
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun BackupHint() {
+    PreviewSurface(background = { SettingsDefaults.pageColor }) {
+        BackupHintBanner(onBackup = {}, onDismiss = {})
     }
 }

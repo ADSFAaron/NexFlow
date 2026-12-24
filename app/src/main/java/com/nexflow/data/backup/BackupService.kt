@@ -143,6 +143,8 @@ class BackupService @Inject constructor(
         CreatedBackup(BackupCodec.encode(document, password), entries.size, failed, fingerprint(all, variables))
     }
 
+    suspend fun hasFlows(): Boolean = flows.observeAll().first().isNotEmpty()
+
     /** Changes when a flow or a global is added, removed or edited: "has anything changed since the backup". */
     suspend fun currentFingerprint(): String =
         fingerprint(flows.observeAll().first(), globals.observeAll().first())
@@ -350,7 +352,7 @@ class BackupService @Inject constructor(
     }
 
     private suspend fun fingerprint(all: List<Flow>, variables: List<GlobalVariable>): String {
-        val text = all.map { "${it.id}:${it.updatedAt}" }.sorted() + variables.map { it.name }.sorted()
+        val text = all.map { "${it.id}:${it.updatedAt}" }.sorted() + variables.map { "${it.name}=${it.defaultValue}" }.sorted()
         return MessageDigest.getInstance("SHA-256").digest(text.joinToString("\n").toByteArray())
             .joinToString("") { "%02x".format(it) }
     }

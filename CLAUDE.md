@@ -268,7 +268,7 @@ ActionExecutor (interface)
 
 ### 匯入與檔案格式
 
-- **流程只有一種檔案：`.flow`（JSON）**。匯入入口只有檔案選擇器與外部開啟／分享，MacroDroid `.mdr` 另走轉換器。`.flowpack`、`.nexdemo`、圖片素材與圖片比對（IMAGE locator）已全數移除；選到 zip 會回「不支援」。`.nexdiag.zip` 只匯出（給外部 AI 診斷），App 不匯入。
+- **分享流程的檔案只有一種：`.flow`（JSON）**；整包備份另有 `.nexbackup`（`BackupCodec`／`BackupService`，還原的流程一律停用，沒密碼時不得含機密值）。`.flow` 的匯入入口只有檔案選擇器與外部開啟／分享，MacroDroid `.mdr` 另走轉換器。`.flowpack`、`.nexdemo`、圖片素材與圖片比對（IMAGE locator）已全數移除；選到 zip 會回「不支援」。`.nexdiag.zip` 只匯出（給外部 AI 診斷），App 不匯入。
 - **只有 schema 2**（`FlowSerializer.decode` 拒絕其他版本）。讀 1.x 的程式只有 `LegacyFlowUpgrade`／`LegacyFlowMigration`（升級路徑），不要在別處加相容分支。
 - 兩個 flavor 都收 v2；`supportsUiSteps`（github 版為真）只管錄製、定位編輯器與匯入時擋畫面步驟——不要另外加旗標或建構子參數。
 - **不要用版本號決定執行方式**：需不需要排隊、逾時、暫停看 `hasGuardedUiSteps`。

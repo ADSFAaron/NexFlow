@@ -38,6 +38,9 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import com.nexflow.data.backup.BackupRequests
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -103,6 +106,16 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
     // slides are spatial motion, fades are effects — same physics as component motion.
     val slideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // Asked from a banner or a notification: the backup lives on the Settings page.
+    val backupRequested by BackupRequests.export.collectAsState()
+    LaunchedEffect(backupRequested) {
+        if (backupRequested && navController.currentDestination?.route != Screen.Settings.route) {
+            navController.navigate(Screen.Settings.route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+            }
+        }
+    }
     NavHost(
         navController = navController,
         startDestination = Screen.Flows.route,

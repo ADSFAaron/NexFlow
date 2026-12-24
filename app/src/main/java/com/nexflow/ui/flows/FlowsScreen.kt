@@ -154,6 +154,8 @@ import com.nexflow.event.ImportPayload
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.prefs.ServiceEnabledPrefs
 import com.nexflow.prefs.UpgradeNoticePrefs
+import com.nexflow.prefs.BackupPrefs
+import com.nexflow.data.backup.BackupRequests
 import com.nexflow.ui.common.FlowIcons
 import com.nexflow.ui.common.PermissionSetupDialogs
 import com.nexflow.ui.common.SettingsDefaults
@@ -173,6 +175,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+
+/** Fewer than this is quicker to make again than to restore. */
+private const val BACKUP_HINT_FLOWS = 3
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -208,6 +213,10 @@ fun FlowsScreen(
         .isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val context = LocalContext.current
     LaunchedEffect(flowsLoaded) { if (flowsLoaded) upgradedFlows = UpgradeNoticePrefs.get(context) }
+    // Read again every time the page is shown, so it goes once a backup has been made.
+    var backupHint by remember {
+        mutableStateOf(BackupPrefs.lastBackup(context) == null && !BackupPrefs.hintDismissed(context))
+    }
     val resources = LocalResources.current
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -470,9 +479,23 @@ fun FlowsScreen(
                     item(key = "upgrade_notice") {
                         UpgradeNoticeBanner(
                             count = upgradedFlows,
+                            onBackup = BackupRequests::requestExport,
                             onDismiss = {
                                 UpgradeNoticePrefs.set(context, 0)
                                 upgradedFlows = 0
+                            },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                // Not on top of the upgrade notice, which offers the same button.
+                if (backupHint && upgradedFlows == 0 && currentFlows.size >= BACKUP_HINT_FLOWS) {
+                    item(key = "backup_hint") {
+                        BackupHintBanner(
+                            onBackup = BackupRequests::requestExport,
+                            onDismiss = {
+                                BackupPrefs.dismissHint(context)
+                                backupHint = false
                             },
                             modifier = Modifier.animateItem(),
                         )

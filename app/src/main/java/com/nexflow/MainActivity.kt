@@ -39,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.nexflow.data.backup.BackupRequests
+import com.nexflow.work.BackupReminderWorker
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.data.store.StoreRevocationChecker
@@ -195,6 +197,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleShareIntent(intent: Intent?) {
         intent ?: return
+        // The backup reminder notification. All it does is open the export dialog.
+        if (intent.getBooleanExtra(BackupReminderWorker.EXTRA_EXPORT_BACKUP, false)) BackupRequests.requestExport()
         val payload = try {
             when (intent.action) {
                 Intent.ACTION_VIEW -> intent.data?.contentDocument()

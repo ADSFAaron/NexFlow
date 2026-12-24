@@ -99,6 +99,9 @@ import com.nexflow.ui.flowimport.ImportViewModel
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.outlined.AccessibilityNew
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.BrightnessMedium
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -107,6 +110,11 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import com.nexflow.data.backup.BackupRequests
+import com.nexflow.prefs.BackupReminder
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -130,6 +138,7 @@ fun SettingsScreen(
     /** [focusItemId] opens that trigger/condition/action's settings on arrival. */
     onOpenFlow: (flowId: String, focusItemId: String?) -> Unit = { _, _ -> },
     importVm: ImportViewModel = hiltViewModel(),
+    backupVm: BackupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -215,6 +224,65 @@ fun SettingsScreen(
     }
 
     ImportReviewHost(importVm, onOpenItem = onOpenFlow)
+
+    val backup by backupVm.state.collectAsState()
+    var showReminderDialog by rememberSaveable { mutableStateOf(false) }
+    val backupSaver = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> backupVm.saveTo(uri) }
+    val backupPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(backupVm::openBackup) }
+    LaunchedEffect(backupVm) {
+        backupVm.events.collect { event ->
+            when (event) {
+                is BackupEvent.PickSaveLocation -> backupSaver.launch(event.fileName)
+                is BackupEvent.Failed -> snackbarHostState.showSnackbar(resources.getString(event.message))
+                is BackupEvent.Saved -> snackbarHostState.showSnackbar(
+                    if (event.failed.isEmpty()) {
+                        resources.getQuantityString(R.plurals.backup_saved, event.flowCount, event.flowCount)
+                    } else {
+                        resources.getString(R.string.backup_saved_partly, event.failed.joinToString())
+                    },
+                )
+            }
+        }
+    }
+    // The flow list's banner and the reminder notification land here.
+    val exportRequested by BackupRequests.export.collectAsState()
+    LaunchedEffect(exportRequested) {
+        if (exportRequested) {
+            BackupRequests.consumeExport()
+            backupVm.startExport()
+        }
+    }
+    BackupDialogs(
+        state = backup,
+        actions = BackupDialogActions(
+            dismiss = backupVm::dismissDialog,
+            createBackup = backupVm::createBackup,
+            unlock = backupVm::unlock,
+            restore = { choice ->
+                backupVm.restore(choice) { name -> resources.getString(R.string.backup_copy_name, name) }
+            },
+            enable = backupVm::enable,
+        ),
+    )
+    if (showReminderDialog) {
+        BackupReminderDialog(
+            current = backup.reminder,
+            onSelect = { reminder ->
+                showReminderDialog = false
+                backupVm.setReminder(reminder)
+                if (reminder != BackupReminder.OFF && !notifGranted &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+            onDismiss = { showReminderDialog = false },
+        )
+    }
 
 
     if (showAccessibilityDisclosure) {
@@ -533,7 +601,41 @@ fun SettingsScreen(
             }
 
             item {
-                SettingsGroup(stringResource(R.string.settings_section_import_export)) {
+                SettingsGroup(
+                    title = stringResource(R.string.settings_section_backup),
+                    footer = stringResource(R.string.backup_footer),
+                ) {
+                    item { shapes ->
+                        SettingsItem(
+                            shapes = shapes,
+                            title = stringResource(R.string.backup_export),
+                            summary = backup.lastBackup?.let { last ->
+                                val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                                    .format(Date(last.atMillis))
+                                pluralStringResource(R.plurals.backup_last, last.flowCount, date, last.flowCount)
+                            } ?: stringResource(R.string.backup_never),
+                            leading = { Icon(Icons.Outlined.Save, contentDescription = null) },
+                            onClick = backupVm::startExport,
+                        )
+                    }
+                    item { shapes ->
+                        SettingsItem(
+                            shapes = shapes,
+                            title = stringResource(R.string.backup_restore),
+                            summary = stringResource(R.string.backup_restore_desc),
+                            leading = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null) },
+                            onClick = { backupPicker.launch(arrayOf("*/*")) },
+                        )
+                    }
+                    item { shapes ->
+                        SettingsItem(
+                            shapes = shapes,
+                            title = stringResource(R.string.backup_reminder),
+                            summary = stringResource(backup.reminder.labelRes),
+                            leading = { Icon(Icons.Outlined.Alarm, contentDescription = null) },
+                            onClick = { showReminderDialog = true },
+                        )
+                    }
                     item { shapes ->
                         SettingsItem(
                             shapes = shapes,
