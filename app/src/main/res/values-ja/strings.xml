@@ -1414,4 +1414,5 @@
     <plurals name="backup_password_rule">
         <item quantity="other">%d 文字以上</item>
     </plurals>
+    <string name="backup_no_file_app">保存先を選ぶファイルアプリがありません。システムの「Files」アプリを有効にしてください。</string>
 </resources>

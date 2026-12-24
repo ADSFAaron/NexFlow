@@ -1414,4 +1414,5 @@
     <plurals name="backup_password_rule">
         <item quantity="other">至少 %d 个字符</item>
     </plurals>
+    <string name="backup_no_file_app">没有可以选择位置的文件应用，请启用系统的“文件”应用。</string>
 </resources>

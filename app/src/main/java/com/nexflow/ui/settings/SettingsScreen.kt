@@ -17,6 +17,7 @@ package com.nexflow.ui.settings
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -233,10 +234,19 @@ fun SettingsScreen(
     val backupPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let(backupVm::openBackup) }
+    // A phone whose Files app is disabled has nothing to answer the system's file screens.
+    fun openFileScreen(launch: () -> Unit) {
+        try {
+            launch()
+        } catch (_: ActivityNotFoundException) {
+            backupVm.saveTo(null)
+            scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.backup_no_file_app)) }
+        }
+    }
     LaunchedEffect(backupVm) {
         backupVm.events.collect { event ->
             when (event) {
-                is BackupEvent.PickSaveLocation -> backupSaver.launch(event.fileName)
+                is BackupEvent.PickSaveLocation -> openFileScreen { backupSaver.launch(event.fileName) }
                 is BackupEvent.Failed -> snackbarHostState.showSnackbar(resources.getString(event.message))
                 is BackupEvent.Saved -> snackbarHostState.showSnackbar(
                     if (event.failed.isEmpty()) {
@@ -624,7 +634,7 @@ fun SettingsScreen(
                             title = stringResource(R.string.backup_restore),
                             summary = stringResource(R.string.backup_restore_desc),
                             leading = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null) },
-                            onClick = { backupPicker.launch(arrayOf("*/*")) },
+                            onClick = { openFileScreen { backupPicker.launch(arrayOf("*/*")) } },
                         )
                     }
                     item { shapes ->

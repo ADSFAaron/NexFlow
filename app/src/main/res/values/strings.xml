@@ -1462,4 +1462,5 @@
         <item quantity="one">At least %d character</item>
         <item quantity="other">At least %d characters</item>
     </plurals>
+    <string name="backup_no_file_app">No file app is available to choose a location. Turn on the system Files app.</string>
 </resources>
