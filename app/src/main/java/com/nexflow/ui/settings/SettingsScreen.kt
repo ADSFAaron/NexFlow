@@ -265,7 +265,7 @@ fun SettingsScreen(
         ),
     )
     if (showReminderDialog) {
-        BackupReminderDialog(
+        BackupReminderSheet(
             current = backup.reminder,
             onSelect = { reminder ->
                 showReminderDialog = false
