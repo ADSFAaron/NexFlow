@@ -260,7 +260,7 @@
     <string name="settings_notif_access_required">“收到通知”触发器所需</string>
     <string name="settings_accessibility">无障碍服务</string>
     <string name="settings_accessibility_granted">已授予 — 应用启动触发器与截图已启用</string>
-    <string name="settings_accessibility_required">“应用启动”触发器与截图动作所需</string>
+    <string name="settings_accessibility_required">“应用启动”触发器与截图所需</string>
     <string name="accessibility_disclosure_title">启用无障碍服务</string>
     <string name="accessibility_disclosure_continue">前往设置</string>
 
@@ -293,7 +293,7 @@
     <string name="settings_adb">飞行模式（ADB）</string>
     <string name="settings_adb_granted">已授予 WRITE_SECURE_SETTINGS — 可静默切换</string>
     <string name="settings_adb_required">通过 ADB 运行一次以启用静默切换飞行模式：</string>
-    <string name="settings_adb_summary">通过 ADB 授权一次，即可静默切换飞行模式</string>
+    <string name="settings_adb_summary">通过 ADB 授权一次，即可静默切换</string>
     <string name="settings_command_copied">命令已复制到剪贴板</string>
     <string name="settings_copy_command">复制命令</string>
     <string name="settings_import_flow">导入流程</string>
