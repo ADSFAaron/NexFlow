@@ -355,7 +355,7 @@ class NexFlowDatabaseMigrationTest {
         assertEquals("the unreadable row is not counted", 2, converted)
 
         val db = Room.databaseBuilder(instrumentation.targetContext, NexFlowDatabase::class.java, TEST_DB)
-            .addMigrations(LegacyFlowMigration())
+            .addMigrations(LegacyFlowMigration(), RetiredFieldMigration { 15 })
             .build()
         try {
             val flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
@@ -410,6 +410,35 @@ class NexFlowDatabaseMigrationTest {
         }
     }
 
+    /** 9 to 10 keeps fields it does not know; 10 to 11 rewrites the ones early releases wrote. */
+    @Test
+    fun migrate10To11_replacesFieldsSchema2DoesNotHave() {
+        helper.createDatabase(TEST_DB, 10).use { db ->
+            db.insertV1Flow(id = "flow-volume", name = "Work")
+            db.execSQL(
+                "UPDATE flows SET schema_version = 2, actions = ? WHERE id = 'flow-volume'",
+                arrayOf<Any>(
+                    Json.encodeToString(
+                        listOf(
+                            ActionJson("a1", "VOLUME_ADJUST", strings("stream" to "MEDIA", "level" to "5"), 0, true),
+                            ActionJson("a2", "DELAY", strings("duration_ms" to "500"), 1, true),
+                        ),
+                    ),
+                ),
+            )
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 11, true, RetiredFieldMigration { 30 }).use { db ->
+            db.query("SELECT actions FROM flows WHERE id = 'flow-volume'").use { c ->
+                c.moveToFirst()
+                val actions = Json.decodeFromString<List<ActionJson>>(c.getString(0))
+                assertEquals(setOf("stream", "volume_percent"), actions[0].config.keys)
+                assertEquals(JsonPrimitive(17), actions[0].config["volume_percent"])
+                assertEquals(JsonPrimitive(500), actions[1].config["duration_value"])
+            }
+        }
+    }
+
     private fun strings(vararg fields: Pair<String, String>) =
         JsonObject(fields.associate { (key, value) -> key to JsonPrimitive(value) })
 
@@ -461,7 +490,7 @@ class NexFlowDatabaseMigrationTest {
             )
         }
 
-        helper.runMigrationsAndValidate(TEST_DB, LATEST_VERSION, true, LegacyFlowMigration()).close()
+        helper.runMigrationsAndValidate(TEST_DB, LATEST_VERSION, true, LegacyFlowMigration(), RetiredFieldMigration { 15 }).close()
 
         // Reopen through the real builder — this is the code path DatabaseModule uses, and it
         // makes Room compare the migrated database's identity hash against the latest schema. A hash
@@ -470,7 +499,7 @@ class NexFlowDatabaseMigrationTest {
             instrumentation.targetContext,
             NexFlowDatabase::class.java,
             TEST_DB,
-        ).addMigrations(LegacyFlowMigration()).build()
+        ).addMigrations(LegacyFlowMigration(), RetiredFieldMigration { 15 }).build()
 
         try {
             db.openHelper.readableDatabase
@@ -530,6 +559,6 @@ class NexFlowDatabaseMigrationTest {
 
     private companion object {
         const val TEST_DB = "nexflow-migration-test.db"
-        const val LATEST_VERSION = 10
+        const val LATEST_VERSION = 11
     }
 }

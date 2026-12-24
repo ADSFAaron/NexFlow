@@ -297,7 +297,6 @@
     <string name="settings_command_copied">命令已复制到剪贴板</string>
     <string name="settings_copy_command">复制命令</string>
     <string name="settings_import_flow">导入流程</string>
-    <string name="settings_import_flow_desc">选择 NexFlow JSON 或 MacroDroid .mdr 文件</string>
     <string name="settings_autostart">开机自动启动</string>
     <string name="settings_autostart_desc">设备重新启动后自动恢复自动化服务（服务开启时才生效）</string>
     <string name="settings_execution_toast">流程执行时显示提示</string>

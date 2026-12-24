@@ -1,5 +1,6 @@
 package com.nexflow.core.flowschema
 
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -56,6 +57,51 @@ class LegacyFlowUpgradeTest {
 
     private fun configErrors(flow: FlowJson) = FlowSchemaValidator.validate(flow)
         .filter { it.isError && (".config" in it.field || it.field.startsWith("requirements") || it.field.startsWith("execution")) }
+
+    @Test
+    fun `a volume step number becomes the percentage that lands on the same step`() {
+        // What the executor does with a percentage, on any scale a device reports.
+        fun steps(percent: Int, max: Int) = (percent / 100f * max).roundToInt()
+
+        for (max in 1..100) {
+            for (step in 0..max) {
+                val replaced = replace("VOLUME_ADJUST", config("stream" to "MEDIA", "level" to "$step"), max)
+                val percent = (replaced.getValue("volume_percent") as JsonPrimitive).content.toInt()
+                assertEquals(step, steps(percent, max), "step $step of $max")
+                assertEquals(setOf("stream", "volume_percent"), replaced.keys)
+            }
+        }
+    }
+
+    @Test
+    fun `retired fields are replaced by ones schema 2 accepts`() {
+        val volume = replace("VOLUME_ADJUST", config("stream" to "RING", "level" to "15"), max = 7)
+        assertEquals(JsonPrimitive(100), volume["volume_percent"])
+
+        val short = replace("DELAY", config("duration_ms" to "750"), max = 7)
+        assertEquals(JsonObject(mapOf("duration_value" to JsonPrimitive(750), "duration_unit" to JsonPrimitive("MS"))), short)
+
+        // Longer than the millisecond slider goes.
+        val long = replace("DELAY", config("duration_ms" to "90000"), max = 7)
+        assertEquals(JsonObject(mapOf("duration_value" to JsonPrimitive(90), "duration_unit" to JsonPrimitive("SEC"))), long)
+
+        for ((type, fields) in listOf("VOLUME_ADJUST" to volume, "DELAY" to short, "DELAY" to long)) {
+            val flow = LegacyFlowUpgrade.upgrade(flow(actions = listOf(action(type, fields))))
+            assertEquals(emptyList<ValidationError>(), configErrors(flow), type)
+        }
+    }
+
+    @Test
+    fun `a field already replaced wins, and other steps are not touched`() {
+        val both = replace("VOLUME_ADJUST", config("level" to "3", "volume_percent" to "40"), max = 15)
+        assertEquals(setOf("volume_percent"), both.keys)
+
+        val brightness = config("level" to "50", "brightness_unit" to "PCT")
+        assertEquals(brightness, replace("BRIGHTNESS_ADJUST", brightness, max = 15))
+    }
+
+    private fun replace(type: String, fields: JsonObject, max: Int) =
+        LegacyFlowUpgrade.replaceRetiredFields(action(type, fields), { max }).config
 
     @Test
     fun `every step keeps its text and passes schema 2, filled, blank or templated`() {

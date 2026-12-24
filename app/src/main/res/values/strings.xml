@@ -303,7 +303,6 @@
     <string name="settings_command_copied">Command copied to clipboard</string>
     <string name="settings_copy_command">Copy command</string>
     <string name="settings_import_flow">Import flow</string>
-    <string name="settings_import_flow_desc">Pick a NexFlow JSON or MacroDroid .mdr file</string>
     <string name="settings_autostart">Auto-start on boot</string>
     <string name="settings_autostart_desc">Resume the automation service after the device restarts (only while the service is switched on)</string>
     <string name="settings_execution_toast">Show a message when flows run</string>

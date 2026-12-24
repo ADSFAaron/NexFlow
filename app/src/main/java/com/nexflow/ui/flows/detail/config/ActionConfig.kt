@@ -206,24 +206,6 @@ private fun wallpaperTargets(context: Context) = listOf(
 // HTTP verbs are protocol tokens, not localizable.
 private val httpMethods = listOf("GET" to "GET", "POST" to "POST", "PUT" to "PUT", "DELETE" to "DELETE", "PATCH" to "PATCH")
 
-/**
- * The config as the editor should present it, for keys whose meaning has changed since a flow
- * may have been written.
- *
- * VOLUME_ADJUST stored an absolute step under `level`, chosen on a slider that only ever reached
- * 15 — so a saved 15 meant "all the way up" regardless of what the device's real maximum was.
- * Converting on that basis is the only reading the old editor supports, and it is what keeps a
- * flow the user merely opens and re-saves from dropping to a fraction of its intended volume.
- * The legacy key is dropped in the same breath so the two cannot disagree afterwards.
- */
-fun normalizeConfigForEditing(type: ActionType, config: Map<String, String>): Map<String, String> {
-    if (type != ActionType.VOLUME_ADJUST) return config
-    if (config.containsKey(VolumeActionExecutor.PERCENT_KEY)) return config
-    val legacy = config[VolumeActionExecutor.LEGACY_LEVEL_KEY]?.toIntOrNull() ?: return config
-    val percent = (legacy * 100 / VolumeActionExecutor.LEGACY_SLIDER_MAX).coerceIn(0, 100)
-    return config - VolumeActionExecutor.LEGACY_LEVEL_KEY + (VolumeActionExecutor.PERCENT_KEY to percent.toString())
-}
-
 fun ActionType.info(context: Context): ActionInfo = when (this) {
     ActionType.TOAST -> ActionInfo(
         context.getString(R.string.act_toast_label), Icons.Outlined.Chat, context.getString(R.string.act_toast_desc),
@@ -578,7 +560,7 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
         if (target != null) context.getString(R.string.sum_notification_tap, base, target) else base
     }
     ActionType.DELAY -> {
-        val v = config["duration_value"] ?: config["duration_ms"] ?: "0"
+        val v = config["duration_value"] ?: "0"
         val u = when (config["duration_unit"]) { "SEC" -> "s"; else -> "ms" }
         "$v$u"
     }
@@ -602,14 +584,7 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
                 else -> R.string.opt_media
             },
         )
-        // Read the same normalized view the editor shows. The volume value moved from an
-        // absolute step under `level` to a percentage under `volume_percent`; this line still
-        // asked for `level`, so every volume action — new ones included — summarised as "?".
-        // Going through normalizeConfigForEditing also means a flow written before the change
-        // reads as the percentage it will actually run at, without having to be re-saved first.
-        val percent = normalizeConfigForEditing(ActionType.VOLUME_ADJUST, config)[
-            VolumeActionExecutor.PERCENT_KEY,
-        ]
+        val percent = config[VolumeActionExecutor.PERCENT_KEY]
         context.getString(
             R.string.sum_stream_level,
             s,

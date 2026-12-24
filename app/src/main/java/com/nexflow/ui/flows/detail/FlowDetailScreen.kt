@@ -151,7 +151,6 @@ import com.nexflow.ui.flows.detail.config.configSummary
 import com.nexflow.ui.flows.detail.config.ActionKind
 import com.nexflow.ui.flows.detail.config.kind
 import com.nexflow.ui.flows.detail.config.info
-import com.nexflow.ui.flows.detail.config.normalizeConfigForEditing
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -1214,7 +1213,7 @@ private fun FlowDetailContent(
                     else -> ConfigDialog(
                         title = action.kind.info(context).label,
                         fields = action.kind.info(context).fields,
-                        initialValues = normalizeConfigForEditing(action.type, action.config),
+                        initialValues = action.config,
                         availableVariables = flowVariables,
                         onConfirm = { values ->
                             val fields = if (isScreenStep) ScreenGestures.complete(action.type.name, values) else values

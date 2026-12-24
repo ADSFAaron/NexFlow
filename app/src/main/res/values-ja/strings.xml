@@ -297,7 +297,6 @@
     <string name="settings_command_copied">コマンドをクリップボードにコピーしました</string>
     <string name="settings_copy_command">コマンドをコピー</string>
     <string name="settings_import_flow">フローをインポート</string>
-    <string name="settings_import_flow_desc">NexFlow JSON または MacroDroid .mdr ファイルを選択</string>
     <string name="settings_autostart">起動時に自動開始</string>
     <string name="settings_autostart_desc">端末の再起動後に自動化サービスを再開します（サービスがオンのときのみ）</string>
     <string name="settings_execution_toast">フロー実行時にメッセージを表示</string>

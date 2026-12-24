@@ -172,7 +172,7 @@ NexExposedMenu(expanded, onDismissRequest, items)
    描述「完整要做什麼」的 key 進 `ActionPolicy.LITERAL_ONLY_KEYS`、寫檔路徑要擋 `dataDir`、外部文字不直接當 regex 或算式。
    完整清單在 [CLAUDE.md](../CLAUDE.md) 的「已知的 API 陷阱」。
 2. **流程格式只有 schema 2**。唯一讀 1.x 的地方是 `LegacyFlowUpgrade`（`core/flow-schema`）和呼叫它的 Room migration
-   `LegacyFlowMigration`；MacroDroid 轉換器也借它產生 v2。其他地方不要再認得舊格式。
+   `LegacyFlowMigration`、`RetiredFieldMigration`（早期版本寫下、v2 沒有的步驟欄位；還原備份時也會換）；MacroDroid 轉換器也借它產生 v2。其他地方不要再認得舊格式。
    執行期不看版本號，看流程有沒有需要定位畫面的步驟（`hasGuardedUiSteps`）：有才排隊、限時、可暫停。
 3. **畫面操作需要解鎖**，鎖屏時會等到逾時並失敗，不繞過。
 4. **背景執行靠前景服務**，被省電機制掐住的路徑與驗證方法見 CLAUDE.md 的 Doze 檢查表。
