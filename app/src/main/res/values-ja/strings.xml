@@ -96,7 +96,7 @@
     <string name="fd_logic_any">いずれか</string>
     <string name="fd_logic_all">すべて</string>
     <plurals name="fd_logic_all_hint">
-        <item quantity="other">ALL：すべてのトリガーが %1$d 分以内に作動したときだけ実行されます。</item>
+        <item quantity="other">すべて：すべてのトリガーが %1$d 分以内に作動したときだけ実行されます。</item>
     </plurals>
     <string name="search_clear">検索をクリア</string>
     <string name="fd_nothing_matches">「%1$s」に一致する項目はありません</string>
@@ -300,7 +300,7 @@
     <string name="settings_autostart">起動時に自動開始</string>
     <string name="settings_autostart_desc">端末の再起動後に自動化サービスを再開します（サービスがオンのときのみ）</string>
     <string name="settings_execution_toast">フロー実行時にメッセージを表示</string>
-    <string name="settings_execution_toast_desc">実行中のフロー名を短く表示し、バックグラウンドでの無音実行を防ぎます</string>
+    <string name="settings_execution_toast_desc">バックグラウンドで動いたフローが分かるよう、名前を短く表示します</string>
     <string name="toast_flow_running">NexFlow ▶ %1$s</string>
     <string name="toast_flow_failed">NexFlow ✕ %1$s：%2$s</string>
     <string name="recording_start">操作を記録</string>
@@ -495,7 +495,7 @@
     <string name="log_retention_light">軽量</string>
     <string name="log_retention_standard">標準</string>
     <string name="log_retention_full">フル</string>
-    <string name="log_retention_extended">拡張</string>
+    <string name="log_retention_extended">最大</string>
     <string name="log_retention_detail">%1$s · %2$s</string>
     <plurals name="log_retention_days">
         <item quantity="other">%1$d 日</item>
@@ -678,16 +678,16 @@
     <string name="act_ui_tap_label">対象をタップ</string>
     <string name="act_ui_tap_desc">選択した画面上の対象をタップ</string>
     <string name="act_tap_desc">指定座標をタップ</string>
-    <string name="cfg_tap_x">X 座標(px)</string>
-    <string name="cfg_tap_y">Y 座標(px)</string>
+    <string name="cfg_tap_x">X 座標（px）</string>
+    <string name="cfg_tap_y">Y 座標（px）</string>
     <string name="cfg_tap_duration">長押し時間（ミリ秒、空欄なら軽くタップ）</string>
     <string name="cfg_info_tap_body">タップのシミュレートには NexFlow ユーザー補助サービスが必要です。座標は画面ピクセル単位で端末ごとに異なるため、手入力せず「スクリーンショットから座標を選ぶ」を使ってください。時間を長くすると長押しになります。</string>
     <string name="act_swipe_label">スワイプをシミュレート</string>
     <string name="act_swipe_desc">ある位置から別の位置へドラッグ</string>
-    <string name="cfg_swipe_x1">開始 X(px)</string>
-    <string name="cfg_swipe_y1">開始 Y(px)</string>
-    <string name="cfg_swipe_x2">終了 X(px)</string>
-    <string name="cfg_swipe_y2">終了 Y(px)</string>
+    <string name="cfg_swipe_x1">始点 X（px）</string>
+    <string name="cfg_swipe_y1">始点 Y（px）</string>
+    <string name="cfg_swipe_x2">終点 X（px）</string>
+    <string name="cfg_swipe_y2">終点 Y（px）</string>
     <string name="cfg_swipe_duration">スワイプ時間（ミリ秒、空欄なら 300）</string>
     <string name="cfg_info_swipe_body">スワイプのシミュレートには NexFlow ユーザー補助サービスが必要です。時間がアプリ側の速度になります。短ければフリック、長ければシークバーのようなゆっくりしたドラッグです。</string>
     <string name="cfg_pick_coordinate">スクリーンショットから座標を選ぶ</string>
@@ -837,7 +837,7 @@
     <string name="opt_notification">通知</string>
     <string name="opt_play">再生</string>
     <string name="opt_pause">一時停止</string>
-    <string name="opt_play_pause">再生/一時停止</string>
+    <string name="opt_play_pause">再生／一時停止</string>
     <string name="opt_every_day">毎日</string>
     <string name="opt_weekdays">平日のみ</string>
     <string name="opt_weekends">週末のみ</string>
@@ -1208,10 +1208,10 @@
     <string name="run_debug_step">ステップ実行</string>
     <string name="run_debug_run_to">指定ステップまで実行</string>
     <string name="run_debug_iteration">繰り返し %1$d 回目</string>
-    <string name="settings_export_capabilities">Flow の機能情報をエクスポート</string>
+    <string name="settings_export_capabilities">フローの機能情報をエクスポート</string>
     <string name="settings_export_capabilities_failed">Flow の機能情報をエクスポートできませんでした。</string>
     <string name="run_diag_export">診断をエクスポート</string>
-    <string name="run_diag_contents">エクスポートの前に以下のファイルを確認してください。Flow には今回の実行の設定値と初期値が含まれます。</string>
+    <string name="run_diag_contents">エクスポートの前に以下のファイルを確認してください。フローファイルには今回の実行の設定値と初期値が含まれます。</string>
     <string name="run_diag_save">診断を保存</string>
     <string name="run_diag_saved">診断をエクスポートしました。</string>
     <string name="run_diag_failed">診断をエクスポートできませんでした。</string>

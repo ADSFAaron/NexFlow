@@ -46,7 +46,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -308,7 +307,7 @@ internal val BackupReminder.labelRes: Int
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupReminderSheet(current: BackupReminder, onSelect: (BackupReminder) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, scrimColor = Color.Transparent) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(
             text = stringResource(R.string.backup_reminder),
             style = MaterialTheme.typography.titleLarge,

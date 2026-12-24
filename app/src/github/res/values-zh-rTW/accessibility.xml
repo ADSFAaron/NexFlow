@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_service_description">NexFlow 用此服務來：\n• 執行流程時點擊、滑動、長按\n• 錄製時記下你點選或輸入的元素（ID 與標籤）\n• 偵測前景 App，觸發「App 啟動」\n• 截圖動作時擷取畫面\n\n不會記錄密碼欄位，資料只留在裝置上。需你手動開啟才會運作。</string>
+    <string name="accessibility_service_description">NexFlow 用此服務來：\n• 執行流程時點擊、滑動、長按\n• 錄製時記下你點選或輸入的元件（ID 與標籤）\n• 偵測前景 App，觸發「App 啟動」\n• 截圖動作時擷取畫面\n\n不會記錄密碼欄位，資料只留在裝置上。需你手動開啟才會運作。</string>
 </resources>
