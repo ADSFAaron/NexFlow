@@ -1410,8 +1410,8 @@
     <string name="backup_hint_banner">Your flows are stored only on this phone. Back them up before you uninstall or lose it.</string>
     <string name="backup_action">Back up</string>
     <plurals name="backup_last">
-        <item quantity="one">Last backup: %1$s, %2$d flow</item>
-        <item quantity="other">Last backup: %1$s, %2$d flows</item>
+        <item quantity="one">Last backup: %1$s · %2$d\u00A0flow</item>
+        <item quantity="other">Last backup: %1$s · %2$d\u00A0flows</item>
     </plurals>
     <plurals name="backup_saved">
         <item quantity="one">Backed up %d flow</item>

@@ -203,7 +203,7 @@
     <string name="ai_step_searching_apps">インストール済みアプリを検索中…</string>
     <string name="ai_step_searching_shortcuts">アプリのショートカットを検索中…</string>
     <string name="ai_step_building_flow">フローを生成・検証中…</string>
-    <string name="ai_step_repairing">検証エラーを修正中(%1$d 回目)…</string>
+    <string name="ai_step_repairing">検証エラーを修正中（%1$d 回目）…</string>
     <string name="ai_step_retrying">AI サービスが混雑中のため再試行しています（%1$d/%2$d）…</string>
     <string name="ai_start_over">最初から</string>
     <string name="ai_start_over_desc">この会話を消去</string>
@@ -241,7 +241,7 @@
     <string name="ai_error_needs_responses">この OpenAI モデルは「その他のサービス」では使えません。OpenAI の新しい Responses API にのみ対応しているためです。設定でサービスを「OpenAI」に切り替えてください。</string>
     <string name="ai_error_refused">モデルがこのリクエストへの回答を拒否しました。言い方を変えて、もう一度お試しください。</string>
     <string name="ai_error_network">ネットワークエラー。接続を確認してもう一度お試しください。</string>
-    <string name="ai_error_generic">エラーが発生しました:%1$s</string>
+    <string name="ai_error_generic">エラーが発生しました：%1$s</string>
     <string name="ai_mic_content_desc">音声入力</string>
     <string name="ai_mic_stop_content_desc">音声入力を停止</string>
     <string name="ai_listening">聞き取り中…</string>
@@ -266,7 +266,7 @@
 
     <!-- 権限リマインダーのラベル (FlowPermissionChecker) -->
     <string name="perm_accessibility">ユーザー補助サービス</string>
-    <string name="perm_app_missing">アプリ未インストール:%1$s</string>
+    <string name="perm_app_missing">アプリ未インストール：%1$s</string>
     <string name="action_install">インストール</string>
     <string name="perm_notification_access">通知へのアクセス</string>
     <string name="perm_receive_sms">SMS の受信</string>
@@ -649,12 +649,12 @@
     <string name="trg_light_label">環境光</string>
     <string name="trg_light_desc">周囲がしきい値より暗く/明るくなったとき</string>
     <string name="cfg_sensitivity">感度</string>
-    <string name="opt_sens_low">低(強く振る)</string>
+    <string name="opt_sens_low">低（強く振る）</string>
     <string name="opt_sens_medium">中</string>
-    <string name="opt_sens_high">高(軽く振る)</string>
+    <string name="opt_sens_high">高（軽く振る）</string>
     <string name="opt_darker_than">より暗い</string>
     <string name="opt_brighter_than">より明るい</string>
-    <string name="cfg_lux_threshold">照度(ルクス)</string>
+    <string name="cfg_lux_threshold">照度（ルクス）</string>
 
     <!-- 条件のラベルと説明 -->
     <string name="cnd_time_range_label">時間帯</string>
@@ -680,7 +680,7 @@
     <string name="act_tap_desc">指定座標をタップ</string>
     <string name="cfg_tap_x">X 座標(px)</string>
     <string name="cfg_tap_y">Y 座標(px)</string>
-    <string name="cfg_tap_duration">長押し時間(ミリ秒、空欄なら軽くタップ)</string>
+    <string name="cfg_tap_duration">長押し時間（ミリ秒、空欄なら軽くタップ）</string>
     <string name="cfg_info_tap_body">タップのシミュレートには NexFlow ユーザー補助サービスが必要です。座標は画面ピクセル単位で端末ごとに異なるため、手入力せず「スクリーンショットから座標を選ぶ」を使ってください。時間を長くすると長押しになります。</string>
     <string name="act_swipe_label">スワイプをシミュレート</string>
     <string name="act_swipe_desc">ある位置から別の位置へドラッグ</string>
@@ -688,20 +688,20 @@
     <string name="cfg_swipe_y1">開始 Y(px)</string>
     <string name="cfg_swipe_x2">終了 X(px)</string>
     <string name="cfg_swipe_y2">終了 Y(px)</string>
-    <string name="cfg_swipe_duration">スワイプ時間(ミリ秒、空欄なら 300)</string>
+    <string name="cfg_swipe_duration">スワイプ時間（ミリ秒、空欄なら 300）</string>
     <string name="cfg_info_swipe_body">スワイプのシミュレートには NexFlow ユーザー補助サービスが必要です。時間がアプリ側の速度になります。短ければフリック、長ければシークバーのようなゆっくりしたドラッグです。</string>
     <string name="cfg_pick_coordinate">スクリーンショットから座標を選ぶ</string>
     <string name="cfg_pick_swipe_path">スクリーンショットからスワイプ経路を選ぶ</string>
     <string name="cp_title_tap">座標を選ぶ</string>
     <string name="cp_title_swipe">スワイプ経路を選ぶ</string>
-    <string name="cp_instructions">対象の画面をスクリーンショット(電源＋音量下)で撮り、ここでその画像を選んで、操作したい位置をタップしてください。</string>
+    <string name="cp_instructions">対象の画面をスクリーンショット（電源＋音量下）で撮り、ここでその画像を選んで、操作したい位置をタップしてください。</string>
     <string name="cp_pick_image">スクリーンショットを選択</string>
     <string name="cp_change_image">別のスクリーンショットを選択</string>
     <string name="cp_hint_tap">タップさせたい位置を画像上でタップしてください。</string>
     <string name="cp_hint_swipe_start">スワイプの開始位置を画像上でタップしてください。</string>
     <string name="cp_hint_swipe_end">次にスワイプの終了位置をタップしてください。</string>
-    <string name="cp_point_start">開始:%1$d, %2$d</string>
-    <string name="cp_point_end">終了:%1$d, %2$d</string>
+    <string name="cp_point_start">開始：%1$d, %2$d</string>
+    <string name="cp_point_end">終了：%1$d, %2$d</string>
     <string name="cp_aspect_warning">この画像は画面と縦横比が違います。切り抜かれているため座標がずれます。切り抜いていないスクリーンショットを使ってください。</string>
     <string name="cp_load_failed">この画像を読み込めませんでした。</string>
     <string name="cfg_info_shake_battery_body">このフローが有効な間、加速度センサーを継続的に監視するため、電池消費がやや増えます。不要なときはフローを無効にしてください。</string>
@@ -1297,13 +1297,13 @@
     <string name="store_submit_name">タイトル</string>
     <string name="store_submit_description">説明</string>
     <string name="store_submit_slug">ストア上の名前</string>
-    <string name="store_submit_slug_hint">ストアの URL に使われる名前です。例: home-wifi-share。英字・数字・ハイフンのみ、3〜50 文字。後から変更できません。</string>
+    <string name="store_submit_slug_hint">ストアの URL に使われる名前です。例：home-wifi-share。英字・数字・ハイフンのみ、3〜50 文字。後から変更できません。</string>
     <string name="store_submit_slug_preview">使用される名前：%1$s</string>
     <string name="store_submit_slug_short">3 文字以上にしてください。</string>
     <string name="store_submit_slug_long">50 文字以内にしてください。</string>
     <string name="store_submit_slug_chars">英字・数字・ハイフンのみ使えます。日本語や記号は使えません。</string>
     <string name="store_submit_tags">タグ（任意）</string>
-    <string name="store_submit_tags_hint">見つけやすくするための英単語です。例: home, wifi。カンマで区切ります（全角の「，」「、」や「;」も使えます）。タグ内の空白はハイフンになります。</string>
+    <string name="store_submit_tags_hint">見つけやすくするための英単語です。例：home, wifi。カンマで区切ります（全角の「，」「、」や「;」も使えます）。タグ内の空白はハイフンになります。</string>
     <string name="store_submit_tags_preview">使用されるタグ：%1$s</string>
     <string name="store_submit_tags_bad">使用できません：%1$s。タグは英字・数字・ハイフンのみ、30 文字以内です。</string>
     <string name="store_submit_tags_many">タグは 10 個までです。</string>
@@ -1375,7 +1375,7 @@
     <string name="backup_hint_banner">フローはこの端末にしか保存されていません。アンインストールや紛失の前にバックアップしてください。</string>
     <string name="backup_action">バックアップ</string>
     <plurals name="backup_last">
-        <item quantity="other">前回のバックアップ：%1$s、%2$d 件</item>
+        <item quantity="other">前回：%1$s · %2$d\u00A0件</item>
     </plurals>
     <plurals name="backup_saved">
         <item quantity="other">%d 件のフローをバックアップしました</item>
