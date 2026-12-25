@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
 import com.nexflow.data.backup.ConflictChoice
@@ -167,7 +168,8 @@ private fun EnableRow(flow: EnableCandidate, checked: Boolean, onCheckedChange: 
         Checkbox(checked = checked, onCheckedChange = null)
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(flow.name)
+            // Bounded so that a long name cannot push its own risks off the screen.
+            Text(flow.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
             flow.risks.forEach { risk ->
                 val label = risk.type.info(context).label
                 Text(

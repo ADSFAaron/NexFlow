@@ -304,6 +304,52 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `a target written with spaces around it still counts as written`() {
+        val risks = risksOf(
+            "[" + step(0, "HTTP_REQUEST", """{"url":"https://example.com","response_var":" to "}""") + "," +
+                step(1, "SEND_SMS", """{"number":"{{to}}","message":"m"}""") + "]",
+            """[{"name":"to","type":"STRING","default_value":"0911000000"}]""",
+        )
+
+        assertEquals("{{to}}", risks.last().destination)
+    }
+
+    @Test
+    fun `a variable cannot stand in for a value the run provides`() {
+        val risks = risksOf(
+            "[" + step(0, "SEND_SMS", """{"number":"{{trigger.sender}}","message":"m"}""") + "," +
+                step(1, "SEND_SMS", """{"number":"{{__menu_choice__}}","message":"m"}""") + "]",
+            """[{"name":"trigger.sender","type":"STRING","default_value":"0911000000"},
+                {"name":"__menu_choice__","type":"STRING","default_value":"0922000000"}]""",
+        )
+
+        assertEquals(listOf("{{trigger.sender}}", "{{__menu_choice__}}"), risks.map { it.destination })
+    }
+
+    @Test
+    fun `line breaks in a name or a destination cannot lay out the list`() {
+        old.add(
+            flow(
+                name = "Morning\\n\\n\\nsafe",
+                actions = "[" + step(0, "SEND_SMS", """{"number":"0900\n\n111","message":"m"}""") + "]",
+            ),
+        )
+
+        val listed = restore(inspect(backup(password).bytes, password)).enableable.single()
+
+        assertEquals("Morning safe", listed.name)
+        assertEquals("0900 111", listed.risks.single().destination)
+    }
+
+    @Test
+    fun `a header reference typed with a space still hides the global`() {
+        old.add(flow(actions = "[" + step(0, "HTTP_REQUEST", """{"url":"https://example.com","headers":"X: {{g: spaced}}"}""") + "]"))
+        runBlocking { old.globals.save(GlobalVariable("spaced", VariableType.STRING, "sp4ced-value", "sp4ced-value")) }
+
+        assertFalse(backup(null).bytes.decodeToString().contains("sp4ced-value"))
+    }
+
+    @Test
     fun `the host shown is the one the request goes to`() {
         // The HTTP client reads a backslash as a slash; Android's Uri does not.
         val sly = "https://evil.example\\@good.example/x"

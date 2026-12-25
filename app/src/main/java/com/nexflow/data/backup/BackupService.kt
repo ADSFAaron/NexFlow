@@ -227,21 +227,31 @@ class BackupService @Inject constructor(
         // A value a step overwrites would name one destination here and use another when it runs.
         val written = restored.flatMap { it.actions }
             .flatMap { action -> action.config.filterKeys { it in VARIABLE_TARGET_KEYS }.values }
+            .map { it.trim() }
             .toSet()
         // A step that only names its target when it runs could overwrite any of them.
         val anyWritten = written.any { "{{" in it }
         return enableable.map { flow ->
             val values = (globalValues + flow.variables.filterNot { it.askOnRun }.associate { it.name to it.defaultValue })
-                .filter { (name, value) -> !anyWritten && value.isNotBlank() && name !in written }
+                .filter { (name, value) ->
+                    !anyWritten && value.isNotBlank() && name !in written && !setByTheRun(name)
+                }
             val credentials = credentialVariables(flow)
             val shown = values.filterKeys { !FlowSecrets.isSecretName(it) && it !in credentials }
             val risks = flow.actions.sortedBy { it.order }
                 .filter { it.enabled && (it.type.name in StoreRisk.HIGH_RISK || it.type in ALSO_SHOWN) }
-                .map { FlowRisk(it.type, destination(it, values, shown)) }
+                .map { FlowRisk(it.type, destination(it, values, shown)?.onOneLine()) }
                 .distinct()
-            EnableCandidate(flow.id, flow.name, risks)
+            EnableCandidate(flow.id, flow.name.onOneLine(), risks)
         }.sortedBy { it.risks.isEmpty() }
     }
+
+    /** A declared default under one of these names says nothing about what the run will put there. */
+    private fun setByTheRun(name: String) =
+        name.startsWith(FlowInterpreter.TRIGGER_PREFIX) || name.startsWith("__")
+
+    /** Text from the file must not arrange the list it is shown in. */
+    private fun String.onOneLine() = replace(WHITESPACE, " ").trim()
 
     /**
      * A number or a host is where data goes, never a credential, so [values] fills it even from a
@@ -395,6 +405,7 @@ class BackupService @Inject constructor(
         (flow.triggers + flow.conditions + flow.actions)
             .flatMap(FlowSecrets::credentialTexts)
             .flatMap(ExpressionEvaluator::references)
+            .map { it.replace(SPACED_GLOBAL, FlowInterpreter.GLOBAL_PREFIX) }
             .toSet()
 
     private suspend fun restoreGlobals(backup: List<BackupGlobal>) {
@@ -496,6 +507,8 @@ class BackupService @Inject constructor(
             ActionType.OPEN_URL, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_LONG_PRESS,
         )
         val WEB_URL = Regex("^https?://", RegexOption.IGNORE_CASE)
+        val WHITESPACE = Regex("[\\s\\p{Z}\\p{C}]+")
+        val SPACED_GLOBAL = Regex("^g:\\s+")
 
         /** Config keys that name the variable a step writes to. */
         val VARIABLE_TARGET_KEYS = setOf("variable_name", "name", "response_var", "output_variable", "status_variable")
