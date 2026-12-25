@@ -25,9 +25,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -46,12 +48,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
 import com.nexflow.data.backup.ConflictChoice
+import com.nexflow.data.backup.EnableCandidate
+import com.nexflow.data.backup.RestoreOutcome
+import com.nexflow.ui.flows.detail.config.info
 import com.nexflow.prefs.BackupReminder
 import com.nexflow.ui.common.inContainerColors
 import java.text.DateFormat
@@ -85,37 +91,7 @@ fun BackupDialogs(state: BackupUiState, actions: BackupDialogActions) {
         BackupDialog.ExportPassword -> ExportDialog(actions)
         is BackupDialog.RestorePassword -> UnlockDialog(dialog.wrong, actions)
         is BackupDialog.Preview -> PreviewDialog(dialog.summary, actions)
-        is BackupDialog.Restored -> {
-            val outcome = dialog.outcome
-            val count = outcome.enableable.size
-            AlertDialog(
-                onDismissRequest = actions.dismiss,
-                title = { Text(stringResource(R.string.backup_restored_title)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(pluralStringResource(R.plurals.backup_restored_count, outcome.restored, outcome.restored))
-                        if (outcome.skipped > 0) {
-                            Text(pluralStringResource(R.plurals.backup_skipped_count, outcome.skipped, outcome.skipped))
-                        }
-                        if (count > 0) Text(pluralStringResource(R.plurals.backup_were_enabled, count, count))
-                    }
-                },
-                confirmButton = {
-                    if (count > 0) {
-                        TextButton(onClick = { actions.enable(outcome.enableable) }) {
-                            Text(pluralStringResource(R.plurals.backup_enable, count, count))
-                        }
-                    } else {
-                        TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.action_ok)) }
-                    }
-                },
-                dismissButton = if (count > 0) {
-                    { TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.backup_not_now)) } }
-                } else {
-                    null
-                },
-            )
-        }
+        is BackupDialog.Restored -> RestoredDialog(dialog.outcome, actions)
         is BackupDialog.Enabled -> AlertDialog(
             onDismissRequest = actions.dismiss,
             title = { Text(stringResource(R.string.backup_restored_title)) },
@@ -130,6 +106,77 @@ fun BackupDialogs(state: BackupUiState, actions: BackupDialogActions) {
             },
             confirmButton = { TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.action_ok)) } },
         )
+    }
+}
+
+@Composable
+private fun RestoredDialog(outcome: RestoreOutcome, actions: BackupDialogActions) {
+    val flows = outcome.enableable
+    var unticked by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val chosen = flows.map { it.id }.filterNot { it in unticked }
+    AlertDialog(
+        onDismissRequest = actions.dismiss,
+        title = { Text(stringResource(R.string.backup_restored_title)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                Text(pluralStringResource(R.plurals.backup_restored_count, outcome.restored, outcome.restored))
+                if (outcome.skipped > 0) {
+                    Text(pluralStringResource(R.plurals.backup_skipped_count, outcome.skipped, outcome.skipped))
+                }
+                if (flows.isNotEmpty()) {
+                    Text(pluralStringResource(R.plurals.backup_were_enabled, flows.size, flows.size))
+                    Column {
+                        flows.forEach { flow ->
+                            EnableRow(flow, checked = flow.id !in unticked) { checked ->
+                                unticked = if (checked) unticked - flow.id else unticked + flow.id
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (flows.isNotEmpty()) {
+                TextButton(onClick = { actions.enable(chosen) }, enabled = chosen.isNotEmpty()) {
+                    Text(pluralStringResource(R.plurals.backup_enable, chosen.size, chosen.size))
+                }
+            } else {
+                TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.action_ok)) }
+            }
+        },
+        dismissButton = if (flows.isNotEmpty()) {
+            { TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.backup_not_now)) } }
+        } else {
+            null
+        },
+    )
+}
+
+@Composable
+private fun EnableRow(flow: EnableCandidate, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(vertical = 8.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(flow.name)
+            flow.risks.forEach { risk ->
+                val label = risk.type.info(context).label
+                Text(
+                    text = risk.destination?.let { stringResource(R.string.backup_risk_line, label, it) } ?: label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -244,6 +291,9 @@ private fun PreviewDialog(summary: RestoreSummary, actions: BackupDialogActions)
                             R.plurals.backup_different_count, summary.differentCount, summary.differentCount,
                         ),
                     )
+                    summary.replaceNames.forEach { name ->
+                        Text("• $name", style = MaterialTheme.typography.bodySmall)
+                    }
                     Column {
                         ChoiceRow(R.string.backup_keep_both, choice == ConflictChoice.KEEP_BOTH) {
                             choice = ConflictChoice.KEEP_BOTH

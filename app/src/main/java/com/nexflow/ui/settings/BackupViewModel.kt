@@ -63,6 +63,8 @@ data class RestoreSummary(
     val differentCount: Int,
     val rejected: List<RejectedBackupFlow>,
     val secretsIncluded: Boolean,
+    /** The device's flows that "replace" would overwrite. */
+    val replaceNames: List<String> = emptyList(),
 )
 
 sealed interface BackupDialog {
@@ -207,6 +209,9 @@ class BackupViewModel @Inject constructor(
                     differentCount = result.count(BackupCandidate.Match.DIFFERENT),
                     rejected = result.rejected,
                     secretsIncluded = result.document.secretsIncluded,
+                    replaceNames = result.candidates
+                        .filter { it.match == BackupCandidate.Match.DIFFERENT }
+                        .mapNotNull { it.existingName },
                 ),
             ),
         )

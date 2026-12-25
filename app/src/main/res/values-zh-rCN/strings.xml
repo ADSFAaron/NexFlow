@@ -1368,6 +1368,7 @@
     <string name="backup_reason_ui_steps">这个版本无法运行屏幕操作步骤</string>
     <string name="backup_no_secrets">这个备份没有设密码，机密字段是空的，还原后需要重新填写。</string>
     <string name="backup_restored_off">还原的流程一律先停用。</string>
+    <string name="backup_risk_line">%1$s：%2$s</string>
     <string name="backup_restore_action">还原</string>
     <string name="backup_restored_title">还原完成</string>
     <string name="backup_not_now">先不要</string>

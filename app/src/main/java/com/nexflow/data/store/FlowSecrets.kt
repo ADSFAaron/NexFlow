@@ -47,6 +47,18 @@ class FlowSecrets @Inject constructor(private val store: StoreSecrets) {
         /** A variable called this holds a credential. */
         fun isSecretName(name: String): Boolean = VARIABLE_NAME.containsMatchIn(name)
 
+        /** The text of [step] where a credential goes, as written, so a `{{variable}}` there can be followed. */
+        fun credentialTexts(step: ConfiguredStep): List<String> =
+            step.configJson.flatMap { (key, element) ->
+                val text = (element as? JsonPrimitive)?.takeIf { it.isString }?.content
+                when {
+                    text == null -> emptyList()
+                    key in FieldPolicy.SECRET -> listOf(text)
+                    key in URL_KEYS -> urlSecrets(text)
+                    else -> emptyList()
+                }
+            }
+
         /** Mask of the credentials found in [flow] itself. */
         fun derive(flow: Flow, includePersonal: Boolean = false): SecretMask {
             val found = linkedSetOf<String>()
@@ -75,7 +87,7 @@ class FlowSecrets @Inject constructor(private val store: StoreSecrets) {
 
         private fun urlSecrets(url: String): List<String> {
             val out = mutableListOf<String>()
-            USERINFO.find(url)?.groupValues?.get(1)?.let { out += it.split(':') }
+            USERINFO.find(url)?.groupValues?.get(1)?.let { out += it.split(USERINFO_SEPARATOR) }
             QUERY_PARAM.findAll(url).forEach { m ->
                 if (PARAM_NAME.matches(m.groupValues[1])) out += m.groupValues[2]
             }
@@ -93,6 +105,9 @@ class FlowSecrets @Inject constructor(private val store: StoreSecrets) {
         /** Not coordinates: a number such as 25.04 would also be found inside other numbers. */
         private val PERSONAL_KEYS = setOf("number", "contact")
         private val USERINFO = Regex("""^[A-Za-z][A-Za-z0-9+.\-]*://([^/?#@]*)@""")
+
+        /** The `:` between a user and a password, not the one inside `{{g:name}}`. */
+        private val USERINFO_SEPARATOR = Regex(""":(?![^{}]*\}\})""")
         private val QUERY_PARAM = Regex("""[?&]([^=&#]+)=([^&#]*)""")
         private val PARAM_NAME = Regex(
             "(?i)(api[_-]?key|key|token|access[_-]?token|secret|password|pass|auth|sig|signature)",

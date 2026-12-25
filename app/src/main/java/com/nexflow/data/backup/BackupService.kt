@@ -17,7 +17,12 @@ package com.nexflow.data.backup
 
 import android.content.Context
 import android.util.Base64
+import androidx.core.net.toUri
 import com.nexflow.BuildConfig
+import com.nexflow.core.automation.interpreter.ExpressionEvaluator
+import com.nexflow.core.automation.interpreter.FlowInterpreter
+import com.nexflow.core.automation.model.Action
+import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.model.VariableType
@@ -29,12 +34,12 @@ import com.nexflow.core.flowschema.BackupFile
 import com.nexflow.core.flowschema.BackupFlow
 import com.nexflow.core.flowschema.BackupGlobal
 import com.nexflow.core.flowschema.BackupStoreInstall
-import com.nexflow.core.flowschema.FieldPolicy
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.LegacyFlowUpgrade
+import com.nexflow.core.flowschema.StoreRisk
 import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.core.flowschema.backupContent
@@ -79,6 +84,8 @@ class BackupCandidate(
     val wasEnabled: Boolean,
     val storeInstall: BackupStoreInstall?,
     val match: Match,
+    /** What the device calls the flow this one differs from. */
+    val existingName: String? = null,
 ) {
     enum class Match { NEW, IDENTICAL, DIFFERENT }
 }
@@ -93,8 +100,14 @@ class BackupInspection(
 
 enum class ConflictChoice { KEEP_BOTH, REPLACE }
 
+/** A step that reaches outside the app: what it is and, where the step says, to whom. */
+data class FlowRisk(val type: ActionType, val destination: String?)
+
+/** A restored flow that was on when backed up, with what to know before switching it on. */
+data class EnableCandidate(val id: String, val name: String, val risks: List<FlowRisk>)
+
 /** @param enableable restored flows that were on when the backup was made. All are off now. */
-data class RestoreOutcome(val restored: Int, val skipped: Int, val enableable: List<String>)
+data class RestoreOutcome(val restored: Int, val skipped: Int, val enableable: List<EnableCandidate>)
 
 data class EnableOutcome(val enabled: Int, val needAttention: Int)
 
@@ -175,7 +188,7 @@ class BackupService @Inject constructor(
         restoreGlobals(inspection.document.globals)
         var restored = 0
         var skipped = 0
-        val enableable = mutableListOf<String>()
+        val enableable = mutableListOf<Flow>()
         for (candidate in inspection.candidates) {
             var flow = candidate.flow
             var record = candidate.storeInstall
@@ -197,9 +210,46 @@ class BackupService @Inject constructor(
             }
             record?.let { installs.upsert(it.toEntity(flow.id)) }
             restored++
-            if (candidate.wasEnabled) enableable += flow.id
+            if (candidate.wasEnabled) enableable += flow
         }
-        RestoreOutcome(restored, skipped, enableable)
+        RestoreOutcome(restored, skipped, toEnable(enableable, inspection.candidates.map { it.flow }))
+    }
+
+    /**
+     * The file says which flows were on, and it may come from anyone: each is shown with what it
+     * sends and where before the user switches it on. Those that reach outside come first.
+     */
+    private suspend fun toEnable(enableable: List<Flow>, restored: List<Flow>): List<EnableCandidate> {
+        val globalValues = globals.currentValues().mapKeys { FlowInterpreter.GLOBAL_PREFIX + it.key }
+        // A value a step overwrites would name one destination here and use another when it runs.
+        val written = restored.flatMap { it.actions }
+            .flatMap { action -> action.config.filterKeys { it in VARIABLE_TARGET_KEYS }.values }
+            .toSet()
+        return enableable.map { flow ->
+            val values = (globalValues + flow.variables.filterNot { it.askOnRun }.associate { it.name to it.defaultValue })
+                .filter { (name, value) ->
+                    value.isNotBlank() && name !in written &&
+                        !FlowSecrets.isSecretName(name) && name !in credentialVariables(flow)
+                }
+            val risks = flow.actions.sortedBy { it.order }
+                .filter { it.enabled && (it.type.name in StoreRisk.HIGH_RISK || it.type == ActionType.OPEN_URL) }
+                .map { FlowRisk(it.type, destination(it, values)) }
+                .distinct()
+            EnableCandidate(flow.id, flow.name, risks)
+        }.sortedBy { it.risks.isEmpty() }
+    }
+
+    private fun destination(action: Action, values: Map<String, String>): String? {
+        val key = when (action.type) {
+            ActionType.SEND_SMS, ActionType.CALL_PHONE -> "number"
+            ActionType.HTTP_REQUEST, ActionType.OPEN_URL -> "url"
+            ActionType.WRITE_FILE -> "path"
+            else -> return null
+        }
+        val raw = action.config[key]?.takeIf { it.isNotBlank() } ?: return null
+        val text = ExpressionEvaluator.interpolate(raw, values)
+        if (key != "url") return text
+        return text.toUri().host?.takeIf { it.isNotBlank() && "{{" !in it } ?: text
     }
 
     /** Switches on what can run as it is. The rest keep their switch off, to be turned on one by one. */
@@ -219,9 +269,21 @@ class BackupService @Inject constructor(
     }
 
     private fun encode(flow: Flow, variables: List<GlobalVariable>, mask: SecretMask, secrets: Boolean): JsonObject {
-        val document = FlowExportDocument.of(flow, variables, mask, keepAnswers = secrets)
+        val export = FlowExportDocument.of(flow, variables, mask, keepAnswers = secrets)
+        val document = if (secrets) export else export.withoutCredentials(credentialVariables(flow))
         return Json.encodeToJsonElement(FlowJson.serializer(), document).jsonObject
     }
+
+    /**
+     * A `.flow` export keeps the defaults of the globals a flow declares; a backup without a password
+     * must not. Its own list of globals already carries the ones that are not secret.
+     */
+    private fun FlowJson.withoutCredentials(names: Set<String>): FlowJson = copy(
+        globalVariables = globalVariables.map { it.copy(defaultValue = "") },
+        variables = variables.map {
+            if (it.name in names && it.type == "STRING") it.copy(defaultValue = JsonPrimitive("")) else it
+        },
+    )
 
     private suspend fun candidate(entry: BackupFlow, variables: List<GlobalVariable>, secrets: Boolean): BackupCandidate {
         val decoded = FlowSerializer.decode(localPaths(entry.flow).toString()).getOrThrow()
@@ -252,7 +314,13 @@ class BackupService @Inject constructor(
             sameContent(existing, variables, json, secrets) -> BackupCandidate.Match.IDENTICAL
             else -> BackupCandidate.Match.DIFFERENT
         }
-        return BackupCandidate(flow, wasEnabled = decoded.enabled, storeInstall = entry.storeInstall, match = match)
+        return BackupCandidate(
+            flow,
+            wasEnabled = decoded.enabled,
+            storeInstall = entry.storeInstall,
+            match = match,
+            existingName = existing?.name,
+        )
     }
 
     /** [existing] is written the way the backup was, so blanked secrets do not read as a change. */
@@ -279,9 +347,10 @@ class BackupService @Inject constructor(
         mask: SecretMask,
         secrets: Boolean,
     ): List<BackupGlobal> {
-        val private = if (secrets) emptySet() else namesUsedAsSecrets(all)
+        val private = if (secrets) emptySet() else all.flatMap(::credentialVariables).toSet()
         return variables.map { v ->
-            val hidden = !secrets && (v.name in private || FlowSecrets.isSecretName(v.name))
+            val hidden = !secrets &&
+                (FlowInterpreter.GLOBAL_PREFIX + v.name in private || FlowSecrets.isSecretName(v.name))
             BackupGlobal(
                 name = v.name,
                 type = v.type.name,
@@ -291,11 +360,11 @@ class BackupService @Inject constructor(
         }
     }
 
-    /** Globals a flow puts in a request header: their values are credentials whatever they are called. */
-    private fun namesUsedAsSecrets(all: List<Flow>): Set<String> =
-        all.flatMap { it.triggers + it.conditions + it.actions }
-            .flatMap { step -> step.configJson.filterKeys { it in FieldPolicy.SECRET }.values }
-            .flatMap { value -> GLOBAL_REF.findAll(value.toString()).map { it.groupValues[1].trim() }.toList() }
+    /** The variables [flow] puts where a credential goes: their values are credentials whatever they are called. */
+    private fun credentialVariables(flow: Flow): Set<String> =
+        (flow.triggers + flow.conditions + flow.actions)
+            .flatMap(FlowSecrets::credentialTexts)
+            .flatMap(ExpressionEvaluator::references)
             .toSet()
 
     private suspend fun restoreGlobals(backup: List<BackupGlobal>) {
@@ -391,7 +460,9 @@ class BackupService @Inject constructor(
     private companion object {
         const val WALLPAPERS = "wallpapers"
         const val UNKNOWN_CONDITION = "UNKNOWN"
+
+        /** Config keys that name the variable a step writes to. */
+        val VARIABLE_TARGET_KEYS = setOf("variable_name", "name", "response_var", "output_variable", "status_variable")
         val WALLPAPER_NAME = Regex("^wp_[0-9a-fA-F-]{36}\\.img$")
-        val GLOBAL_REF = Regex("\\{\\{g:([^}]+)\\}\\}")
     }
 }
