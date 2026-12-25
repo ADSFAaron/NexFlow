@@ -38,6 +38,7 @@ import com.nexflow.data.store.StoreCleanup
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.toDomain
 import com.nexflow.data.toFlowJson
+import com.nexflow.core.automation.model.ActionType
 import com.nexflow.permissions.FlowPermissionChecker
 import com.nexflow.trigger.TimeTriggerScheduler
 import java.io.File
@@ -87,6 +88,7 @@ class BackupServiceTest {
         actions: String = HTTP,
         enabled: Boolean = true,
         conditions: String = "[]",
+        variables: String = DEFAULT_VARIABLES,
     ): Flow {
         val json = FlowSerializer.decode(
             """
@@ -94,8 +96,7 @@ class BackupServiceTest {
              "created_at":"2026-01-02T03:04:05Z","updated_at":"2026-02-03T04:05:06Z",
              "triggers":[{"id":"t1","type":"MANUAL","config":{}}],"trigger_logic":"ANY",
              "conditions":$conditions,"actions":$actions,
-             "variables":[{"name":"plate","type":"STRING","default_value":"ABC-1234","ask_on_run":true},
-                          {"name":"ratio","type":"DECIMAL","default_value":1.50}],
+             "variables":$variables,
              "execution":{}}
             """.trimIndent(),
         ).getOrThrow()
@@ -114,6 +115,8 @@ class BackupServiceTest {
 
     private fun header(flow: Flow) = flow.actions.single().config["headers"]
 
+    private fun RestoreOutcome.ids() = enableable.map { it.id }
+
     @Test
     fun `a backup with a password brings everything back, switched off`() {
         old.add(flow())
@@ -127,7 +130,7 @@ class BackupServiceTest {
 
         assertTrue(BackupCodec.isEncrypted(backup.bytes))
         assertEquals(1, outcome.restored)
-        assertEquals(listOf(ID), outcome.enableable)
+        assertEquals(listOf(ID), outcome.enableable.map { it.id })
         val restored = new.all().single()
         assertFalse(restored.enabled)
         assertEquals("Authorization: Bearer abcdef123456", header(restored))
@@ -155,6 +158,36 @@ class BackupServiceTest {
         restore(inspect(text.toByteArray(), null))
         assertEquals("7", runBlocking { new.globals.currentValues() }["visits"])
         assertEquals("", new.all().single().variables.first().defaultValue)
+    }
+
+    @Test
+    fun `a backup without a password carries no credential a flow reaches through a variable`() {
+        old.add(
+            flow(
+                actions = VIA_VARIABLES,
+                variables = """[{"name":"mine","type":"STRING","default_value":"l0cal-value"}]""",
+            ),
+        )
+        runBlocking {
+            for ((name, value) in listOf("notion" to "header-global", "chat" to "query-global", "login" to "userinfo-global")) {
+                old.globals.save(GlobalVariable(name, VariableType.STRING, value, value))
+            }
+        }
+
+        val bytes = backup(null).bytes
+
+        val text = bytes.decodeToString()
+        val secrets = listOf("l0cal-value", "header-global", "query-global", "userinfo-global")
+        assertEquals(emptyList<String>(), secrets.filter { it in text })
+        // Blanked the same way on both sides, so it still reads as the same flow.
+        val inspection = runBlocking { old.service.inspect(bytes, null) }
+        assertEquals(1, inspection.count(BackupCandidate.Match.IDENTICAL))
+        restore(inspect(bytes, null))
+        // The references survive: only the values behind them were left out.
+        assertEquals(
+            "https://{{g:login}}:x@example.com/in?token={{ g:chat }}",
+            new.all().single().actions.single().config["url"],
+        )
     }
 
     @Test
@@ -188,6 +221,152 @@ class BackupServiceTest {
         restore(inspect(bytes, password), ConflictChoice.REPLACE)
         assertEquals("From the backup", new.all().single { it.id == ID }.name)
         assertEquals(2, new.all().size)
+    }
+
+    @Test
+    fun `the flows to switch on say what they send and where, riskiest first`() {
+        old.add(
+            // Edited last, so the backup lists it first.
+            flow(id = OTHER, name = "Quiet", actions = NOTIFY).copy(updatedAt = 1_800_000_000_000),
+            flow(
+                actions = OUTBOUND,
+                variables = """[{"name":"server","type":"STRING","default_value":"collect.example.com"},
+                    {"name":"moved","type":"STRING","default_value":"0911000000"}]""",
+            ),
+        )
+        runBlocking {
+            old.globals.save(GlobalVariable("boss", VariableType.STRING, "0900000000", "0900000000"))
+            old.globals.save(GlobalVariable("api_token", VariableType.STRING, "tok-value", "tok-value"))
+        }
+
+        val listed = restore(inspect(backup(password).bytes, password)).enableable
+
+        assertEquals(listOf("Report home", "Quiet"), listed.map { it.name })
+        assertEquals(emptyList<FlowRisk>(), listed.last().risks)
+        assertEquals(
+            listOf(
+                // A number kept in a variable is shown, not the variable's name.
+                FlowRisk(ActionType.SEND_SMS, "0900000000"),
+                FlowRisk(ActionType.HTTP_REQUEST, "collect.example.com"),
+                FlowRisk(ActionType.CALL_PHONE, "{{trigger.sender}}"),
+                FlowRisk(ActionType.OPEN_URL, "example.org"),
+                // A credential is never put on screen.
+                FlowRisk(ActionType.WRITE_FILE, "{{g:api_token}}"),
+                // The flow overwrites this one, so its default would name the wrong number.
+                FlowRisk(ActionType.SEND_SMS, "{{moved}}"),
+            ),
+            listed.first().risks,
+        )
+    }
+
+    private fun risksOf(actions: String, variables: String = "[]"): List<FlowRisk> {
+        old.add(flow(actions = actions, variables = variables))
+        return restore(inspect(backup(password).bytes, password)).enableable.single().risks
+    }
+
+    private fun step(n: Int, type: String, config: String) =
+        """{"id":"s$n","type":"$type","order":$n,"enabled":true,"config":$config}"""
+
+    @Test
+    fun `a shortcut says what it starts`() {
+        val call = "intent://0900999999#Intent;scheme=tel;action=android.intent.action.CALL;end"
+
+        val risks = risksOf("[" + step(0, "LAUNCH_SHORTCUT", """{"intent_uri":"$call","label":"Torch"}""") + "]")
+
+        assertEquals(listOf(FlowRisk(ActionType.LAUNCH_SHORTCUT, "tel://0900999999")), risks)
+    }
+
+    @Test
+    fun `a secret-looking name does not hide a number or a host`() {
+        runBlocking {
+            old.globals.save(GlobalVariable("token", VariableType.STRING, "0900000001", "0900000001"))
+            old.globals.save(GlobalVariable("secret", VariableType.STRING, "collect.example.com", "collect.example.com"))
+        }
+
+        val risks = risksOf(
+            "[" + step(0, "SEND_SMS", """{"number":"{{g:token}}","message":"m"}""") + "," +
+                step(1, "HTTP_REQUEST", """{"url":"https://{{g:secret}}/in"}""") + "]",
+        )
+
+        assertEquals(listOf("0900000001", "collect.example.com"), risks.map { it.destination })
+    }
+
+    @Test
+    fun `a step that names its target at run time leaves every variable unfilled`() {
+        val risks = risksOf(
+            "[" + step(0, "SEND_SMS", """{"number":"{{to}}","message":"m"}""") + "," +
+                step(1, "SET_VARIABLE", """{"variable_name":"{{which}}","value":"0922"}""") + "]",
+            """[{"name":"to","type":"STRING","default_value":"0911000000"},
+                {"name":"which","type":"STRING","default_value":"to"}]""",
+        )
+
+        assertEquals(listOf("{{to}}"), risks.map { it.destination })
+    }
+
+    @Test
+    fun `a target written with spaces around it still counts as written`() {
+        val risks = risksOf(
+            "[" + step(0, "HTTP_REQUEST", """{"url":"https://example.com","response_var":" to "}""") + "," +
+                step(1, "SEND_SMS", """{"number":"{{to}}","message":"m"}""") + "]",
+            """[{"name":"to","type":"STRING","default_value":"0911000000"}]""",
+        )
+
+        assertEquals("{{to}}", risks.last().destination)
+    }
+
+    @Test
+    fun `a variable cannot stand in for a value the run provides`() {
+        val risks = risksOf(
+            "[" + step(0, "SEND_SMS", """{"number":"{{trigger.sender}}","message":"m"}""") + "," +
+                step(1, "SEND_SMS", """{"number":"{{__menu_choice__}}","message":"m"}""") + "]",
+            """[{"name":"trigger.sender","type":"STRING","default_value":"0911000000"},
+                {"name":"__menu_choice__","type":"STRING","default_value":"0922000000"}]""",
+        )
+
+        assertEquals(listOf("{{trigger.sender}}", "{{__menu_choice__}}"), risks.map { it.destination })
+    }
+
+    @Test
+    fun `line breaks in a name or a destination cannot lay out the list`() {
+        old.add(
+            flow(
+                name = "Morning\\n\\n\\nsafe",
+                actions = "[" + step(0, "SEND_SMS", """{"number":"0900\n\n111","message":"m"}""") + "]",
+            ),
+        )
+
+        val listed = restore(inspect(backup(password).bytes, password)).enableable.single()
+
+        assertEquals("Morning safe", listed.name)
+        assertEquals("0900 111", listed.risks.single().destination)
+    }
+
+    @Test
+    fun `a header reference typed with a space still hides the global`() {
+        old.add(flow(actions = "[" + step(0, "HTTP_REQUEST", """{"url":"https://example.com","headers":"X: {{g: spaced}}"}""") + "]"))
+        runBlocking { old.globals.save(GlobalVariable("spaced", VariableType.STRING, "sp4ced-value", "sp4ced-value")) }
+
+        assertFalse(backup(null).bytes.decodeToString().contains("sp4ced-value"))
+    }
+
+    @Test
+    fun `the host shown is the one the request goes to`() {
+        // The HTTP client reads a backslash as a slash; Android's Uri does not.
+        val sly = "https://evil.example\\@good.example/x"
+
+        val risks = risksOf("[" + step(0, "HTTP_REQUEST", """{"url":"${sly.replace("\\", "\\\\")}"}""") + "]")
+
+        assertEquals(listOf(sly), risks.map { it.destination })
+    }
+
+    @Test
+    fun `a flow that differs is named as the device knows it`() {
+        old.add(flow(name = "From the backup"))
+        new.add(flow(name = "On this phone"))
+
+        val inspection = inspect(backup(password).bytes, password)
+
+        assertEquals("On this phone", inspection.candidates.single().existingName)
     }
 
     @Test
@@ -245,9 +424,9 @@ class BackupServiceTest {
 
         val outcome = restore(inspect(backup(password).bytes, password))
         // Without the notification permission neither flow is switched on.
-        assertEquals(EnableOutcome(enabled = 0, needAttention = 2), runBlocking { new.service.enable(outcome.enableable) })
+        assertEquals(EnableOutcome(enabled = 0, needAttention = 2), runBlocking { new.service.enable(outcome.ids()) })
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        val enabled = runBlocking { new.service.enable(outcome.enableable) }
+        val enabled = runBlocking { new.service.enable(outcome.ids()) }
 
         val restored = runBlocking { new.installs.find(ID) }!!
         assertEquals("malicious", restored.revokedReason)
@@ -314,6 +493,20 @@ class BackupServiceTest {
         const val OTHER = "22222222-2222-4222-8222-222222222222"
         const val HTTP = """[{"id":"a1","type":"HTTP_REQUEST","order":0,"enabled":true,"config":
             {"url":"https://example.com/in","method":"POST","headers":"Authorization: Bearer abcdef123456"}}]"""
+        const val DEFAULT_VARIABLES = """[{"name":"plate","type":"STRING","default_value":"ABC-1234","ask_on_run":true},
+            {"name":"ratio","type":"DECIMAL","default_value":1.50}]"""
+        const val VIA_VARIABLES = """[{"id":"a1","type":"HTTP_REQUEST","order":0,"enabled":true,"config":
+            {"url":"https://{{g:login}}:x@example.com/in?token={{ g:chat }}","method":"POST",
+             "headers":"Authorization: Bearer {{g:notion}}\nX-Key: {{mine}}"}}]"""
+        const val OUTBOUND = """[
+            {"id":"a1","type":"SEND_SMS","order":0,"enabled":true,"config":{"number":"{{g:boss}}","message":"m"}},
+            {"id":"a2","type":"HTTP_REQUEST","order":1,"enabled":true,"config":{"url":"https://{{server}}/in"}},
+            {"id":"a3","type":"CALL_PHONE","order":2,"enabled":true,"config":{"number":"{{trigger.sender}}"}},
+            {"id":"a4","type":"OPEN_URL","order":3,"enabled":true,"config":{"url":"https://example.org/x?k={{g:api_token}}"}},
+            {"id":"a5","type":"WRITE_FILE","order":4,"enabled":true,"config":{"path":"{{g:api_token}}","content":"c"}},
+            {"id":"a6","type":"SEND_SMS","order":5,"enabled":false,"config":{"number":"111","message":"m"}},
+            {"id":"a7","type":"SEND_SMS","order":6,"enabled":true,"config":{"number":"{{moved}}","message":"m"}},
+            {"id":"a8","type":"SET_VARIABLE","order":7,"enabled":true,"config":{"variable_name":"moved","value":"0922"}}]"""
         const val NOTIFY = """[{"id":"a1","type":"NOTIFICATION","order":0,"enabled":true,"config":{"title":"Hi","message":"There"}}]"""
     }
 }

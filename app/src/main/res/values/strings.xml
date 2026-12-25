@@ -1404,6 +1404,8 @@
     <string name="backup_reason_ui_steps">This version cannot run screen steps</string>
     <string name="backup_no_secrets">This backup has no password, so secret fields are empty. Fill them in again after restoring.</string>
     <string name="backup_restored_off">Restored flows are switched off.</string>
+    <string name="backup_risk_line">%1$s: %2$s</string>
+    <string name="backup_risk_runtime">%1$s (decided when it runs)</string>
     <string name="backup_restore_action">Restore</string>
     <string name="backup_restored_title">Restore finished</string>
     <string name="backup_not_now">Not now</string>
