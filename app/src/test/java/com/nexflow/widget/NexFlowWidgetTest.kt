@@ -137,7 +137,7 @@ class NexFlowWidgetTest {
 
     private fun flow(id: String) = Flow(
         id = id,
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = id,
         description = "",
         author = null,

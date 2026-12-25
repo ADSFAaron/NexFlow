@@ -20,6 +20,8 @@ import com.nexflow.FlavorFeatures
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.ui.common.FlowIcons
+import com.nexflow.data.supportsUiSteps
+import com.nexflow.ui.flows.detail.config.ActionKind
 import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.info
 import java.util.Locale
@@ -88,9 +90,12 @@ object AiCatalog {
                 "- ${type.name}: ${info.description}${fieldsSpec(info.fields)}"
             }
         } else {
-            ActionType.entries.filter { it !in FlavorFeatures.hiddenActionTypes }.joinToString("\n") { type ->
-                val info = type.info(context)
-                "- ${type.name}: ${info.description}${fieldsSpec(info.fields)}"
+            val screenSteps = if (supportsUiSteps) ActionKind.screenKinds else emptyList()
+            val kinds = ActionType.entries.filter { it !in FlavorFeatures.hiddenActionTypes }.map { ActionKind(it) }
+            (kinds + screenSteps).joinToString("\n") { kind ->
+                val info = kind.info(context)
+                val name = if (kind.screen) AssistantSteps.nameOf(kind.type.name) else kind.type.name
+                "- $name: ${info.description}${fieldsSpec(info.fields)}"
             }
         }
 

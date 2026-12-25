@@ -79,7 +79,6 @@ fun MenuPickerSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        scrimColor = Color.Transparent,
         // A shade below the option cards, so the cards read as raised the way Settings rows do.
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {

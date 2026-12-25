@@ -51,7 +51,7 @@ class RecordingFlowBuilderTest {
     private val line = "jp.naver.line.android"
 
     private fun errors(flow: FlowJson) =
-        FlowSchemaValidator.validate(flow, flavor = "github", expectedVersion = 2).filter { it.isError }
+        FlowSchemaValidator.validate(flow, flavor = "github").filter { it.isError }
 
     @Test
     fun `switching to another app brings it forward without restarting it`() {
@@ -142,7 +142,7 @@ class RecordingFlowBuilderTest {
     fun `a recording validates on any app version at or above the minimum`() {
         val flow = build(parking)
         for (version in listOf("1.8.0", "1.9.0", "1.10.0", "2.0.0")) {
-            val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = version, expectedVersion = 2)
+            val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = version)
                 .filter { it.isError }
             assertEquals(emptyList<ValidationError>(), errors, version)
         }
@@ -151,7 +151,7 @@ class RecordingFlowBuilderTest {
     @Test
     fun `a recorded web form becomes a flow that passes import validation`() {
         val flow = build(parking)
-        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0", expectedVersion = 2)
+        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0")
             .filter { it.isError }
         assertEquals(emptyList<ValidationError>(), errors)
         assertEquals(
@@ -178,7 +178,7 @@ class RecordingFlowBuilderTest {
             RecordedStep.Start(chrome, "https://example.com/"),
             RecordedStep.SetText(chrome, RecordedNode(resourceId = "PlateNumber"), ""),
         ))
-        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0", expectedVersion = 2)
+        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0")
             .filter { it.isError }
         assertEquals(emptyList<ValidationError>(), errors)
         assertEquals(listOf(VariableJson("PlateNumber", "STRING", JsonPrimitive(""), askOnRun = true)), flow.variables)
@@ -189,7 +189,7 @@ class RecordingFlowBuilderTest {
     fun `ask on run survives a file round trip and is omitted when off`() {
         val flow = build(parking)
         val text = FlowSerializer.encode(flow)
-        assertEquals(flow.variables, FlowSerializer.decodeForVersion(text, 2).getOrThrow().variables)
+        assertEquals(flow.variables, FlowSerializer.decode(text).getOrThrow().variables)
         val plain = VariableJson("x", "STRING", JsonPrimitive(""))
         val encoded = FlowSerializer.encode(flow.copy(variables = listOf(plain)))
         assertTrue("ask_on_run" !in encoded && "prompt" !in encoded)
@@ -240,7 +240,7 @@ class RecordingFlowBuilderTest {
             RecordedStep.Tap(settings, RecordedNode(className = "android.widget.LinearLayout", childText = "網路和網際網路")),
             RecordedStep.Tap(settings, RecordedNode(resourceId = "android:id/title", text = "熱點和網際網路共用")),
         ))
-        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0", expectedVersion = 2)
+        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0")
             .filter { it.isError }
         assertEquals(emptyList<ValidationError>(), errors)
         assertTrue(flow.actions.none { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING })
@@ -267,7 +267,7 @@ class RecordingFlowBuilderTest {
             RecordedStep.Tap(settings, RecordedNode(className = "android.widget.LinearLayout", childText = "ADSFHOME", status = "已連線")),
             RecordedStep.Tap(settings, RecordedNode(resourceId = "com.android.settings:id/button4", text = "分享")),
         ))
-        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0", expectedVersion = 2)
+        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0")
             .filter { it.isError }
         assertEquals(emptyList<ValidationError>(), errors)
         val row = V2Actions.decode("UI_TAP", flow.actions[6].config, "tap") as UiTapConfig
@@ -293,7 +293,7 @@ class RecordingFlowBuilderTest {
                 checked = true,
             ),
         ))
-        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0", expectedVersion = 2)
+        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0")
             .filter { it.isError }
         assertEquals(emptyList<ValidationError>(), errors)
         val set = flow.actions.single { it.type == "UI_SET_CHECKED" }

@@ -80,11 +80,10 @@ class ShortcutRunActivity : ComponentActivity() {
         }
         val (flowId, proof) = payload
         lifecycleScope.launch {
-            val flow = repository.getById(flowId)
-            val approved = flow?.schemaVersion == 1 ||
-                flow?.schemaVersion == 2 && ShortcutApproval.allows(
-                    this@ShortcutRunActivity, flowId, proof,
-                )
+            // This activity is exported, so anything can send the intent. The proof is what
+            // says NexFlow built it; a flow id is only a name and proves nothing.
+            val approved = ShortcutApproval.allows(this@ShortcutRunActivity, flowId, proof) &&
+                repository.getById(flowId) != null
             if (approved && !isFinishing) {
                 hostRun(flowId, savedInstanceState)
             } else {

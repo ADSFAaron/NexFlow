@@ -20,9 +20,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.repository.FlowRepository
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.data.store.SecretMask
 import com.nexflow.prefs.AiPrefs
+import com.nexflow.testing.decodeV1
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -59,7 +59,7 @@ class AiChatSaveSecretsTest {
         AiPrefs.setApiKey(context, "AIza-test-key")
         val repository = mockk<FlowRepository>(relaxed = true)
         val vm = AiChatViewModel(SavedStateHandle(), session, repository, context)
-        val flow = FlowSerializer.decode(
+        val flow = decodeV1(
             """
             {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"",
              "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",

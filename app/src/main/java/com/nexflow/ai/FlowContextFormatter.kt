@@ -57,8 +57,21 @@ object FlowContextFormatter {
         } else {
             flow.actions.sortedBy { it.order }.forEachIndexed { index, action ->
                 val disabled = if (action.enabled) "" else " (disabled)"
-                appendLine("  ${index + 1}. ${action.type.name}$disabled config: ${action.configJson}")
+                val step = if (AssistantSteps.isKept(action.type.name, action.configJson)) {
+                    "${AssistantSteps.KEPT}$disabled config: {\"${AssistantSteps.REF}\":\"${action.id}\"}" +
+                        " — a ${action.type.name} step"
+                } else {
+                    "${AssistantSteps.nameOf(action.type.name, action.configJson)}$disabled config: ${action.configJson}"
+                }
+                appendLine("  ${index + 1}. $step")
             }
+        }
+        if (flow.actions.any { AssistantSteps.isKept(it.type.name, it.configJson) }) {
+            appendLine(
+                "${AssistantSteps.KEPT} stands for a screen step you cannot read or change. Send every one of " +
+                    "them back exactly once, with the same type and config, wherever it belongs in the order. " +
+                    "You cannot add or remove them; if asked to, say the user can do that in the flow editor.",
+            )
         }
 
         if (flow.variables.isNotEmpty()) {

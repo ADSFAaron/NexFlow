@@ -27,8 +27,7 @@ class DelayActionExecutor @Inject constructor() : ActionExecutor {
     override val supportedType = ActionType.DELAY
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
-        // New keys: duration_value + duration_unit. Fallback to legacy duration_ms.
-        val rawValue = action.config["duration_value"] ?: action.config["duration_ms"] ?: "0"
+        val rawValue = action.config["duration_value"] ?: "0"
         val resolved = resolveVariables(rawValue, variables)
         val value = resolved.toDoubleOrNull() ?: 0.0
         val unit = action.config["duration_unit"] ?: "MS"

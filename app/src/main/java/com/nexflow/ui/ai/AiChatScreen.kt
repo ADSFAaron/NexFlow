@@ -199,6 +199,7 @@ import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.aiGradientLoop
 import com.nexflow.ui.common.aiGradientTint
 import com.nexflow.ui.flows.detail.config.configSummary
+import com.nexflow.ui.flows.detail.config.ActionKind
 import com.nexflow.ui.flows.detail.config.info
 import java.io.File
 import java.time.Instant
@@ -1753,9 +1754,10 @@ internal fun FlowPreviewCard(
             PreviewStep(info.icon, info.label, type.configSummary(context, trigger.config.toStringMap()))
         }
         actions = flow.actions.sortedBy { it.order }.mapNotNull { action ->
-            val type = runCatching { ActionType.valueOf(action.type) }.getOrNull() ?: return@mapNotNull null
-            val info = type.info(context)
-            PreviewStep(info.icon, info.label, type.configSummary(context, action.config.toStringMap()))
+            val stored = runCatching { ActionType.valueOf(action.type) }.getOrNull() ?: return@mapNotNull null
+            val kind = ActionKind.of(stored, action.config)
+            val info = kind.info(context)
+            PreviewStep(info.icon, info.label, kind.configSummary(context, action.config.toStringMap()))
         }
     }
 
@@ -1902,10 +1904,10 @@ private fun previewStep(row: FlowDiffRow, context: Context, isTrigger: Boolean):
         label = type?.info(context)?.label ?: row.type
         summary = type?.configSummary(context, row.config.toStringMap()).orEmpty()
     } else {
-        val type = runCatching { ActionType.valueOf(row.type) }.getOrNull()
-        icon = type?.info(context)?.icon
-        label = type?.info(context)?.label ?: row.type
-        summary = type?.configSummary(context, row.config.toStringMap()).orEmpty()
+        val kind = runCatching { ActionType.valueOf(row.type) }.getOrNull()?.let { ActionKind.of(it, row.config) }
+        icon = kind?.info(context)?.icon
+        label = kind?.info(context)?.label ?: row.type
+        summary = kind?.configSummary(context, row.config.toStringMap()).orEmpty()
     }
     val changes = if (row.kind == DiffKind.CHANGED) {
         // Values as a person typed them: 50, not the JSON literal "50".

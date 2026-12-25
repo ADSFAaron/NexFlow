@@ -18,11 +18,13 @@ package com.nexflow.store.tools
 import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ConditionJson
 import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.GlobalVariableJson
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.core.flowschema.TriggerJson
+import com.nexflow.core.flowschema.requirementsFor
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
@@ -50,12 +52,13 @@ object Fixtures {
         conditions: List<ConditionJson> = emptyList(),
         globals: List<String> = emptyList(),
     ) = FlowJson(
-        schemaVersion = 1, id = uuid(), name = "Morning", description = "", tags = emptyList(),
+        schemaVersion = 2, id = uuid(), name = "Morning", description = "", tags = emptyList(),
         enabled = false, createdAt = "2026-01-01T00:00:00Z", updatedAt = "2026-01-01T00:00:00Z",
         triggers = triggers, triggerLogic = "ANY", conditions = conditions, actions = actions,
         variables = emptyList(),
         globalVariables = globals.map { GlobalVariableJson(it, "STRING", "") },
-    )
+        execution = FlowExecution(),
+    ).let { it.copy(requirements = catalog.requirementsFor(it)) }
 
     fun meta(slug: String = "good-morning", version: Int = 1, setup: List<SetupField> = emptyList()) = StoreMeta(
         slug = slug,

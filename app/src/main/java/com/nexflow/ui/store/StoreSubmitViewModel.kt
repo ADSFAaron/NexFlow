@@ -28,7 +28,6 @@ import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.data.FlowExportDocument
-import com.nexflow.data.store.SecretMask
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.store.tools.StoreValidator
 import com.nexflow.store.tools.SubmissionBuilder
@@ -123,7 +122,7 @@ class StoreSubmitViewModel @Inject constructor(
             val flow = flows.getById(flowId) ?: return@launch
             // The same document "Export" shares, so nothing the export keeps back (a store flow's
             // secrets, answers to "ask on run") can reach a public issue through here.
-            val mask = secrets.maskFor(flowId).takeIf { flow.schemaVersion == 1 } ?: SecretMask.NONE
+            val mask = secrets.maskFor(flowId)
             val document = builder.prepare(FlowExportDocument.of(flow, globals.observeAll().first(), mask))
             export = document
             _state.value = StoreSubmitState(

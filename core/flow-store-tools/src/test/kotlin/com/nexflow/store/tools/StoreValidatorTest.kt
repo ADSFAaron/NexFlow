@@ -16,6 +16,7 @@
 package com.nexflow.store.tools
 
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.FlowSource
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.store.tools.Fixtures.action
 import com.nexflow.store.tools.Fixtures.condition
@@ -23,6 +24,8 @@ import com.nexflow.store.tools.Fixtures.flow
 import com.nexflow.store.tools.Fixtures.meta
 import com.nexflow.store.tools.Fixtures.setup
 import com.nexflow.store.tools.Fixtures.trigger
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
@@ -51,14 +54,14 @@ class StoreValidatorTest {
         assertOk(report)
         assertEquals(listOf("github", "play"), report.flavors)
         assertEquals(emptyList<String>(), report.risks)
-        assertEquals(Fixtures.catalog.triggers.getValue("TIME").since, report.minAppVersion)
+        assertEquals(Fixtures.catalog.formatSince.getValue(2), report.minAppVersion)
     }
 
     @Test
     fun `minimum reader version includes both file format and features`() {
         val catalog = Fixtures.catalog
         val formatVersion = catalog.formatSince.getValue(2)
-        val flow = flow(actions = listOf(action("TOAST", "message" to "hi"))).copy(schemaVersion = 2)
+        val flow = flow(actions = listOf(action("TOAST", "message" to "hi")))
         assertEquals("1.8.0", formatVersion)
         assertEquals(formatVersion, check(flow).minAppVersion)
 
@@ -78,6 +81,32 @@ class StoreValidatorTest {
         assertOk(report)
         assertEquals(listOf("github"), report.flavors)
         assertEquals(listOf("SEND_SMS"), report.risks)
+    }
+
+    @Test
+    fun `coordinates are personal, so the installer types them`() {
+        val tap = action("UI_TAP", "x" to "540", "y" to "")
+        assertFails(check(flow(actions = listOf(tap))), "must be empty or a setup field")
+
+        val blank = action("UI_TAP", "x" to "", "y" to "")
+        val setups = listOf(setup("tap_x", "action", blank.id, "x"), setup("tap_y", "action", blank.id, "y"))
+        val report = check(flow(actions = listOf(blank)), meta(setup = setups))
+        assertOk(report)
+        assertEquals(listOf("github"), report.flavors)
+        assertEquals(listOf("UI_TAP"), report.risks)
+    }
+
+    @Test
+    fun `steps and authoring details the rules cannot read are refused`() {
+        assertFails(check(flow(actions = listOf(action("UI_WAIT")))), "does not take UI_WAIT steps")
+        assertFails(check(flow(actions = listOf(action("TEXT_TRANSFORM")))), "does not take TEXT_TRANSFORM steps")
+
+        val f = flow()
+        assertFails(check(f.copy(source = FlowSource(demonstrationId = "mine"))), "source: must be removed")
+        assertFails(
+            check(f.copy(execution = f.execution?.copy(allowedPackages = listOf("com.example.bank")))),
+            "allowed_packages: must be empty",
+        )
     }
 
     @Nested
@@ -220,7 +249,11 @@ class StoreValidatorTest {
     @Nested
     inner class Limits {
         private fun repeat(count: String) = flow(
-            actions = listOf(action("REPEAT_BLOCK", "count" to count), action("TOAST", "message" to "x"), action("END_REPEAT")),
+            actions = listOf(
+                action("REPEAT_BLOCK").copy(config = JsonObject(mapOf("count" to JsonPrimitive(count.toInt())))),
+                action("TOAST", "message" to "x"),
+                action("END_REPEAT"),
+            ),
         )
 
         @Test fun `a repeat of 100 passes`() = assertOk(check(repeat("100")))

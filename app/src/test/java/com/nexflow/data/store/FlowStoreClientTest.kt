@@ -51,7 +51,7 @@ class FlowStoreClientTest {
 
     private fun resource(name: String) = javaClass.getResourceAsStream("/flowstore/$name")!!.readBytes()
 
-    private fun index(generatedAt: String = "2026-12-03T00:00:00Z", version: Int = 1, flows: String = "[]") =
+    private fun index(generatedAt: String = "2026-12-03T00:00:00Z", version: Int = StoreIndex.CURRENT_VERSION, flows: String = "[]") =
         """{"index_version":$version,"generated_at":"$generatedAt","flows":$flows}""".toByteArray()
 
     private fun client(
@@ -147,6 +147,13 @@ class FlowStoreClientTest {
         assertEquals(StoreProblem.NEEDS_APP_UPDATE, load.problem)
     }
 
+    @Test
+    fun `an index of the old format is refused`() = runBlocking {
+        val load = client(handler = serving(index(version = 1))).loadIndex()
+        assertEquals(StoreProblem.MALFORMED, load.problem)
+        assertNull(load.index)
+    }
+
     // ---- caching, size ----
 
     @Test
@@ -209,9 +216,9 @@ class FlowStoreClientTest {
 
     @Test
     fun `a flow in a format this app cannot run is reported, not installed`() = runBlocking {
-        val v2 = resource("bedtime-quiet-1.json").decodeToString()
-            .replace("\"schema_version\": 1", "\"schema_version\": 2").toByteArray()
-        val load = client { respond(v2) }.loadBundle(entry(sha256 = sha256Hex(v2)))
+        val other = resource("bedtime-quiet-1.json").decodeToString()
+            .replace("\"schema_version\": 2", "\"schema_version\": 1").toByteArray()
+        val load = client { respond(other) }.loadBundle(entry(sha256 = sha256Hex(other)))
         assertEquals(StoreBundleLoad.Unreadable, load)
     }
 }

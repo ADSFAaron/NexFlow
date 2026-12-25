@@ -79,11 +79,11 @@ fun FlowJson.toDomain(forceDisabled: Boolean = true): AutomationFlow {
             )
         },
         actions = actions.map(ActionJson::toDomainAction),
-        metadata = if (schemaVersion == 2) FlowMetadata(
-            requirements = requireNotNull(requirements),
-            execution = requireNotNull(execution),
+        metadata = FlowMetadata(
+            requirements = requireNotNull(requirements) { "Flow requirements are missing" },
+            execution = requireNotNull(execution) { "Flow run settings are missing" },
             source = source,
-        ) else null,
+        ),
         variables = variables.map { vj ->
             Variable(
                 name = vj.name,
@@ -128,7 +128,7 @@ fun AutomationFlow.toFlowJson(): FlowJson = FlowJson(
         ConditionJson(it.id, it.type, it.configJson, it.negate)
     },
     actions = actions.map(Action::toActionJson),
-    variables = variables.map { it.toVariableJson(schemaVersion) },
+    variables = variables.map { it.toVariableJson() },
     requirements = metadata?.requirements,
     execution = metadata?.execution,
     source = metadata?.source,
@@ -155,14 +155,12 @@ internal fun Action.toActionJson(): ActionJson = ActionJson(
 )
 
 @OptIn(ExperimentalSerializationApi::class)
-internal fun Variable.toVariableJson(schemaVersion: Int): VariableJson {
-    val value = if (schemaVersion == 2) {
-        when (type) {
-            VariableType.STRING -> JsonPrimitive(defaultValue)
-            VariableType.INTEGER -> JsonPrimitive(defaultValue.toLong())
-            VariableType.BOOLEAN -> JsonPrimitive(defaultValue.toBooleanStrict())
-            VariableType.DECIMAL -> JsonUnquotedLiteral(defaultValue.toBigDecimal().toString())
-        }
-    } else JsonPrimitive(defaultValue)
+internal fun Variable.toVariableJson(): VariableJson {
+    val value = when (type) {
+        VariableType.STRING -> JsonPrimitive(defaultValue)
+        VariableType.INTEGER -> JsonPrimitive(defaultValue.toLong())
+        VariableType.BOOLEAN -> JsonPrimitive(defaultValue.toBooleanStrict())
+        VariableType.DECIMAL -> JsonUnquotedLiteral(defaultValue.toBigDecimal().toString())
+    }
     return VariableJson(name, type.name, value, askOnRun, prompt)
 }

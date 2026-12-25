@@ -49,7 +49,7 @@ class NfcBackgroundDispatchTest {
 
     private fun flow(enabled: Boolean, type: TriggerType) = Flow(
         id = "f-${type.name}-$enabled",
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = "test",
         description = "",
         author = null,
@@ -77,6 +77,9 @@ class NfcBackgroundDispatchTest {
         assertEquals("com.nexflow.nfc.NfcTagRunActivity", info.targetActivity)
         // Shipping it enabled would put every install back in tag dispatch, which is the bug.
         assertEquals(false, info.enabled)
+        // Exported, so without this any app could hand it a made-up tag and run the NFC flows.
+        // The system NFC service holds the permission; an ordinary app cannot.
+        assertEquals("android.permission.DISPATCH_NFC_MESSAGE", info.permission)
     }
 
     @Test

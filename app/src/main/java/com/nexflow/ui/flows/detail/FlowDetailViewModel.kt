@@ -29,6 +29,7 @@ import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.interpreter.FlowInterpreter
+import com.nexflow.core.automation.model.hasGuardedUiSteps
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.permissions.FlowPermissionChecker
@@ -438,7 +439,7 @@ class FlowDetailViewModel @Inject constructor(
     suspend fun saveRunAnswers(answers: Map<String, String>) = repository.saveRunAnswers(flowId, answers)
 
     fun runNow(): Boolean {
-        if (flow.value?.schemaVersion == 2) return flowEngine.requestUserRun(flowId)
+        if (flow.value?.hasGuardedUiSteps == true) return flowEngine.requestUserRun(flowId)
         if (_isRunning.value) return false
         runJob = viewModelScope.launch {
             _isRunning.value = true
@@ -459,7 +460,7 @@ class FlowDetailViewModel @Inject constructor(
     }
 
     fun debugRun(breakpoints: Set<String>): Boolean =
-        flow.value?.schemaVersion == 2 &&
+        flow.value?.hasGuardedUiSteps == true &&
             flowEngine.requestUserRun(flowId, RunDebugOptions(pauseBeforeFirstStep = true, breakpoints = breakpoints))
 
     fun stepRun() {
@@ -525,20 +526,19 @@ class FlowDetailViewModel @Inject constructor(
     }
 
     private fun edit(transform: Flow.() -> Flow) {
-        val current = flow.value ?: return
-        if (current.schemaVersion == 2) {
-            viewModelScope.launch {
-                try {
-                    repository.updateExisting(flowId) {
-                        it.transform().validateV2Edit().copy(updatedAt = System.currentTimeMillis())
-                    }
-                } catch (error: IllegalArgumentException) {
-                    _editRejected.emit(error.message.orEmpty())
+        if (flow.value == null) return
+        viewModelScope.launch {
+            try {
+                repository.updateExisting(flowId) {
+                    val next = it.transform()
+                    // A flow that looks for things on screen must stay runnable after every
+                    // edit. Any other saves as typed, half-filled steps included.
+                    val checked = if (it.hasGuardedUiSteps || next.hasGuardedUiSteps) next.validateV2Edit() else next
+                    checked.copy(updatedAt = System.currentTimeMillis())
                 }
+            } catch (error: IllegalArgumentException) {
+                _editRejected.emit(error.message.orEmpty())
             }
-        } else {
-            val updated = current.transform().copy(updatedAt = System.currentTimeMillis())
-            viewModelScope.launch { repository.save(updated) }
         }
     }
 

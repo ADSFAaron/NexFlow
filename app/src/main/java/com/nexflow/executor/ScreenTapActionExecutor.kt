@@ -34,12 +34,12 @@ import com.nexflow.core.automation.LogText
  * dispatchGesture. A longer `duration` turns the tap into a long press. Coordinates are
  * device-specific — flows using this are not portable across screen sizes.
  */
-class SimulateTapActionExecutor @Inject constructor(
+class ScreenTapActionExecutor @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val coordinator: GestureCoordinator,
 ) : ActionExecutor {
 
-    override val supportedType = ActionType.SIMULATE_TAP
+    override val supportedType = ActionType.UI_TAP
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
         val x = action.coordinate("x")
@@ -48,7 +48,7 @@ class SimulateTapActionExecutor @Inject constructor(
             return ActionResult.Failure(LogText.of("tap_coords"))
         }
         if (!GestureActionSupport.accessibilityEnabled(context)) {
-            return GestureActionSupport.accessibilityFailure(ActionType.SIMULATE_TAP)
+            return GestureActionSupport.accessibilityFailure(action.type)
         }
         val dispatched = GestureActionSupport.dispatch(
             coordinator,

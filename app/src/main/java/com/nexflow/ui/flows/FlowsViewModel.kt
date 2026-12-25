@@ -20,14 +20,20 @@ import androidx.lifecycle.viewModelScope
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.GlobalVariable
-import com.nexflow.data.local.entity.StoreInstallEntity
-import com.nexflow.data.store.StoreCleanup
 import com.nexflow.core.automation.model.Trigger
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
+import com.nexflow.core.automation.model.hasGuardedUiSteps
 import com.nexflow.core.automation.repository.FlowRepository
+import com.nexflow.core.flowschema.FlowCatalog
+import com.nexflow.core.flowschema.FlowExecution
+import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.requirementsFor
+import com.nexflow.data.local.entity.StoreInstallEntity
 import com.nexflow.data.saveRunAnswers
+import com.nexflow.data.store.StoreCleanup
+import com.nexflow.data.toFlowJson
 import com.nexflow.permissions.FlowPermissionChecker
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.permissions.PermissionSetup
@@ -36,6 +42,8 @@ import com.nexflow.permissions.PermissionSetupResult
 import com.nexflow.service.FlowEngine
 import com.nexflow.service.RunningFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -47,8 +55,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.UUID
-import javax.inject.Inject
 
 @HiltViewModel
 class FlowsViewModel @Inject constructor(
@@ -199,7 +205,7 @@ class FlowsViewModel @Inject constructor(
             // If something is missing, guide the user to grant it rather than running a flow
             // that would silently no-op (or throw). Otherwise run it now.
             if (!remindIfMissingPermissions(id, autoEnable = false)) {
-                if (repository.getById(id)?.schemaVersion == 2) {
+                if (repository.getById(id)?.hasGuardedUiSteps == true) {
                     flowEngine.requestUserRun(id)
                 } else if (flowEngine.runNow(id) == ExecutionStatus.SKIPPED) {
                     _runSkipped.tryEmit(Unit)
@@ -221,7 +227,7 @@ class FlowsViewModel @Inject constructor(
         viewModelScope.launch {
             val id = UUID.randomUUID().toString()
             val now = System.currentTimeMillis()
-            repository.save(
+            val draft =
                 Flow(
                     id = id,
                     schemaVersion = FlowSerializer.CURRENT_SCHEMA_VERSION,
@@ -243,8 +249,9 @@ class FlowsViewModel @Inject constructor(
                     conditions = emptyList(),
                     actions = emptyList(),
                     variables = emptyList(),
-                ),
-            )
+                )
+            val requirements = FlowCatalog.bundled.requirementsFor(draft.toFlowJson())
+            repository.save(draft.copy(metadata = FlowMetadata(requirements, FlowExecution())))
             _navigateToFlow.emit(id)
         }
     }

@@ -37,7 +37,7 @@ class ChatMessageSerializationTest {
     private val historySerializer = ListSerializer(GeminiContent.serializer())
 
     private val flow = FlowJson(
-        schemaVersion = 1,
+        schemaVersion = 2,
         id = "flow-1",
         name = "Drive mode",
         description = "Turns the volume up",

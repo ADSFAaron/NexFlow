@@ -20,6 +20,8 @@ import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.nexflow.service.ExecutionJournal
+import com.nexflow.prefs.BackupPrefs
+import com.nexflow.work.BackupReminderWorker
 import com.nexflow.work.LogPrunerWorker
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CancellationException
@@ -47,6 +49,7 @@ class NexFlowApplication : Application(), Configuration.Provider {
         super.onCreate()
         NotificationChannels.create(this)
         LogPrunerWorker.schedule(this)
+        BackupReminderWorker.schedule(this, BackupPrefs.reminder(this), keepExisting = true)
         startup.launch {
             try {
                 executionJournal.reconcile()

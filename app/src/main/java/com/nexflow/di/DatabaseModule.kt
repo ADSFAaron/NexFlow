@@ -17,6 +17,9 @@ package com.nexflow.di
 
 import android.content.Context
 import androidx.room.Room
+import com.nexflow.data.local.LegacyFlowMigration
+import com.nexflow.data.local.RetiredFieldMigration
+import com.nexflow.executor.VolumeActionExecutor
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.local.dao.ExecutionLogDao
 import com.nexflow.data.local.dao.ExecutionStepDao
@@ -25,6 +28,7 @@ import com.nexflow.data.local.dao.AiConversationDao
 import com.nexflow.data.local.dao.GlobalVariableDao
 import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.dao.VariableDao
+import com.nexflow.prefs.UpgradeNoticePrefs
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -43,6 +47,9 @@ object DatabaseModule {
             context,
             NexFlowDatabase::class.java,
             "nexflow.db",
+        ).addMigrations(
+            LegacyFlowMigration { UpgradeNoticePrefs.set(context, it) },
+            RetiredFieldMigration { stream -> VolumeActionExecutor.maxVolume(context, stream) },
         ).build()
 
     @Provides

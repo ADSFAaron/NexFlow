@@ -38,10 +38,11 @@ import com.nexflow.core.flowschema.ImportItemKind
 import com.nexflow.core.flowschema.ImportWarning
 import com.nexflow.core.flowschema.ImportWarnings
 import com.nexflow.core.flowschema.UnsupportedFlowSchemaVersion
+import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.core.macrodroid.MdrToFlowConverter
 import com.nexflow.core.macrodroid.parser.MdrParser
-import com.nexflow.data.supportsV2Flows
+import com.nexflow.data.supportsUiSteps
 import com.nexflow.data.toDomain
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -83,14 +84,10 @@ data class ImportResult(
 }
 
 @HiltViewModel
-class ImportViewModel internal constructor(
+class ImportViewModel @Inject constructor(
     private val repository: FlowRepository,
     private val globalVariableRepository: GlobalVariableRepository,
-    /** Whether this build can store a `schema_version: 2` flow; the file itself says which it is. */
-    private val acceptsV2: Boolean,
 ) : ViewModel() {
-    @Inject constructor(repository: FlowRepository, globalVariableRepository: GlobalVariableRepository) :
-        this(repository, globalVariableRepository, supportsV2Flows)
 
     private val _result = MutableStateFlow<ImportResult?>(null)
     val result: StateFlow<ImportResult?> = _result.asStateFlow()
@@ -119,7 +116,6 @@ class ImportViewModel internal constructor(
                 val conversionIssues = conversion.warnings.filterNot { it.code == ImportWarnings.TAP_SWIPE_GITHUB_ONLY }
                 val validationErrors = FlowSchemaValidator.validate(
                     flow, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME,
-                    expectedVersion = flow.schemaVersion,
                 )
                     .filter { it.isError }
                 if (conversionIssues.isNotEmpty() || validationErrors.isNotEmpty()) {
@@ -138,12 +134,9 @@ class ImportViewModel internal constructor(
 
     fun importFlowJson(content: String) {
         viewModelScope.launch {
-            // The file says which version it is. A build that cannot store v2 reads only v1, so a
-            // v2 file is named as such before anything in its body is looked at.
-            val decoded = if (acceptsV2) FlowSerializer.decodeAnyVersion(content) else FlowSerializer.decode(content)
-            val flowJson = decoded.getOrElse { e ->
-                if (e is UnsupportedFlowSchemaVersion && e.actualVersion == 2) {
-                    readFailure(R.string.flows_import_v2_unsupported)
+            val flowJson = FlowSerializer.decode(content).getOrElse { e ->
+                if (e is UnsupportedFlowSchemaVersion && e.actualVersion == 1) {
+                    readFailure(R.string.flows_import_v1_unsupported)
                 } else {
                     parseFailure(e)
                 }
@@ -158,9 +151,14 @@ class ImportViewModel internal constructor(
         fun warning(code: String, vararg args: String, itemKind: ImportItemKind? = null, itemId: String? = null) =
             ImportWarning(code, args.toList(), flowJson.id, flowJson.name, itemKind, itemId)
 
+        // Said in words before the validator says it in field names.
+        if (!supportsUiSteps && flowJson.actions.any { V2Actions.contains(it.type) }) {
+            readFailure(R.string.flows_import_v2_unsupported)
+            return
+        }
+
         val problems = FlowSchemaValidator.validate(
             flowJson, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME,
-            expectedVersion = flowJson.schemaVersion,
         ).filter { it.severity != ValidationError.Severity.STRICT }
         val (errors, schemaWarnings) = problems.partition { it.isError }
         // Refuse before touching anything: not even the globals it declares are created.

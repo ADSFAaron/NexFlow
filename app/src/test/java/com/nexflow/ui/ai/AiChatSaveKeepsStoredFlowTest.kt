@@ -30,11 +30,12 @@ import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.store.SecretMask
 import com.nexflow.prefs.AiPrefs
+import com.nexflow.testing.decodeV1
+import com.nexflow.testing.testMetadata
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,7 +90,7 @@ class AiChatSaveKeepsStoredFlowTest {
 
     private val stored = Flow(
         id = flowId,
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = "Old name",
         description = "Old description",
         author = "Someone",
@@ -111,10 +112,11 @@ class AiChatSaveKeepsStoredFlowTest {
         variables = listOf(
             Variable("who", VariableType.STRING, "world", askOnRun = true, prompt = "Who to greet?"),
         ),
+        metadata = testMetadata,
     )
 
     /** The model's answer to "change the first toast and keep the second one off". */
-    private val proposal = FlowSerializer.decode(
+    private val proposal = decodeV1(
         """
         {"schema_version":1,"id":"$flowId","name":"New name","description":"New description",
          "tags":[],"enabled":false,"created_at":"2026-12-20T00:00:00Z","updated_at":"2026-12-20T00:00:00Z",

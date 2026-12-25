@@ -34,6 +34,10 @@ data class UiTapConfig(
     override val target: TargetSpec? = null,
     @SerialName("allow_clickable_ancestor") val allowClickableAncestor: Boolean = false,
     @SerialName("allow_center_tap") val allowCenterTap: Boolean = false,
+    /** Screen pixels, for a step with no [target]; see [ScreenGestures]. */
+    val x: String? = null,
+    val y: String? = null,
+    val duration: String? = null,
 ) : TargetActionConfig
 
 @Serializable
@@ -88,7 +92,15 @@ data class UiScrollToConfig(
 enum class ScrollDirection { UP, DOWN, LEFT, RIGHT }
 
 @Serializable
-data class UiGestureConfig(val gesture: GestureSpec? = null) : V2ActionConfig
+data class UiGestureConfig(
+    val gesture: GestureSpec? = null,
+    /** A straight swipe in screen pixels, for a step with no [gesture]; see [ScreenGestures]. */
+    val x1: String? = null,
+    val y1: String? = null,
+    val x2: String? = null,
+    val y2: String? = null,
+    val duration: String? = null,
+) : V2ActionConfig
 
 @Serializable
 data class UiGlobalActionConfig(val action: GlobalAction) : V2ActionConfig

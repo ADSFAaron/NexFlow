@@ -15,7 +15,10 @@
  */
 package com.nexflow.ai
 
+import com.nexflow.core.flowschema.ActionJson
+import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.requirementsFor
 
 /**
  * Applies an assistant revision onto the flow it revises.
@@ -32,7 +35,24 @@ import com.nexflow.core.flowschema.FlowJson
 object FlowEditMerge {
 
     /** [existing] as stored (secrets real), [proposal] with its placeholders already restored. */
-    fun apply(existing: FlowJson, proposal: FlowJson): FlowJson = existing.copy(
+    fun apply(existing: FlowJson, proposal: FlowJson): FlowJson {
+        val merged = lay(existing, proposal)
+        return merged.copy(requirements = FlowCatalog.bundled.requirementsFor(merged))
+    }
+
+    /**
+     * A screen step is taken from the stored flow, not from the proposal's copy of it: the user may
+     * have rebound or deleted it since. The assistant only says where it goes and whether it is on.
+     */
+    private fun screenStepsFrom(existing: FlowJson, proposed: List<ActionJson>): List<ActionJson> {
+        val stored = existing.actions.associateBy { it.id }
+        return proposed.mapNotNull { action ->
+            if (!AssistantSteps.isKept(action.type, action.config)) return@mapNotNull action
+            stored[action.id]?.copy(order = action.order, enabled = action.enabled)
+        }
+    }
+
+    private fun lay(existing: FlowJson, proposal: FlowJson): FlowJson = existing.copy(
         name = proposal.name,
         description = proposal.description,
         // Left for the assistant to set; until it does, the flow keeps the one it has.
@@ -40,7 +60,7 @@ object FlowEditMerge {
         iconColor = proposal.iconColor ?: existing.iconColor,
         triggerLogic = proposal.triggerLogic,
         triggers = proposal.triggers,
-        actions = proposal.actions,
+        actions = screenStepsFrom(existing, proposal.actions),
         updatedAt = proposal.updatedAt,
     )
 }

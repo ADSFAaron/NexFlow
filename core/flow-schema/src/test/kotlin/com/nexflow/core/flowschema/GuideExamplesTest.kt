@@ -80,11 +80,11 @@ class GuideExamplesTest {
     }
 
     private fun assertImports(flow: FlowJson) {
-        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0", expectedVersion = 2)
+        val errors = FlowSchemaValidator.validate(flow, flavor = "github", appVersion = "1.8.0")
             .filter { it.isError }
         assertEquals(emptyList<ValidationError>(), errors)
         // Through the same decoder as an import, not only the in-memory model.
-        assertTrue(FlowSerializer.decodeForVersion(FlowSerializer.encode(flow), 2).isSuccess)
+        assertTrue(FlowSerializer.decode(FlowSerializer.encode(flow)).isSuccess)
     }
 
     /**

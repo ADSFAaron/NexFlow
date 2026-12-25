@@ -365,7 +365,7 @@ class FlowRecorder @Inject constructor(
         val id = UUID.randomUUID().toString()
         val json = buildFlow(recorded, id, emptySet())
         val errors = FlowSchemaValidator.validate(
-            json, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME, expectedVersion = 2,
+            json, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME,
         ).filter { it.isError }
         require(errors.isEmpty()) { errors.joinToString { it.field } }
         check(repository.insertIfAbsent(json.toDomain()))

@@ -23,7 +23,6 @@ import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
-import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.data.local.NexFlowDatabase
@@ -31,7 +30,11 @@ import com.nexflow.data.local.entity.FlowEntity
 import com.nexflow.data.local.entity.StoreInstallEntity
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
+import com.nexflow.testing.decodeV1
+import com.nexflow.testing.testMetadata
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -58,7 +61,7 @@ class StoreCleanupTest {
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, NexFlowDatabase::class.java).allowMainThreadQueries().build()
-        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao(), false)
+        flows = FlowRepositoryImpl(db, db.flowDao(), db.executionLogDao(), db.executionStepDao())
         globals = GlobalVariableRepositoryImpl(db.globalVariableDao())
         installer = StoreInstaller(flows, globals, db.storeInstallDao())
         cleanup = StoreCleanup(flows, globals, db.storeInstallDao())
@@ -72,7 +75,7 @@ class StoreCleanupTest {
         """{"slug":"home-counter","version":1,"languages":{"en":{"title":"Home counter"}}}""",
     )
 
-    private val flow = FlowSerializer.decode(
+    private val flow = decodeV1(
         """
         {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"Home counter","description":"",
          "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",
@@ -86,11 +89,12 @@ class StoreCleanupTest {
     private suspend fun install() = (installer.install(meta, flow, emptyMap()) as StoreInstaller.Result.Installed).flowId
 
     private fun other(vararg text: String) = Flow(
-        id = "other", schemaVersion = 1, name = "mine", description = "", author = null, tags = emptyList(),
+        id = "other", schemaVersion = 2, name = "mine", description = "", author = null, tags = emptyList(),
         enabled = false, createdAt = 0L, updatedAt = 0L, triggers = emptyList(), triggerLogic = TriggerLogic.ANY,
         conditions = emptyList(),
         actions = text.mapIndexed { i, t -> Action("x$i", ActionType.NOTIFICATION, mapOf("message" to t), i, true) },
         variables = emptyList(),
+        metadata = testMetadata,
     )
 
     @Test
@@ -190,9 +194,10 @@ class StoreCleanupTest {
     }
 
     private fun entity(id: String, name: String) = FlowEntity(
-        id = id, schemaVersion = 1, name = name, description = "", author = null, icon = null,
+        id = id, schemaVersion = 2, name = name, description = "", author = null, icon = null,
         iconColor = null, tags = "[]", enabled = false, createdAt = 1, updatedAt = 1, triggers = "[]",
-        triggerLogic = "ANY", conditions = "[]", actions = "[]", variables = "[]", metadataJson = null,
+        triggerLogic = "ANY", conditions = "[]", actions = "[]", variables = "[]",
+        metadataJson = Json.encodeToString(testMetadata),
     )
 
     private fun installRecord(flowId: String, slug: String, seq: Int) = StoreInstallEntity(

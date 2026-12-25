@@ -26,6 +26,7 @@ import com.nexflow.core.automation.model.ExecutionStep
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.data.local.NexFlowDatabase
+import com.nexflow.testing.testMetadata
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -62,10 +63,10 @@ class SaveExecutionLogTest {
     fun tearDown() = db.close()
 
     private fun flow(id: String) = Flow(
-        id = id, schemaVersion = 1, name = "F", description = "", author = null,
+        id = id, schemaVersion = 2, name = "F", description = "", author = null,
         icon = null, iconColor = null, tags = emptyList(), enabled = true,
         createdAt = 0L, updatedAt = 0L, triggers = emptyList(), triggerLogic = TriggerLogic.ANY,
-        conditions = emptyList(), actions = emptyList(), variables = emptyList(),
+        conditions = emptyList(), actions = emptyList(), variables = emptyList(), metadata = testMetadata,
     )
 
     private fun log(flowId: String) = ExecutionLog(

@@ -48,7 +48,7 @@ import com.nexflow.data.local.entity.VariableEntity
         RunJournalStepEntity::class,
         StoreInstallEntity::class,
     ],
-    version = 9,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -65,6 +65,8 @@ import com.nexflow.data.local.entity.VariableEntity
         // v9 adds store_installs.setup_targets and revoked_reason (Flow Store P4): new columns,
         // one with a default and one nullable.
         AutoMigration(from = 8, to = 9),
+        // 9 to 10 changes no table, only what is in them: see [LegacyFlowMigration].
+        // 10 to 11 likewise: see [RetiredFieldMigration].
     ],
 )
 abstract class NexFlowDatabase : RoomDatabase() {

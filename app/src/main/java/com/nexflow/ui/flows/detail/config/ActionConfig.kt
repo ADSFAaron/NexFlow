@@ -29,8 +29,8 @@ import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.DoNotDisturb
+import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.List
 import androidx.compose.material.icons.outlined.MergeType
 import androidx.compose.material.icons.outlined.Notifications
@@ -42,8 +42,8 @@ import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sms
-import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.SpeakerPhone
+import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.TravelExplore
@@ -52,10 +52,14 @@ import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nexflow.R
+import com.nexflow.core.automation.model.Action
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.core.flowschema.ScreenGestures
+import com.nexflow.executor.NotificationActionExecutor
 import com.nexflow.executor.OpenAppActionExecutor
 import com.nexflow.executor.VolumeActionExecutor
-import com.nexflow.core.automation.model.ActionType
-import com.nexflow.executor.NotificationActionExecutor
+import kotlinx.serialization.json.JsonObject
+import java.util.UUID
 
 data class ActionInfo(
     val label: String,
@@ -89,7 +93,7 @@ val ActionType.category: ActionCategory
 
         ActionType.VOLUME_ADJUST, ActionType.BRIGHTNESS_ADJUST,
         ActionType.DND_TOGGLE, ActionType.SCREENSHOT, ActionType.SET_WALLPAPER,
-        ActionType.SIMULATE_TAP, ActionType.SIMULATE_SWIPE, ActionType.SPEAKERPHONE, ActionType.UI_TAP,
+        ActionType.SPEAKERPHONE, ActionType.UI_TAP,
         ActionType.UI_QUERY, ActionType.UI_WAIT, ActionType.UI_ASSERT, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED,
         ActionType.UI_SCROLL_TO, ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE,
         ActionType.UI_GLOBAL_ACTION, ActionType.UI_WAIT_FOR_USER,
@@ -111,6 +115,82 @@ val ActionType.category: ActionCategory
         -> ActionCategory.FILES_DATA
     }
 
+/**
+ * What the editor offers, and what it names a step as. A UI_TAP or UI_GESTURE at raw coordinates
+ * ([screen], see [ScreenGestures]) is listed apart from the one that looks for an element: it has
+ * its own name, form and summary.
+ */
+data class ActionKind(val type: ActionType, val screen: Boolean = false) {
+    /** A new step of this kind, holding what its form collected. */
+    fun toAction(values: Map<String, String>, order: Int): Action = Action(
+        id = UUID.randomUUID().toString(),
+        type = type,
+        config = if (screen) ScreenGestures.complete(type.name, values) else values,
+        order = order,
+        enabled = true,
+    )
+
+    companion object {
+        val screenKinds = listOf(ActionKind(ActionType.UI_TAP, true), ActionKind(ActionType.UI_GESTURE, true))
+
+        fun of(type: ActionType, config: JsonObject) = ActionKind(type, ScreenGestures.matches(type.name, config))
+    }
+}
+
+val Action.kind: ActionKind get() = ActionKind.of(type, configJson)
+
+fun ActionKind.info(context: Context): ActionInfo = when {
+    !screen -> type.info(context)
+    type == ActionType.UI_TAP -> screenTapInfo(context)
+    else -> screenSwipeInfo(context)
+}
+
+fun ActionKind.configSummary(context: Context, config: Map<String, String>): String = when {
+    !screen -> type.configSummary(context, config)
+    type == ActionType.UI_TAP -> "(${config["x"] ?: "?"}, ${config["y"] ?: "?"})"
+    else -> "(${config["x1"] ?: "?"}, ${config["y1"] ?: "?"}) → (${config["x2"] ?: "?"}, ${config["y2"] ?: "?"})"
+}
+
+private fun screenTapInfo(context: Context) =
+    ActionInfo(
+        context.getString(R.string.act_tap_label), Icons.Outlined.TouchApp, context.getString(R.string.act_tap_desc),
+        listOf(
+            ConfigField.ScreenCoordinatePicker(
+                "_tap_picker", context.getString(R.string.cfg_pick_coordinate), xKey = "x", yKey = "y",
+            ),
+            ConfigField.TextInput("x", context.getString(R.string.cfg_tap_x), hint = "540"),
+            ConfigField.TextInput("y", context.getString(R.string.cfg_tap_y), hint = "1200"),
+            ConfigField.TextInput("duration", context.getString(R.string.cfg_tap_duration), hint = "50"),
+            ConfigField.InfoText(
+                "_tap_info",
+                context.getString(R.string.cfg_info_requirement_label),
+                context.getString(R.string.cfg_info_tap_body),
+            ),
+        ),
+    )
+
+private fun screenSwipeInfo(context: Context) =
+    ActionInfo(
+        context.getString(R.string.act_swipe_label), Icons.Outlined.Swipe,
+        context.getString(R.string.act_swipe_desc),
+        listOf(
+            ConfigField.ScreenCoordinatePicker(
+                "_swipe_picker", context.getString(R.string.cfg_pick_swipe_path),
+                xKey = "x1", yKey = "y1", endXKey = "x2", endYKey = "y2",
+            ),
+            ConfigField.TextInput("x1", context.getString(R.string.cfg_swipe_x1), hint = "540"),
+            ConfigField.TextInput("y1", context.getString(R.string.cfg_swipe_y1), hint = "1600"),
+            ConfigField.TextInput("x2", context.getString(R.string.cfg_swipe_x2), hint = "540"),
+            ConfigField.TextInput("y2", context.getString(R.string.cfg_swipe_y2), hint = "600"),
+            ConfigField.TextInput("duration", context.getString(R.string.cfg_swipe_duration), hint = "300"),
+            ConfigField.InfoText(
+                "_swipe_info",
+                context.getString(R.string.cfg_info_requirement_label),
+                context.getString(R.string.cfg_info_swipe_body),
+            ),
+        ),
+    )
+
 private fun toggleOptions(context: Context) = listOf(
     "ON" to context.getString(R.string.opt_on),
     "OFF" to context.getString(R.string.opt_off),
@@ -125,24 +205,6 @@ private fun wallpaperTargets(context: Context) = listOf(
 
 // HTTP verbs are protocol tokens, not localizable.
 private val httpMethods = listOf("GET" to "GET", "POST" to "POST", "PUT" to "PUT", "DELETE" to "DELETE", "PATCH" to "PATCH")
-
-/**
- * The config as the editor should present it, for keys whose meaning has changed since a flow
- * may have been written.
- *
- * VOLUME_ADJUST stored an absolute step under `level`, chosen on a slider that only ever reached
- * 15 — so a saved 15 meant "all the way up" regardless of what the device's real maximum was.
- * Converting on that basis is the only reading the old editor supports, and it is what keeps a
- * flow the user merely opens and re-saves from dropping to a fraction of its intended volume.
- * The legacy key is dropped in the same breath so the two cannot disagree afterwards.
- */
-fun normalizeConfigForEditing(type: ActionType, config: Map<String, String>): Map<String, String> {
-    if (type != ActionType.VOLUME_ADJUST) return config
-    if (config.containsKey(VolumeActionExecutor.PERCENT_KEY)) return config
-    val legacy = config[VolumeActionExecutor.LEGACY_LEVEL_KEY]?.toIntOrNull() ?: return config
-    val percent = (legacy * 100 / VolumeActionExecutor.LEGACY_SLIDER_MAX).coerceIn(0, 100)
-    return config - VolumeActionExecutor.LEGACY_LEVEL_KEY + (VolumeActionExecutor.PERCENT_KEY to percent.toString())
-}
 
 fun ActionType.info(context: Context): ActionInfo = when (this) {
     ActionType.TOAST -> ActionInfo(
@@ -396,22 +458,6 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
             ),
         ),
     )
-    ActionType.SIMULATE_TAP -> ActionInfo(
-        context.getString(R.string.act_tap_label), Icons.Outlined.TouchApp, context.getString(R.string.act_tap_desc),
-        listOf(
-            ConfigField.ScreenCoordinatePicker(
-                "_tap_picker", context.getString(R.string.cfg_pick_coordinate), xKey = "x", yKey = "y",
-            ),
-            ConfigField.TextInput("x", context.getString(R.string.cfg_tap_x), hint = "540"),
-            ConfigField.TextInput("y", context.getString(R.string.cfg_tap_y), hint = "1200"),
-            ConfigField.TextInput("duration", context.getString(R.string.cfg_tap_duration), hint = "50"),
-            ConfigField.InfoText(
-                "_tap_info",
-                context.getString(R.string.cfg_info_requirement_label),
-                context.getString(R.string.cfg_info_tap_body),
-            ),
-        ),
-    )
     ActionType.UI_TAP -> ActionInfo(
         context.getString(R.string.act_ui_tap_label), Icons.Outlined.TouchApp,
         context.getString(R.string.act_ui_tap_desc), emptyList(),
@@ -434,26 +480,6 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
         })
         ActionInfo(title, Icons.Outlined.TouchApp, title, emptyList())
     }
-    ActionType.SIMULATE_SWIPE -> ActionInfo(
-        context.getString(R.string.act_swipe_label), Icons.Outlined.Swipe,
-        context.getString(R.string.act_swipe_desc),
-        listOf(
-            ConfigField.ScreenCoordinatePicker(
-                "_swipe_picker", context.getString(R.string.cfg_pick_swipe_path),
-                xKey = "x1", yKey = "y1", endXKey = "x2", endYKey = "y2",
-            ),
-            ConfigField.TextInput("x1", context.getString(R.string.cfg_swipe_x1), hint = "540"),
-            ConfigField.TextInput("y1", context.getString(R.string.cfg_swipe_y1), hint = "1600"),
-            ConfigField.TextInput("x2", context.getString(R.string.cfg_swipe_x2), hint = "540"),
-            ConfigField.TextInput("y2", context.getString(R.string.cfg_swipe_y2), hint = "600"),
-            ConfigField.TextInput("duration", context.getString(R.string.cfg_swipe_duration), hint = "300"),
-            ConfigField.InfoText(
-                "_swipe_info",
-                context.getString(R.string.cfg_info_requirement_label),
-                context.getString(R.string.cfg_info_swipe_body),
-            ),
-        ),
-    )
     ActionType.SPEAKERPHONE -> ActionInfo(
         context.getString(R.string.act_speaker_label), Icons.Outlined.SpeakerPhone, context.getString(R.string.act_speaker_desc),
         listOf(
@@ -534,7 +560,7 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
         if (target != null) context.getString(R.string.sum_notification_tap, base, target) else base
     }
     ActionType.DELAY -> {
-        val v = config["duration_value"] ?: config["duration_ms"] ?: "0"
+        val v = config["duration_value"] ?: "0"
         val u = when (config["duration_unit"]) { "SEC" -> "s"; else -> "ms" }
         "$v$u"
     }
@@ -558,14 +584,7 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
                 else -> R.string.opt_media
             },
         )
-        // Read the same normalized view the editor shows. The volume value moved from an
-        // absolute step under `level` to a percentage under `volume_percent`; this line still
-        // asked for `level`, so every volume action — new ones included — summarised as "?".
-        // Going through normalizeConfigForEditing also means a flow written before the change
-        // reads as the percentage it will actually run at, without having to be re-saved first.
-        val percent = normalizeConfigForEditing(ActionType.VOLUME_ADJUST, config)[
-            VolumeActionExecutor.PERCENT_KEY,
-        ]
+        val percent = config[VolumeActionExecutor.PERCENT_KEY]
         context.getString(
             R.string.sum_stream_level,
             s,
@@ -598,12 +617,9 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
     ActionType.WRITE_FILE -> config["path"]?.take(40) ?: context.getString(R.string.sum_no_path)
     ActionType.SHARE -> config["text"]?.take(40) ?: context.getString(R.string.sum_no_text)
     ActionType.SCREENSHOT -> context.getString(R.string.sum_take_screenshot)
-    ActionType.SIMULATE_TAP -> "(${config["x"] ?: "?"}, ${config["y"] ?: "?"})"
     ActionType.UI_TAP, ActionType.UI_QUERY, ActionType.UI_WAIT, ActionType.UI_ASSERT,
     ActionType.TEXT_TRANSFORM, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_SCROLL_TO,
     ActionType.UI_LONG_PRESS, ActionType.UI_GESTURE, ActionType.UI_GLOBAL_ACTION, ActionType.UI_WAIT_FOR_USER -> info(context).label
-    ActionType.SIMULATE_SWIPE ->
-        "(${config["x1"] ?: "?"}, ${config["y1"] ?: "?"}) → (${config["x2"] ?: "?"}, ${config["y2"] ?: "?"})"
     ActionType.SPEAKERPHONE -> context.getString(
         if (config["state"]?.uppercase() == "OFF") R.string.opt_off else R.string.opt_on,
     )

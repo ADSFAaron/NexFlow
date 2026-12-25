@@ -303,7 +303,7 @@ class FlowEngineConditionTest {
         message: String = "hi",
     ) = Flow(
         id = "f1",
-        schemaVersion = 1,
+        schemaVersion = 2,
         name = "test",
         description = "",
         author = null,

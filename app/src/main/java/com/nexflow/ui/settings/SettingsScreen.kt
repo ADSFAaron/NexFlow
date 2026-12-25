@@ -17,12 +17,14 @@ package com.nexflow.ui.settings
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.text.format.DateUtils
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
@@ -76,7 +78,6 @@ import com.nexflow.prefs.LogRetentionOption
 import com.nexflow.prefs.LogRetentionPrefs
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -94,11 +95,12 @@ import com.nexflow.prefs.AiProvider
 import com.nexflow.prefs.AutoStartPrefs
 import com.nexflow.prefs.DetailedLogPrefs
 import com.nexflow.prefs.ExecutionFeedbackPrefs
-import com.nexflow.ui.flowimport.ImportReviewHost
-import com.nexflow.ui.flowimport.ImportViewModel
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.outlined.AccessibilityNew
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.BrightnessMedium
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -107,6 +109,9 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import com.nexflow.data.backup.BackupRequests
+import com.nexflow.prefs.BackupReminder
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -128,8 +133,7 @@ fun SettingsScreen(
     onGlobalVariablesClick: () -> Unit = {},
     onAiSettingsClick: () -> Unit = {},
     /** [focusItemId] opens that trigger/condition/action's settings on arrival. */
-    onOpenFlow: (flowId: String, focusItemId: String?) -> Unit = { _, _ -> },
-    importVm: ImportViewModel = hiltViewModel(),
+    backupVm: BackupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -207,14 +211,73 @@ fun SettingsScreen(
         }
     }
 
-    val filePicker = rememberLauncherForActivityResult(
+    val backup by backupVm.state.collectAsState()
+    var showReminderDialog by rememberSaveable { mutableStateOf(false) }
+    val backupSaver = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri -> backupVm.saveTo(uri) }
+    val backupPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        uri ?: return@rememberLauncherForActivityResult
-        importVm.importDocument(context.contentResolver, uri)
+    ) { uri -> uri?.let(backupVm::openBackup) }
+    // A phone whose Files app is disabled has nothing to answer the system's file screens.
+    fun openFileScreen(launch: () -> Unit) {
+        try {
+            launch()
+        } catch (_: ActivityNotFoundException) {
+            backupVm.saveTo(null)
+            scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.backup_no_file_app)) }
+        }
     }
-
-    ImportReviewHost(importVm, onOpenItem = onOpenFlow)
+    LaunchedEffect(backupVm) {
+        backupVm.events.collect { event ->
+            when (event) {
+                is BackupEvent.PickSaveLocation -> openFileScreen { backupSaver.launch(event.fileName) }
+                is BackupEvent.Failed -> snackbarHostState.showSnackbar(resources.getString(event.message))
+                is BackupEvent.Saved -> snackbarHostState.showSnackbar(
+                    if (event.failed.isEmpty()) {
+                        resources.getQuantityString(R.plurals.backup_saved, event.flowCount, event.flowCount)
+                    } else {
+                        resources.getString(R.string.backup_saved_partly, event.failed.joinToString())
+                    },
+                )
+            }
+        }
+    }
+    // The flow list's banner and the reminder notification land here.
+    val exportRequested by BackupRequests.export.collectAsState()
+    LaunchedEffect(exportRequested) {
+        if (exportRequested) {
+            BackupRequests.consumeExport()
+            backupVm.startExport()
+        }
+    }
+    BackupDialogs(
+        state = backup,
+        actions = BackupDialogActions(
+            dismiss = backupVm::dismissDialog,
+            createBackup = backupVm::createBackup,
+            unlock = backupVm::unlock,
+            restore = { choice ->
+                backupVm.restore(choice) { name -> resources.getString(R.string.backup_copy_name, name) }
+            },
+            enable = backupVm::enable,
+        ),
+    )
+    if (showReminderDialog) {
+        BackupReminderSheet(
+            current = backup.reminder,
+            onSelect = { reminder ->
+                showReminderDialog = false
+                backupVm.setReminder(reminder)
+                if (reminder != BackupReminder.OFF && !notifGranted &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+            onDismiss = { showReminderDialog = false },
+        )
+    }
 
 
     if (showAccessibilityDisclosure) {
@@ -237,10 +300,7 @@ fun SettingsScreen(
     }
 
     if (showLogRetentionDialog) {
-        ModalBottomSheet(
-            onDismissRequest = { showLogRetentionDialog = false },
-            scrimColor = Color.Transparent,
-        ) {
+        ModalBottomSheet(onDismissRequest = { showLogRetentionDialog = false }) {
             Text(
                 text = stringResource(R.string.settings_log_retention),
                 style = MaterialTheme.typography.titleLarge,
@@ -283,7 +343,7 @@ fun SettingsScreen(
     }
 
     if (showLanguageDialog) {
-        ModalBottomSheet(onDismissRequest = { showLanguageDialog = false }, scrimColor = Color.Transparent) {
+        ModalBottomSheet(onDismissRequest = { showLanguageDialog = false }) {
             Text(
                 text = stringResource(R.string.settings_language),
                 style = MaterialTheme.typography.titleLarge,
@@ -533,14 +593,45 @@ fun SettingsScreen(
             }
 
             item {
-                SettingsGroup(stringResource(R.string.settings_section_import_export)) {
+                SettingsGroup(
+                    title = stringResource(R.string.settings_section_backup),
+                    footer = stringResource(R.string.backup_footer),
+                ) {
                     item { shapes ->
                         SettingsItem(
                             shapes = shapes,
-                            title = stringResource(R.string.settings_import_flow),
-                            summary = stringResource(R.string.settings_import_flow_desc),
-                            leading = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
-                            onClick = { filePicker.launch(arrayOf("*/*")) },
+                            title = stringResource(R.string.backup_export),
+                            summary = backup.lastBackup?.let { last ->
+                                // The year is written only when it is not this one, which keeps
+                                // the summary on one line.
+                                val date = DateUtils.formatDateTime(
+                                    context,
+                                    last.atMillis,
+                                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or
+                                        DateUtils.FORMAT_ABBREV_MONTH,
+                                )
+                                pluralStringResource(R.plurals.backup_last, last.flowCount, date, last.flowCount)
+                            } ?: stringResource(R.string.backup_never),
+                            leading = { Icon(Icons.Outlined.Save, contentDescription = null) },
+                            onClick = backupVm::startExport,
+                        )
+                    }
+                    item { shapes ->
+                        SettingsItem(
+                            shapes = shapes,
+                            title = stringResource(R.string.backup_restore),
+                            summary = stringResource(R.string.backup_restore_desc),
+                            leading = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null) },
+                            onClick = { openFileScreen { backupPicker.launch(arrayOf("*/*")) } },
+                        )
+                    }
+                    item { shapes ->
+                        SettingsItem(
+                            shapes = shapes,
+                            title = stringResource(R.string.backup_reminder),
+                            summary = stringResource(backup.reminder.labelRes),
+                            leading = { Icon(Icons.Outlined.Alarm, contentDescription = null) },
+                            onClick = { showReminderDialog = true },
                         )
                     }
                 }

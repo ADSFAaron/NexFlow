@@ -32,14 +32,14 @@ import com.nexflow.core.automation.LogText
 /**
  * Drags one finger from (x1, y1) to (x2, y2) over `duration` ms. The duration is what the
  * receiving app reads as velocity: a fling needs a short one, a slow drag (e.g. a seek bar)
- * a long one. Like SIMULATE_TAP, coordinates are raw screen pixels and device-specific.
+ * a long one. Like a screen tap, coordinates are raw screen pixels and device-specific.
  */
-class SimulateSwipeActionExecutor @Inject constructor(
+class ScreenSwipeActionExecutor @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val coordinator: GestureCoordinator,
 ) : ActionExecutor {
 
-    override val supportedType = ActionType.SIMULATE_SWIPE
+    override val supportedType = ActionType.UI_GESTURE
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
         val x1 = action.coordinate("x1")
@@ -53,7 +53,7 @@ class SimulateSwipeActionExecutor @Inject constructor(
             return ActionResult.Failure(LogText.of("swipe_same_point"))
         }
         if (!GestureActionSupport.accessibilityEnabled(context)) {
-            return GestureActionSupport.accessibilityFailure(ActionType.SIMULATE_SWIPE)
+            return GestureActionSupport.accessibilityFailure(action.type)
         }
         val dispatched = GestureActionSupport.dispatch(
             coordinator,

@@ -275,6 +275,7 @@ dependencies {
     testRuntimeOnly(libs.junit5.platform.launcher)
     testRuntimeOnly(libs.junit5.vintage.engine)
     testImplementation(libs.mockk)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.turbine)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)

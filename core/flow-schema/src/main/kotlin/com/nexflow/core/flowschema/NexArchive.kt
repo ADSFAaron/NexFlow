@@ -202,11 +202,11 @@ object NexArchive {
             path.startsWith("nodes/") && mime == JSON
     }
 
-    /** The frozen flow is decoded by the schema version it declares, then checked like any import. */
+    /** The frozen flow is decoded and checked like any import. */
     private fun readDeclaredFlow(stage: File, manifest: NexArchiveManifest): FlowJson {
         val text = File(stage, checkNotNull(manifest.flowPath)).inputStream().use(FlowSerializer::readDocument)
-        val flow = FlowSerializer.decodeAnyVersion(text).getOrThrow()
-        val errors = FlowSchemaValidator.validate(flow, expectedVersion = flow.schemaVersion)
+        val flow = FlowSerializer.decode(text).getOrThrow()
+        val errors = FlowSchemaValidator.validate(flow)
             .filter(ValidationError::isError)
         require(errors.isEmpty()) { errors.joinToString("\n") { "${it.field}: ${it.message}" } }
         return flow

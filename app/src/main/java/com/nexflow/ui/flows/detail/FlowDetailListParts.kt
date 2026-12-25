@@ -319,7 +319,7 @@ internal fun <T : Any> SearchPickerSheet(
         entries.sortedBy { it.categoryOrder }.groupBy { it.categoryLabel }.toList()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, scrimColor = Color.Transparent) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxHeight(0.92f)

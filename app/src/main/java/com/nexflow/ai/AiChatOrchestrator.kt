@@ -138,13 +138,15 @@ class AiChatOrchestrator @Inject constructor(
         imageNames: List<String> = emptyList(),
         onProgress: (Progress) -> Unit = {},
         onDelta: (String) -> Unit = {},
+        /** The flow this conversation is revising, as the model was shown it; see [FlowDraftMapper]. */
+        base: FlowJson? = null,
     ): TurnResult {
         // A snapshot, not an index: the turn also trims old entries off the front, which would
         // leave any position we remembered pointing at the wrong element.
         val before = history.toList()
         val usage = TurnUsage()
         return try {
-            runTurn(text, imageNames, usage, onProgress, onDelta).also { result ->
+            runTurn(text, imageNames, usage, onProgress, onDelta, base).also { result ->
                 if (result is TurnResult.Failure) history.restore(before)
             }
         } catch (e: CancellationException) {
@@ -167,6 +169,7 @@ class AiChatOrchestrator @Inject constructor(
         turnUsage: TurnUsage,
         reportProgress: (Progress) -> Unit,
         onDelta: (String) -> Unit,
+        base: FlowJson?,
     ): TurnResult {
         // Remembered so a retry's "server busy" line can be replaced by whatever the loop was
         // doing before it, once the retried request gets through.
@@ -269,6 +272,7 @@ class AiChatOrchestrator @Inject constructor(
                             // A flow being edited may point at an app since uninstalled. That's
                             // the user's to fix; rejecting it would fail every edit of that flow.
                             isInstalled = { it in installed || it in preamble },
+                            base = base,
                         )
                         if (draft.isValid) {
                             Log.d(TAG, "create_flow validated: \"${draft.flow?.name}\"")

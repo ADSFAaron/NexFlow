@@ -96,7 +96,7 @@
     <string name="fd_logic_any">いずれか</string>
     <string name="fd_logic_all">すべて</string>
     <plurals name="fd_logic_all_hint">
-        <item quantity="other">ALL：すべてのトリガーが %1$d 分以内に作動したときだけ実行されます。</item>
+        <item quantity="other">すべて：すべてのトリガーが %1$d 分以内に作動したときだけ実行されます。</item>
     </plurals>
     <string name="search_clear">検索をクリア</string>
     <string name="fd_nothing_matches">「%1$s」に一致する項目はありません</string>
@@ -203,7 +203,7 @@
     <string name="ai_step_searching_apps">インストール済みアプリを検索中…</string>
     <string name="ai_step_searching_shortcuts">アプリのショートカットを検索中…</string>
     <string name="ai_step_building_flow">フローを生成・検証中…</string>
-    <string name="ai_step_repairing">検証エラーを修正中(%1$d 回目)…</string>
+    <string name="ai_step_repairing">検証エラーを修正中（%1$d 回目）…</string>
     <string name="ai_step_retrying">AI サービスが混雑中のため再試行しています（%1$d/%2$d）…</string>
     <string name="ai_start_over">最初から</string>
     <string name="ai_start_over_desc">この会話を消去</string>
@@ -253,14 +253,13 @@
     <string name="ai_error_needs_responses">この OpenAI モデルは「その他のサービス」では使えません。OpenAI の新しい Responses API にのみ対応しているためです。設定でサービスを「OpenAI」に切り替えてください。</string>
     <string name="ai_error_refused">モデルがこのリクエストへの回答を拒否しました。言い方を変えて、もう一度お試しください。</string>
     <string name="ai_error_network">ネットワークエラー。接続を確認してもう一度お試しください。</string>
-    <string name="ai_error_generic">エラーが発生しました:%1$s</string>
+    <string name="ai_error_generic">エラーが発生しました：%1$s</string>
     <string name="ai_mic_content_desc">音声入力</string>
     <string name="ai_mic_stop_content_desc">音声入力を停止</string>
     <string name="ai_listening">聞き取り中…</string>
     <string name="ai_voice_error">音声認識に失敗しました。もう一度お試しください。</string>
     <string name="ai_voice_unavailable">この端末では音声認識を利用できません。</string>
     <string name="settings_section_permissions">権限</string>
-    <string name="settings_section_import_export">インポート／エクスポート</string>
     <string name="settings_section_automation">自動化</string>
     <string name="settings_section_about">情報</string>
     <string name="settings_ui_driver_trial">ユーザー補助の試行</string>
@@ -279,7 +278,7 @@
 
     <!-- 権限リマインダーのラベル (FlowPermissionChecker) -->
     <string name="perm_accessibility">ユーザー補助サービス</string>
-    <string name="perm_app_missing">アプリ未インストール:%1$s</string>
+    <string name="perm_app_missing">アプリ未インストール：%1$s</string>
     <string name="action_install">インストール</string>
     <string name="perm_notification_access">通知へのアクセス</string>
     <string name="perm_receive_sms">SMS の受信</string>
@@ -304,17 +303,16 @@
     <string name="settings_dnd">サイレントモードへのアクセス</string>
     <string name="settings_dnd_required">サイレントモード切り替えアクションに必要</string>
     <string name="settings_adb">機内モード（ADB）</string>
-    <string name="settings_adb_granted">WRITE_SECURE_SETTINGS 許可済み — サイレント切り替えが有効</string>
-    <string name="settings_adb_required">ADB で一度実行すると機内モードをサイレントに切り替えられます：</string>
-    <string name="settings_adb_summary">ADB で一度許可すると機内モードをサイレントに切り替えられます</string>
+    <string name="settings_adb_granted">WRITE_SECURE_SETTINGS 許可済み — バックグラウンド切り替えが有効</string>
+    <string name="settings_adb_required">ADB で一度実行すると機内モードをバックグラウンドで切り替えられます：</string>
+    <string name="settings_adb_summary">ADB で一度許可すると機内モードをバックグラウンドで切り替えられます</string>
     <string name="settings_command_copied">コマンドをクリップボードにコピーしました</string>
     <string name="settings_copy_command">コマンドをコピー</string>
     <string name="settings_import_flow">フローをインポート</string>
-    <string name="settings_import_flow_desc">NexFlow JSON または MacroDroid .mdr ファイルを選択</string>
     <string name="settings_autostart">起動時に自動開始</string>
     <string name="settings_autostart_desc">端末の再起動後に自動化サービスを再開します（サービスがオンのときのみ）</string>
     <string name="settings_execution_toast">フロー実行時にメッセージを表示</string>
-    <string name="settings_execution_toast_desc">実行中のフロー名を短く表示し、バックグラウンドでの無音実行を防ぎます</string>
+    <string name="settings_execution_toast_desc">バックグラウンドで動いたフローが分かるよう、名前を短く表示します</string>
     <string name="toast_flow_running">NexFlow ▶ %1$s</string>
     <string name="toast_flow_failed">NexFlow ✕ %1$s：%2$s</string>
     <string name="recording_start">操作を記録</string>
@@ -509,7 +507,7 @@
     <string name="log_retention_light">軽量</string>
     <string name="log_retention_standard">標準</string>
     <string name="log_retention_full">フル</string>
-    <string name="log_retention_extended">拡張</string>
+    <string name="log_retention_extended">最大</string>
     <string name="log_retention_detail">%1$s · %2$s</string>
     <plurals name="log_retention_days">
         <item quantity="other">%1$d 日</item>
@@ -663,12 +661,12 @@
     <string name="trg_light_label">環境光</string>
     <string name="trg_light_desc">周囲がしきい値より暗く/明るくなったとき</string>
     <string name="cfg_sensitivity">感度</string>
-    <string name="opt_sens_low">低(強く振る)</string>
+    <string name="opt_sens_low">低（強く振る）</string>
     <string name="opt_sens_medium">中</string>
-    <string name="opt_sens_high">高(軽く振る)</string>
+    <string name="opt_sens_high">高（軽く振る）</string>
     <string name="opt_darker_than">より暗い</string>
     <string name="opt_brighter_than">より明るい</string>
-    <string name="cfg_lux_threshold">照度(ルクス)</string>
+    <string name="cfg_lux_threshold">照度（ルクス）</string>
 
     <!-- 条件のラベルと説明 -->
     <string name="cnd_time_range_label">時間帯</string>
@@ -692,30 +690,30 @@
     <string name="act_ui_tap_label">対象をタップ</string>
     <string name="act_ui_tap_desc">選択した画面上の対象をタップ</string>
     <string name="act_tap_desc">指定座標をタップ</string>
-    <string name="cfg_tap_x">X 座標(px)</string>
-    <string name="cfg_tap_y">Y 座標(px)</string>
-    <string name="cfg_tap_duration">長押し時間(ミリ秒、空欄なら軽くタップ)</string>
+    <string name="cfg_tap_x">X 座標（px）</string>
+    <string name="cfg_tap_y">Y 座標（px）</string>
+    <string name="cfg_tap_duration">長押し時間（ミリ秒、空欄なら軽くタップ）</string>
     <string name="cfg_info_tap_body">タップのシミュレートには NexFlow ユーザー補助サービスが必要です。座標は画面ピクセル単位で端末ごとに異なるため、手入力せず「スクリーンショットから座標を選ぶ」を使ってください。時間を長くすると長押しになります。</string>
     <string name="act_swipe_label">スワイプをシミュレート</string>
     <string name="act_swipe_desc">ある位置から別の位置へドラッグ</string>
-    <string name="cfg_swipe_x1">開始 X(px)</string>
-    <string name="cfg_swipe_y1">開始 Y(px)</string>
-    <string name="cfg_swipe_x2">終了 X(px)</string>
-    <string name="cfg_swipe_y2">終了 Y(px)</string>
-    <string name="cfg_swipe_duration">スワイプ時間(ミリ秒、空欄なら 300)</string>
+    <string name="cfg_swipe_x1">始点 X（px）</string>
+    <string name="cfg_swipe_y1">始点 Y（px）</string>
+    <string name="cfg_swipe_x2">終点 X（px）</string>
+    <string name="cfg_swipe_y2">終点 Y（px）</string>
+    <string name="cfg_swipe_duration">スワイプ時間（ミリ秒、空欄なら 300）</string>
     <string name="cfg_info_swipe_body">スワイプのシミュレートには NexFlow ユーザー補助サービスが必要です。時間がアプリ側の速度になります。短ければフリック、長ければシークバーのようなゆっくりしたドラッグです。</string>
     <string name="cfg_pick_coordinate">スクリーンショットから座標を選ぶ</string>
     <string name="cfg_pick_swipe_path">スクリーンショットからスワイプ経路を選ぶ</string>
     <string name="cp_title_tap">座標を選ぶ</string>
     <string name="cp_title_swipe">スワイプ経路を選ぶ</string>
-    <string name="cp_instructions">対象の画面をスクリーンショット(電源＋音量下)で撮り、ここでその画像を選んで、操作したい位置をタップしてください。</string>
+    <string name="cp_instructions">対象の画面をスクリーンショット（電源＋音量下）で撮り、ここでその画像を選んで、操作したい位置をタップしてください。</string>
     <string name="cp_pick_image">スクリーンショットを選択</string>
     <string name="cp_change_image">別のスクリーンショットを選択</string>
     <string name="cp_hint_tap">タップさせたい位置を画像上でタップしてください。</string>
     <string name="cp_hint_swipe_start">スワイプの開始位置を画像上でタップしてください。</string>
     <string name="cp_hint_swipe_end">次にスワイプの終了位置をタップしてください。</string>
-    <string name="cp_point_start">開始:%1$d, %2$d</string>
-    <string name="cp_point_end">終了:%1$d, %2$d</string>
+    <string name="cp_point_start">開始：%1$d, %2$d</string>
+    <string name="cp_point_end">終了：%1$d, %2$d</string>
     <string name="cp_aspect_warning">この画像は画面と縦横比が違います。切り抜かれているため座標がずれます。切り抜いていないスクリーンショットを使ってください。</string>
     <string name="cp_load_failed">この画像を読み込めませんでした。</string>
     <string name="cfg_info_shake_battery_body">このフローが有効な間、加速度センサーを継続的に監視するため、電池消費がやや増えます。不要なときはフローを無効にしてください。</string>
@@ -851,7 +849,7 @@
     <string name="opt_notification">通知</string>
     <string name="opt_play">再生</string>
     <string name="opt_pause">一時停止</string>
-    <string name="opt_play_pause">再生/一時停止</string>
+    <string name="opt_play_pause">再生／一時停止</string>
     <string name="opt_every_day">毎日</string>
     <string name="opt_weekdays">平日のみ</string>
     <string name="opt_weekends">週末のみ</string>
@@ -1199,6 +1197,7 @@
     <string name="fd_typed_policy">ステップポリシー（任意の JSON）</string>
     <string name="fd_typed_complete_binding">対象の設定を完了にする</string>
     <string name="fd_typed_save_failed">このステップを保存できませんでした。</string>
+    <string name="flows_import_v1_unsupported">このファイルは 1.x の古いフロー形式のため、インポートできません。</string>
     <string name="flows_import_v2_unsupported">このフローは他のアプリの画面を操作するため、このバージョンの NexFlow では実行できません。GitHub 版でインポートしてください。</string>
     <string name="flows_import_parse_failed">このファイルは有効なフローではありません。</string>
     <string name="flows_import_archive_unsupported">zip やフローパックのインポートには対応していません。.flow ファイルを選択してください。</string>
@@ -1221,10 +1220,10 @@
     <string name="run_debug_step">ステップ実行</string>
     <string name="run_debug_run_to">指定ステップまで実行</string>
     <string name="run_debug_iteration">繰り返し %1$d 回目</string>
-    <string name="settings_export_capabilities">Flow の機能情報をエクスポート</string>
+    <string name="settings_export_capabilities">フローの機能情報をエクスポート</string>
     <string name="settings_export_capabilities_failed">Flow の機能情報をエクスポートできませんでした。</string>
     <string name="run_diag_export">診断をエクスポート</string>
-    <string name="run_diag_contents">エクスポートの前に以下のファイルを確認してください。Flow には今回の実行の設定値と初期値が含まれます。</string>
+    <string name="run_diag_contents">エクスポートの前に以下のファイルを確認してください。フローファイルには今回の実行の設定値と初期値が含まれます。</string>
     <string name="run_diag_save">診断を保存</string>
     <string name="run_diag_saved">診断をエクスポートしました。</string>
     <string name="run_diag_failed">診断をエクスポートできませんでした。</string>
@@ -1310,13 +1309,13 @@
     <string name="store_submit_name">タイトル</string>
     <string name="store_submit_description">説明</string>
     <string name="store_submit_slug">ストア上の名前</string>
-    <string name="store_submit_slug_hint">ストアの URL に使われる名前です。例: home-wifi-share。英字・数字・ハイフンのみ、3〜50 文字。後から変更できません。</string>
+    <string name="store_submit_slug_hint">ストアの URL に使われる名前です。例：home-wifi-share。英字・数字・ハイフンのみ、3〜50 文字。後から変更できません。</string>
     <string name="store_submit_slug_preview">使用される名前：%1$s</string>
     <string name="store_submit_slug_short">3 文字以上にしてください。</string>
     <string name="store_submit_slug_long">50 文字以内にしてください。</string>
     <string name="store_submit_slug_chars">英字・数字・ハイフンのみ使えます。日本語や記号は使えません。</string>
     <string name="store_submit_tags">タグ（任意）</string>
-    <string name="store_submit_tags_hint">見つけやすくするための英単語です。例: home, wifi。カンマで区切ります（全角の「，」「、」や「;」も使えます）。タグ内の空白はハイフンになります。</string>
+    <string name="store_submit_tags_hint">見つけやすくするための英単語です。例：home, wifi。カンマで区切ります（全角の「，」「、」や「;」も使えます）。タグ内の空白はハイフンになります。</string>
     <string name="store_submit_tags_preview">使用されるタグ：%1$s</string>
     <string name="store_submit_tags_bad">使用できません：%1$s。タグは英字・数字・ハイフンのみ、30 文字以内です。</string>
     <string name="store_submit_tags_many">タグは 10 個までです。</string>
@@ -1345,4 +1344,88 @@
     <string name="store_delete_body">このフローは、他のフローが使っていない変数を %1$d 個作成しました：</string>
     <string name="store_delete_variables">これらの変数も削除する</string>
     <string name="store_setup_optional">任意。空欄のままなら作成者の設定を使います</string>
+    <plurals name="flows_upgraded_banner">
+        <item quantity="other">%d 件のフローを新しい形式に変換しました。以前のバージョンでエクスポートした .flow ファイルはインポートできないため、バックアップは再度エクスポートしてください。</item>
+    </plurals>
+    <string name="settings_section_backup">バックアップと復元</string>
+    <string name="backup_footer">端末標準の Google バックアップにはフローは含まれません。</string>
+    <string name="backup_export">すべてのフローをバックアップ</string>
+    <string name="backup_never">未バックアップ</string>
+    <string name="backup_restore">バックアップから復元</string>
+    <string name="backup_restore_desc">.nexbackup ファイルを選択</string>
+    <string name="backup_reminder">バックアップの通知</string>
+    <string name="backup_reminder_off">オフ</string>
+    <string name="backup_reminder_weekly">毎週</string>
+    <string name="backup_reminder_monthly">毎月</string>
+    <string name="backup_reminder_explain">前回のバックアップ以降に変更がある場合のみ通知します。</string>
+    <string name="backup_reminder_title">フローをバックアップしましょう</string>
+    <string name="backup_reminder_text">前回のバックアップ以降にフローが変更されています。タップして保存してください。</string>
+    <string name="backup_export_explain">パスワードを設定すると、ファイルは暗号化され、トークンなどの機密情報も保存されます。設定しない場合、機密情報と「実行時に確認」の回答は空になります。Google ドライブにも保存できます。</string>
+    <string name="backup_password_optional">パスワード（任意）</string>
+    <string name="backup_password">パスワード</string>
+    <string name="backup_password_repeat">パスワード（確認）</string>
+    <string name="backup_password_warning">パスワードを忘れると復旧できず、このバックアップは開けなくなります。</string>
+    <string name="backup_export_action">バックアップ</string>
+    <string name="backup_working">処理中…</string>
+    <string name="backup_saved_partly">バックアップを保存しましたが、次のフローは含められませんでした：%s</string>
+    <string name="backup_export_failed">バックアップを保存できませんでした。</string>
+    <string name="backup_restore_failed">このファイルを NexFlow のバックアップとして読み込めませんでした。</string>
+    <string name="backup_too_large">ファイルが大きすぎます。NexFlow のバックアップではありません。</string>
+    <string name="backup_from_newer_app">新しいバージョンで作成されたバックアップです。NexFlow を更新してから復元してください。</string>
+    <string name="backup_nothing">バックアップするフローがまだありません。</string>
+    <string name="backup_wrong_password">パスワードが違います</string>
+    <string name="backup_made_at">作成日時 %s</string>
+    <string name="backup_keep_both">両方残す</string>
+    <string name="backup_replace">バックアップの内容で置き換える</string>
+    <string name="backup_reason_ui_steps">このバージョンでは画面操作の手順を実行できません</string>
+    <string name="backup_no_secrets">パスワードなしのバックアップのため、機密項目は空です。復元後に入力し直してください。</string>
+    <string name="backup_restored_off">復元したフローはオフになります。</string>
+    <string name="backup_risk_line">%1$s：%2$s</string>
+    <string name="backup_risk_runtime">%1$s（実行時に決まります）</string>
+    <string name="backup_restore_action">復元</string>
+    <string name="backup_restored_title">復元が完了しました</string>
+    <string name="backup_not_now">後で</string>
+    <string name="backup_copy_name">%s（バックアップ）</string>
+    <string name="backup_hint_banner">フローはこの端末にしか保存されていません。アンインストールや紛失の前にバックアップしてください。</string>
+    <string name="backup_action">バックアップ</string>
+    <plurals name="backup_last">
+        <item quantity="other">前回：%1$s · %2$d\u00A0件</item>
+    </plurals>
+    <plurals name="backup_saved">
+        <item quantity="other">%d 件のフローをバックアップしました</item>
+    </plurals>
+    <plurals name="backup_new_count">
+        <item quantity="other">新しいフロー %d 件</item>
+    </plurals>
+    <plurals name="backup_identical_count">
+        <item quantity="other">同じ内容がすでにあるもの %d 件（スキップ）</item>
+    </plurals>
+    <plurals name="backup_different_count">
+        <item quantity="other">内容が異なるもの %d 件：</item>
+    </plurals>
+    <plurals name="backup_rejected_count">
+        <item quantity="other">復元できないもの %d 件：</item>
+    </plurals>
+    <plurals name="backup_restored_count">
+        <item quantity="other">%d 件のフローを復元しました</item>
+    </plurals>
+    <plurals name="backup_skipped_count">
+        <item quantity="other">%d 件をスキップしました</item>
+    </plurals>
+    <plurals name="backup_were_enabled">
+        <item quantity="other">うち %d 件はバックアップ時にオンでした。</item>
+    </plurals>
+    <plurals name="backup_enable">
+        <item quantity="other">%d 件をオンにする</item>
+    </plurals>
+    <plurals name="backup_enabled_count">
+        <item quantity="other">%d 件のフローをオンにしました</item>
+    </plurals>
+    <plurals name="backup_need_attention">
+        <item quantity="other">%d 件は権限の許可または確認が必要です。フロー画面でオンにしてください。</item>
+    </plurals>
+    <plurals name="backup_password_rule">
+        <item quantity="other">%d 文字以上</item>
+    </plurals>
+    <string name="backup_no_file_app">保存先を選ぶファイルアプリがありません。システムの「Files」アプリを有効にしてください。</string>
 </resources>

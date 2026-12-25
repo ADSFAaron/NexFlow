@@ -23,22 +23,23 @@ import com.nexflow.core.flowschema.ActionJson
 import com.nexflow.core.flowschema.ActionOrigin
 import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.FlowExecution
-import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.FlowRequirements
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.GlobalVariableJson
 import com.nexflow.core.flowschema.TriggerJson
 import com.nexflow.core.flowschema.VariableJson
+import com.nexflow.testing.testMetadata
 import com.nexflow.trigger.OnceTrigger
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.add
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -91,7 +92,7 @@ class FlowJsonMapperTest {
         createdAt: String = "2026-01-02T03:04:05Z",
         variables: List<VariableJson> = emptyList(),
     ) = FlowJson(
-        schemaVersion = 1,
+        schemaVersion = 2,
         id = "0f0e0d0c-0b0a-4908-8706-050403020100",
         name = "Sample",
         description = "desc",
@@ -104,6 +105,8 @@ class FlowJsonMapperTest {
         conditions = emptyList(),
         actions = listOf(ActionJson("a1", actionType, actionConfig, order = 0, enabled = true)),
         variables = variables,
+        requirements = testMetadata.requirements,
+        execution = testMetadata.execution,
     )
 
     /**

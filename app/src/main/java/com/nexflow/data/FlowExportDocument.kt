@@ -19,8 +19,10 @@ import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.GlobalVariable
+import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.GlobalVariableJson
+import com.nexflow.core.flowschema.requirementsFor
 import com.nexflow.data.store.SecretMask
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -32,12 +34,18 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 object FlowExportDocument {
 
-    fun of(flow: Flow, globals: List<GlobalVariable>, mask: SecretMask = SecretMask.NONE): FlowJson =
+    /** @param keepAnswers only for a password-protected backup, which goes to no one else. */
+    fun of(
+        flow: Flow,
+        globals: List<GlobalVariable>,
+        mask: SecretMask = SecretMask.NONE,
+        keepAnswers: Boolean = false,
+    ): FlowJson =
         flow.toFlowJson().let { json ->
             // An asked-for value is the user's own answer (a plate, a name): the recipient gets the
             // question, not this device's answer.
             json.copy(variables = json.variables.map { v ->
-                if (v.askOnRun && v.type == "STRING") v.copy(defaultValue = JsonPrimitive("")) else v
+                if (!keepAnswers && v.askOnRun && v.type == "STRING") v.copy(defaultValue = JsonPrimitive("")) else v
             })
         }.copy(
             // Declare the globals this flow uses so it still runs after import elsewhere;
@@ -45,7 +53,18 @@ object FlowExportDocument {
             globalVariables = referencedGlobals(flow, globals).map { g ->
                 GlobalVariableJson(g.name, g.type.name, g.defaultValue)
             },
-        ).let { mask.blank(it) }
+        ).withDerivedRequirements().let { mask.blank(it) }
+
+    /**
+     * What a file says it needs is worked out from its steps here rather than copied from the
+     * database: an import refuses a file whose list does not match, and not every edit updates it.
+     * A narrower set of builds that the flow declared is kept.
+     */
+    private fun FlowJson.withDerivedRequirements(): FlowJson {
+        val derived = FlowCatalog.bundled.requirementsFor(this)
+        val declared = requirements?.flavors.orEmpty().filter { it in derived.flavors }
+        return copy(requirements = derived.copy(flavors = declared.ifEmpty { derived.flavors }))
+    }
 
     /** Globals named by a `{{g:x}}` reference or a `g:x` SET_VARIABLE target anywhere in [f]. */
     private fun referencedGlobals(f: Flow, globals: List<GlobalVariable>): List<GlobalVariable> {

@@ -7,7 +7,7 @@
 
 | 基準 | |
 | --- | --- |
-| 更新日期 | 2026-12-16 |
+| 更新日期 | 2026-12-23 |
 | 程式碼 | master `f5bdb1e`（#63），App 1.9.0，Room 9 |
 | 實機 | Xperia XQ-AT52，Android 12（API 31），Wi‑Fi ADB；API 30／36 模擬器矩陣一直暫緩 |
 | 上次整理前 | 本檔停在 #43（W00–W15 的百分比與「已驗證提交」表）。之後的 #44–#63 沒有回寫；舊內容在 git 歷史 `b24cb4e` |
@@ -25,26 +25,26 @@
 | 能力 | GitHub 版（含 release） | Play 版 | 備註 |
 | --- | --- | --- | --- |
 | 手機錄製（點擊、長按、改值、自己切換 App） | ✅ | 沒有 | #43、#56、#59。1.8.0（#43）與 1.9.0 的程式碼裡有錄製入口，但那兩版的 release 只有 `.uitest` debug 版收得進 v2 流程（`acceptsV2Drafts`），一般使用者實質上用不了；#59 之後才對所有 github 版開放，**目前只在 master、未發版**。長按是 #59 才開始錄：更早錄的流程沒有長按步驟（見 P0-2） |
-| 匯入／儲存 v2 流程 | ✅（#59 起） | 拒絕，不啟用 | 之前只有隔離的 `uitest` debug 版能收。#61 起只剩一道閘 `supportsV2Flows`（github flavor） |
+| 匯入／儲存 v2 流程 | ✅ | ✅（含畫面步驟的檔案在匯入時拒絕） | 全部流程都是 v2；1.x 的 `.flow` 檔不能匯入 |
 | 編輯錄好的步驟（比對方式、在畫面上試找、JSON） | ✅ | 沒有 | |
 | 執行、暫停、除錯、診斷匯出 | ✅ | 沒有 | 前景服務持有，通知可停止 |
-| 流程商店 | 只收 v1 | 只收 v1 | v2 上架是 [#44](https://github.com/ADSFAaron/NexFlow/issues/44)（P7） |
-| App 內 AI（Gemini）改流程 | **只有 v1** | **只有 v1** | `FlowDetailScreen.kt` 的 `onEditWithAi.takeIf { f.schemaVersion == 1 }` |
-| 投稿到商店 | 只有 v1 | 只有 v1 | 選單只在 v1 出現 |
+| 流程商店 | 收 v2（不含畫面步驟） | 同左 | 收畫面步驟是 [#44](https://github.com/ADSFAaron/NexFlow/issues/44)（P7） |
+| App 內 AI 改流程 | ✅ | ✅ | 畫面步驟只以代號送出，原樣合併回去 |
+| 投稿到商店 | ✅（不含畫面步驟） | 同左 | |
 
-`FlowSerializer.CURRENT_SCHEMA_VERSION` 仍是 `1`：**v1 與 v2 現在並存**，這是 2.0 前的過渡狀態，不是終點（見〈二〉）。
+`FlowSerializer.CURRENT_SCHEMA_VERSION` 是 `2`，只有升級路徑讀得懂舊格式（見〈二〉）。
 
 ### 已完成的部分
 
-- **格式與契約**：v2 DTO、結構化 `config`／`policy`、catalog、[JSON Schema](flow-schema-v2.json)、JVM 驗證器；`validate-v2` CLI 指令。**檔案格式只剩一種 `.flow`**，由 `schema_version` 決定 v1 或 v2（#61 的 `FlowSerializer.decodeAnyVersion`；不支援 v2 的版本會在讀內容前就說明是 v2 檔）。#61 已移除 `.flowpack`、`.nexdemo`、圖片素材、IMAGE 定位器、OpenCV、`FlowAssetStore`、CLI 的 `pack-v2`／`verify-pack`；`NexArchive` 只剩匯出專用的 `.nexdiag`。舊檔裡的空 `"assets": []` 仍可讀，非空會被拒絕。
+- **格式與契約**：v2 DTO、結構化 `config`／`policy`、catalog、[JSON Schema](flow-schema-v2.json)、JVM 驗證器；CLI 的 `validate --flow`。**檔案格式只剩一種 `.flow`、schema 2**。#61 已移除 `.flowpack`、`.nexdemo`、圖片素材、IMAGE 定位器、OpenCV、`FlowAssetStore`、CLI 的 `pack-v2`／`verify-pack`；`NexArchive` 只剩匯出專用的 `.nexdiag`。舊檔裡的空 `"assets": []` 仍可讀，非空會被拒絕。
 - **執行**：整條流程的螢幕排程（FIFO、20 筆等待上限）、HTTP 類並行、取消與逾時、暫停／恢復、結果未知不自動重送；除錯（斷點、單步、執行到指定步驟、迴圈 iteration）。
 - **無障礙與動作**：服務連線世代、節點快照、NODE 定位（父子關係、內容區域、容器）、點擊／改值／勾選／捲動／長按／雙 stroke／座標點擊、`UI_WAIT`／`UI_ASSERT`／`UI_QUERY`、`TEXT_TRANSFORM`、全域動作（BACK 等）、等待使用者。
 - **截圖與辨識（GitHub 版）**：記憶體截圖與幾何、bundled ML Kit 中英文 OCR、`REGION_STABLE`。圖片模板比對（OpenCV）已在 #61 移除，因為圖片素材只能從 flowpack 進來，App 本身從來不會產生。Play 版不含這些依賴。
 - **資料**：Room 7 起存凍結的 Flow、修訂 SHA-256、派送意圖與有限增量步驟；重啟時標 `INTERRUPTED`／`OUTCOME_UNKNOWN`；Room 升級由 `NexFlowDatabaseMigrationTest` 把關。
 - **編輯器**：目標選取與校正、待綁定（`NEEDS_BINDING`）的阻擋與修復、白話顯示目標、比對方式編輯器（勾選、調順序、手動新增、改目標時前一個等待跟著改）、「在畫面上試找」覆蓋層、v2 步驟 JSON 編輯、匯入審查「前往修正」。
 - **手機錄製**：`FlowRecorder`、`RecordingFlowBuilder`、`RecordingOverlay`、`AppSwitchTracker`、`RecordingEdits`。密碼欄不存原文；目標以文字為主、狀態列開頭文字為備援；沒抓到目標的步驟會被計數並提示。要求（`requirements`）由 catalog 推導，不寫目前 App 版本（#56 修過這個會讓錄製存不了的 bug）。
-- **外部生成契約**：[GENERATOR_CONTRACT.md](GENERATOR_CONTRACT.md)、[skill](nexflow-flow-generator/SKILL.md)、[錄製前後範例](examples/)（有 golden 測試，通過 `validate-v2`）。
-- **手機上的能力清單**：「設定 → 關於 → 匯出 Flow 能力清單」，CLI 的 `validate-v2 --capabilities` 可直接吃。
+- **外部生成契約**：[GENERATOR_CONTRACT.md](GENERATOR_CONTRACT.md)、[skill](nexflow-flow-generator/SKILL.md)、[錄製前後範例](examples/)（有 golden 測試，通過 `validate --flow`）。
+- **手機上的能力清單**：「設定 → 關於 → 匯出 Flow 能力清單」，CLI 的 `validate --flow … --capabilities` 可直接吃。
 
 ### 實機證據（Xperia，舊紀錄，最後一次完整跑是 #43／#59 前後）
 
@@ -61,26 +61,22 @@
 
 ---
 
-## 二、2.0 要把「兩個格式並存」收掉
+## 二、單一 v2 格式
 
-規格 1.3 的決定：**允許不相容改版，App、商店、AI、CLI 統一切換到單一 v2**；移除 v1 runtime／adapter 與舊手勢別名；舊流程在明確公告後清除重建。這就是 2.0 的核心，現在**一項都還沒做**：
+規格 1.3 原本寫「舊流程在明確公告後清除重建」。實作時改成**保留並自動轉換**：清掉使用者的流程沒有必要，
+舊的模擬點擊、滑動用 `UI_TAP`／`UI_GESTURE` 的座標模式就能原樣表達。
 
-| 項目 | 現況 | 要做 |
-| --- | --- | --- |
-| v1 解析與執行 | 仍是主格式 | 刪除；匯入只認 `schema_version: 2`，舊檔直接拒絕並提示重建 |
-| 舊手勢動作 | `SIMULATE_TAP`、`SIMULATE_SWIPE` 還在約 33 處（executor、編輯器、AI、catalog、`FlavorGates`） | 由 `UI_TAP`（POINT）／`UI_GESTURE` 取代並刪除，不留別名 |
-| 舊流程資料 | 沒有清理 | 升級時一次性移除 schema 1 的流程與相依資料（日誌、排程）；不能碰 AI 金鑰、設定、無關對話；引擎啟動前要有 ready gate；widget／捷徑／NFC 找不到流程時不能執行殘留動作 |
-| 商店 | 只收 v1，已上線 | 切到 v2（#44／P7，見下方待決定）；index、bundle、投稿工具、範例重建 |
-| App 內 AI | 只有 v1（`AiCatalog`、`FlowDraftMapper`、`FlowDiff`） | 能編輯 v2；**UI_\* 步驟當唯讀**，原樣合併回去，不能被 AI 改壞或丟掉 |
-| 投稿到商店 | v1 才有 | 隨商店切換 |
-| MacroDroid 匯入 | 經 v1 | 直接產生 v2；仍以單一 macro 為拒絕單位 |
-| 公告 | 無 | Release notes、README、首次啟動一次性通知：新格式、舊流程要重建、舊匯出檔不能匯入 |
+| 項目 | 做法 |
+| --- | --- |
+| 手機上的 1.x 流程 | Room 9→10（`LegacyFlowMigration`）原地轉換；id、啟用狀態、時間戳不變。商店安裝紀錄、AI 對話、執行紀錄一併轉換 |
+| 1.x 的 `.flow` 檔 | 拒絕匯入並說明原因 |
+| `SIMULATE_TAP`／`SIMULATE_SWIPE` | 已刪除 |
+| 商店 | App 只收 `index_version` 2，讀 `…/nexflow-flow-store/v2/`；根路徑的 v1 商店繼續供 1.x 使用 |
 
-### 待決定與相依（2026-12-16 已有答案，留作紀錄）
-
-1. **商店**（已決定：繼續上架）。商店是獨立的 repo，App 只負責讀取並驗證。讀不到時的處理已有：離線或逾時、伺服器錯誤、簽章不符、index 比已接受的舊（重放）、index 版本比 App 新（要求更新 App）、檔案過大、雜湊不符、格式錯誤，都對應到畫面上的說明，並退回顯示上次驗證過的內容；完全沒有可信內容時顯示空白（`FlowStoreClient`、`StoreProblem`，測試在 `FlowStoreClientTest`）。**唯一的相依**：商店現在收的流程是 v1。2.0 若移除 App 的 v1 解析，商店 repo 要先把流程改發成 v2（並處理 `index_version`，讓舊版 App 看到的內容不壞），否則 2.0 的 App 會把它們列為「此版本無法使用」。這件事在商店 repo，不在 App；時程要在 2.0 發版前排進去。
-2. **v2 的最低 App 版本**（只是一個數字，不需要你選）。檔案格式的收斂已由 #61 做完；這裡說的是寫在 v2 流程 `requirements.min_app_version` 裡的值，catalog 目前推導出 `1.8.0`（規格暫訂值），1.8.0 與 1.9.0 都已釋出，但兩版的 release 都收不了 v2 流程（見〈一〉），所以這個數字不代表任何一個「真的能讀 v2」的版本。發版前改成 `2.0.0`，並同步 catalog、`docs/flow-catalog.json`、範例檔與測試（#56 的回歸測試已涵蓋 1.8.0／1.9.0／1.10.0／2.0.0 的驗證）。
-3. **`.nexdemo`**（已決定：刪除，且 #61 已經刪掉）。
+**發版那次才做**：`versionName` 2.0.0 與 catalog `format_since` 2.0.0（同一個 commit；目前推導出的 `min_app_version` 是 `1.8.0`，
+但沒有任何一個 release 版真的收得了 v2）、商店投稿改收到 `v2/flows/`、公開 security advisory。
+版本號改了之後，商店 `v2/flows` 裡宣告的 `requirements.min_app_version` 要一起改成 `2.0.0`、`nexflow-tools-v2.ref` 指到改版號的那個 commit，
+否則商店的驗證會以 `Expected 2.0.0` 拒絕。
 
 ---
 
@@ -98,11 +94,11 @@
 3. **隱私**：錄到的目標文字本身可能是個資（Wi‑Fi 名稱、聯絡人、訊息內容），分享或投稿前要提醒。密碼欄不記錄；其他輸入欄的文字會存成「執行前詢問」變數的預設值（`FlowRecording.kt`）。隱私權政策附錄 A.7 已照這些實際行為改寫（#54）。**第一次錄製前的 App 內說明還沒有做**：建議在開始錄製前說一次會記下哪些內容、存在哪裡。
 4. **A15 完整交接**：錄製 → 匯出 → 外部 agent 修改 → 匯入 → 校正 → 試跑 → 診斷 → 修正再匯入。各段分別驗過，整條串起來沒跑過。
 5. **發版文件**：`CHANGELOG` 的 `[未發布]` 目前沒有錄製、v2 的條目；README 也沒有。2.0 要寫成使用者看得懂的新功能與限制（只有 GitHub 版、需要無障礙服務、哪些 App 不保證可用）。
-6. **Play 版行為**：匯入 GitHub 的 v2 流程要有「可理解的不相容提示，不啟用、不執行、不 crash」（A14）。`supportsV2Flows` 在 Play 為 false，但提示文字與 Play 版實機行為沒驗過。
+6. **Play 版行為**：匯入含畫面步驟的流程要有「可理解的不相容提示，不啟用、不執行、不 crash」（A14）。有自動測試，Play 版實機沒驗過。
 
-### P1：2.0 切換（見〈二〉）
+### P1：2.0 發版（見〈二〉）
 
-順序建議：AI 編輯 v2（最容易被使用者撞到，也就是你問的 Gemini 問題）→ 刪 `SIMULATE_*` 與 v1 路徑 → 資料清理與 ready gate → 商店 → 公告。W08 的清理是破壞性的，要最後做，而且要有 migration 測試證明只清到流程相依資料。
+Release notes 與 README 要寫清楚：流程會自動轉換、舊匯出檔不能匯入。實機從 1.9.0 覆蓋安裝的驗證還沒做。
 
 ### P2：驗收矩陣其餘項目與資源量測
 

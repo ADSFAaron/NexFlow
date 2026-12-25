@@ -63,6 +63,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 | 寫檔路徑來自流程 | 擋 `..` 不夠：絕對路徑就能寫進 `dataDir`（`shared_prefs/nexflow_ai.xml` 存著 AI key 與 endpoint），影響在流程刪除後仍存在 | `WriteFileActionExecutor.isAppPrivate()` 用 canonicalPath 比對 `dataDir` 與 device-protected `dataDir` |
 | `Regex(使用者的 pattern)` 比對外部文字 | java.util.regex 會回溯，`(a+)+$` 加一則特製通知就能卡住觸發器串流 | 用 `TextMatcher.matches`：pattern 長度上限、比對有字元讀取預算，用完就當不符合 |
 | SMS／撥號／HTTP 的次數 | REPEAT 上限 10 000，疊在 SEND_SMS 上就是帳單 | `SlidingWindowRateLimiter`（每流程每分鐘：SMS 5、撥號 5、HTTP 60），超過就略過那一步、不中止流程；`LAUNCH_SHORTCUT` 的 ACTION_CALL 也算撥號 |
+| 會執行流程的 `exported` 元件 | `exported` 就代表任何 App 都能送 intent 進來，intent 裡的 `flow_id`、NFC tag 都不能當作來源證明；手動執行也不看 `enabled` | 每一個這種元件都要擇一：驗 `ShortcutApproval` 的 proof（NexFlow 自己發的捷徑），或掛只有系統拿得到的 `android:permission`（NFC：`DISPATCH_NFC_MESSAGE`）。不分 schema 版本。改捷徑的 intent 格式時，`ShortcutSyncManager.refreshPublishedShortcuts()` 要能把舊的改寫掉 |
 | Room `@Insert(onConflict = REPLACE)` 用在有子表的 entity | SQLite 的 REPLACE 是**先刪再插**，刪除會觸發子表的 `ON DELETE CASCADE`：`flows` 用它的時候，每存一次流程，該流程的執行紀錄就全被清空 | 父表一律用 `@Upsert`（撞主鍵改走 UPDATE）。只有沒有子表、或主鍵每次都是新 UUID 的表才可用 REPLACE |
 | `registerReceiver` 註冊 sticky broadcast（Wi-Fi 狀態、`ACTION_HEADSET_PLUG`、`ACTION_BATTERY_CHANGED`） | 註冊當下系統會把目前的值「as if it had just been broadcast」送進 `onReceive`。引擎每次啟動都會重新註冊，所以不處理就會把「目前狀態」當成新事件觸發 | `isInitialStickyBroadcast` 為 true 時只記錄狀態、不觸發；Wi-Fi 還要比對前一次狀態，一次斷線會連發好幾個中間狀態 |
 | `GeofencingRequest` 的 initial trigger | 預設是 `INITIAL_TRIGGER_ENTER \| INITIAL_TRIGGER_DWELL`：註冊時人在圍欄內就立刻報 ENTER，每次重新註冊都會再報一次 | `setInitialTrigger(0)`：只報真正的進出 |
@@ -84,7 +85,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 #### JVM 單元 + Robolectric
 
 - `./gradlew :app:testGithubDebugUnitTest --quiet --console=plain --warning-mode=none`（`:app` 有 flavor，`testDebugUnitTest` 會因名稱歧義失敗）
-- **CI 只把 github flavor 的測試完整跑一遍**；play 只跑「結果會隨 flavor 改變」的測試（`ci.yml` 的 `--tests` 清單：`ImportViewModelTest`、`AiCatalogTest`、`RecordedFlowStorageTest`），其餘測試的參數與 flavor 無關、結果相同，不跑第二遍。**新增依 `BuildConfig.FLAVOR`／`FlavorFeatures` 分支的測試，要加進那份清單**；play 的編譯是否過由這一步一併把關
+- **CI 只把 github flavor 的測試完整跑一遍**；play 只跑「結果會隨 flavor 改變」的測試（`ci.yml` 的 `--tests` 清單：`ImportViewModelTest`、`AiCatalogTest`），其餘測試的參數與 flavor 無關、結果相同，不跑第二遍。**新增依 `BuildConfig.FLAVOR`／`FlavorFeatures` 分支的測試，要加進那份清單**；play 的編譯是否過由這一步一併把關
 - 新增 JVM 測試模組時，`testRuntimeOnly(libs.junit5.platform.launcher)` 不能漏，否則 Gradle 9 會報 `Failed to load JUnit Platform`
 - **Robolectric 與 Compose 測試是 JUnit 4，整個專案卻是 `useJUnitPlatform()`**：靠 `testRuntimeOnly(libs.junit5.vintage.engine)` 才跑得起來，漏了會「測試不見了但 build 成功」
 - `app/src/test/resources/robolectric.properties` 釘了 `sdk=37`（跟 targetSdk 一致；Robolectric 4.16 只到 API 36，所以以前釘 36，4.18 起能跑 37）與 `application=android.app.Application`（避免每個測試都去啟動 `@HiltAndroidApp` 的 `NexFlowApplication`）。要注入的 Robolectric 測試自己標 `@Config(application = HiltTestApplication::class)`
@@ -267,8 +268,10 @@ ActionExecutor (interface)
 
 ### 匯入與檔案格式
 
-- **流程只有一種檔案：`.flow`（JSON）**。匯入入口只有檔案選擇器與外部開啟／分享，MacroDroid `.mdr` 另走轉換器。`.flowpack`、`.nexdemo`、圖片素材與圖片比對（IMAGE locator）已全數移除；選到 zip 會回「不支援」。`.nexdiag.zip` 只匯出（給外部 AI 診斷），App 不匯入。
-- **v1 或 v2 只由檔案裡的 `schema_version` 決定**（`FlowSerializer.decodeAnyVersion`）。這個 build 能不能存 v2 只有一個開關：`supportsV2Flows`（github 版為真、play 版為假）。匯入、儲存、能力檔（`deviceFlowCapabilities`）都讀它——不要再為「這個 build 收不收 v2」另外加旗標或建構子參數。
+- **分享流程的檔案只有一種：`.flow`（JSON）**；整包備份另有 `.nexbackup`（`BackupCodec`／`BackupService`，還原的流程一律停用，沒密碼時不得含機密值）。`.flow` 的匯入入口只有檔案選擇器與外部開啟／分享，MacroDroid `.mdr` 另走轉換器。`.flowpack`、`.nexdemo`、圖片素材與圖片比對（IMAGE locator）已全數移除；選到 zip 會回「不支援」。`.nexdiag.zip` 只匯出（給外部 AI 診斷），App 不匯入。
+- **只有 schema 2**（`FlowSerializer.decode` 拒絕其他版本）。讀 1.x 的程式只有 `LegacyFlowUpgrade`／`LegacyFlowMigration`（升級路徑），不要在別處加相容分支。
+- 兩個 flavor 都收 v2；`supportsUiSteps`（github 版為真）只管錄製、定位編輯器與匯入時擋畫面步驟——不要另外加旗標或建構子參數。
+- **不要用版本號決定執行方式**：需不需要排隊、逾時、暫停看 `hasGuardedUiSteps`。
 - 舊匯出檔的 `"assets": []` 與 Room 裡舊列的 `assets` 仍要讀得進來（匯入端剝掉、DB 端 `ignoreUnknownKeys`），非空的 `assets` 一律拒絕。
 - 依 flavor 結果不同的測試要自己分支（`BuildConfig.FLAVOR`），並列進 ci.yml 的 play `--tests` 清單。
 

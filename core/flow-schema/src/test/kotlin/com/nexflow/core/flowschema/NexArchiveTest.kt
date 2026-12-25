@@ -48,15 +48,17 @@ class NexArchiveTest {
     }
 
     @Test
-    fun `a v1 flow is accepted as the frozen flow`() {
-        val flow = FlowSerializer.decodeAnyVersion(flowFixture().readText()).getOrThrow()
+    fun `a v1 flow is refused as the frozen flow`() {
+        val flow = FlowSerializer.decode(flowFixture().readText()).getOrThrow()
         val v1 = flow.copy(schemaVersion = 1, requirements = null, execution = null, source = null,
             actions = emptyList())
         val frozen = temp.resolve("v1.json").toFile().apply { writeText(FlowSerializer.encode(v1)) }
         val destination = temp.resolve("v1.nexdiag.zip").toFile()
-        NexArchive.write(destination, NexArchiveKind.DIAGNOSTIC, diagnostic(frozen))
 
-        NexArchive.verify(destination, temp.toFile()).use { assertEquals(1, it.flow.schemaVersion) }
+        assertThrows(UnsupportedFlowSchemaVersion::class.java) {
+            NexArchive.write(destination, NexArchiveKind.DIAGNOSTIC, diagnostic(frozen))
+            NexArchive.verify(destination, temp.toFile()).close()
+        }
     }
 
     @Test

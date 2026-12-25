@@ -119,12 +119,15 @@ import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.automation.model.hasGuardedUiSteps
 import com.nexflow.core.automation.trigger.TriggerVariables
 import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.TargetSpec
+import com.nexflow.core.flowschema.ScreenGestures
 import com.nexflow.data.RECORDABLE_TARGET_TYPES
 import com.nexflow.data.askedVariables
 import com.nexflow.data.recordedTarget
+import com.nexflow.data.supportsUiSteps
 import com.nexflow.data.uiTapConfig
 import com.nexflow.data.waitTarget
 import com.nexflow.executor.HttpActionExecutor
@@ -145,8 +148,9 @@ import com.nexflow.ui.flows.AskVariablesDialog
 import com.nexflow.ui.flows.detail.config.NEGATE_KEY
 import com.nexflow.ui.flows.detail.config.category
 import com.nexflow.ui.flows.detail.config.configSummary
+import com.nexflow.ui.flows.detail.config.ActionKind
+import com.nexflow.ui.flows.detail.config.kind
 import com.nexflow.ui.flows.detail.config.info
-import com.nexflow.ui.flows.detail.config.normalizeConfigForEditing
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -248,7 +252,7 @@ private fun FlowDetailContent(
     }
     // Steps that point at an element can take it from a recorded touch.
     val recordTarget: (Action) -> (() -> Unit)? = { action ->
-        if (recording.available && f.schemaVersion == 2 && action.type in RECORDABLE_TARGET_TYPES) {
+        if (recording.available && action.type in RECORDABLE_TARGET_TYPES) {
             { startRecording(FlowRecorder.Mode.Bind(f.id, action.id)) }
         } else null
     }
@@ -256,7 +260,7 @@ private fun FlowDetailContent(
     val preview = remember(recordContext) { TargetPreview.from(recordContext) }
     val previewAvailable by preview.available.collectAsState()
     val previewTarget: (Action) -> ((TargetSpec) -> Unit)? = { action ->
-        if (previewAvailable && f.schemaVersion == 2) {
+        if (previewAvailable) {
             { spec ->
                 // A wait is met by the element itself; a step acts on the clickable row around it.
                 val ancestor = when (action.type) {
@@ -521,7 +525,7 @@ private fun FlowDetailContent(
                     // A list rather than a row of DropdownMenuItem calls: the expressive menu
                     // shapes each row by its position, and half of these rows are conditional.
                     val menuItems = buildList<NexMenuItem> {
-                        if (f.schemaVersion == 2 && !isRunning && f.actions.any { it.enabled }) {
+                        if (f.hasGuardedUiSteps && !isRunning && f.actions.any { it.enabled }) {
                             add(
                                 NexMenuItem(
                                     text = stringResource(R.string.run_debug_start),
@@ -553,8 +557,8 @@ private fun FlowDetailContent(
                                 },
                             ),
                         )
-                        // Only v1 flows: the store takes nothing else (docs/flow-store/DESIGN.md).
-                        if (f.schemaVersion == 1) {
+                        // The store takes no step that looks for something on screen (docs/flow-store/DESIGN.md).
+                        if (!f.hasGuardedUiSteps) {
                             add(
                                 NexMenuItem(
                                     text = stringResource(R.string.store_submit_title),
@@ -600,7 +604,7 @@ private fun FlowDetailContent(
                 isRunning = isRunning,
                 onToggle = { vm.setEnabled(it) },
                 onShare = onShare,
-                onEditWithAi = onEditWithAi.takeIf { f.schemaVersion == 1 },
+                onEditWithAi = onEditWithAi,
                 runPhase = control?.phase,
                 onPauseOrResume = vm::pauseOrResume,
                 onRun = {
@@ -793,7 +797,7 @@ private fun FlowDetailContent(
             itemsIndexed(sortedActions, key = { _, a -> a.id }) { index, action ->
                 val haptic = LocalHapticFeedback.current
                 ReorderableItem(reorderState, key = action.id) { isDragging ->
-                    val ai = action.type.info(context)
+                    val ai = action.kind.info(context)
                     val isExecuting = currentActionId == action.id
                     GroupedItem(
                         index = index,
@@ -819,7 +823,7 @@ private fun FlowDetailContent(
                                     stringResource(R.string.fd_tap_target_pending)
                                 // What the step looks for, in words: "Wait for “Wi‑Fi” to appear".
                                 else -> TargetText.step(context, action)
-                                    ?: action.type.configSummary(context, action.config)
+                                    ?: action.kind.configSummary(context, action.config)
                             },
                             isExecuting = isExecuting,
                             // Branch markers get a "+" that inserts the new action INSIDE the
@@ -836,7 +840,7 @@ private fun FlowDetailContent(
             }
 
             // Screen steps can only be recorded into a v2 flow, and only where the service can record.
-            val canRecord = f.schemaVersion == 2 && recording.available
+            val canRecord = recording.available
             item(key = "add_action") {
                 GroupedItem(
                     index = sortedActions.size,
@@ -980,15 +984,12 @@ private fun FlowDetailContent(
 
     if (showActionPicker) {
         SearchPickerSheet(
-            entries = remember(f.schemaVersion) {
-                ActionType.entries
-                    .filter { it !in FlavorFeatures.hiddenActionTypes }
-                    .filterNot {
-                        f.schemaVersion == 2 && (it == ActionType.SIMULATE_TAP || it == ActionType.SIMULATE_SWIPE)
-                    }
+            entries = remember {
+                val screenSteps = if (supportsUiSteps) ActionKind.screenKinds else emptyList()
+                (ActionType.entries.filter { it !in FlavorFeatures.hiddenActionTypes }.map { ActionKind(it) } + screenSteps)
                     .map {
                         val ai = it.info(context)
-                        PickerEntry(it, ai.label, ai.icon, ai.description, resources.getString(it.category.labelRes), it.category.ordinal)
+                        PickerEntry(it, ai.label, ai.icon, ai.description, resources.getString(it.type.category.labelRes), it.type.category.ordinal)
                     }
             },
             searchPlaceholder = stringResource(R.string.fd_search_actions),
@@ -998,7 +999,7 @@ private fun FlowDetailContent(
                 insertAnchorId = null
                 val ai = type.info(context)
                 if (ai.fields.isEmpty()) {
-                    val newAction = Action(UUID.randomUUID().toString(), type, emptyMap(), f.actions.size, true)
+                    val newAction = type.toAction(emptyMap(), f.actions.size)
                     if (anchor != null) vm.addActionsAfter(anchor, listOf(newAction))
                     else vm.addAction(newAction)
                 } else {
@@ -1107,7 +1108,7 @@ private fun FlowDetailContent(
                     )
                 }
             }
-            is PendingConfig.NewAction -> if (cfg.type == ActionType.SHOW_MENU) {
+            is PendingConfig.NewAction -> if (cfg.type.type == ActionType.SHOW_MENU) {
                 ShowMenuConfigDialog(
                     initialTitle = "",
                     initialOptions = listOf("", ""),
@@ -1133,7 +1134,7 @@ private fun FlowDetailContent(
                     initialValues = emptyMap(),
                     availableVariables = flowVariables,
                     onConfirm = { values ->
-                        val newAction = Action(UUID.randomUUID().toString(), cfg.type, values, f.actions.size, true)
+                        val newAction = cfg.type.toAction(values, f.actions.size)
                         if (cfg.anchorId != null) vm.addActionsAfter(cfg.anchorId, listOf(newAction))
                         else vm.addAction(newAction)
                         pendingConfig = null
@@ -1148,12 +1149,14 @@ private fun FlowDetailContent(
                     pendingConfig = null
                     if (action != null) {
                         val removed = vm.removeAction(action.id)
-                        showDeletedSnackbar(action.type.info(context).label) { vm.restoreActions(removed) }
+                        showDeletedSnackbar(action.kind.info(context).label) { vm.restoreActions(removed) }
                     }
                 }
+                // A coordinate step has no element to record and no typed config: it gets the plain form.
+                val isScreenStep = action != null && action.kind.screen
                 when {
                     action == null -> {}
-                    action.type in RECORDABLE_TARGET_TYPES && f.schemaVersion == 2 && !editJson -> TargetDialog(
+                    !isScreenStep && action.type in RECORDABLE_TARGET_TYPES && !editJson -> TargetDialog(
                         actionId = action.id,
                         title = if (action.type == ActionType.UI_TAP) stringResource(R.string.fd_tap_target_title)
                         else action.type.info(context).label,
@@ -1170,7 +1173,7 @@ private fun FlowDetailContent(
                         onRecordTarget = recordTarget(action),
                         onPreview = previewTarget(action),
                     )
-                    f.schemaVersion == 2 && !editJson && action.waitTarget() != null -> TargetDialog(
+                    !editJson && action.waitTarget() != null -> TargetDialog(
                         actionId = action.id,
                         title = action.type.info(context).label,
                         target = action.waitTarget(),
@@ -1182,7 +1185,7 @@ private fun FlowDetailContent(
                         onEditJson = { editJson = true },
                         onPreview = previewTarget(action),
                     )
-                    action.type in FlavorGates.TYPED_ACTIONS -> TypedActionDialog(
+                    !isScreenStep && action.type in FlavorGates.TYPED_ACTIONS -> TypedActionDialog(
                         action = action,
                         title = action.type.info(context).label,
                         onSave = { original, config, policy, complete ->
@@ -1208,12 +1211,13 @@ private fun FlowDetailContent(
                         )
                     }
                     else -> ConfigDialog(
-                        title = action.type.info(context).label,
-                        fields = action.type.info(context).fields,
-                        initialValues = normalizeConfigForEditing(action.type, action.config),
+                        title = action.kind.info(context).label,
+                        fields = action.kind.info(context).fields,
+                        initialValues = action.config,
                         availableVariables = flowVariables,
                         onConfirm = { values ->
-                            vm.updateAction(action.withTextFields(values))
+                            val fields = if (isScreenStep) ScreenGestures.complete(action.type.name, values) else values
+                            vm.updateAction(action.withTextFields(fields))
                             pendingConfig = null
                         },
                         onDismiss = { pendingConfig = null },
@@ -1471,7 +1475,7 @@ private sealed class PendingConfig {
     data class NewCondition(val type: ConditionType) : PendingConfig()
     data class EditCondition(val conditionId: String) : PendingConfig()
     /** [anchorId] non-null = insert the new action right after that row (branch insert). */
-    data class NewAction(val type: ActionType, val anchorId: String? = null) : PendingConfig()
+    data class NewAction(val type: ActionKind, val anchorId: String? = null) : PendingConfig()
     data class EditAction(val actionId: String) : PendingConfig()
 }
 
@@ -1488,7 +1492,7 @@ private val PendingConfigSaver = listSaver<PendingConfig?, String>(
             is PendingConfig.EditTrigger -> listOf("edit_trigger", cfg.triggerId)
             is PendingConfig.NewCondition -> listOf("new_condition", cfg.type.name)
             is PendingConfig.EditCondition -> listOf("edit_condition", cfg.conditionId)
-            is PendingConfig.NewAction -> listOf("new_action", cfg.type.name, cfg.anchorId ?: "")
+            is PendingConfig.NewAction -> listOf("new_action", cfg.type.type.name, cfg.anchorId ?: "", cfg.type.screen.toString())
             is PendingConfig.EditAction -> listOf("edit_action", cfg.actionId)
         }
     },
@@ -1502,7 +1506,7 @@ private val PendingConfigSaver = listSaver<PendingConfig?, String>(
             saved[0] == "edit_condition" -> PendingConfig.EditCondition(payload)
             saved[0] == "new_action" -> runCatching {
                 PendingConfig.NewAction(
-                    ActionType.valueOf(payload),
+                    ActionKind(ActionType.valueOf(payload), screen = saved.getOrNull(3).toBoolean()),
                     anchorId = saved.getOrNull(2)?.takeIf { it.isNotEmpty() },
                 )
             }.getOrNull()

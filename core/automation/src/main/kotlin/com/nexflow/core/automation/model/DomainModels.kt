@@ -21,6 +21,7 @@ import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowMetadata
 import com.nexflow.core.flowschema.encodeTextConfig
 import com.nexflow.core.flowschema.fieldText
+import com.nexflow.core.flowschema.isGuardedUiStep
 import kotlinx.serialization.json.JsonObject
 
 enum class VariableType { STRING, INTEGER, BOOLEAN, DECIMAL }
@@ -113,6 +114,13 @@ data class Condition(
     fun withTextFields(fields: Map<String, String>, negate: Boolean) =
         copy(configJson = encodeTextConfig(fields, definition(), configJson), negate = negate)
 }
+
+/**
+ * Whether any step looks for something on screen; see [isGuardedUiStep]. Flows without such a step
+ * run the plain way: no queue for the screen, no run time limit, no journal and no pause control.
+ */
+val Flow.hasGuardedUiSteps: Boolean
+    get() = actions.any { isGuardedUiStep(it.type.name, it.configJson) }
 
 data class Variable(
     val name: String,

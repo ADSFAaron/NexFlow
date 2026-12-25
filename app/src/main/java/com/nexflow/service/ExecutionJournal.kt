@@ -18,14 +18,15 @@ package com.nexflow.service
 import androidx.room.withTransaction
 import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.execution.RunContext
-import com.nexflow.core.automation.execution.RunEvents
 import com.nexflow.core.automation.execution.RunControlState
+import com.nexflow.core.automation.execution.RunEvents
 import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.interpreter.StepReport
 import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.local.entity.RunJournalEntity
 import com.nexflow.data.local.entity.RunJournalStepEntity
+import com.nexflow.data.store.SecretMask
 import com.nexflow.data.toFlowJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -54,10 +55,16 @@ class ExecutionJournal @Inject constructor(private val db: NexFlowDatabase) : Ru
         }
     }
 
-    internal suspend fun begin(run: RunContext, startedAt: Long, triggerReason: String) {
+    /** [mask] keeps credentials out of the saved copy of the flow, which diagnostic files include. */
+    internal suspend fun begin(
+        run: RunContext,
+        startedAt: Long,
+        triggerReason: String,
+        mask: SecretMask = SecretMask.NONE,
+    ) {
         reconcile()
         val frozen = withContext(Dispatchers.Default) {
-            val json = FlowSerializer.encode(run.flow.toFlowJson())
+            val json = FlowSerializer.encode(mask.blank(run.flow.toFlowJson()))
             FlowSerializer.checkDocumentBounds(json)
             val revision = RunDiagnostic.flowRevision(json)
             RunJournalEntity(

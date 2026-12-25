@@ -41,7 +41,7 @@ private fun sampleFlow(
     iconColor: String? = "#FF6750A4",
 ) = Flow(
     id = "preview",
-    schemaVersion = 1,
+    schemaVersion = 2,
     name = name,
     description = description,
     author = null,
