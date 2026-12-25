@@ -184,6 +184,11 @@
   - 個資 key 要嘛為空、要嘛在 setup 裡，而且不能放任何變數。
   - taint 與 URL 規則照上面的決定；URL 規則套用在 HTTP_REQUEST 的 `url`、OPEN_URL 的 `url`、NOTIFICATION 的 `tap_url`。
   - host 不能是 localhost、私有 IP 或 link-local（`network_security_config` 允許 localhost 明文，等於能打裝置上其他 App 的本機服務）。
+  - **host 只收標準寫法**（#95 補上）：路徑之前的整段不可含變數、帳號或反斜線；網域只收 ASCII（國際網域用 `xn--`），
+    IPv4 只收四段十進位。原因：各家解析器對其他寫法的讀法不同，檢查到的 host 可能不是實際連線的 host。
+    靜態檢查看不出一個公開網域實際解析到哪個 IP，這部分只靠 https 憑證把關。
+  - **固定選項（下拉選單、開關）不可填變數**（#95）：否則審核的人看不出這一步會做什麼。
+  - **同一類步驟的 id 不可重複**（#95）：setup 用 id 指定步驟，重複時會讓另一步跳過檢查。
   - 只能讀寫自己宣告的 `g:` 變數。
   - slug 格式 `^[a-z0-9-]{3,50}$`，不能改名，**被下架的 slug 永遠不能再用**。
   - 至少一種語言；改了 `flow.json` 就要遞增 `version`。

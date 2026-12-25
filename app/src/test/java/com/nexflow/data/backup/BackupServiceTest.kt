@@ -350,6 +350,18 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `a variable before the host leaves the whole address to be read`() {
+        val address = "https://{{trigger.sender}}@good.example/x"
+
+        val risks = risksOf(
+            "[" + step(0, "HTTP_REQUEST", """{"url":"$address","method":"GET"}""") + "," +
+                step(1, "OPEN_URL", """{"url":"$address"}""") + "]",
+        )
+
+        assertEquals(listOf(address, address), risks.map { it.destination })
+    }
+
+    @Test
     fun `the host shown is the one the request goes to`() {
         // The HTTP client reads a backslash as a slash; Android's Uri does not.
         val sly = "https://evil.example\\@good.example/x"
