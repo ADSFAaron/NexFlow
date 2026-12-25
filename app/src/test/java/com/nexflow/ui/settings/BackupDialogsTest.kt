@@ -24,6 +24,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexflow.data.backup.ConflictChoice
+import com.nexflow.core.automation.model.ActionType
+import com.nexflow.data.backup.EnableCandidate
+import com.nexflow.data.backup.FlowRisk
 import com.nexflow.data.backup.RestoreOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -90,12 +93,59 @@ class BackupDialogsTest {
 
     @Test
     fun `flows that were on are only switched on when asked`() {
-        show(BackupDialog.Restored(RestoreOutcome(restored = 2, skipped = 0, enableable = listOf("a", "b"))))
+        show(restored())
 
         rule.onNodeWithText("Turn on 2 flows").performClick()
 
         assertEquals(listOf<Any>(listOf("a", "b")), calls)
     }
+
+    @Test
+    fun `each flow says what it sends and can be left off`() {
+        show(restored())
+        rule.onNodeWithText("0912345678", substring = true).assertExists()
+
+        rule.onNodeWithText("Forward SMS").performClick()
+        rule.onNodeWithText("Turn on 1 flow").performClick()
+
+        assertEquals(listOf<Any>(listOf("b")), calls)
+    }
+
+    @Test
+    fun `with every flow unticked there is nothing to turn on`() {
+        show(restored())
+
+        rule.onNodeWithText("Forward SMS").performClick()
+        rule.onNodeWithText("Morning").performClick()
+
+        rule.onNodeWithText("Turn on 0 flows").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a destination nobody can know yet says so`() {
+        val risks = listOf(FlowRisk(ActionType.SEND_SMS, "{{to}}"))
+        show(BackupDialog.Restored(RestoreOutcome(1, 0, listOf(EnableCandidate("a", "Forward", risks)))))
+
+        rule.onNodeWithText("{{to}} (decided when it runs)", substring = true).assertExists()
+    }
+
+    @Test
+    fun `the flows a restore would replace are named`() {
+        show(BackupDialog.Preview(summary(different = 1).copy(replaceNames = listOf("On this phone"))))
+
+        rule.onNodeWithText("On this phone", substring = true).assertExists()
+    }
+
+    private fun restored() = BackupDialog.Restored(
+        RestoreOutcome(
+            restored = 2,
+            skipped = 0,
+            enableable = listOf(
+                EnableCandidate("a", "Forward SMS", listOf(FlowRisk(ActionType.SEND_SMS, "0912345678"))),
+                EnableCandidate("b", "Morning", emptyList()),
+            ),
+        ),
+    )
 
     private fun summary(different: Int = 0) = RestoreSummary(
         createdAtMillis = null,

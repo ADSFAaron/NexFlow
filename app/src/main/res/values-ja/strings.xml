@@ -1368,6 +1368,8 @@
     <string name="backup_reason_ui_steps">このバージョンでは画面操作の手順を実行できません</string>
     <string name="backup_no_secrets">パスワードなしのバックアップのため、機密項目は空です。復元後に入力し直してください。</string>
     <string name="backup_restored_off">復元したフローはオフになります。</string>
+    <string name="backup_risk_line">%1$s：%2$s</string>
+    <string name="backup_risk_runtime">%1$s（実行時に決まります）</string>
     <string name="backup_restore_action">復元</string>
     <string name="backup_restored_title">復元が完了しました</string>
     <string name="backup_not_now">後で</string>
