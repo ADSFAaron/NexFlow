@@ -171,7 +171,10 @@ private fun EnableRow(flow: EnableCandidate, checked: Boolean, onCheckedChange: 
             flow.risks.forEach { risk ->
                 val label = risk.type.info(context).label
                 Text(
-                    text = risk.destination?.let { stringResource(R.string.backup_risk_line, label, it) } ?: label,
+                    text = risk.destination?.let {
+                        val to = if ("{{" in it) stringResource(R.string.backup_risk_runtime, it) else it
+                        stringResource(R.string.backup_risk_line, label, to)
+                    } ?: label,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

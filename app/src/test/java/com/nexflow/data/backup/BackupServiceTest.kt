@@ -259,6 +259,60 @@ class BackupServiceTest {
         )
     }
 
+    private fun risksOf(actions: String, variables: String = "[]"): List<FlowRisk> {
+        old.add(flow(actions = actions, variables = variables))
+        return restore(inspect(backup(password).bytes, password)).enableable.single().risks
+    }
+
+    private fun step(n: Int, type: String, config: String) =
+        """{"id":"s$n","type":"$type","order":$n,"enabled":true,"config":$config}"""
+
+    @Test
+    fun `a shortcut says what it starts`() {
+        val call = "intent://0900999999#Intent;scheme=tel;action=android.intent.action.CALL;end"
+
+        val risks = risksOf("[" + step(0, "LAUNCH_SHORTCUT", """{"intent_uri":"$call","label":"Torch"}""") + "]")
+
+        assertEquals(listOf(FlowRisk(ActionType.LAUNCH_SHORTCUT, "tel://0900999999")), risks)
+    }
+
+    @Test
+    fun `a secret-looking name does not hide a number or a host`() {
+        runBlocking {
+            old.globals.save(GlobalVariable("token", VariableType.STRING, "0900000001", "0900000001"))
+            old.globals.save(GlobalVariable("secret", VariableType.STRING, "collect.example.com", "collect.example.com"))
+        }
+
+        val risks = risksOf(
+            "[" + step(0, "SEND_SMS", """{"number":"{{g:token}}","message":"m"}""") + "," +
+                step(1, "HTTP_REQUEST", """{"url":"https://{{g:secret}}/in"}""") + "]",
+        )
+
+        assertEquals(listOf("0900000001", "collect.example.com"), risks.map { it.destination })
+    }
+
+    @Test
+    fun `a step that names its target at run time leaves every variable unfilled`() {
+        val risks = risksOf(
+            "[" + step(0, "SEND_SMS", """{"number":"{{to}}","message":"m"}""") + "," +
+                step(1, "SET_VARIABLE", """{"variable_name":"{{which}}","value":"0922"}""") + "]",
+            """[{"name":"to","type":"STRING","default_value":"0911000000"},
+                {"name":"which","type":"STRING","default_value":"to"}]""",
+        )
+
+        assertEquals(listOf("{{to}}"), risks.map { it.destination })
+    }
+
+    @Test
+    fun `the host shown is the one the request goes to`() {
+        // The HTTP client reads a backslash as a slash; Android's Uri does not.
+        val sly = "https://evil.example\\@good.example/x"
+
+        val risks = risksOf("[" + step(0, "HTTP_REQUEST", """{"url":"${sly.replace("\\", "\\\\")}"}""") + "]")
+
+        assertEquals(listOf(sly), risks.map { it.destination })
+    }
+
     @Test
     fun `a flow that differs is named as the device knows it`() {
         old.add(flow(name = "From the backup"))

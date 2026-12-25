@@ -1369,6 +1369,7 @@
     <string name="backup_no_secrets">這個備份沒有設密碼，機密欄位是空的，還原後需要重新填寫。</string>
     <string name="backup_restored_off">還原的流程一律先停用。</string>
     <string name="backup_risk_line">%1$s：%2$s</string>
+    <string name="backup_risk_runtime">%1$s（執行時才決定）</string>
     <string name="backup_restore_action">還原</string>
     <string name="backup_restored_title">還原完成</string>
     <string name="backup_not_now">先不要</string>

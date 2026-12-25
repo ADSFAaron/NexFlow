@@ -122,6 +122,14 @@ class BackupDialogsTest {
     }
 
     @Test
+    fun `a destination nobody can know yet says so`() {
+        val risks = listOf(FlowRisk(ActionType.SEND_SMS, "{{to}}"))
+        show(BackupDialog.Restored(RestoreOutcome(1, 0, listOf(EnableCandidate("a", "Forward", risks)))))
+
+        rule.onNodeWithText("{{to}} (decided when it runs)", substring = true).assertExists()
+    }
+
+    @Test
     fun `the flows a restore would replace are named`() {
         show(BackupDialog.Preview(summary(different = 1).copy(replaceNames = listOf("On this phone"))))
 

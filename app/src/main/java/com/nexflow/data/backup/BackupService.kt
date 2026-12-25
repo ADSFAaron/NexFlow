@@ -53,9 +53,12 @@ import com.nexflow.data.store.StoreCleanup
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.supportsUiSteps
 import com.nexflow.data.toDomain
+import com.nexflow.executor.SafeIntents
 import com.nexflow.executor.VolumeActionExecutor
 import com.nexflow.permissions.FlowPermissionChecker
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.ktor.http.URLBuilder
+import io.ktor.http.takeFrom
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
@@ -225,31 +228,58 @@ class BackupService @Inject constructor(
         val written = restored.flatMap { it.actions }
             .flatMap { action -> action.config.filterKeys { it in VARIABLE_TARGET_KEYS }.values }
             .toSet()
+        // A step that only names its target when it runs could overwrite any of them.
+        val anyWritten = written.any { "{{" in it }
         return enableable.map { flow ->
             val values = (globalValues + flow.variables.filterNot { it.askOnRun }.associate { it.name to it.defaultValue })
-                .filter { (name, value) ->
-                    value.isNotBlank() && name !in written &&
-                        !FlowSecrets.isSecretName(name) && name !in credentialVariables(flow)
-                }
+                .filter { (name, value) -> !anyWritten && value.isNotBlank() && name !in written }
+            val credentials = credentialVariables(flow)
+            val shown = values.filterKeys { !FlowSecrets.isSecretName(it) && it !in credentials }
             val risks = flow.actions.sortedBy { it.order }
-                .filter { it.enabled && (it.type.name in StoreRisk.HIGH_RISK || it.type == ActionType.OPEN_URL) }
-                .map { FlowRisk(it.type, destination(it, values)) }
+                .filter { it.enabled && (it.type.name in StoreRisk.HIGH_RISK || it.type in ALSO_SHOWN) }
+                .map { FlowRisk(it.type, destination(it, values, shown)) }
                 .distinct()
             EnableCandidate(flow.id, flow.name, risks)
         }.sortedBy { it.risks.isEmpty() }
     }
 
-    private fun destination(action: Action, values: Map<String, String>): String? {
-        val key = when (action.type) {
-            ActionType.SEND_SMS, ActionType.CALL_PHONE -> "number"
-            ActionType.HTTP_REQUEST, ActionType.OPEN_URL -> "url"
-            ActionType.WRITE_FILE -> "path"
-            else -> return null
+    /**
+     * A number or a host is where data goes, never a credential, so [values] fills it even from a
+     * variable named like one. Text that may carry a credential is filled from [shown] only.
+     */
+    private fun destination(action: Action, values: Map<String, String>, shown: Map<String, String>): String? {
+        fun text(key: String) = action.config[key]?.takeIf { it.isNotBlank() }
+        fun filled(key: String, from: Map<String, String>) =
+            text(key)?.let { ExpressionEvaluator.interpolate(it, from) }
+
+        // The host alone when it is certain what it is, otherwise the whole address.
+        fun host(parse: (String) -> String?): String? = text("url")?.let { raw ->
+            webHost(ExpressionEvaluator.interpolate(raw, values), parse)
+                ?: ExpressionEvaluator.interpolate(raw, shown)
         }
-        val raw = action.config[key]?.takeIf { it.isNotBlank() } ?: return null
-        val text = ExpressionEvaluator.interpolate(raw, values)
-        if (key != "url") return text
-        return text.toUri().host?.takeIf { it.isNotBlank() && "{{" !in it } ?: text
+        return when (action.type) {
+            ActionType.SEND_SMS, ActionType.CALL_PHONE -> filled("number", values)
+            // Each read by the parser that will be given the address when the step runs.
+            ActionType.HTTP_REQUEST -> host { URLBuilder().takeFrom(it).host }
+            ActionType.OPEN_URL -> host { it.toUri().host }
+            ActionType.WRITE_FILE -> filled("path", shown)
+            ActionType.LAUNCH_SHORTCUT -> text("intent_uri")?.let(::shortcutTarget)
+            else -> null
+        }
+    }
+
+    private fun webHost(url: String, parse: (String) -> String?): String? {
+        // A backslash is read as a slash by some and not by others: show all of it.
+        if (!WEB_URL.containsMatchIn(url) || '\\' in url) return null
+        return runCatching { parse(url) }.getOrNull()?.takeIf { it.isNotBlank() && "{{" !in it }
+    }
+
+    /** What a shortcut opens: its address, else the app it starts, else its action. */
+    private fun shortcutTarget(uri: String): String {
+        val intent = (SafeIntents.parse(context, uri) as? SafeIntents.Parsed.Ok)?.intent ?: return uri
+        val data = intent.dataString
+        return data?.let { webHost(it) { url -> url.toUri().host } ?: it }
+            ?: intent.component?.packageName ?: intent.`package` ?: intent.action ?: uri
     }
 
     /** Switches on what can run as it is. The rest keep their switch off, to be turned on one by one. */
@@ -460,6 +490,12 @@ class BackupService @Inject constructor(
     private companion object {
         const val WALLPAPERS = "wallpapers"
         const val UNKNOWN_CONDITION = "UNKNOWN"
+
+        /** Steps that reach outside or act for the user, beyond what the store counts as risky. */
+        val ALSO_SHOWN = setOf(
+            ActionType.OPEN_URL, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_LONG_PRESS,
+        )
+        val WEB_URL = Regex("^https?://", RegexOption.IGNORE_CASE)
 
         /** Config keys that name the variable a step writes to. */
         val VARIABLE_TARGET_KEYS = setOf("variable_name", "name", "response_var", "output_variable", "status_variable")
