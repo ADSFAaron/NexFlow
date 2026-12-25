@@ -47,12 +47,14 @@ import com.nexflow.core.flowschema.requirementsFor
 import com.nexflow.data.FlowExportDocument
 import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.entity.StoreInstallEntity
+import com.nexflow.data.onOneLine
 import com.nexflow.data.store.FlowSecrets
 import com.nexflow.data.store.SecretMask
 import com.nexflow.data.store.StoreCleanup
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.supportsUiSteps
 import com.nexflow.data.toDomain
+import com.nexflow.data.webHost
 import com.nexflow.executor.SafeIntents
 import com.nexflow.executor.VolumeActionExecutor
 import com.nexflow.permissions.FlowPermissionChecker
@@ -250,9 +252,6 @@ class BackupService @Inject constructor(
     private fun setByTheRun(name: String) =
         name.startsWith(FlowInterpreter.TRIGGER_PREFIX) || name.startsWith("__")
 
-    /** Text from the file must not arrange the list it is shown in. */
-    private fun String.onOneLine() = replace(WHITESPACE, " ").trim()
-
     /**
      * A number or a host is where data goes, never a credential, so [values] fills it even from a
      * variable named like one. Text that may carry a credential is filled from [shown] only.
@@ -276,12 +275,6 @@ class BackupService @Inject constructor(
             ActionType.LAUNCH_SHORTCUT -> text("intent_uri")?.let(::shortcutTarget)
             else -> null
         }
-    }
-
-    private fun webHost(url: String, parse: (String) -> String?): String? {
-        // A backslash is read as a slash by some and not by others: show all of it.
-        if (!WEB_URL.containsMatchIn(url) || '\\' in url) return null
-        return runCatching { parse(url) }.getOrNull()?.takeIf { it.isNotBlank() && "{{" !in it }
     }
 
     /** What a shortcut opens: its address, else the app it starts, else its action. */
@@ -506,8 +499,6 @@ class BackupService @Inject constructor(
         val ALSO_SHOWN = setOf(
             ActionType.OPEN_URL, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_LONG_PRESS,
         )
-        val WEB_URL = Regex("^https?://", RegexOption.IGNORE_CASE)
-        val WHITESPACE = Regex("[\\s\\p{Z}\\p{C}]+")
         val SPACED_GLOBAL = Regex("^g:\\s+")
 
         /** Config keys that name the variable a step writes to. */
