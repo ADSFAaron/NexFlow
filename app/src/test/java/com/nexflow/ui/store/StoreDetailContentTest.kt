@@ -251,9 +251,9 @@ class StoreDetailContentTest {
 
     @Test
     fun `an update that was switched off for more risk says so`() {
-        showUpdates(loaded().copy(notice = UpdateNotice.Updated(3, disabledForRisk = true)), emptyList())
+        showUpdates(loaded().copy(notice = UpdateNotice.Updated(3, disabledForChange = true)), emptyList())
         rule.onNodeWithText(text(R.string.store_update_done, 3)).performScrollTo()
-        rule.onNodeWithText(text(R.string.store_update_disabled_risk)).performScrollTo()
+        rule.onNodeWithText(text(R.string.store_update_disabled_changed)).performScrollTo()
     }
 
     @Test

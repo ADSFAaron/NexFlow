@@ -34,7 +34,7 @@
 | P3a #21 `store_installs`（Room v7 → v8） | 完成 | `StoreInstallEntity`／`StoreInstallDao`；migration 1→8 在 api30 通過。install 的 repository 跟安裝流程一起做（#24） |
 | P3a #22 `NetworkModule`＋`FlowStoreClient` | 完成 | Ed25519 用 Tink（`subtle.Ed25519Verify`）；快取在 `filesDir/flow_store/<網址 hash>/`；`StoreListing` 處理版本／flavor 與語系 |
 | P3b #23–#29 畫面、安裝、遮蔽、字串 | 完成（#46、#47、#48 已合併，實機驗證過） | 列表、詳情、安裝器；`setup` 欄位可標 `optional`（留白沿用作者的值，詳情頁與商店網站都標「選填」）；安裝後流程名稱與描述換成使用者 App 語言的商店文字；安裝後返回回到商店列表；機密值遮蔽（`store_installs.secret_ids`，v8 尚未發版所以直接加欄）；刪除時一併刪變數（復原會補回安裝紀錄）；debug 版 `dev_store_url`／`dev_store_key.pem`；`store-compat.yml`；列表、離線、詳情各 8 張截圖。**下架橫幅屬於 P4**，P3b 沒有這個 UI，截圖也未含。機密值只遮 4 字元以上，更短的值不遮 |
-| P4 #30–#34 更新、還原、下架 | 完成（#51 已合併；尚未實機驗證） | 更新只在開商店時；改過的流程不覆寫；風險變多會先停用；還原可來回；下架檢查只在 MainActivity 前景、每 6 小時一次，不在 Application.onCreate。DB v9。更新畫面只顯示版本號，更新說明等商店 issue #14 |
+| P4 #30–#34 更新、還原、下架 | 完成（#51 已合併；尚未實機驗證） | 更新只在開商店時；改過的流程不覆寫；流程內容有改就先停用（原為「風險變多才停用」）；還原可來回；下架檢查只在 MainActivity 前景、每 6 小時一次，不在 Application.onCreate。DB v9。更新畫面只顯示版本號，更新說明等商店 issue #14 |
 | P5 #35–#37 匯出到商店（投稿精靈） | 程式完成，PR 待合併；**尚未實機投稿**（和商店 #5 一起驗） | 流程頁溢出選單「投稿到商店」（不含畫面步驟的流程）；三步：個資欄位 → 標題／說明／代號／標籤 → 本機檢查與輸出。輸出是投稿包 `{flow, meta}`，複製到剪貼簿並開啟預填代號與語言的商店表單，或存成檔案 |
 | P6 #38、P7 #44 | 未開始 | |
 
@@ -58,7 +58,7 @@
 | 項目 | 決定 |
 |---|---|
 | 重複安裝 | 可以。每一份各自有安裝紀錄，全域變數前綴加序號 `_<n>` |
-| 更新 | **只在打開商店時檢查**，不做背景檢查。風險或權限變多時先停用；可一鍵還原前一版 |
+| 更新 | **只在打開商店時檢查**，不做背景檢查。新版改了流程做的事就先停用；可一鍵還原前一版 |
 | 下架（revoked） | MainActivity 進入前景時檢查，每 6 小時最多一次。惡意的自動停用並通知，壞掉的只通知 |
 | 刪除流程 | 確認對話框預設勾選「一併刪除它建立的變數」；還有別的流程在用時不顯示這個選項 |
 
@@ -178,7 +178,7 @@
     根本沒有商店，所以比較舊的下限不會讓任何人裝到不能跑的流程。之後新增的項目照常由產生器填當時的版本。
 
 **`core/flow-store-tools` CLI**（#19）
-- 子命令：`validate`、`dry-run`、`build-index`、`from-export`。
+- 子命令：`validate`、`review`、`dry-run`、`build-index`、`from-export`。
 - `validate` 檢查：
   - schema 與 catalog 都要符合，**triggers、conditions、actions 三種都檢查**（目前 `FlowDraftMapper` 只檢查 trigger 與 action；catalog 要涵蓋 `ConditionConfig`）。
   - 個資 key 要嘛為空、要嘛在 setup 裡，而且不能放任何變數。
@@ -189,11 +189,16 @@
     靜態檢查看不出一個公開網域實際解析到哪個 IP，這部分只靠 https 憑證把關。
   - **固定選項（下拉選單、開關）不可填變數**（#95）：否則審核的人看不出這一步會做什麼。
   - **同一類步驟的 id 不可重複**（#95）：setup 用 id 指定步驟，重複時會讓另一步跳過檢查。
+  - **要寫入哪個變數必須寫死**（`variable_name`、`response_var` 不可含 `{{`）：taint 與全域變數規則讀的是字面值，
+    執行時才拼出來的名稱會寫到別的變數。
   - 只能讀寫自己宣告的 `g:` 變數。
   - slug 格式 `^[a-z0-9-]{3,50}$`，不能改名，**被下架的 slug 永遠不能再用**。
   - 至少一種語言；改了 `flow.json` 就要遞增 `version`。
   - REPEAT 次數 ≤ 100，REGEX 長度有上限（執行期上限是 500 字元）。
   - 算出 `min_app_version` 與 flavor，列出高風險動作。
+- **審核摘要**（`review`）：列出每個流程的觸發器與篩選、條件、每一步的完整設定、變數與安裝時填寫的欄位。
+  直接讀檔案，不靠 dry-run（dry-run 只走到一個分支）。`validate --format github --base` 在 workflow 裡會把**有改動**的流程
+  寫進 job summary，商店 workflow 不用改。內容全是投稿者寫的，所以一律放在 code block 裡，反引號與看不見的字元寫成跳脫碼。
 - 轉換邏輯放在 `core/flow-schema`，P5 也會用。
 
 ### 商店的檔案格式（P1 #19 定案，P2–P5 共用）
@@ -228,7 +233,7 @@
 - `setup[].target.kind` 是 `trigger`／`condition`／`action`，`item` 是該步驟的 id，`key` 是 config key；
   每個 target 只能被一個 setup 接管，`label` 至少要有 `languages` 裡的每一種語言。
 - `changelog`（選填）：語言代碼 → 這一版改了什麼，純文字，每種語言最多 500 字，語言要在 `languages` 裡。只寫和上一版的差異，不是歷史紀錄。
-  `version` 比 base 高時必填，而且不能和 base 的一樣：更新會換掉使用者手機上正在跑的流程，要讓人看得懂再決定。
+  `version` 比 base 高時必填，而且每種語言都不能和 base 的一樣：更新會換掉使用者手機上正在跑的流程，要讓人看得懂再決定。
   它跟著 bundle 走、不進 index（只有要更新時才用得到）；不認得它的舊版 App 會略過。
 - **作者不寫在 meta.json**：由 CI 依 PR 作者判定、寫進 index。
 
@@ -267,10 +272,11 @@
 - `bundle` 是 `{ "meta": …, "flow": … }` 合併成一個檔，App 一次下載一個檔、比一次 sha256。
 - `min_app_version` 取流程用到的每個步驟與 key 在 catalog 裡 `since` 的最大值；`flavors` 是所有步驟的交集。
 - `risks` 列出流程用到的高風險動作：SEND_SMS、CALL_PHONE、HTTP_REQUEST、LAUNCH_SHORTCUT、
-  UI_TAP、UI_GESTURE、WRITE_FILE、SET_WALLPAPER。
+  UI_TAP、UI_GESTURE、WRITE_FILE、SET_WALLPAPER、OPEN_URL（網址可以帶出流程手上的任何內容）。
 
 **外部可控的變數（taint 來源）**：`{{trigger.*}}`、HTTP_REQUEST 的 `response_var` 與 `__http_status__`，
-以及值引用到上述任一者的 SET_VARIABLE 目標（反覆傳遞到不再變動為止）。這些變數不能出現在 `FieldPolicy.SINKS` 的欄位。
+以及值引用到上述任一者的 SET_VARIABLE 目標（反覆傳遞到不再變動為止）；
+選項含上述任一者的 SHOW_MENU，其結果 `__menu_choice__` 也算。這些變數不能出現在 `FieldPolicy.SINKS` 的欄位。
 
 ### P2（商店 repo）— [nexflow-flow-store#1](https://github.com/ADSFAaron/nexflow-flow-store/issues/1)
 
@@ -338,7 +344,8 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 
 - **更新（打開商店時檢查）**
   - 沒改過的流程：用 `@Update` 寫回原本那一列（保留執行紀錄），重新套用**流程目前的** setup 值，存下 `previous_flow_json`；
-    風險或權限比舊版多時先停用、請使用者確認。
+    觸發器、條件、步驟或變數有任何改動就先停用、請使用者確認；只改名稱、說明、標籤不停用。
+    不逐項判斷「有沒有變危險」：換網址、把別的值送進請求、拿掉條件，都能在步驟類型不變下讓流程做更多事。
   - 改過的流程：讓使用者選另存新副本或保留。
 - **還原**：流程詳情頁「還原成 vN」。
 - **下架**：MainActivity 進入前景時檢查（不放 `Application.onCreate`，背景觸發器啟動 process 也會跑到那裡），
@@ -378,7 +385,7 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 | `core/flow-schema` | JVM | 解析 index、meta、revoked；`index_version` 比 App 新 |
 | app | Robolectric | catalog golden 檔比對；`FlowConfigValidator`；匯入修正；secret 在匯出、AI、紀錄、錯誤訊息都有遮蔽；AI 修改不覆寫 secret |
 | app | Robolectric（`ktor-client-mock`） | ETag 304、簽章錯誤、sha256 不符、replay 舊 index、超過大小上限、離線 |
-| app | Robolectric（in-memory Room） | 前綴與重複安裝序號；更新後執行紀錄還在；風險變多就停用；還原；惡意下架；刪除時一併刪變數 |
+| app | Robolectric（in-memory Room） | 前綴與重複安裝序號；更新後執行紀錄還在；內容有改就停用；還原；惡意下架；刪除時一併刪變數 |
 | app | Robolectric Compose | setup 沒填完不能安裝；secret 遮蔽；`ConfigDialog`（dialog 截圖截不到，在這層驗）；檢舉 intent |
 | app | 截圖 | 列表、詳情、下架橫幅、匯出精靈，各 8 種組合 |
 | app | Instrumented | Migration 7 → 8；Hilt 換掉 `NetworkModule` 從頭跑到尾 |

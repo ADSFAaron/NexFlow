@@ -43,7 +43,7 @@ core/flow-schema ◄── core/automation ◄──┐
 | `core/flow-schema` | `.flow` 格式：DTO、序列化（`FlowSerializer`）、v2 契約、catalog（`FlowCatalog`／`ConfigFields`）、驗證器、`FieldPolicy`（欄位算不算個資） | 純 JVM |
 | `core/automation` | 領域模型（`Flow`、`ActionType`…）、`FlowInterpreter`、排程、`ActionExecutor`／`TriggerHandler`／`ConditionEvaluator` 介面、**畫面操作的執行邏輯**（`ui/`，只認 `UiNodeDriver` 介面，不碰 Android） | 純 JVM |
 | `core/macrodroid-compat` | MacroDroid `.mdr` 解析與轉成 NexFlow 流程（[對照說明](MACRODROID_IMPORT.md)） | 純 JVM |
-| `core/flow-store-tools` | 流程商店的 CLI（validate／dry-run／build-index／from-export），商店 repo 的 CI 用 | 純 JVM |
+| `core/flow-store-tools` | 流程商店的 CLI（validate／review／dry-run／build-index／from-export），商店 repo 的 CI 用 | 純 JVM |
 | `app` | 其餘全部：UI、服務、所有 Android 相依的 executor／trigger、Room、Hilt | Android |
 
 **判斷放哪**：不需要 `Context` 的邏輯放 `core/*`（測試最快，在 JVM 跑）；一碰到 Android API 就放 `app`。
