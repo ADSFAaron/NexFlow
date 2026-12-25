@@ -75,13 +75,17 @@ class StoreValidator(
             flow.conditions.mapIndexed { i, c -> Step("condition", i, c.id, c.type, c.config) } +
             flow.actions.mapIndexed { i, a -> Step("action", i, a.id, a.type, a.config) }
         checkStorable(flow, problems)
+        checkStepIds(steps, problems)
         val setupTargets = checkSetup(meta, steps, problems)
         val entries = steps.associateWith { step -> catalogEntry(step) }
 
         steps.forEach { step ->
-            if (entries.getValue(step) == null) return@forEach
+            val entry = entries.getValue(step) ?: return@forEach
             step.config.forEach { (key, value) ->
                 val text = value.text()
+                if ("{{" in text && entry.keys[key]?.isFixedChoice() == true) {
+                    problems += "${step.where}.$key: must be one of its fixed choices, not a variable"
+                }
                 val isSetup = Triple(step.kind, step.id, key) in setupTargets
                 if (FieldPolicy.isPersonal(key)) {
                     when {
@@ -179,6 +183,19 @@ class StoreValidator(
         if (flow.enabled) problems += "flow.json enabled: must be false; the user turns a store flow on"
     }
 
+    /**
+     * A choice decides what a step does, so a reviewer has to be able to read it: one filled from
+     * a variable could, for example, open a link that the flow seems not to use.
+     */
+    private fun FlowCatalog.KeyEntry.isFixedChoice() = values != null || valueType == FlowCatalog.ValueType.BOOLEAN
+
+    /** A setup field names its step by id, so an id two steps share would excuse both from the rules. */
+    private fun checkStepIds(steps: List<Step>, problems: MutableList<String>) {
+        steps.groupBy { it.kind to it.id }.values.filter { it.size > 1 }.forEach { same ->
+            problems += "flow.json: ${same.joinToString { it.where }} share the id ${same.first().id}"
+        }
+    }
+
     /** @return the (kind, step id, key) triples the setup fields take over. */
     private fun checkSetup(meta: StoreMeta, steps: List<Step>, problems: MutableList<String>): Set<Triple<String, String, String>> {
         val targets = mutableSetOf<Triple<String, String, String>>()
@@ -210,6 +227,9 @@ class StoreValidator(
      * host. Variables may vary the path and query but never the host: otherwise the flow decides
      * at run time where to send things, and `localhost` or a LAN address reaches services on the
      * phone or its network that were never meant to face the internet.
+     *
+     * The host must also be written the ordinary way. Parsers disagree about the unusual ones (a
+     * user name, a backslash, `127.1`), so what is checked here might not be where the flow goes.
      */
     private fun checkUrl(step: Step, key: String, text: String, problems: MutableList<String>) {
         val where = "${step.where}.$key"
@@ -222,12 +242,14 @@ class StoreValidator(
             problems += "$where: must start with https://"
             return
         }
-        val host = text.removePrefix("https://").substringBefore('/').substringBefore('?').substringBefore('#')
-            .substringAfterLast('@').lowercase()
+        val authority = text.removePrefix("https://").takeWhile { it !in "/?#" }
+        // Only A-Z: lowercase() would also turn a look-alike such as the Kelvin sign into a plain k.
+        val host = authority.replace(PORT, "").map { if (it in 'A'..'Z') it.lowercaseChar() else it }.joinToString("")
         when {
-            "{{" in host || host.isBlank() -> problems += "$where: the host must be written out, not built from a variable"
-            !isPublicHost(host.substringBefore(':').trim('[', ']')) ->
-                problems += "$where: \"$host\" is a local or private address"
+            "{{" in authority || authority.isBlank() ->
+                problems += "$where: the host must be written out, not built from a variable"
+            '@' in authority -> problems += "$where: may not have a user name or password before the host"
+            !isPublicHost(host) -> problems += "$where: \"$host\" is a local or private address, or not a plain host name"
         }
     }
 
@@ -304,6 +326,7 @@ class StoreValidator(
 
         private const val MAX_CHANGELOG = 500
         private val URL_KEYS = setOf("url", "tap_url")
+        private val LOCAL_DOMAINS = listOf(".localhost", ".local", ".internal", ".lan", ".home.arpa")
         private val PATTERN_KEYS = listOf("keyword", "body_keyword")
         private val VARIABLE_TARGET_KEYS = setOf("variable_name", "response_var")
         private const val HTTP_STATUS = "__http_status__"
@@ -311,17 +334,29 @@ class StoreValidator(
         /** Actions that cost money, send data off the phone, act for the user, or write files. */
         val HIGH_RISK = com.nexflow.core.flowschema.StoreRisk.HIGH_RISK
 
-        /** Not loopback, private, link-local, carrier-grade NAT, or a bare IPv6 literal. */
+        private val PORT = Regex(":\\d{1,5}$")
+        private const val HOST_LABEL = "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
+
+        /** Labels and a top-level domain, which starts with a letter: `127.1` and `0x7f.1` are addresses. */
+        private val HOST_NAME = Regex("^($HOST_LABEL\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$")
+
+        /** Four plain decimal numbers. With a leading zero some parsers read a number as octal. */
+        private val IPV4 = Regex("^(0|[1-9]\\d{0,2})(\\.(0|[1-9]\\d{0,2})){3}$")
+
+        /**
+         * A plain host name or IPv4 address that is not loopback, private, link-local or
+         * carrier-grade NAT. IPv6 literals and names outside ASCII are refused; an international
+         * name is written in its `xn--` form, which nobody mistakes for the name it imitates.
+         */
         fun isPublicHost(host: String): Boolean {
-            if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false
-            if (':' in host) return false
-            val octets = host.split('.').map { it.toIntOrNull() }
-            if (octets.size == 4 && octets.all { it != null && it in 0..255 }) {
-                val (a, b) = octets[0]!! to octets[1]!!
-                return !(a == 10 || a == 127 || a == 0 || (a == 169 && b == 254) || (a == 172 && b in 16..31) ||
-                    (a == 192 && b == 168) || (a == 100 && b in 64..127))
+            if (IPV4.matches(host)) {
+                val octets = host.split('.').map { it.toInt() }
+                val (a, b) = octets
+                return octets.all { it <= 255 } &&
+                    !(a == 10 || a == 127 || a == 0 || a >= 224 || (a == 169 && b == 254) || (a == 172 && b in 16..31) ||
+                        (a == 192 && b == 168) || (a == 100 && b in 64..127))
             }
-            return '.' in host
+            return HOST_NAME.matches(host) && LOCAL_DOMAINS.none { host.endsWith(it) }
         }
     }
 }

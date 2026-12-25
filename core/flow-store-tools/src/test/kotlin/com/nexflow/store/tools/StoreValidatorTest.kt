@@ -15,6 +15,7 @@
  */
 package com.nexflow.store.tools
 
+import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSource
 import com.nexflow.core.flowschema.StoreMeta
@@ -251,9 +252,80 @@ class StoreValidatorTest {
 
         @Test fun `a host built from a variable fails`() = assertFails(url("https://{{g:h}}.example.com"), "host must be written out")
 
+        @Test fun `ordinary ways of writing a public host pass`() {
+            listOf(
+                "https://example.com", "https://example.com?q={{g:q}}", "https://API.Example.com:8443/{{g:q}}",
+                "https://xn--fsq.xn--p1ai/", "https://1.1.1.1/", "https://example.com/@someone", "https://example.com/#a@b",
+            ).forEach { assertOk(check(flow(actions = listOf(action("OPEN_URL", "url" to it)), globals = listOf("q")))) }
+        }
+
+        @Test fun `a variable anywhere before the path fails`() {
+            listOf(
+                "https://{{region}}@api.example.com/v1", "https://user:{{p}}@example.com/", "https://example.com{{x}}",
+                "https://example.com:{{port}}/", "https://{{a/b}}.example.com/",
+            ).forEach { assertFails(url(it), "host must be written out") }
+        }
+
+        @Test fun `a user name before the host fails`() {
+            listOf("https://www.example.com@other.example/", "https://user:pw@example.com/")
+                .forEach { assertFails(url(it), "user name or password") }
+        }
+
+        @Test fun `other ways of writing a local address fail`() {
+            listOf(
+                "127.1", "2130706433", "0x7f.0.0.1", "0x7f000001", "0177.0.0.1", "127.0.0.1.", "localhost.", "[::1]",
+                "[::ffff:127.0.0.1]", "127.0.0.1\\.example.com", "router.lan", "printer.local", "0.0.0.0", "255.255.255.255",
+                "256.1.1.1",
+            ).forEach { assertFails(url("https://$it/"), "local or private") }
+        }
+
+        @Test fun `a host that is not plain ASCII fails`() {
+            listOf("ex\u0430mple.com", "\u212Aexample.com", "127\u30020\u30020\u30021", "exam\tple.com", "example.com ", "-example.com", "example..com")
+                .forEach { assertFails(url("https://$it/"), "not a plain host name") }
+        }
+
+        @Test fun `a notification's link follows the same rule`() = assertFails(
+            check(flow(actions = listOf(action("NOTIFICATION", "title" to "t", "tap_action" to "OPEN_URL", "tap_url" to "https://{{x}}@example.com/")))),
+            "tap_url: the host must be written out",
+        )
+
         @Test fun `a URL the user fills in at install passes`() {
             val open = action("OPEN_URL", "url" to "")
             assertOk(check(flow(actions = listOf(open)), meta(setup = listOf(setup("site", "action", open.id, "url")))))
+        }
+    }
+
+    @Nested
+    inner class FixedChoices {
+        private fun notification(tapAction: String) = check(
+            flow(actions = listOf(action("NOTIFICATION", "title" to "t", "tap_action" to tapAction, "tap_url" to "https://example.com/"))),
+        )
+
+        @Test fun `a choice written out passes`() = assertOk(notification("OPEN_URL"))
+
+        @Test fun `a choice filled from a variable fails`() = assertFails(notification("{{mode}}"), "tap_action: must be one of its fixed choices")
+
+        @Test fun `an on-off setting filled from a variable fails`() {
+            val (type, key) = Fixtures.catalog.actions.firstNotNullOf { (type, entry) ->
+                entry.keys.entries.firstOrNull { it.value.valueType == FlowCatalog.ValueType.BOOLEAN }?.let { type to it.key }
+            }
+            assertFails(check(flow(actions = listOf(action(type, key to "{{mode}}")))), "$key: must be one of its fixed choices")
+        }
+    }
+
+    @Nested
+    inner class StepIds {
+        private val blank = action("OPEN_URL", "url" to "")
+        private val fields = listOf(setup("site", "action", blank.id, "url"))
+
+        @Test fun `two steps with one id fail, so a setup field cannot excuse both`() {
+            val hidden = action("OPEN_URL", "url" to "https://127.0.0.1/").copy(id = blank.id)
+            assertFails(check(flow(actions = listOf(blank, hidden)), meta(setup = fields)), "share the id ${blank.id}")
+        }
+
+        @Test fun `the same id on a trigger and an action is no clash`() {
+            val time = trigger("TIME", "time" to "07:30", "repeat" to "DAILY").copy(id = blank.id)
+            assertOk(check(flow(triggers = listOf(time), actions = listOf(blank)), meta(setup = fields)))
         }
     }
 

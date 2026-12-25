@@ -66,9 +66,11 @@ import com.nexflow.core.automation.model.ConditionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.SetupField
+import com.nexflow.data.onOneLine
 import com.nexflow.data.store.StoreInstallError
 import com.nexflow.data.store.StoreListing
 import com.nexflow.data.store.StoreProblem
+import com.nexflow.data.webHost
 import com.nexflow.ui.common.NexMenu
 import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.SettingsDefaults
@@ -76,6 +78,8 @@ import com.nexflow.ui.common.SettingsTopAppBar
 import com.nexflow.ui.flows.detail.ConfigDialog
 import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.info
+import io.ktor.http.URLBuilder
+import io.ktor.http.takeFrom
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.util.Locale
@@ -361,11 +365,16 @@ internal fun setupInput(context: Context, flow: FlowJson, field: SetupField): Li
 /** What the flow does that the user should know before installing: risky steps, and where it sends data. */
 private fun riskLines(context: Context, risks: List<String>, flow: FlowJson?): List<String> {
     val labels = risks.map { r -> runCatching { ActionType.valueOf(r).info(context).label }.getOrDefault(r) }
-    val hosts = flow?.actions.orEmpty()
-        .filter { it.type in setOf("HTTP_REQUEST", "OPEN_URL") }
-        .mapNotNull { (it.config["url"] as? JsonPrimitive)?.contentOrNull?.takeIf { u -> u.isNotBlank() && "{{" !in u } }
-        .mapNotNull { runCatching { it.toUri().host }.getOrNull() }
-        .distinct()
+    val hosts = flow?.actions.orEmpty().mapNotNull { action ->
+        fun url(key: String) = (action.config[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        // Each read by the parser that will be given the address; when the host is not certain, all of it is shown.
+        when (action.type) {
+            "HTTP_REQUEST" -> url("url")?.let { webHost(it) { u -> URLBuilder().takeFrom(u).host } ?: it }
+            "OPEN_URL" -> url("url")?.let { webHost(it) { u -> u.toUri().host } ?: it }
+            "NOTIFICATION" -> url("tap_url")?.let { webHost(it) { u -> u.toUri().host } ?: it }
+            else -> null
+        }?.onOneLine()
+    }.distinct()
     return labels + hosts.map { context.getString(R.string.store_risk_host, it) }
 }
 
