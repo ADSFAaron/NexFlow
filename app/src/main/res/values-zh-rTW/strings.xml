@@ -1252,6 +1252,7 @@
     <string name="store_install_again_title">要再裝一份嗎？</string>
     <string name="store_install_again_body">這個流程已經安裝過。再裝的那一份會有自己的設定與全域變數。</string>
     <string name="store_update_title">有新版本</string>
+    <string name="store_update_changes">第 %d 版的變更</string>
     <string name="store_update_copy">%1$s · v%2$d → v%3$d</string>
     <string name="store_update_action">更新</string>
     <string name="store_updating">更新中…</string>

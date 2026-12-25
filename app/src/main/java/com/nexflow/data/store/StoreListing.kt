@@ -63,6 +63,12 @@ object StoreListing {
         return StoreText(language, languages.getValue(language))
     }
 
+    /** One text out of a language-to-text map, in the same order as [text]. Null when none has any. */
+    fun pick(texts: Map<String, String>, locale: Locale): String? {
+        val order = listOf(storeLanguage(locale)) + StoreJson.LANGUAGES + texts.keys.sorted()
+        return order.firstNotNullOfOrNull { texts[it]?.takeIf(String::isNotBlank) }
+    }
+
     /** Featured flows first, in the store's order, then the rest by title as the user reads it. */
     fun ordered(index: StoreIndex, locale: Locale): List<StoreIndex.Entry> {
         val featured = index.featured.withIndex().associate { (i, slug) -> slug to i }

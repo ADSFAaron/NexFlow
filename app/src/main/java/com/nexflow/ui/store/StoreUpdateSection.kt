@@ -28,10 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
+import com.nexflow.data.store.StoreListing
 import java.util.Locale
 
 /**
- * "Update available": one row per installed copy that is behind the store, with the setup fields
+ * "Update available": what the new version changed, then one row per installed copy that is behind the store, with the setup fields
  * the new version added (answered here, before the update), and what the last attempt came to.
  */
 @Composable
@@ -47,6 +48,11 @@ internal fun UpdateSection(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (updates.isNotEmpty()) {
             Text(stringResource(R.string.store_update_title), style = MaterialTheme.typography.titleMedium)
+            // Plain text on purpose, like the description: a stranger wrote it.
+            state.meta?.let { StoreListing.pick(it.changelog, locale) }?.let { changes ->
+                Text(stringResource(R.string.store_update_changes, storeVersion), style = MaterialTheme.typography.labelLarge)
+                Text(changes, style = MaterialTheme.typography.bodyMedium)
+            }
         }
         updates.forEach { copy ->
             Text(stringResource(R.string.store_update_copy, copy.name, copy.installedVersion, storeVersion))

@@ -128,7 +128,32 @@ class StoreValidatorTest {
         @Test fun `an unchanged flow keeps its version`() = assertOk(check(f, meta(version = 2), base = meta(version = 2) to f))
 
         @Test fun `a changed flow with a higher version passes`() =
-            assertOk(check(f.copy(name = "Morning!"), meta(version = 3), base = meta(version = 2) to f))
+            assertOk(check(f.copy(name = "Morning!"), meta(version = 3).copy(changelog = mapOf("en" to "New name.")), base = meta(version = 2) to f))
+
+        @Test fun `a new version must say what changed`() {
+            val changed = f.copy(name = "Morning!")
+            assertFails(check(changed, meta(version = 3), base = meta(version = 2) to f), "changelog: say what changed since version 2")
+            assertFails(
+                check(changed, meta(version = 3).copy(changelog = mapOf("en" to " ")), base = meta(version = 2) to f),
+                "changelog: say what changed since version 2",
+            )
+        }
+
+        @Test fun `a new version may not keep the old version's changelog`() {
+            val old = mapOf("en" to "New name.")
+            assertFails(
+                check(f.copy(name = "Morning!"), meta(version = 3).copy(changelog = old), base = meta(version = 2).copy(changelog = old) to f),
+                "still describes version 2",
+            )
+        }
+
+        @Test fun `a published version without a changelog stays valid`() = assertOk(check(f, meta(version = 2)))
+
+        @Test fun `a changelog is short and in the flow's own languages`() {
+            assertOk(check(f, meta().copy(changelog = mapOf("en" to "x".repeat(500)))))
+            assertFails(check(f, meta().copy(changelog = mapOf("en" to "x".repeat(501)))), "changelog.en: at most 500")
+            assertFails(check(f, meta().copy(changelog = mapOf("ja" to "x"))), "changelog.ja: use a language listed")
+        }
 
         @Test fun `a changed flow must raise its version`() =
             assertFails(check(f.copy(name = "Morning!"), meta(version = 2), base = meta(version = 2) to f), "version must go above 2")
