@@ -150,6 +150,9 @@ ANDROID_SERIAL=<裝置> tools/run-smoke.sh \
 它用獨立的套件名稱 `com.adsf.nexflow.smoke`，不會動到手機上原本的 NexFlow。
 同理，在自己的手機上跑 `connectedGithubDebugAndroidTest` 請加 `-PphysicalUiTest`，否則會用正式的套件名稱，跑完連同資料一起解除安裝。
 
+改了備份與還原，另外在自己的手機上跑 `BackupSmokeTest`（同一個指令，最後加上 `com.nexflow.smoke.BackupSmokeTest`）。
+它會操作系統的檔案畫面，各家手機不同，所以 CI 不跑。執行時手機要解鎖，中途不要操作；存到「下載」的測試檔跑完會自己刪掉。
+
 ---
 
 ## 新增 Trigger 與 Action

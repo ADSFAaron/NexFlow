@@ -151,6 +151,9 @@ ANDROID_SERIAL=<裝置> tools/run-smoke.sh \
 - `releaseSmoke` 與 `release` 只差簽章、`.smoke` 後綴、App 名稱。**不要再加別的差異**，否則測到的就不是要發佈的東西；冒煙測試失敗時補 keep 規則，不要放寬整份 proguard
 - `:smoke` 是 self-instrumenting：跑在自己的程序，不需要跟 App 同簽章，所以同一個測試 APK 也能測正式簽章的 release。`release.yml` 就是這樣：打包 → 冒煙測試同一個 APK → 發佈，沒過就不會有 tag
 - 找畫面文字用 `:smoke` 自己的 `R.string`（建置時從 app 的 `strings.xml` 複製），不要寫死文字、不要 `getIdentifier`。Android 13 以上會把測試套件設成 en-US；更舊的版本沒有 `cmd locale`，直接用手機的語言
+- **備份與還原的完整操作**在 `BackupSmokeTest`，**不在 CI**：它要操作系統的檔案畫面（DocumentsUI），各廠牌與版本不同，目前只在一台 Android 12 實機上驗過。動到備份或發版前手動跑，指令最後加上類別名稱 `com.nexflow.smoke.BackupSmokeTest`。跑的時候手機要解鎖、不要操作
+- 檔案畫面只用 resource-id 定位（語言跟著手機走），只開啟與刪除測試自己取的唯一檔名，不要讀出或記錄畫面上其他檔案
+- 新的操作流程用 `Steps.kt` 的 `leavePage`／`goTo` 換頁，不要自己點返回或分頁：離開中的頁面淡出後還會吃掉點擊，直接點下一個東西會點到看不見的舊頁面
 - `adb shell am instrument` 失敗時 exit code 仍是 0，成敗以 `tools/check-instrumentation.sh` 解析的結果為準（略過也算失敗）
 
 #### Lint
