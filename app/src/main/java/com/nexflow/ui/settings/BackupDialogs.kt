@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -55,12 +56,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
+import com.nexflow.core.automation.model.ActionType
 import com.nexflow.data.backup.ConflictChoice
 import com.nexflow.data.backup.EnableCandidate
+import com.nexflow.data.backup.RejectReason
+import com.nexflow.data.backup.RejectedBackupFlow
 import com.nexflow.data.backup.RestoreOutcome
-import com.nexflow.ui.flows.detail.config.info
 import com.nexflow.prefs.BackupReminder
 import com.nexflow.ui.common.inContainerColors
+import com.nexflow.ui.flows.detail.config.info
 import java.text.DateFormat
 import java.util.Date
 
@@ -311,14 +315,7 @@ private fun PreviewDialog(summary: RestoreSummary, actions: BackupDialogActions)
                 if (summary.rejected.isNotEmpty()) {
                     val count = summary.rejected.size
                     Text(pluralStringResource(R.plurals.backup_rejected_count, count, count))
-                    summary.rejected.forEach { rejected ->
-                        val reason = if (rejected.reason == "ui_steps") {
-                            stringResource(R.string.backup_reason_ui_steps)
-                        } else {
-                            rejected.reason
-                        }
-                        Text("${rejected.name}: $reason", style = MaterialTheme.typography.bodySmall)
-                    }
+                    summary.rejected.forEach { RejectedRow(it) }
                 }
                 if (!summary.secretsIncluded) {
                     Text(stringResource(R.string.backup_no_secrets), style = MaterialTheme.typography.bodySmall)
@@ -334,6 +331,34 @@ private fun PreviewDialog(summary: RestoreSummary, actions: BackupDialogActions)
         },
         dismissButton = { TextButton(onClick = actions.dismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+/** Which flow and why, in the user's words; what the validator said sits apart, to copy. */
+@Composable
+private fun RejectedRow(rejected: RejectedBackupFlow) {
+    val context = LocalContext.current
+    val name = rejected.name.ifBlank { stringResource(R.string.backup_unnamed_flow) }
+    val reason = when (val cause = rejected.reason) {
+        RejectReason.ScreenSteps -> stringResource(R.string.backup_reason_ui_steps)
+        is RejectReason.Step -> stringResource(
+            R.string.import_rejected_step,
+            cause.number,
+            ActionType.entries.find { it.name == cause.actionType }?.info(context)?.label ?: cause.actionType,
+        )
+        RejectReason.Other -> stringResource(R.string.backup_reason_unusable)
+    }
+    Column {
+        Text(stringResource(R.string.backup_risk_line, name, reason), style = MaterialTheme.typography.bodySmall)
+        if (rejected.detail.isNotEmpty()) {
+            SelectionContainer {
+                Text(
+                    rejected.detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 @Composable

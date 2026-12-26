@@ -1367,6 +1367,8 @@
     <string name="backup_keep_both">保留兩份</string>
     <string name="backup_replace">用備份覆蓋</string>
     <string name="backup_reason_ui_steps">這個版本無法執行畫面操作步驟</string>
+    <string name="backup_reason_unusable">含有這個版本無法使用的設定</string>
+    <string name="backup_unnamed_flow">未命名的流程</string>
     <string name="backup_no_secrets">這個備份沒有設密碼，機密欄位是空的，還原後需要重新填寫。</string>
     <string name="backup_restored_off">還原的流程一律先停用。</string>
     <string name="backup_risk_line">%1$s：%2$s</string>

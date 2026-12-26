@@ -393,6 +393,24 @@ class BackupServiceTest {
         val inspection = inspect(both.toByteArray(), null)
         assertEquals(listOf("Report home"), inspection.rejected.map { it.name })
         assertEquals(listOf("Fine"), inspection.candidates.map { it.flow.name })
+        // Named by the step, as the editor counts it; the validator's words stay apart.
+        val rejected = inspection.rejected.single()
+        assertEquals(RejectReason.Step(1, "TELEPORT"), rejected.reason)
+        assertTrue(rejected.detail, rejected.detail.startsWith("actions[0]"))
+    }
+
+    @Test
+    fun `a problem outside the steps is not blamed on one, and a missing name stays empty`() {
+        old.add(flow())
+        val broken = backup(null).bytes.decodeToString()
+            .replace("\"MANUAL\"", "\"TELEPATHY\"")
+            .replace("\"Report home\"", "null")
+
+        val rejected = inspect(broken.toByteArray(), null).rejected.single()
+
+        assertEquals("", rejected.name)
+        assertEquals(RejectReason.Other, rejected.reason)
+        assertTrue(rejected.detail.isNotEmpty())
     }
 
     @Test
@@ -402,7 +420,7 @@ class BackupServiceTest {
 
         val inspection = inspect(backup(null).bytes, null)
 
-        assertEquals(emptyList<String>(), inspection.rejected.map { it.reason })
+        assertEquals(emptyList<RejectedBackupFlow>(), inspection.rejected)
         assertEquals(mapOf("stream" to "MEDIA", "volume_percent" to "0"), inspection.candidates.single().flow.actions.single().config)
     }
 
