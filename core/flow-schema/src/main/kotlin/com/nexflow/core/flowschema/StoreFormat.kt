@@ -33,6 +33,11 @@ data class StoreMeta(
     val languages: Map<String, Text>,
     val tags: List<String> = emptyList(),
     val setup: List<SetupField> = emptyList(),
+    /**
+     * Language code to what changed in this version, shown to someone deciding whether to update.
+     * Only since the version before, not a history. Plain text. Empty for a flow's first version.
+     */
+    val changelog: Map<String, String> = emptyMap(),
 ) {
     @Serializable
     data class Text(val title: String, val description: String = "")
@@ -69,6 +74,8 @@ object StoreRisk {
     val HIGH_RISK = setOf(
         "SEND_SMS", "CALL_PHONE", "HTTP_REQUEST", "LAUNCH_SHORTCUT",
         "UI_TAP", "UI_GESTURE", "WRITE_FILE", "SET_WALLPAPER",
+        // The address a browser is opened with can carry anything the flow holds.
+        "OPEN_URL",
     )
 }
 

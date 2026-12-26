@@ -249,5 +249,6 @@ $body</main></body>
         "UI_GESTURE" to "swipes the screen",
         "WRITE_FILE" to "writes files",
         "SET_WALLPAPER" to "changes the wallpaper",
+        "OPEN_URL" to "opens a web link",
     )
 }

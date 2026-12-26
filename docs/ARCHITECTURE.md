@@ -43,8 +43,9 @@ core/flow-schema ◄── core/automation ◄──┐
 | `core/flow-schema` | `.flow` 格式：DTO、序列化（`FlowSerializer`）、v2 契約、catalog（`FlowCatalog`／`ConfigFields`）、驗證器、`FieldPolicy`（欄位算不算個資） | 純 JVM |
 | `core/automation` | 領域模型（`Flow`、`ActionType`…）、`FlowInterpreter`、排程、`ActionExecutor`／`TriggerHandler`／`ConditionEvaluator` 介面、**畫面操作的執行邏輯**（`ui/`，只認 `UiNodeDriver` 介面，不碰 Android） | 純 JVM |
 | `core/macrodroid-compat` | MacroDroid `.mdr` 解析與轉成 NexFlow 流程（[對照說明](MACRODROID_IMPORT.md)） | 純 JVM |
-| `core/flow-store-tools` | 流程商店的 CLI（validate／dry-run／build-index／from-export），商店 repo 的 CI 用 | 純 JVM |
+| `core/flow-store-tools` | 流程商店的 CLI（validate／review／dry-run／build-index／from-export），商店 repo 的 CI 用 | 純 JVM |
 | `app` | 其餘全部：UI、服務、所有 Android 相依的 executor／trigger、Room、Hilt | Android |
+| `smoke` | release 冒煙測試：用 UI Automator 從外面操作 R8 打包後的 App。不含產品程式碼，也不依賴 `app` 的類別，只在建置時複製它的 `strings.xml` | Android（`com.android.test`） |
 
 **判斷放哪**：不需要 `Context` 的邏輯放 `core/*`（測試最快，在 JVM 跑）；一碰到 Android API 就放 `app`。
 畫面操作是範例：執行流程在 `core/automation/ui/`，Android 實作（`AndroidUiNodeDriver`、`AndroidGestureDispatcher`）在 `app/uiautomation/`。
@@ -62,7 +63,7 @@ core/flow-schema ◄── core/automation ◄──┐
 | `app/src/play` | 只有 Play 版有的：Play 商店更新詢問（`PlayStoreQuery`） |
 | `src/test`、`testGithub` | JVM／Robolectric 測試；`testGithub` 只在 github flavor 編 |
 | `src/androidTest`、`androidTestGithub` | 實機／模擬器 |
-| `src/screenshotTest*` | Compose 截圖測試與參考圖（只維護 github） |
+| `src/screenshotTest`、`src/screenshotTestDefaultGithubDebug` | Compose 截圖測試與參考圖（只維護 github）。用 AGP test suites 跑，設定在 `app/build.gradle.kts` 的 `testOptions.screenshotTests` |
 
 - 一個能力在兩版是否存在，由 `FlavorGates`（main）與各 flavor 的 `FlavorFeatures` 決定；**不要在業務程式碼裡到處寫 `BuildConfig.FLAVOR`**。
 - 兩版都用同一種流程格式（schema 2）。只差在需要找畫面元件的步驟：`supportsUiSteps`（`data/FlowFileFormats.kt`）為假的版本在匯入時拒絕。
@@ -155,12 +156,13 @@ NexExposedMenu(expanded, onDismissRequest, items)
 | 讓一條失敗／略過的原因顯示給使用者 | 用 `LogText.of("代碼", …)`；四個 `strings.xml` 加 `logmsg_<代碼>`；登記到 `ui/logs/LogMessages.SPECS` | `LogMessagesTest` 會掃原始碼 |
 | 只有 GitHub 版有的能力 | 實作放 `src/github`，綁定放該 flavor 的 module；main 只依賴介面 | 依 flavor 結果不同的測試要列進 `ci.yml` 的 play `--tests` 清單 |
 | 改資料庫 schema | `data/local/` ＋ migration；`DatabaseModule` **沒有** destructive fallback | `NexFlowDatabaseMigrationTest` |
-| 新增一個畫面 | `ui/<功能>/` ＋ `AppNavigation.kt` 加 route | 截圖預覽（`app/src/screenshotTest`），對話框改用 Robolectric |
+| 新增一個畫面 | `ui/<功能>/` ＋ `AppNavigation.kt` 用 `page(...)` 加 route（**不要直接用 `composable(...)`**，原因見 `Page.kt`） | 截圖預覽（`app/src/screenshotTest`），對話框改用 Robolectric |
 | 新增或改一個選單（overflow、下拉、挑選清單） | 用 `ui/common/ExpressiveMenu.kt` 的 `NexMenu`／`NexExposedMenu`，**不要直接寫 `DropdownMenu`**；為什麼見下面「選單」 | `ExpressiveMenuTest`；畫面要看截圖時用實機或模擬器（選單是獨立 window，截圖測試拍不到） |
 | 新增或改一個搜尋欄（篩選清單用的） | 用 `ui/common/NexSearchField.kt`，比對一律走 `ui/common/SearchMatch.kt`；**不要再手刻 `OutlinedTextField`**。對話框（底色與搜尋欄相同）要傳 `containerColor` 深一階；為什麼不直接用 `SearchBar` 見該檔 KDoc | `SearchMatchTest`、`NexSearchFieldScreenshotTest`；AI 模型面板的內容與行為是 `ModelPickerContent`（`ModelPickerContentTest`） |
 | 讓圖示選擇器用某種語言搜尋，或補一個概念 | 改 `res/values*/icon_keywords.xml`（每項 `英文詞|常用說法,常用說法`，左邊是圖示 key 裡的一段，如 `directions_car` 的 `car`）；比對邏輯在 `ui/common/IconKeywords.kt`、`FlowIcons.search`。中文另有逐一圖示的 `res/raw-zh-*/icon_names.txt`：**產生檔**，要改就改 `tools/generate_icon_names.py`（用詞替換表在裡面）再重產 | `IconKeywordsResourcesTest`（詞打錯會失敗）、`IconKeywordsTest` |
 | 新增 UI 文字 | `values/`、`values-zh-rTW/`、`values-zh-rCN/`、`values-ja/` 四份 | Lint（`warningsAsErrors`，缺翻譯會擋） |
-| 改備份與還原 | 格式與加密在 `core/flow-schema` 的 `Backup.kt`；收集與寫回在 `data/backup/BackupService`；畫面在 `ui/settings/Backup*`。流程多了要跟著走的資料（新資料表、新的私有檔案）要加進備份 | `BackupCodecTest`、`BackupServiceTest`、`BackupViewModelTest` |
+| 改備份與還原 | 格式與加密在 `core/flow-schema` 的 `Backup.kt`；收集與寫回在 `data/backup/BackupService`；畫面在 `ui/settings/Backup*`。流程多了要跟著走的資料（新資料表、新的私有檔案）要加進備份 | `BackupCodecTest`、`BackupServiceTest`、`BackupViewModelTest`；真的資料庫檔案與平台的加密用 `BackupRoundTripTest`（instrumented）；從按鈕到系統檔案畫面用 `BackupSmokeTest`（要實機，不在 CI，見 CLAUDE.md 的「Release 冒煙測試」） |
+| 改 proguard 規則、R8 或會用到反射的函式庫 | `app/proguard-rules.pro` | `tools/run-smoke.sh`（見 CLAUDE.md 的「Release 冒煙測試」）；其他測試都不經過 R8 |
 | 改 `.flow` 格式 | `core/flow-schema`；先改 [FLOW_SCHEMA.md](FLOW_SCHEMA.md)／[v2 契約](ui-automation/FLOW_SCHEMA_V2.md) | `core/flow-schema` 的測試（含 golden 範例） |
 | 新增 MacroDroid 對照 | `core/macrodroid-compat`，先看 [MACRODROID_IMPORT.md](MACRODROID_IMPORT.md) | `MdrToFlowConverterTest` |
 

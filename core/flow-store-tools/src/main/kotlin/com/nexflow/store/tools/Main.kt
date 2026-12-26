@@ -43,7 +43,10 @@ private const val USAGE = """flow-store-tools <command> [options]
                Check every flow in DIR, and dry-run the ones that pass. With --base (the target
                branch's checkout), also require a higher version for changed flows and refuse
                removed or renamed ones. --json writes the results for a workflow to read;
-               --format github adds an error annotation per problem.
+               --format github adds an error annotation per problem and, with --base in a workflow,
+               adds what each changed flow does to the job summary.
+  review       --repo DIR [--base DIR]
+               Print every step and setting of the flows (only the changed ones with --base).
   validate     --flow FILE [--flavor github|play] [--app-version VERSION] [--capabilities FILE]
                Check one .flow file against the shared contract. Prints JSON Pointers.
   dry-run      --repo DIR --slug SLUG
@@ -63,11 +66,16 @@ private const val USAGE = """flow-store-tools <command> [options]
 Exits 1 when anything failed; the reasons go to stdout, one per line."""
 
 fun main(args: Array<String>) {
-    exitProcess(Cli(::println).run(args.toList()))
+    val stepSummary = System.getenv("GITHUB_STEP_SUMMARY")?.takeIf { it.isNotBlank() }?.let(::File)
+    exitProcess(Cli(stepSummary, ::println).run(args.toList()))
 }
 
 /** The commands, separated from main so tests can run them without exiting the JVM. */
-class Cli(private val out: (String) -> Unit) {
+class Cli(
+    /** Where a GitHub Actions step writes its summary; null outside a workflow. */
+    private val stepSummary: File? = null,
+    private val out: (String) -> Unit,
+) {
 
     fun run(args: List<String>): Int {
         val command = args.firstOrNull() ?: return usage()
@@ -76,6 +84,7 @@ class Cli(private val out: (String) -> Unit) {
             when (command) {
                 "validate" -> if ("flow" in options) validateFlow(options) else validate(options)
                 "dry-run" -> dryRun(options)
+                "review" -> review(options)
                 "build-index" -> buildIndex(options)
                 "schema-v2" -> printSchemaV2(options)
                 "verify-evidence" -> verifyArchive(File(options.require("archive")))
@@ -195,6 +204,8 @@ class Cli(private val out: (String) -> Unit) {
             "github" -> true
             else -> error("--format is text or github")
         }
+        // Only for a pull request: without a base there is nothing to tell changed flows from.
+        if (github && base != null) stepSummary?.appendText(ReviewSummary.render(toReview(entries, base)) + "\n")
         flows.forEach { f ->
             if (f.ok) out("ok ${f.slug} v${f.version} min_app=${f.minAppVersion} flavors=${f.flavors} risks=${f.risks}")
             f.problems.forEach {
@@ -230,6 +241,20 @@ class Cli(private val out: (String) -> Unit) {
             dryRun = dry?.steps.orEmpty().map(::oneLine),
         )
     }
+
+    private fun review(o: Map<String, String>): Int {
+        val repo = StoreRepo(File(o.require("repo")))
+        out(ReviewSummary.render(toReview(repo.flows(), o["base"]?.let { StoreRepo(File(it)) })))
+        return 0
+    }
+
+    /** The flows that are new or differ from [base]; all of them without one. Unreadable ones fail validation anyway. */
+    private fun toReview(entries: List<StoreRepo.Entry>, base: StoreRepo?): List<ReviewSummary.Entry> =
+        entries.filter { it.error == null }.mapNotNull { e ->
+            val before = base?.flow(e.folder)?.takeIf { it.error == null }
+            if (before != null && before.meta == e.meta && before.flow == e.flow) null
+            else ReviewSummary.Entry(e.folder, e.meta!!, e.flow!!, before?.meta?.version)
+        }
 
     private fun dryRun(o: Map<String, String>): Int {
         val entry = StoreRepo(File(o.require("repo"))).flow(o.require("slug")) ?: error("no flow ${o["slug"]}")

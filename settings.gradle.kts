@@ -24,6 +24,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "NexFlow"
 include(":app")
+include(":smoke")
 include(":core:automation")
 include(":core:flow-schema")
 include(":core:macrodroid-compat")

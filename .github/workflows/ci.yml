@@ -64,22 +64,24 @@ jobs:
           --tests '*AiCatalogTest'
 
       # Renders the @PreviewTest composables in app/src/screenshotTest and diffs them against
-      # the PNGs in app/src/screenshotTestGithubDebug/reference. Layoutlib renders off-device,
-      # so this needs no emulator and belongs in the fast job. Reference images are only kept
-      # for the github flavor — nothing previewed here is flavor-specific.
-      # Regenerate after an intentional UI change: ./gradlew :app:updateGithubDebugScreenshotTest
+      # the PNGs in app/src/screenshotTestDefaultGithubDebug/reference. Layoutlib renders
+      # off-device, so this needs no emulator and belongs in the fast job. Reference images are only
+      # kept for the github flavor — nothing previewed here is flavor-specific.
+      # Regenerate after an intentional UI change: ./gradlew :app:updateGithubDebugScreenshotTestDefaultTestSuite
       # Reference images are made on macOS, and layoutlib on Linux rounds alpha blending a hair
-      # differently: translucent text and gradients land 1/255 off in a channel. The plugin's
+      # differently: translucent text and gradients land 1/255 off in a channel. The engine's
       # threshold counts differing *pixels*, which can't separate that from a real change (the noise
       # touched 0.54% of a preview, rewording one label 0.64%), so an exact failure gets a second
       # look that measures how *far* pixels moved instead. See tools/ScreenshotTolerance.java.
+      # AGP does not document where the rendered images go, so the path below can move with an AGP
+      # update; the tool fails when it finds no images there rather than calling that a match.
       - name: Compose 截圖測試（ja 淺色、en 深色）
         run: |
-          if ! ./gradlew :app:validateGithubDebugScreenshotTest; then
+          if ! ./gradlew :app:testGithubDebugScreenshotTestDefaultTestSuite; then
             echo "Exact comparison failed; checking whether every difference is within 1/255 per channel."
             java tools/ScreenshotTolerance.java \
-              app/src/screenshotTestGithubDebug/reference \
-              app/build/outputs/screenshotTest-results/preview/debug/github/rendered \
+              app/src/screenshotTestDefaultGithubDebug/reference \
+              app/build/intermediates/test_suite_results/githubDebug/testGithubDebugScreenshotTestDefaultTestSuite/rendered \
               1
           fi
 
@@ -92,8 +94,7 @@ jobs:
           # rendered and diff images a failure only names the preview, not what differs.
           path: |
             **/build/reports/tests/**
-            **/build/reports/screenshotTest/**
-            app/build/outputs/screenshotTest-results/**
+            app/build/intermediates/test_suite_results/**
           retention-days: 7
 
   lint:
@@ -189,4 +190,61 @@ jobs:
         with:
           name: instrumented-test-reports
           path: 'app/build/reports/androidTests/**'
+          retention-days: 7
+
+  release-smoke:
+    name: Release 冒煙測試（R8 版，API 36 模擬器）
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # Same reason as in instrumented-tests.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          # What release.yml installs to package the APK, for the reasons given there.
+          packages: 'platforms;android-37.0 platforms;android-37.2 build-tools;37.0.0 ndk;28.2.13676358'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # releaseSmoke is the release build with a debug signature and its own package name. Nothing
+      # else starts what R8 produced, or runs NexFlowApplication.onCreate, before users do.
+      - name: 打包 releaseSmoke 與測試 APK
+        run: ./gradlew :app:assembleGithubReleaseSmoke :smoke:assembleGithubReleaseSmoke
+
+      # Not a Gradle managed device: those only test an APK Gradle has just built, and release.yml
+      # has to test the signed one it is about to publish. Same emulator and script in both, so
+      # every pull request also rehearses that step.
+      - name: 冒煙測試
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          ANDROID_SERIAL: emulator-5554
+        with:
+          api-level: 36
+          target: aosp_atd
+          arch: x86_64
+          script: tools/run-smoke.sh app/build/outputs/apk/github/releaseSmoke/app-github-releaseSmoke.apk smoke/build/outputs/apk/github/releaseSmoke/smoke-github-releaseSmoke.apk
+
+      - name: 上傳冒煙測試輸出（失敗時）
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-reports
+          path: build/smoke/**
           retention-days: 7

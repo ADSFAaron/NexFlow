@@ -16,6 +16,7 @@ NexFlow 是一個 Android 自動化 App（類似 MacroDroid / Tasker）。
 
 ```
 app/                        # 主 App module（UI、executor、trigger、service）
+smoke/                      # release 冒煙測試（com.android.test），從外面操作 R8 打包後的 App
 core/automation/            # 核心模型、interpreter、repository 介面
 core/flow-schema/           # JSON schema（匯入/匯出格式）
 core/macrodroid-compat/     # MacroDroid .mdr 格式解析
@@ -69,18 +70,21 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 | `GeofencingRequest` 的 initial trigger | 預設是 `INITIAL_TRIGGER_ENTER \| INITIAL_TRIGGER_DWELL`：註冊時人在圍欄內就立刻報 ENTER，每次重新註冊都會再報一次 | `setInitialTrigger(0)`：只報真正的進出 |
 | 外部文字送進 `BigDecimal` | `"1e999999999"` 能被解析，`toPlainString()` 直接 OOM（Error，`catch (Exception)` 接不到），加法也會跑上好幾秒 | 只接受純十進位、限制長度；算式的結構只取作者寫的模板，變數值永遠不當算式解析（`ExpressionEvaluator.arithmeticOrNull`） |
 | App 更新（`adb install -r`、Play 自動更新） | 更新會結束程序，前景服務跟著消失；如果只有 `BOOT_COMPLETED` 會把引擎叫回來，每次更新後所有靠引擎監聽的觸發器都靜默失效，直到使用者自己打開 App | `BootReceiver` 同時收 `ACTION_MY_PACKAGE_REPLACED`（官方列為可從背景啟動前景服務的例外）。它送給更新後的新版本，所以從舊版更新上來的那一次就有效。Glance 也有自己的同名 receiver，測試要用「包含」不要用「等於」 |
+| `NavHost` 的 `composable(...)` 離場動畫 | 返回時舊頁面在動畫結束前都還疊在最上面；淡出比滑出先結束，所以有一段時間**看不見卻仍會吃掉點擊**。從流程頁返回後馬上點列表的「＋」，點到的是流程頁的分享按鈕 | 加頁面一律用 `ui/navigation/Page.kt` 的 `page(...)`，不要直接用 `composable(...)`：離開中的頁面照樣播動畫，但點擊會交給底下的頁面 |
+| `ExtendedFloatingActionButton` 的 `text` | 元件會把 `text` 從無障礙樹拿掉，圖示的 `contentDescription` 是 `null` 時，TalkBack 只唸得出「按鈕」 | 這個元件的圖示要寫 `contentDescription`，內容跟 `text` 相同 |
 | `Service.stopSelf()` | 不帶參數就是**無條件**停止，`onDestroy` 會取消 scope 裡所有還在跑的工作。「跑完就走」寫成每個請求結束都 `stopSelf()`，第二個請求一結束就把第一個殺掉 | 計數正在跑的請求，歸零時才用 `stopSelfResult(最新的 startId)`（見 `StopWhenIdle`） |
 
 ### 3. 測試
 
-測試分四層，全部由 `.github/workflows/ci.yml` 在 PR 上把關。**寫新測試前先問：最低能在哪一層驗？** 越低層跑越快、回饋越早。
+測試分五層，全部由 `.github/workflows/ci.yml` 在 PR 上把關。**寫新測試前先問：最低能在哪一層驗？** 越低層跑越快、回饋越早。
 
 | 層 | 位置 | 任務 | 何時用 |
 |----|------|------|--------|
 | JVM 單元 | `*/src/test`（純 Kotlin） | `:app:testGithubDebugUnitTest` 等 | 沒有 Android 相依的邏輯 |
 | Robolectric | `app/src/test`（`@RunWith(AndroidJUnit4::class)`） | 同上 | 要 Android runtime／字串資源／Compose，但不要實機 |
-| 截圖 | `app/src/screenshotTest` | `validateGithubDebugScreenshotTest` | 版面、翻譯長度、深淺色 |
+| 截圖 | `app/src/screenshotTest` | `testGithubDebugScreenshotTestDefaultTestSuite` | 版面、翻譯長度、深淺色 |
 | Instrumented | `app/src/androidTest` | `api36GithubDebugAndroidTest` | 只有真 Android 才有的東西（Hilt 全圖、Room migration） |
+| Release 冒煙 | `smoke/` | `tools/run-smoke.sh` | 只有 R8 打包後才會壞的東西；一條主要流程，不放細節 |
 
 #### JVM 單元 + Robolectric
 
@@ -104,10 +108,10 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 #### 截圖測試（Compose Preview Screenshot Testing）
 
 - 每個預覽 2 種組合，定義在 `app/src/screenshotTest/.../LocaleThemePreviews.kt`：`ja · light`（日文是最長的翻譯，抓截字／換行；zh-TW／zh-CN 比英文短，不會在日文沒事的地方溢出）與 `en · dark`（預設語系 + 深色對比）。某個語系少翻一個字串是 `LogMessagesTest` 的事，不是截圖的
-- 參考圖在 `app/src/screenshotTestGithubDebug/reference/`，**要進 repo**。UI 改動是有意的就重跑 `./gradlew :app:updateGithubDebugScreenshotTest` 並一起 commit
-- 只維護 github flavor 的參考圖；被截圖的 composable 都與 flavor 無關，`validatePlayDebugScreenshotTest` 沒有參考圖可比
+- 參考圖在 `app/src/screenshotTestDefaultGithubDebug/reference/`，**要進 repo**。UI 改動是有意的就重跑 `./gradlew :app:updateGithubDebugScreenshotTestDefaultTestSuite` 並一起 commit
+- 只維護 github flavor 的參考圖；被截圖的 composable 都與 flavor 無關，所以 `targetVariants` 只列 `githubDebug`，play 沒有對應的任務
 - 預覽用 `NexFlowTheme(dynamicColor = false)`——動態色會讓不同機器算出不同顏色，圖就永遠對不起來
-- **CI 是 Linux、參考圖是 Mac 產的**：layoutlib 兩邊算半透明與漸層的取整差 1/255，會讓 AI 聊天那幾張在 CI 上「差 0.5% 像素」。plugin 的 `threshold` 只算「多少像素不同」，分不出這種雜訊與真的改字（改一行字也才 0.64%），所以**不要設 threshold**。CI 在精確比對失敗時改跑 `tools/ScreenshotTolerance.java`：每個通道差 ≤1 才放行，缺圖、尺寸不符、超過 1 都算失敗。本機照舊精確比對
+- **CI 是 Linux、參考圖是 Mac 產的**：layoutlib 兩邊算半透明與漸層的取整差 1/255，會讓 AI 聊天那幾張在 CI 上「差 0.5% 像素」。引擎的 `threshold` 只算「多少像素不同」，分不出這種雜訊與真的改字（改一行字也才 0.64%），所以**不要設 threshold**。CI 在精確比對失敗時改跑 `tools/ScreenshotTolerance.java`：每個通道差 ≤1 才放行，缺圖、尺寸不符、超過 1 都算失敗，**兩邊任一個目錄沒有圖也算失敗**（算圖路徑 `app/build/intermediates/test_suite_results/…/rendered` 官方沒有寫，升 AGP 可能會變）。本機照舊精確比對
 - **`AlertDialog` 截不到**：layoutlib 下 dialog 是獨立 window，畫面會是空的。對話框要驗就用 Robolectric 斷言，別用截圖
 
 #### Instrumented（實體／模擬器）
@@ -134,6 +138,28 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 - instrumented 測試用 `com.nexflow.HiltTestRunner`（HiltTestApplication），新的 Hilt 測試直接標 `@HiltAndroidTest` 即可
 - **Room migration 有自動測試了**（`NexFlowDatabaseMigrationTest`），改 schema 一定要跟著跑。`DatabaseModule` 沒有 `fallbackToDestructiveMigration`，migration 失敗等於既有使用者一開 App 就 crash
 
+#### Release 冒煙測試（`:smoke`）
+
+其他測試跑的都是沒經過 R8 的程式碼，instrumented 測試還換掉了 `NexFlowApplication`；只有這一層會啟動使用者真正拿到的東西。
+
+```bash
+./gradlew :app:assembleGithubReleaseSmoke :smoke:assembleGithubReleaseSmoke
+ANDROID_SERIAL=<裝置> tools/run-smoke.sh \
+  app/build/outputs/apk/github/releaseSmoke/app-github-releaseSmoke.apk \
+  smoke/build/outputs/apk/github/releaseSmoke/smoke-github-releaseSmoke.apk
+```
+
+- 流程：清空資料 → 走完導覽頁 → 建立流程 → 執行 → 紀錄顯示成功 → 強制停止後重開，流程還在；過程中不得有 crash 或 ANR
+- `releaseSmoke` 與 `release` 只差簽章、`.smoke` 後綴、App 名稱。**不要再加別的差異**，否則測到的就不是要發佈的東西；冒煙測試失敗時補 keep 規則，不要放寬整份 proguard
+- `:smoke` 是 self-instrumenting：跑在自己的程序，不需要跟 App 同簽章，所以同一個測試 APK 也能測正式簽章的 release。`release.yml` 就是這樣：打包 → 冒煙測試同一個 APK → 發佈，沒過就不會有 tag
+- 找畫面文字用 `:smoke` 自己的 `R.string`（建置時從 app 的 `strings.xml` 複製），不要寫死文字、不要 `getIdentifier`。Android 13 以上會把測試套件設成 en-US；更舊的版本沒有 `cmd locale`，直接用手機的語言
+- 不指定類別時跑 `ReleaseSmokeTest` 與 `NavigationSmokeTest`（CI 與發佈也是這兩個）。要測「動畫還沒結束時」的行為，照後者的做法：先記下座標，在 `inSlowMotion` 裡直接點座標。**裡面不能用 `find`／`tap`**：UI Automator 找元件前會先等畫面靜止，等到的時候動畫早就結束，產品壞了測試也會過（實際發生過）
+- 連 UI Automator 一律走 `connectToDevice()`：預設會在測試期間停掉手機上**所有** App 的無障礙服務，包括正式版 NexFlow 的。`adb shell uiautomator dump` 也一樣，不要在實機上用
+- 測試要留的紀錄（例如程序被回收前後的 PID）用 `AppUnderTest.report`，會出現在 `build/smoke/instrument.txt`；狀態碼不能用 0，`check-instrumentation.sh` 會把它算成一個通過的測試
+- **備份與還原的完整操作**在 `BackupSmokeTest`，**不在 CI**：它要操作系統的檔案畫面（DocumentsUI），各廠牌與版本不同，目前只在一台 Android 12 實機上驗過。動到備份或發版前手動跑，指令最後加上類別名稱 `com.nexflow.smoke.BackupSmokeTest`。跑的時候手機要解鎖、不要操作
+- 檔案畫面只用 resource-id 定位（語言跟著手機走），只開啟與刪除測試自己取的唯一檔名，不要讀出或記錄畫面上其他檔案
+- `adb shell am instrument` 失敗時 exit code 仍是 0，成敗以 `tools/check-instrumentation.sh` 解析的結果為準（略過也算失敗）
+
 #### Lint
 
 - `./gradlew :app:lintGithubDebug`，CI 會擋。只跑 github：它是 play 程式碼的超集合，play 端由出 AAB 時的 `lintVitalPlayRelease` 把關
@@ -145,6 +171,18 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 #### 實機驗證（手動）
 
 實機是使用者的私人手機，上面有真實流程：**不要啟用或執行既有流程，不要儲存 AI 對既有流程的修改**。
+
+**自動化測試只能碰隔離套件**，不能對 `com.adsf.nexflow` 安裝、解除安裝、`pm clear`、`force-stop` 或操作：
+
+| 套件 | 來源 |
+|------|------|
+| `com.adsf.nexflow.smoke` | `tools/run-smoke.sh` |
+| `com.adsf.nexflow.uitest` | `:app` 的 connected 測試，**一定要加 `-PphysicalUiTest`** |
+
+- 沒加 `-PphysicalUiTest` 會用正式版的套件名稱：手機上若是同一把 debug 金鑰簽的版本，會直接被蓋掉，跑完還會被解除安裝，資料全毀
+- 安裝前先確認 APK 的套件名稱有後綴：`aapt2 dump packagename <apk>`（`run-smoke.sh` 會自己檢查並拒絕）
+- 前後各記一次 `adb shell dumpsys package com.adsf.nexflow | grep -E "versionCode|firstInstallTime|lastUpdateTime"`，必須完全相同
+- 用 `ANDROID_SERIAL` 指定裝置；改過的系統設定要還原；截圖與 logcat 只留在 `build/`
 
 - 先確認前景與螢幕狀態：`adb shell dumpsys activity activities | grep mResumedActivity`、`adb shell dumpsys power | grep mWakefulness`
 - **保留資料升級**：`adb install -r`，但 flavor 與簽章必須與裝置上的一致。先確認裝的是什麼：

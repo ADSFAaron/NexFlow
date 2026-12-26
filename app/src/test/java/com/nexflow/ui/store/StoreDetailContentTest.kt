@@ -127,6 +127,45 @@ class StoreDetailContentTest {
         rule.onNodeWithText("• " + text(R.string.store_risk_host, "api.telegram.org")).performScrollTo()
     }
 
+    private fun flowWith(vararg actions: String) = decodeV1(
+        """
+        {"schema_version":1,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"",
+         "tags":[],"enabled":false,"created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z",
+         "triggers":[{"id":"t1","type":"MANUAL","config":{}}],"trigger_logic":"ANY","conditions":[],
+         "actions":[${actions.withIndex().joinToString { (i, a) -> """{"id":"a$i","order":$i,"enabled":true,$a}""" }}],
+         "variables":[]}
+        """,
+    ).getOrThrow()
+
+    private fun assertConnectsTo(address: String) =
+        rule.onNodeWithText("• " + text(R.string.store_risk_host, address)).performScrollTo()
+
+    @Test
+    fun `a variable in an address does not take it off the list`() {
+        show(
+            loaded().copy(
+                flow = flowWith(
+                    """"type":"HTTP_REQUEST","config":{"url":"https://api.example.com/{{page}}","method":"GET"}""",
+                    """"type":"OPEN_URL","config":{"url":"https://{{region}}@example.org/v1"}""",
+                ),
+            ),
+        )
+        assertConnectsTo("api.example.com")
+        assertConnectsTo("https://{{region}}@example.org/v1")
+    }
+
+    @Test
+    fun `the link a notification opens is listed`() {
+        show(
+            loaded().copy(
+                flow = flowWith(
+                    """"type":"NOTIFICATION","config":{"title":"t","tap_action":"{{mode}}","tap_url":"https://www.example.com@other.example/"}""",
+                ),
+            ),
+        )
+        assertConnectsTo("other.example")
+    }
+
     private val newField = meta.setup.single().copy(id = "chat", label = mapOf("en" to "Chat id"), secret = false)
     private var updated = mutableListOf<String>()
     private var asCopy = mutableListOf<String>()
@@ -147,6 +186,26 @@ class StoreDetailContentTest {
         rule.onNodeWithText(text(R.string.store_update_copy, "My notify", 2, 3)).performScrollTo()
         rule.onNodeWithText(text(R.string.store_update_action)).performScrollTo().assertIsEnabled().performClick()
         assertEquals(listOf("f1"), updated)
+    }
+
+    @Test
+    fun `an update says what the new version changed`() {
+        val state = loaded().copy(meta = meta.copy(changelog = mapOf("en" to "Sends to a chat you pick.")))
+        showUpdates(state, listOf(CopyUpdate("f1", "My notify", 2, emptyList())))
+        rule.onNodeWithText(text(R.string.store_update_changes, 3)).performScrollTo()
+        rule.onNodeWithText("Sends to a chat you pick.").performScrollTo()
+    }
+
+    @Test
+    fun `an update without a changelog shows no empty heading`() {
+        showUpdates(loaded(), listOf(CopyUpdate("f1", "My notify", 2, emptyList())))
+        rule.onNodeWithText(text(R.string.store_update_changes, 3)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `what changed is not shown to someone with nothing to update`() {
+        showUpdates(loaded().copy(meta = meta.copy(changelog = mapOf("en" to "Sends to a chat you pick."))), emptyList())
+        rule.onNodeWithText("Sends to a chat you pick.").assertDoesNotExist()
     }
 
     @Test
@@ -192,9 +251,9 @@ class StoreDetailContentTest {
 
     @Test
     fun `an update that was switched off for more risk says so`() {
-        showUpdates(loaded().copy(notice = UpdateNotice.Updated(3, disabledForRisk = true)), emptyList())
+        showUpdates(loaded().copy(notice = UpdateNotice.Updated(3, disabledForChange = true)), emptyList())
         rule.onNodeWithText(text(R.string.store_update_done, 3)).performScrollTo()
-        rule.onNodeWithText(text(R.string.store_update_disabled_risk)).performScrollTo()
+        rule.onNodeWithText(text(R.string.store_update_disabled_changed)).performScrollTo()
     }
 
     @Test

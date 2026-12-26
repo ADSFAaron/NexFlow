@@ -75,13 +75,17 @@ class StoreValidator(
             flow.conditions.mapIndexed { i, c -> Step("condition", i, c.id, c.type, c.config) } +
             flow.actions.mapIndexed { i, a -> Step("action", i, a.id, a.type, a.config) }
         checkStorable(flow, problems)
+        checkStepIds(steps, problems)
         val setupTargets = checkSetup(meta, steps, problems)
         val entries = steps.associateWith { step -> catalogEntry(step) }
 
         steps.forEach { step ->
-            if (entries.getValue(step) == null) return@forEach
+            val entry = entries.getValue(step) ?: return@forEach
             step.config.forEach { (key, value) ->
                 val text = value.text()
+                if ("{{" in text && entry.keys[key]?.isFixedChoice() == true) {
+                    problems += "${step.where}.$key: must be one of its fixed choices, not a variable"
+                }
                 val isSetup = Triple(step.kind, step.id, key) in setupTargets
                 if (FieldPolicy.isPersonal(key)) {
                     when {
@@ -91,6 +95,10 @@ class StoreValidator(
                     }
                 }
                 if (key in URL_KEYS && !isSetup) checkUrl(step, key, text, problems)
+                // The taint and global rules read these names as written; a built name would be another one at run time.
+                if (key in VARIABLE_TARGET_KEYS && "{{" in text) {
+                    problems += "${step.where}.$key: name the variable, do not build the name from another one"
+                }
             }
             checkRegex(step, problems)
         }
@@ -154,6 +162,21 @@ class StoreValidator(
             if (changed && meta.version <= baseMeta.version) {
                 problems += "meta.json version: the flow changed, so version must go above ${baseMeta.version}"
             }
+            // People update a flow already running on their phone: they need to know what they agree to.
+            if (meta.version > baseMeta.version) {
+                // Each language on its own: a reader of one would otherwise be told about the update before.
+                val stale = meta.changelog.filter { (lang, text) -> text.isNotBlank() && text == baseMeta.changelog[lang] }.keys
+                if (meta.changelog.values.all { it.isBlank() }) {
+                    problems += "meta.json changelog: say what changed since version ${baseMeta.version}"
+                } else if (stale.isNotEmpty()) {
+                    problems += "meta.json changelog: still describes version ${baseMeta.version} in " +
+                        "${stale.joinToString()}; say what changed since"
+                }
+            }
+        }
+        meta.changelog.forEach { (lang, text) ->
+            if (lang !in meta.languages) problems += "meta.json changelog.$lang: use a language listed in languages"
+            if (text.length > MAX_CHANGELOG) problems += "meta.json changelog.$lang: at most $MAX_CHANGELOG characters"
         }
         if (meta.languages.isEmpty()) problems += "meta.json languages: at least one language is required"
         meta.languages.forEach { (lang, text) ->
@@ -165,6 +188,19 @@ class StoreValidator(
         if (meta.tags.size > 10) problems += "meta.json tags: at most 10"
         meta.tags.filterNot { TAG.matches(it) }.forEach { problems += "meta.json tags: \"$it\" must match ${TAG.pattern}" }
         if (flow.enabled) problems += "flow.json enabled: must be false; the user turns a store flow on"
+    }
+
+    /**
+     * A choice decides what a step does, so a reviewer has to be able to read it: one filled from
+     * a variable could, for example, open a link that the flow seems not to use.
+     */
+    private fun FlowCatalog.KeyEntry.isFixedChoice() = values != null || valueType == FlowCatalog.ValueType.BOOLEAN
+
+    /** A setup field names its step by id, so an id two steps share would excuse both from the rules. */
+    private fun checkStepIds(steps: List<Step>, problems: MutableList<String>) {
+        steps.groupBy { it.kind to it.id }.values.filter { it.size > 1 }.forEach { same ->
+            problems += "flow.json: ${same.joinToString { it.where }} share the id ${same.first().id}"
+        }
     }
 
     /** @return the (kind, step id, key) triples the setup fields take over. */
@@ -198,6 +234,9 @@ class StoreValidator(
      * host. Variables may vary the path and query but never the host: otherwise the flow decides
      * at run time where to send things, and `localhost` or a LAN address reaches services on the
      * phone or its network that were never meant to face the internet.
+     *
+     * The host must also be written the ordinary way. Parsers disagree about the unusual ones (a
+     * user name, a backslash, `127.1`), so what is checked here might not be where the flow goes.
      */
     private fun checkUrl(step: Step, key: String, text: String, problems: MutableList<String>) {
         val where = "${step.where}.$key"
@@ -210,12 +249,14 @@ class StoreValidator(
             problems += "$where: must start with https://"
             return
         }
-        val host = text.removePrefix("https://").substringBefore('/').substringBefore('?').substringBefore('#')
-            .substringAfterLast('@').lowercase()
+        val authority = text.removePrefix("https://").takeWhile { it !in "/?#" }
+        // Only A-Z: lowercase() would also turn a look-alike such as the Kelvin sign into a plain k.
+        val host = authority.replace(PORT, "").map { if (it in 'A'..'Z') it.lowercaseChar() else it }.joinToString("")
         when {
-            "{{" in host || host.isBlank() -> problems += "$where: the host must be written out, not built from a variable"
-            !isPublicHost(host.substringBefore(':').trim('[', ']')) ->
-                problems += "$where: \"$host\" is a local or private address"
+            "{{" in authority || authority.isBlank() ->
+                problems += "$where: the host must be written out, not built from a variable"
+            '@' in authority -> problems += "$where: may not have a user name or password before the host"
+            !isPublicHost(host) -> problems += "$where: \"$host\" is a local or private address, or not a plain host name"
         }
     }
 
@@ -233,8 +274,9 @@ class StoreValidator(
 
     /**
      * Data from outside the phone may not reach a [FieldPolicy.SINKS] field, directly or through a
-     * variable it was copied into. The sources are trigger values, an HTTP reply, and whatever an
-     * action other than Set variable stores into a variable (a clipboard, say).
+     * variable it was copied into. The sources are trigger values, an HTTP reply, whatever an
+     * action other than Set variable stores into a variable (a clipboard, say), and the choice made
+     * in a menu whose options hold any of these.
      */
     private fun checkTaint(flow: FlowJson, steps: List<Step>, problems: MutableList<String>) {
         val tainted = mutableSetOf(HTTP_STATUS)
@@ -247,6 +289,9 @@ class StoreValidator(
         // Set variable copies taint from its value to its target; repeat until nothing changes.
         do {
             val before = tainted.size
+            actions.filter { it.type == "SHOW_MENU" }.forEach { a ->
+                if (a.config["options"]?.let { isTainted(it.text(), tainted) } == true) tainted += MENU_CHOICE
+            }
             actions.filter { it.type == "SET_VARIABLE" }.forEach { a ->
                 val target = a.config["variable_name"]?.text()?.trim().orEmpty()
                 val value = a.config.values.joinToString(" ") { it.text() }
@@ -290,25 +335,43 @@ class StoreValidator(
         val TAG = Regex("^[a-z0-9-]{1,30}$")
         val SETUP_ID = Regex("^[a-z0-9_]{1,40}$")
 
+        private const val MAX_CHANGELOG = 500
         private val URL_KEYS = setOf("url", "tap_url")
+        private val LOCAL_DOMAINS = listOf(".localhost", ".localdomain", ".local", ".internal", ".lan", ".home.arpa")
         private val PATTERN_KEYS = listOf("keyword", "body_keyword")
         private val VARIABLE_TARGET_KEYS = setOf("variable_name", "response_var")
         private const val HTTP_STATUS = "__http_status__"
+        /** What Show menu stores the picked option in. */
+        private const val MENU_CHOICE = "__menu_choice__"
 
         /** Actions that cost money, send data off the phone, act for the user, or write files. */
         val HIGH_RISK = com.nexflow.core.flowschema.StoreRisk.HIGH_RISK
 
-        /** Not loopback, private, link-local, carrier-grade NAT, or a bare IPv6 literal. */
+        private val PORT = Regex(":\\d{1,5}$")
+        private const val HOST_LABEL = "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
+
+        /** Labels and a top-level domain, which starts with a letter: `127.1` and `0x7f.1` are addresses. */
+        private val HOST_NAME = Regex("^($HOST_LABEL\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$")
+
+        /** Four plain decimal numbers. With a leading zero some parsers read a number as octal. */
+        private val IPV4 = Regex("^(0|[1-9]\\d{0,2})(\\.(0|[1-9]\\d{0,2})){3}$")
+
+        /**
+         * A plain host name or IPv4 address that is not loopback, private, link-local or
+         * carrier-grade NAT. IPv6 literals and names outside ASCII are refused; an international
+         * name is written in its `xn--` form, which nobody mistakes for the name it imitates.
+         */
         fun isPublicHost(host: String): Boolean {
-            if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false
-            if (':' in host) return false
-            val octets = host.split('.').map { it.toIntOrNull() }
-            if (octets.size == 4 && octets.all { it != null && it in 0..255 }) {
-                val (a, b) = octets[0]!! to octets[1]!!
-                return !(a == 10 || a == 127 || a == 0 || (a == 169 && b == 254) || (a == 172 && b in 16..31) ||
-                    (a == 192 && b == 168) || (a == 100 && b in 64..127))
+            if (IPV4.matches(host)) {
+                val octets = host.split('.').map { it.toInt() }
+                val (a, b, c) = octets
+                return octets.all { it <= 255 } &&
+                    !(a == 10 || a == 127 || a == 0 || a >= 224 || (a == 169 && b == 254) || (a == 172 && b in 16..31) ||
+                        (a == 192 && b == 168) || (a == 100 && b in 64..127) ||
+                        // Protocol assignments and benchmarking: never a server on the internet.
+                        (a == 192 && b == 0 && c == 0) || (a == 198 && b in 18..19))
             }
-            return '.' in host
+            return HOST_NAME.matches(host) && LOCAL_DOMAINS.none { host.endsWith(it) }
         }
     }
 }

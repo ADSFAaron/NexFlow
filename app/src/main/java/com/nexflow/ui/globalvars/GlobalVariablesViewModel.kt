@@ -46,6 +46,13 @@ class GlobalVariablesViewModel @Inject constructor(
         viewModelScope.launch { repository.delete(name) }
     }
 
+    /** The undo of [delete]. A variable made under the same name since then is left alone. */
+    fun restore(variable: GlobalVariable) {
+        viewModelScope.launch {
+            if (variable.name !in repository.currentValues()) repository.save(variable)
+        }
+    }
+
     fun resetToDefault(variable: GlobalVariable) {
         viewModelScope.launch { repository.updateValue(variable.name, variable.defaultValue) }
     }

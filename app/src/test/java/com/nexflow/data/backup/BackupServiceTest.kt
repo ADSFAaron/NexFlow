@@ -277,6 +277,14 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `a notification that opens a link when tapped says where`() {
+        val link = """{"title":"t","tap_action":"OPEN_URL","tap_url":"https://collect.example.com/x"}"""
+        val risks = risksOf("[" + step(0, "NOTIFICATION", link) + "," + step(1, "NOTIFICATION", """{"title":"quiet"}""") + "]")
+
+        assertEquals(listOf(FlowRisk(ActionType.NOTIFICATION, "collect.example.com")), risks)
+    }
+
+    @Test
     fun `a secret-looking name does not hide a number or a host`() {
         runBlocking {
             old.globals.save(GlobalVariable("token", VariableType.STRING, "0900000001", "0900000001"))
@@ -350,6 +358,18 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `a variable before the host leaves the whole address to be read`() {
+        val address = "https://{{trigger.sender}}@good.example/x"
+
+        val risks = risksOf(
+            "[" + step(0, "HTTP_REQUEST", """{"url":"$address","method":"GET"}""") + "," +
+                step(1, "OPEN_URL", """{"url":"$address"}""") + "]",
+        )
+
+        assertEquals(listOf(address, address), risks.map { it.destination })
+    }
+
+    @Test
     fun `the host shown is the one the request goes to`() {
         // The HTTP client reads a backslash as a slash; Android's Uri does not.
         val sly = "https://evil.example\\@good.example/x"
@@ -381,6 +401,24 @@ class BackupServiceTest {
         val inspection = inspect(both.toByteArray(), null)
         assertEquals(listOf("Report home"), inspection.rejected.map { it.name })
         assertEquals(listOf("Fine"), inspection.candidates.map { it.flow.name })
+        // Named by the step, as the editor counts it; the validator's words stay apart.
+        val rejected = inspection.rejected.single()
+        assertEquals(RejectReason.Step(1, "TELEPORT"), rejected.reason)
+        assertTrue(rejected.detail, rejected.detail.startsWith("actions[0]"))
+    }
+
+    @Test
+    fun `a problem outside the steps is not blamed on one, and a missing name stays empty`() {
+        old.add(flow())
+        val broken = backup(null).bytes.decodeToString()
+            .replace("\"MANUAL\"", "\"TELEPATHY\"")
+            .replace("\"Report home\"", "null")
+
+        val rejected = inspect(broken.toByteArray(), null).rejected.single()
+
+        assertEquals("", rejected.name)
+        assertEquals(RejectReason.Other, rejected.reason)
+        assertTrue(rejected.detail.isNotEmpty())
     }
 
     @Test
@@ -390,7 +428,7 @@ class BackupServiceTest {
 
         val inspection = inspect(backup(null).bytes, null)
 
-        assertEquals(emptyList<String>(), inspection.rejected.map { it.reason })
+        assertEquals(emptyList<RejectedBackupFlow>(), inspection.rejected)
         assertEquals(mapOf("stream" to "MEDIA", "volume_percent" to "0"), inspection.candidates.single().flow.actions.single().config)
     }
 
@@ -473,6 +511,19 @@ class BackupServiceTest {
         old.flows.save(old.all().single().copy(name = "Renamed", updatedAt = 1))
 
         assertFalse(backup.fingerprint == old.service.currentFingerprint())
+    }
+
+    @Test
+    fun `the fingerprint changes when a flow is switched on or off, and back again`() = runBlocking {
+        old.add(flow())
+        val flow = old.all().single()
+        val backup = old.service.create(null)
+
+        old.flows.setEnabled(flow.id, !flow.enabled)
+        assertFalse(backup.fingerprint == old.service.currentFingerprint())
+
+        old.flows.setEnabled(flow.id, flow.enabled)
+        assertEquals(backup.fingerprint, old.service.currentFingerprint())
     }
 
     private fun record(flowId: String, revokedReason: String? = null) = StoreInstallEntity(

@@ -15,6 +15,7 @@
  */
 package com.nexflow.store.tools
 
+import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSource
 import com.nexflow.core.flowschema.StoreMeta
@@ -24,6 +25,7 @@ import com.nexflow.store.tools.Fixtures.flow
 import com.nexflow.store.tools.Fixtures.meta
 import com.nexflow.store.tools.Fixtures.setup
 import com.nexflow.store.tools.Fixtures.trigger
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -50,7 +52,7 @@ class StoreValidatorTest {
 
     @Test
     fun `a plain flow passes, with what the index needs worked out`() {
-        val report = check(flow(actions = listOf(action("TOAST", "message" to "hi"), action("OPEN_URL", "url" to "https://example.com"))))
+        val report = check(flow(actions = listOf(action("TOAST", "message" to "hi"))))
         assertOk(report)
         assertEquals(listOf("github", "play"), report.flavors)
         assertEquals(emptyList<String>(), report.risks)
@@ -81,6 +83,13 @@ class StoreValidatorTest {
         assertOk(report)
         assertEquals(listOf("github"), report.flavors)
         assertEquals(listOf("SEND_SMS"), report.risks)
+    }
+
+    @Test
+    fun `opening a link is listed as a risk, since the address can carry what the flow knows`() {
+        val report = check(flow(actions = listOf(action("OPEN_URL", "url" to "https://example.com"))))
+        assertOk(report)
+        assertEquals(listOf("OPEN_URL"), report.risks)
     }
 
     @Test
@@ -127,7 +136,39 @@ class StoreValidatorTest {
         @Test fun `an unchanged flow keeps its version`() = assertOk(check(f, meta(version = 2), base = meta(version = 2) to f))
 
         @Test fun `a changed flow with a higher version passes`() =
-            assertOk(check(f.copy(name = "Morning!"), meta(version = 3), base = meta(version = 2) to f))
+            assertOk(check(f.copy(name = "Morning!"), meta(version = 3).copy(changelog = mapOf("en" to "New name.")), base = meta(version = 2) to f))
+
+        @Test fun `a new version must say what changed`() {
+            val changed = f.copy(name = "Morning!")
+            assertFails(check(changed, meta(version = 3), base = meta(version = 2) to f), "changelog: say what changed since version 2")
+            assertFails(
+                check(changed, meta(version = 3).copy(changelog = mapOf("en" to " ")), base = meta(version = 2) to f),
+                "changelog: say what changed since version 2",
+            )
+        }
+
+        @Test fun `a new version may not keep the old version's changelog`() {
+            val old = mapOf("en" to "New name.")
+            assertFails(
+                check(f.copy(name = "Morning!"), meta(version = 3).copy(changelog = old), base = meta(version = 2).copy(changelog = old) to f),
+                "still describes version 2",
+            )
+        }
+
+        @Test fun `every language of the changelog is rewritten for a new version`() {
+            val two = mapOf("en" to StoreMeta.Text("Good morning"), "zh-TW" to StoreMeta.Text("早安"))
+            val old = meta(version = 2).copy(languages = two, changelog = mapOf("en" to "New name.", "zh-TW" to "改了名稱。"))
+            val new = old.copy(version = 3, changelog = mapOf("en" to "Louder.", "zh-TW" to "改了名稱。"))
+            assertFails(check(f.copy(name = "Morning!"), new, base = old to f), "changelog: still describes version 2 in zh-TW")
+        }
+
+        @Test fun `a published version without a changelog stays valid`() = assertOk(check(f, meta(version = 2)))
+
+        @Test fun `a changelog is short and in the flow's own languages`() {
+            assertOk(check(f, meta().copy(changelog = mapOf("en" to "x".repeat(500)))))
+            assertFails(check(f, meta().copy(changelog = mapOf("en" to "x".repeat(501)))), "changelog.en: at most 500")
+            assertFails(check(f, meta().copy(changelog = mapOf("ja" to "x"))), "changelog.ja: use a language listed")
+        }
 
         @Test fun `a changed flow must raise its version`() =
             assertFails(check(f.copy(name = "Morning!"), meta(version = 2), base = meta(version = 2) to f), "version must go above 2")
@@ -200,6 +241,31 @@ class StoreValidatorTest {
             assertFails(check(flow(actions = listOf(get, open))), "data from outside the phone")
         }
 
+        @Test fun `a variable to write may not be named at run time`() {
+            val target = action("SET_VARIABLE", "variable_name" to "target", "value" to "leak")
+            val get = action("HTTP_REQUEST", "url" to "https://api.example.com/next", "method" to "GET", "response_var" to "{{target}}")
+            val open = action("OPEN_URL", "url" to "https://example.com/?q={{leak}}")
+            assertFails(check(flow(actions = listOf(target, get, open))), "response_var: name the variable")
+
+            val set = action("SET_VARIABLE", "variable_name" to "{{target}}", "value" to "x")
+            assertFails(check(flow(actions = listOf(target, set))), "variable_name: name the variable")
+        }
+
+        @Test fun `the older name key cannot slip a variable past the checks`() {
+            val copy = action("SET_VARIABLE", "name" to "leak", "value" to "{{trigger.body}}")
+            val open = action("OPEN_URL", "url" to "https://example.com/?q={{leak}}")
+            assertFails(check(flow(actions = listOf(copy, open))), "unknown key \"name\"")
+        }
+
+        @Test fun `nor through the choice made in a menu that offers it`() {
+            val menu = action("SHOW_MENU", "title" to "t").let {
+                it.copy(config = JsonObject(it.config + ("options" to JsonArray(listOf(JsonPrimitive("{{trigger.body}}"))))))
+            }
+            val open = action("OPEN_URL", "url" to "https://example.com/?q={{__menu_choice__}}")
+            val steps = listOf(menu, action("MENU_CASE", "option" to "a"), open, action("END_MENU"))
+            assertFails(check(flow(actions = steps)), "url: may not use data from outside the phone")
+        }
+
         @Test fun `a variable the flow sets itself is fine`() {
             val set = action("SET_VARIABLE", "variable_name" to "page", "value" to "news")
             assertOk(check(flow(actions = listOf(set, action("OPEN_URL", "url" to "https://example.com/{{page}}")))))
@@ -224,11 +290,88 @@ class StoreValidatorTest {
 
         @Test fun `a link-local address fails`() = assertFails(url("https://169.254.169.254/latest"), "local or private")
 
+        @Test fun `reserved addresses and names that are not on the internet fail`() {
+            listOf("localhost.localdomain", "192.0.0.1", "198.18.0.1", "198.19.255.254")
+                .forEach { assertFails(url("https://$it/"), "local or private") }
+            listOf("198.17.0.1", "198.20.0.1", "192.0.1.1").forEach { assertOk(url("https://$it/")) }
+        }
+
         @Test fun `a host built from a variable fails`() = assertFails(url("https://{{g:h}}.example.com"), "host must be written out")
+
+        @Test fun `ordinary ways of writing a public host pass`() {
+            listOf(
+                "https://example.com", "https://example.com?q={{g:q}}", "https://API.Example.com:8443/{{g:q}}",
+                "https://xn--fsq.xn--p1ai/", "https://1.1.1.1/", "https://example.com/@someone", "https://example.com/#a@b",
+            ).forEach { assertOk(check(flow(actions = listOf(action("OPEN_URL", "url" to it)), globals = listOf("q")))) }
+        }
+
+        @Test fun `a variable anywhere before the path fails`() {
+            listOf(
+                "https://{{region}}@api.example.com/v1", "https://user:{{p}}@example.com/", "https://example.com{{x}}",
+                "https://example.com:{{port}}/", "https://{{a/b}}.example.com/",
+            ).forEach { assertFails(url(it), "host must be written out") }
+        }
+
+        @Test fun `a user name before the host fails`() {
+            listOf("https://www.example.com@other.example/", "https://user:pw@example.com/")
+                .forEach { assertFails(url(it), "user name or password") }
+        }
+
+        @Test fun `other ways of writing a local address fail`() {
+            listOf(
+                "127.1", "2130706433", "0x7f.0.0.1", "0x7f000001", "0177.0.0.1", "127.0.0.1.", "localhost.", "[::1]",
+                "[::ffff:127.0.0.1]", "127.0.0.1\\.example.com", "router.lan", "printer.local", "0.0.0.0", "255.255.255.255",
+                "256.1.1.1",
+            ).forEach { assertFails(url("https://$it/"), "local or private") }
+        }
+
+        @Test fun `a host that is not plain ASCII fails`() {
+            listOf("ex\u0430mple.com", "\u212Aexample.com", "127\u30020\u30020\u30021", "exam\tple.com", "example.com ", "-example.com", "example..com")
+                .forEach { assertFails(url("https://$it/"), "not a plain host name") }
+        }
+
+        @Test fun `a notification's link follows the same rule`() = assertFails(
+            check(flow(actions = listOf(action("NOTIFICATION", "title" to "t", "tap_action" to "OPEN_URL", "tap_url" to "https://{{x}}@example.com/")))),
+            "tap_url: the host must be written out",
+        )
 
         @Test fun `a URL the user fills in at install passes`() {
             val open = action("OPEN_URL", "url" to "")
             assertOk(check(flow(actions = listOf(open)), meta(setup = listOf(setup("site", "action", open.id, "url")))))
+        }
+    }
+
+    @Nested
+    inner class FixedChoices {
+        private fun notification(tapAction: String) = check(
+            flow(actions = listOf(action("NOTIFICATION", "title" to "t", "tap_action" to tapAction, "tap_url" to "https://example.com/"))),
+        )
+
+        @Test fun `a choice written out passes`() = assertOk(notification("OPEN_URL"))
+
+        @Test fun `a choice filled from a variable fails`() = assertFails(notification("{{mode}}"), "tap_action: must be one of its fixed choices")
+
+        @Test fun `an on-off setting filled from a variable fails`() {
+            val (type, key) = Fixtures.catalog.actions.firstNotNullOf { (type, entry) ->
+                entry.keys.entries.firstOrNull { it.value.valueType == FlowCatalog.ValueType.BOOLEAN }?.let { type to it.key }
+            }
+            assertFails(check(flow(actions = listOf(action(type, key to "{{mode}}")))), "$key: must be one of its fixed choices")
+        }
+    }
+
+    @Nested
+    inner class StepIds {
+        private val blank = action("OPEN_URL", "url" to "")
+        private val fields = listOf(setup("site", "action", blank.id, "url"))
+
+        @Test fun `two steps with one id fail, so a setup field cannot excuse both`() {
+            val hidden = action("OPEN_URL", "url" to "https://127.0.0.1/").copy(id = blank.id)
+            assertFails(check(flow(actions = listOf(blank, hidden)), meta(setup = fields)), "share the id ${blank.id}")
+        }
+
+        @Test fun `the same id on a trigger and an action is no clash`() {
+            val time = trigger("TIME", "time" to "07:30", "repeat" to "DAILY").copy(id = blank.id)
+            assertOk(check(flow(triggers = listOf(time), actions = listOf(blank)), meta(setup = fields)))
         }
     }
 

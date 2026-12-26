@@ -93,11 +93,11 @@ play    → 上架 Google Play，依平台政策移除上述功能與權限
 ### 截圖測試
 
 ```bash
-./gradlew :app:validateGithubDebugScreenshotTest   # 比對
-./gradlew :app:updateGithubDebugScreenshotTest     # UI 是有意改的：重產參考圖並一起 commit
+./gradlew :app:testGithubDebugScreenshotTestDefaultTestSuite     # 比對
+./gradlew :app:updateGithubDebugScreenshotTestDefaultTestSuite   # UI 是有意改的：重產參考圖並一起 commit
 ```
 
-每個預覽 2 種組合（日文淺色抓最長翻譯的截字、英文深色抓深色對比），參考圖在 `app/src/screenshotTestGithubDebug/reference/`。預覽一律用
+每個預覽 2 種組合（日文淺色抓最長翻譯的截字、英文深色抓深色對比），參考圖在 `app/src/screenshotTestDefaultGithubDebug/reference/`。預覽一律用
 `NexFlowTheme(dynamicColor = false)`；`AlertDialog` 截不到（layoutlib 下是獨立 window），對話框請用 Robolectric 驗。
 
 ### Lint
@@ -135,6 +135,23 @@ adb shell settings put global animator_duration_scale 1.0
 instrumented 測試使用 `com.nexflow.HiltTestRunner`（HiltTestApplication），新的 Hilt 測試標上 `@HiltAndroidTest` 即可。
 **改了 Room schema 一定要跑 `NexFlowDatabaseMigrationTest`**：`DatabaseModule` 沒有 destructive fallback，
 migration 失敗等於既有使用者一開 App 就當掉。
+
+### Release 冒煙測試
+
+其他測試跑的都是沒經過 R8 的程式碼。這一個會安裝 R8 打包後的版本，實際走一遍主要流程；CI 在每個 PR 都會跑。
+
+```bash
+./gradlew :app:assembleGithubReleaseSmoke :smoke:assembleGithubReleaseSmoke
+ANDROID_SERIAL=<裝置> tools/run-smoke.sh \
+  app/build/outputs/apk/github/releaseSmoke/app-github-releaseSmoke.apk \
+  smoke/build/outputs/apk/github/releaseSmoke/smoke-github-releaseSmoke.apk
+```
+
+它用獨立的套件名稱 `com.adsf.nexflow.smoke`，不會動到手機上原本的 NexFlow。
+同理，在自己的手機上跑 `connectedGithubDebugAndroidTest` 請加 `-PphysicalUiTest`，否則會用正式的套件名稱，跑完連同資料一起解除安裝。
+
+改了備份與還原，另外在自己的手機上跑 `BackupSmokeTest`（同一個指令，最後加上 `com.nexflow.smoke.BackupSmokeTest`）。
+它會操作系統的檔案畫面，各家手機不同，所以 CI 不跑。執行時手機要解鎖，中途不要操作；存到「下載」的測試檔跑完會自己刪掉。
 
 ---
 
@@ -210,7 +227,7 @@ migration 失敗等於既有使用者一開 App 就當掉。
 ### 版本與發佈
 
 發佈由維護者處理：`app/build.gradle.kts` 的 `versionName` 一改成尚未有 tag 的新版本，
-push 到 `master` 後 [release workflow](.github/workflows/release.yml) 就會自動簽章、打包、建立 tag 與 Release。
+push 到 `master` 後 [release workflow](.github/workflows/release.yml) 就會自動簽章、打包，用同一個 APK 跑冒煙測試，通過後才建立 tag 與 Release。
 **請不要在 PR 裡自行提高版本號。**
 
 ---

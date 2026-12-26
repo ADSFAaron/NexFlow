@@ -47,12 +47,14 @@ import com.nexflow.core.flowschema.requirementsFor
 import com.nexflow.data.FlowExportDocument
 import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.entity.StoreInstallEntity
+import com.nexflow.data.onOneLine
 import com.nexflow.data.store.FlowSecrets
 import com.nexflow.data.store.SecretMask
 import com.nexflow.data.store.StoreCleanup
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.supportsUiSteps
 import com.nexflow.data.toDomain
+import com.nexflow.data.webHost
 import com.nexflow.executor.SafeIntents
 import com.nexflow.executor.VolumeActionExecutor
 import com.nexflow.permissions.FlowPermissionChecker
@@ -78,8 +80,24 @@ import kotlinx.serialization.json.jsonObject
 /** A backup ready to be written, and what [BackupService.create] had to leave out. */
 class CreatedBackup(val bytes: ByteArray, val flowCount: Int, val failed: List<String>, val fingerprint: String)
 
-/** Why a flow in a backup cannot be restored on this build. */
-data class RejectedBackupFlow(val name: String, val reason: String)
+/** What in a flow this build cannot use. */
+sealed interface RejectReason {
+    data object ScreenSteps : RejectReason
+
+    /** @param number from 1, as the editor shows it. */
+    data class Step(val number: Int, val actionType: String) : RejectReason
+
+    data object Other : RejectReason
+}
+
+/**
+ * A flow in a backup that cannot be restored on this build.
+ *
+ * @param detail the validator's or decoder's own wording: English, for whoever wrote the file.
+ */
+data class RejectedBackupFlow(val name: String, val reason: RejectReason, val detail: String)
+
+private class UnusableFlow(val reason: RejectReason, detail: String) : IllegalArgumentException(detail)
 
 /** One restorable flow of a backup, and what the device already has under its id. */
 class BackupCandidate(
@@ -163,7 +181,11 @@ class BackupService @Inject constructor(
 
     suspend fun hasFlows(): Boolean = flows.observeAll().first().isNotEmpty()
 
-    /** Changes when a flow or a global is added, removed or edited: "has anything changed since the backup". */
+    /**
+     * Changes when a flow is added, removed, edited or switched on or off, and when a global is added,
+     * removed or edited: "has anything changed since the backup". The value a global has right now is
+     * left out: flows write those all day, and the reminder would never be quiet.
+     */
     suspend fun currentFingerprint(): String =
         fingerprint(flows.observeAll().first(), globals.observeAll().first())
 
@@ -172,9 +194,13 @@ class BackupService @Inject constructor(
         val variables = globals.observeAll().first()
         val rejected = mutableListOf<RejectedBackupFlow>()
         val candidates = document.flows.mapNotNull { entry ->
-            val name = (entry.flow["name"] as? JsonPrimitive)?.content.orEmpty()
+            val name = (entry.flow["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty().onOneLine()
             runCatching { candidate(entry, variables, document.secretsIncluded) }.getOrElse { error ->
-                rejected += RejectedBackupFlow(name, error.message.orEmpty())
+                rejected += RejectedBackupFlow(
+                    name,
+                    (error as? UnusableFlow)?.reason ?: RejectReason.Other,
+                    error.message.orEmpty().onOneLine().take(MAX_DETAIL_LENGTH),
+                )
                 null
             }
         }
@@ -239,7 +265,7 @@ class BackupService @Inject constructor(
             val credentials = credentialVariables(flow)
             val shown = values.filterKeys { !FlowSecrets.isSecretName(it) && it !in credentials }
             val risks = flow.actions.sortedBy { it.order }
-                .filter { it.enabled && (it.type.name in StoreRisk.HIGH_RISK || it.type in ALSO_SHOWN) }
+                .filter { it.enabled && (it.type.name in StoreRisk.HIGH_RISK || it.type in ALSO_SHOWN || opensLink(it)) }
                 .map { FlowRisk(it.type, destination(it, values, shown)?.onOneLine()) }
                 .distinct()
             EnableCandidate(flow.id, flow.name.onOneLine(), risks)
@@ -249,9 +275,6 @@ class BackupService @Inject constructor(
     /** A declared default under one of these names says nothing about what the run will put there. */
     private fun setByTheRun(name: String) =
         name.startsWith(FlowInterpreter.TRIGGER_PREFIX) || name.startsWith("__")
-
-    /** Text from the file must not arrange the list it is shown in. */
-    private fun String.onOneLine() = replace(WHITESPACE, " ").trim()
 
     /**
      * A number or a host is where data goes, never a credential, so [values] fills it even from a
@@ -263,7 +286,7 @@ class BackupService @Inject constructor(
             text(key)?.let { ExpressionEvaluator.interpolate(it, from) }
 
         // The host alone when it is certain what it is, otherwise the whole address.
-        fun host(parse: (String) -> String?): String? = text("url")?.let { raw ->
+        fun host(key: String = "url", parse: (String) -> String?): String? = text(key)?.let { raw ->
             webHost(ExpressionEvaluator.interpolate(raw, values), parse)
                 ?: ExpressionEvaluator.interpolate(raw, shown)
         }
@@ -272,16 +295,19 @@ class BackupService @Inject constructor(
             // Each read by the parser that will be given the address when the step runs.
             ActionType.HTTP_REQUEST -> host { URLBuilder().takeFrom(it).host }
             ActionType.OPEN_URL -> host { it.toUri().host }
+            ActionType.NOTIFICATION -> host("tap_url") { it.toUri().host }
             ActionType.WRITE_FILE -> filled("path", shown)
             ActionType.LAUNCH_SHORTCUT -> text("intent_uri")?.let(::shortcutTarget)
             else -> null
         }
     }
 
-    private fun webHost(url: String, parse: (String) -> String?): String? {
-        // A backslash is read as a slash by some and not by others: show all of it.
-        if (!WEB_URL.containsMatchIn(url) || '\\' in url) return null
-        return runCatching { parse(url) }.getOrNull()?.takeIf { it.isNotBlank() && "{{" !in it }
+    /** A notification is only worth listing when tapping it goes somewhere. A variable may decide that. */
+    private fun opensLink(action: Action): Boolean {
+        if (action.type != ActionType.NOTIFICATION || action.config["tap_url"].isNullOrBlank()) return false
+        // Read the way the executor reads it.
+        val tap = action.config["tap_action"].orEmpty().trim().uppercase()
+        return tap == "OPEN_URL" || "{{" in tap
     }
 
     /** What a shortcut opens: its address, else the app it starts, else its action. */
@@ -336,15 +362,21 @@ class BackupService @Inject constructor(
         )
         val derived = FlowCatalog.bundled.requirementsFor(current)
         val json = current.copy(requirements = derived)
-        require(supportsUiSteps || json.actions.none { V2Actions.contains(it.type) }) {
-            "ui_steps"
+        if (!supportsUiSteps && json.actions.any { V2Actions.contains(it.type) }) {
+            throw UnusableFlow(RejectReason.ScreenSteps, "")
         }
         // "UNKNOWN" is a condition the MacroDroid converter could not map. It is kept, and the
         // engine refuses to run it, so it is not a reason to lose the flow.
         val checked = json.copy(conditions = json.conditions.filter { it.type != UNKNOWN_CONDITION })
         val error = FlowSchemaValidator.validate(checked, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME)
             .firstOrNull { it.isError && !it.editorCanSave }
-        require(error == null) { "${error?.field}: ${error?.message}" }
+        if (error != null) {
+            val step = STEP_FIELD.find(error.field)?.groupValues?.get(1)?.toIntOrNull()
+            val reason = step?.let { index ->
+                json.actions.getOrNull(index)?.let { RejectReason.Step(index + 1, it.type) }
+            }
+            throw UnusableFlow(reason ?: RejectReason.Other, "${error.field}: ${error.message}")
+        }
 
         val domain = json.toDomain(forceDisabled = true)
         val flow = domain.copy(updatedAt = epoch(json.updatedAt) ?: domain.updatedAt)
@@ -468,8 +500,9 @@ class BackupService @Inject constructor(
         return map(element) as JsonObject
     }
 
+    // The switch on its own, because flipping it leaves updatedAt alone (see FlowDao.setEnabled).
     private suspend fun fingerprint(all: List<Flow>, variables: List<GlobalVariable>): String {
-        val text = all.map { "${it.id}:${it.updatedAt}" }.sorted() + variables.map { "${it.name}=${it.defaultValue}" }.sorted()
+        val text = all.map { "${it.id}:${it.updatedAt}:${it.enabled}" }.sorted() + variables.map { "${it.name}=${it.defaultValue}" }.sorted()
         return MessageDigest.getInstance("SHA-256").digest(text.joinToString("\n").toByteArray())
             .joinToString("") { "%02x".format(it) }
     }
@@ -504,11 +537,11 @@ class BackupService @Inject constructor(
 
         /** Steps that reach outside or act for the user, beyond what the store counts as risky. */
         val ALSO_SHOWN = setOf(
-            ActionType.OPEN_URL, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_LONG_PRESS,
+            ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_LONG_PRESS,
         )
-        val WEB_URL = Regex("^https?://", RegexOption.IGNORE_CASE)
-        val WHITESPACE = Regex("[\\s\\p{Z}\\p{C}]+")
         val SPACED_GLOBAL = Regex("^g:\\s+")
+        val STEP_FIELD = Regex("""^actions\[(\d+)]""")
+        const val MAX_DETAIL_LENGTH = 200
 
         /** Config keys that name the variable a step writes to. */
         val VARIABLE_TARGET_KEYS = setOf("variable_name", "name", "response_var", "output_variable", "status_variable")

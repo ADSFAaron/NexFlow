@@ -15,6 +15,8 @@
  */
 package com.nexflow.ui.settings
 
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -22,13 +24,19 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nexflow.R
 import com.nexflow.data.backup.ConflictChoice
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.data.backup.EnableCandidate
 import com.nexflow.data.backup.FlowRisk
+import com.nexflow.data.backup.RejectReason
+import com.nexflow.data.backup.RejectedBackupFlow
 import com.nexflow.data.backup.RestoreOutcome
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,6 +79,21 @@ class BackupDialogsTest {
         button.assertIsEnabled()
         button.performClick()
         assertEquals(listOf<Any>("create:short but longer"), calls)
+    }
+
+    /** Spelled out here: every other test looks the text up, and would follow it back to "wrong password". */
+    @Test
+    fun `a backup that will not open may be damaged, and says so in every language`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val damaged = mapOf("en" to "file is damaged", "zh-TW" to "檔案已損壞", "zh-CN" to "文件已损坏", "ja" to "ファイルが破損")
+        for ((language, words) in damaged) {
+            val configuration = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+            val text = context.createConfigurationContext(configuration).getString(R.string.backup_wrong_password)
+            assertTrue("$language: $text", words in text)
+        }
+
+        show(BackupDialog.RestorePassword(wrong = true))
+        rule.onNodeWithText("file is damaged", substring = true).assertExists()
     }
 
     @Test
@@ -134,6 +157,19 @@ class BackupDialogsTest {
         show(BackupDialog.Preview(summary(different = 1).copy(replaceNames = listOf("On this phone"))))
 
         rule.onNodeWithText("On this phone", substring = true).assertExists()
+    }
+
+    @Test
+    fun `a flow that cannot be restored is named with the step to blame`() {
+        val rejected = listOf(
+            RejectedBackupFlow("Home", RejectReason.Step(2, "SEND_SMS"), "actions[1].config.phone: nope"),
+            RejectedBackupFlow("", RejectReason.Other, "triggers[0].type: Unknown trigger: X"),
+        )
+        show(BackupDialog.Preview(summary().copy(rejected = rejected)))
+
+        rule.onNodeWithText("Home: Step 2 “Send SMS” has settings this version cannot use").assertExists()
+        rule.onNodeWithText("Unnamed flow: It has settings this version cannot use").assertExists()
+        rule.onNodeWithText("actions[1].config.phone: nope").assertExists()
     }
 
     private fun restored() = BackupDialog.Restored(
