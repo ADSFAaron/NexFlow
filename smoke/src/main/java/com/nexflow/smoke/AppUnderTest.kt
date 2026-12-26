@@ -68,7 +68,6 @@ class AppUnderTest {
     fun text(value: String): BySelector = By.pkg(packageName).text(value)
     fun described(@StringRes id: Int): BySelector = By.pkg(packageName).desc(string(id))
     fun inputs(): BySelector = By.pkg(packageName).clazz("android.widget.EditText")
-    fun clickable(): BySelector = By.pkg(packageName).clickable(true)
 
     /** From a fresh install, through [steps], to an app that never crashed on the way. */
     fun journey(steps: () -> Unit) {

@@ -70,6 +70,8 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 | `GeofencingRequest` 的 initial trigger | 預設是 `INITIAL_TRIGGER_ENTER \| INITIAL_TRIGGER_DWELL`：註冊時人在圍欄內就立刻報 ENTER，每次重新註冊都會再報一次 | `setInitialTrigger(0)`：只報真正的進出 |
 | 外部文字送進 `BigDecimal` | `"1e999999999"` 能被解析，`toPlainString()` 直接 OOM（Error，`catch (Exception)` 接不到），加法也會跑上好幾秒 | 只接受純十進位、限制長度；算式的結構只取作者寫的模板，變數值永遠不當算式解析（`ExpressionEvaluator.arithmeticOrNull`） |
 | App 更新（`adb install -r`、Play 自動更新） | 更新會結束程序，前景服務跟著消失；如果只有 `BOOT_COMPLETED` 會把引擎叫回來，每次更新後所有靠引擎監聽的觸發器都靜默失效，直到使用者自己打開 App | `BootReceiver` 同時收 `ACTION_MY_PACKAGE_REPLACED`（官方列為可從背景啟動前景服務的例外）。它送給更新後的新版本，所以從舊版更新上來的那一次就有效。Glance 也有自己的同名 receiver，測試要用「包含」不要用「等於」 |
+| `NavHost` 的 `composable(...)` 離場動畫 | 返回時舊頁面在動畫結束前都還疊在最上面；淡出比滑出先結束，所以有一段時間**看不見卻仍會吃掉點擊**。從流程頁返回後馬上點列表的「＋」，點到的是流程頁的分享按鈕 | 加頁面一律用 `ui/navigation/Page.kt` 的 `page(...)`，不要直接用 `composable(...)`：離開中的頁面照樣播動畫，但點擊會交給底下的頁面 |
+| `ExtendedFloatingActionButton` 的 `text` | 元件會把 `text` 從無障礙樹拿掉，圖示的 `contentDescription` 是 `null` 時，TalkBack 只唸得出「按鈕」 | 這個元件的圖示要寫 `contentDescription`，內容跟 `text` 相同 |
 | `Service.stopSelf()` | 不帶參數就是**無條件**停止，`onDestroy` 會取消 scope 裡所有還在跑的工作。「跑完就走」寫成每個請求結束都 `stopSelf()`，第二個請求一結束就把第一個殺掉 | 計數正在跑的請求，歸零時才用 `stopSelfResult(最新的 startId)`（見 `StopWhenIdle`） |
 
 ### 3. 測試
@@ -153,7 +155,6 @@ ANDROID_SERIAL=<裝置> tools/run-smoke.sh \
 - 找畫面文字用 `:smoke` 自己的 `R.string`（建置時從 app 的 `strings.xml` 複製），不要寫死文字、不要 `getIdentifier`。Android 13 以上會把測試套件設成 en-US；更舊的版本沒有 `cmd locale`，直接用手機的語言
 - **備份與還原的完整操作**在 `BackupSmokeTest`，**不在 CI**：它要操作系統的檔案畫面（DocumentsUI），各廠牌與版本不同，目前只在一台 Android 12 實機上驗過。動到備份或發版前手動跑，指令最後加上類別名稱 `com.nexflow.smoke.BackupSmokeTest`。跑的時候手機要解鎖、不要操作
 - 檔案畫面只用 resource-id 定位（語言跟著手機走），只開啟與刪除測試自己取的唯一檔名，不要讀出或記錄畫面上其他檔案
-- 新的操作流程用 `Steps.kt` 的 `leavePage`／`goTo` 換頁，不要自己點返回或分頁：離開中的頁面淡出後還會吃掉點擊，直接點下一個東西會點到看不見的舊頁面
 - `adb shell am instrument` 失敗時 exit code 仍是 0，成敗以 `tools/check-instrumentation.sh` 解析的結果為準（略過也算失敗）
 
 #### Lint

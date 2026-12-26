@@ -15,14 +15,11 @@
  */
 package com.nexflow.smoke
 
-import androidx.annotation.StringRes
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import org.junit.Assert.assertEquals
 
 // What more than one journey does on the way to its own point.
-
-private const val PAGE_EXIT_MS = 1_000L
 
 fun AppUnderTest.firstRun() {
     launch()
@@ -69,25 +66,12 @@ fun AppUnderTest.runFlow() {
 fun AppUnderTest.leavePage() {
     tap(described(R.string.action_back))
     waitUntilGone(described(R.string.action_back))
-    waitForPageExit()
 }
-
-/** To one of the three pages of the bottom bar. */
-fun AppUnderTest.goTo(@StringRes tab: Int) {
-    tap(text(tab))
-    waitForPageExit()
-}
-
-/**
- * A page fades out before it has finished sliding out. Until then it cannot be seen, by us or by the
- * user, but it still takes the taps: "+" on the list used to hit the flow page's share button.
- */
-private fun waitForPageExit() = Thread.sleep(PAGE_EXIT_MS)
 
 /** From the flow's own page to the logs. */
 fun AppUnderTest.assertLoggedAsSuccess(name: String) {
     leavePage()
-    goTo(R.string.nav_logs)
+    tap(text(R.string.nav_logs))
     find(text(name))
     find(described(R.string.log_status_success))
 }
@@ -98,7 +82,7 @@ fun AppUnderTest.flowSwitch(name: String): BySelector =
 
 /** From any tab to the flow list, which holds exactly [expected]: each name once, and whether it is on. */
 fun AppUnderTest.assertFlows(expected: Map<String, Boolean>) {
-    goTo(R.string.nav_flows)
+    tap(text(R.string.nav_flows))
     if (expected.isEmpty()) {
         find(text(R.string.flows_empty_title))
         return

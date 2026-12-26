@@ -513,6 +513,19 @@ class BackupServiceTest {
         assertFalse(backup.fingerprint == old.service.currentFingerprint())
     }
 
+    @Test
+    fun `the fingerprint changes when a flow is switched on or off, and back again`() = runBlocking {
+        old.add(flow())
+        val flow = old.all().single()
+        val backup = old.service.create(null)
+
+        old.flows.setEnabled(flow.id, !flow.enabled)
+        assertFalse(backup.fingerprint == old.service.currentFingerprint())
+
+        old.flows.setEnabled(flow.id, flow.enabled)
+        assertEquals(backup.fingerprint, old.service.currentFingerprint())
+    }
+
     private fun record(flowId: String, revokedReason: String? = null) = StoreInstallEntity(
         flowId = flowId,
         slug = "home",

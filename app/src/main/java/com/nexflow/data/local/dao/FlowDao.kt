@@ -55,10 +55,10 @@ interface FlowDao {
      * user's finger — which reads as the flow having vanished. Flipping a switch is not an edit
      * to the flow.
      */
+    @Query("UPDATE flows SET enabled = :enabled WHERE id = :id")
+    suspend fun setEnabled(id: String, enabled: Boolean)
+
     /** Leaves `updated_at` alone too: the app stamping a trigger is not the user editing it. */
     @Query("UPDATE flows SET triggers = :triggersJson WHERE id = :id")
     suspend fun setTriggers(id: String, triggersJson: String)
-
-    @Query("UPDATE flows SET enabled = :enabled WHERE id = :id")
-    suspend fun setEnabled(id: String, enabled: Boolean)
 }

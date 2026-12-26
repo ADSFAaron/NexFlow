@@ -178,10 +178,7 @@ class BackupSmokeTest {
 
     private fun createGlobal() {
         openSetting(R.string.settings_global_variables)
-        app.find(app.described(R.string.action_back))
-        app.find(app.text(R.string.gv_empty))
-        // "Add variable" has no label for accessibility, but on the empty page nothing else can be tapped.
-        app.findAll(app.clickable()).single { !it.hasObject(app.described(R.string.action_back)) }.click()
+        app.tap(app.described(R.string.gv_add))
         app.find(app.text(R.string.gv_new))
         app.findAll(app.inputs()).first().text = GLOBAL
         app.findAll(app.inputs()).last().text = VALUE
@@ -223,7 +220,7 @@ class BackupSmokeTest {
 
     /** From any tab to the settings row called [title]. */
     private fun openSetting(title: Int) {
-        app.goTo(R.string.nav_settings)
+        app.tap(app.text(R.string.nav_settings))
         app.scrollTo(app.text(title))
         app.tap(app.text(title))
     }

@@ -1362,7 +1362,7 @@
     <string name="backup_too_large">这个文件太大，不是 NexFlow 备份。</string>
     <string name="backup_from_newer_app">这个备份是较新版本创建的，请更新 NexFlow 后再还原。</string>
     <string name="backup_nothing">目前没有可以备份的流程。</string>
-    <string name="backup_wrong_password">密码不正确</string>
+    <string name="backup_wrong_password">密码不正确，或文件已损坏</string>
     <string name="backup_made_at">备份时间 %s</string>
     <string name="backup_keep_both">保留两份</string>
     <string name="backup_replace">用备份覆盖</string>

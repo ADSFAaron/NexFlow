@@ -156,7 +156,7 @@ NexExposedMenu(expanded, onDismissRequest, items)
 | 讓一條失敗／略過的原因顯示給使用者 | 用 `LogText.of("代碼", …)`；四個 `strings.xml` 加 `logmsg_<代碼>`；登記到 `ui/logs/LogMessages.SPECS` | `LogMessagesTest` 會掃原始碼 |
 | 只有 GitHub 版有的能力 | 實作放 `src/github`，綁定放該 flavor 的 module；main 只依賴介面 | 依 flavor 結果不同的測試要列進 `ci.yml` 的 play `--tests` 清單 |
 | 改資料庫 schema | `data/local/` ＋ migration；`DatabaseModule` **沒有** destructive fallback | `NexFlowDatabaseMigrationTest` |
-| 新增一個畫面 | `ui/<功能>/` ＋ `AppNavigation.kt` 加 route | 截圖預覽（`app/src/screenshotTest`），對話框改用 Robolectric |
+| 新增一個畫面 | `ui/<功能>/` ＋ `AppNavigation.kt` 用 `page(...)` 加 route（**不要直接用 `composable(...)`**，原因見 `Page.kt`） | 截圖預覽（`app/src/screenshotTest`），對話框改用 Robolectric |
 | 新增或改一個選單（overflow、下拉、挑選清單） | 用 `ui/common/ExpressiveMenu.kt` 的 `NexMenu`／`NexExposedMenu`，**不要直接寫 `DropdownMenu`**；為什麼見下面「選單」 | `ExpressiveMenuTest`；畫面要看截圖時用實機或模擬器（選單是獨立 window，截圖測試拍不到） |
 | 新增或改一個搜尋欄（篩選清單用的） | 用 `ui/common/NexSearchField.kt`，比對一律走 `ui/common/SearchMatch.kt`；**不要再手刻 `OutlinedTextField`**。對話框（底色與搜尋欄相同）要傳 `containerColor` 深一階；為什麼不直接用 `SearchBar` 見該檔 KDoc | `SearchMatchTest`、`NexSearchFieldScreenshotTest`；AI 模型面板的內容與行為是 `ModelPickerContent`（`ModelPickerContentTest`） |
 | 讓圖示選擇器用某種語言搜尋，或補一個概念 | 改 `res/values*/icon_keywords.xml`（每項 `英文詞|常用說法,常用說法`，左邊是圖示 key 裡的一段，如 `directions_car` 的 `car`）；比對邏輯在 `ui/common/IconKeywords.kt`、`FlowIcons.search`。中文另有逐一圖示的 `res/raw-zh-*/icon_names.txt`：**產生檔**，要改就改 `tools/generate_icon_names.py`（用詞替換表在裡面）再重產 | `IconKeywordsResourcesTest`（詞打錯會失敗）、`IconKeywordsTest` |

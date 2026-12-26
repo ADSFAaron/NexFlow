@@ -1362,7 +1362,7 @@
     <string name="backup_too_large">ファイルが大きすぎます。NexFlow のバックアップではありません。</string>
     <string name="backup_from_newer_app">新しいバージョンで作成されたバックアップです。NexFlow を更新してから復元してください。</string>
     <string name="backup_nothing">バックアップするフローがまだありません。</string>
-    <string name="backup_wrong_password">パスワードが違います</string>
+    <string name="backup_wrong_password">パスワードが違うか、ファイルが破損しています</string>
     <string name="backup_made_at">作成日時 %s</string>
     <string name="backup_keep_both">両方残す</string>
     <string name="backup_replace">バックアップの内容で置き換える</string>

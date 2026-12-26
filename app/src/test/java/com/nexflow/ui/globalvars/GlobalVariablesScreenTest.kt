@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.globalvars
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -68,6 +69,12 @@ class GlobalVariablesScreenTest {
         rule.waitForIdle()
 
         assertEquals(listOf(newer), repository.all.value)
+    }
+
+    @Test
+    fun `the add button has a name for TalkBack`() {
+        rule.onNodeWithContentDescription("Add variable").performClick()
+        rule.onNodeWithText("New global variable").assertIsDisplayed()
     }
 
     private class FakeGlobals(vararg initial: GlobalVariable) : GlobalVariableRepository {
