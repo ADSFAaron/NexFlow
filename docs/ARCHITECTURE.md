@@ -161,7 +161,7 @@ NexExposedMenu(expanded, onDismissRequest, items)
 | 新增或改一個搜尋欄（篩選清單用的） | 用 `ui/common/NexSearchField.kt`，比對一律走 `ui/common/SearchMatch.kt`；**不要再手刻 `OutlinedTextField`**。對話框（底色與搜尋欄相同）要傳 `containerColor` 深一階；為什麼不直接用 `SearchBar` 見該檔 KDoc | `SearchMatchTest`、`NexSearchFieldScreenshotTest`；AI 模型面板的內容與行為是 `ModelPickerContent`（`ModelPickerContentTest`） |
 | 讓圖示選擇器用某種語言搜尋，或補一個概念 | 改 `res/values*/icon_keywords.xml`（每項 `英文詞|常用說法,常用說法`，左邊是圖示 key 裡的一段，如 `directions_car` 的 `car`）；比對邏輯在 `ui/common/IconKeywords.kt`、`FlowIcons.search`。中文另有逐一圖示的 `res/raw-zh-*/icon_names.txt`：**產生檔**，要改就改 `tools/generate_icon_names.py`（用詞替換表在裡面）再重產 | `IconKeywordsResourcesTest`（詞打錯會失敗）、`IconKeywordsTest` |
 | 新增 UI 文字 | `values/`、`values-zh-rTW/`、`values-zh-rCN/`、`values-ja/` 四份 | Lint（`warningsAsErrors`，缺翻譯會擋） |
-| 改備份與還原 | 格式與加密在 `core/flow-schema` 的 `Backup.kt`；收集與寫回在 `data/backup/BackupService`；畫面在 `ui/settings/Backup*`。流程多了要跟著走的資料（新資料表、新的私有檔案）要加進備份 | `BackupCodecTest`、`BackupServiceTest`、`BackupViewModelTest` |
+| 改備份與還原 | 格式與加密在 `core/flow-schema` 的 `Backup.kt`；收集與寫回在 `data/backup/BackupService`；畫面在 `ui/settings/Backup*`。流程多了要跟著走的資料（新資料表、新的私有檔案）要加進備份 | `BackupCodecTest`、`BackupServiceTest`、`BackupViewModelTest`；真的資料庫檔案與平台的加密用 `BackupRoundTripTest`（instrumented）；從按鈕到系統檔案畫面用 `BackupSmokeTest`（要實機，不在 CI，見 CLAUDE.md 的「Release 冒煙測試」） |
 | 改 proguard 規則、R8 或會用到反射的函式庫 | `app/proguard-rules.pro` | `tools/run-smoke.sh`（見 CLAUDE.md 的「Release 冒煙測試」）；其他測試都不經過 R8 |
 | 改 `.flow` 格式 | `core/flow-schema`；先改 [FLOW_SCHEMA.md](FLOW_SCHEMA.md)／[v2 契約](ui-automation/FLOW_SCHEMA_V2.md) | `core/flow-schema` 的測試（含 golden 範例） |
 | 新增 MacroDroid 對照 | `core/macrodroid-compat`，先看 [MACRODROID_IMPORT.md](MACRODROID_IMPORT.md) | `MdrToFlowConverterTest` |
