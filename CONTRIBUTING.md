@@ -93,11 +93,11 @@ play    → 上架 Google Play，依平台政策移除上述功能與權限
 ### 截圖測試
 
 ```bash
-./gradlew :app:validateGithubDebugScreenshotTest   # 比對
-./gradlew :app:updateGithubDebugScreenshotTest     # UI 是有意改的：重產參考圖並一起 commit
+./gradlew :app:testGithubDebugScreenshotTestDefaultTestSuite     # 比對
+./gradlew :app:updateGithubDebugScreenshotTestDefaultTestSuite   # UI 是有意改的：重產參考圖並一起 commit
 ```
 
-每個預覽 2 種組合（日文淺色抓最長翻譯的截字、英文深色抓深色對比），參考圖在 `app/src/screenshotTestGithubDebug/reference/`。預覽一律用
+每個預覽 2 種組合（日文淺色抓最長翻譯的截字、英文深色抓深色對比），參考圖在 `app/src/screenshotTestDefaultGithubDebug/reference/`。預覽一律用
 `NexFlowTheme(dynamicColor = false)`；`AlertDialog` 截不到（layoutlib 下是獨立 window），對話框請用 Robolectric 驗。
 
 ### Lint

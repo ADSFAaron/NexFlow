@@ -38,9 +38,11 @@ kotlinxCoroutines = "1.11.0"
 # Robolectric 4.18 runs API 37; app/src/test/resources/robolectric.properties pins the level the
 # tests run at (4.16 stopped at API 36, which is why that pin used to be 36).
 robolectric = "4.18.1"
-# Compose Preview Screenshot Testing. Plugin and validation API are versioned together.
-# Stay on the plugin's newest release: screenshot-validation-api already has alpha17/18, but the
-# plugin was last published at alpha16, and the two must match.
+# Compose Preview Screenshot Testing: the engine AGP's test suites run (engineVersion in
+# app/build.gradle.kts) and the validation API, which are versioned together. From alpha17 on the
+# engine lets animations run before it captures, which moves the spinner in FlowCardRunning to
+# another frame (checked with alpha18: those 2 of the 79 images change, nothing else). Moving up
+# therefore means approving new reference images for that preview.
 screenshot = "0.0.1-alpha16"
 
 [libraries]
@@ -139,4 +141,3 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
-compose-screenshot = { id = "com.android.compose.screenshot", version.ref = "screenshot" }

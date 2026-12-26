@@ -7,7 +7,6 @@ plugins {
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
-    alias(libs.plugins.compose.screenshot)
 }
 
 val physicalUiTest = providers.gradleProperty("physicalUiTest").isPresent
@@ -109,8 +108,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    // Paired with android.experimental.enableScreenshotTest in gradle.properties.
-    experimentalProperties["android.experimental.enableScreenshotTest"] = true
 
     buildFeatures {
         compose = true
@@ -124,6 +121,19 @@ android {
 
         // Robolectric needs the merged resources/manifest to inflate real strings and themes.
         unitTests.isIncludeAndroidResources = true
+
+        // Compose Preview screenshot tests — see app/src/screenshotTest. Needs both flags in
+        // gradle.properties. Only github: nothing previewed is flavor-specific, so a second set
+        // of reference images would only be a second thing to update.
+        screenshotTests.create("screenshotTest") {
+            engineVersion = libs.versions.screenshot.get()
+            targetVariants.add("githubDebug")
+
+            dependencies {
+                implementation(libs.androidx.compose.ui.tooling)
+                implementation(libs.screenshot.validation.api)
+            }
+        }
 
         // Emulators CI can boot on its own, so connected tests stop depending on someone
         // having a phone plugged in. ATD ("automated test device") images ship without the
@@ -311,9 +321,6 @@ dependencies {
     // androidTest assets, which is where the helper looks for the exported schema JSON.
     androidTestImplementation(libs.room.testing)
     kspAndroidTest(libs.hilt.android.compiler)
-    // Compose Preview screenshot tests — see app/src/screenshotTest.
-    screenshotTestImplementation(libs.screenshot.validation.api)
-    screenshotTestImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

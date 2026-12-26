@@ -63,7 +63,7 @@ core/flow-schema ◄── core/automation ◄──┐
 | `app/src/play` | 只有 Play 版有的：Play 商店更新詢問（`PlayStoreQuery`） |
 | `src/test`、`testGithub` | JVM／Robolectric 測試；`testGithub` 只在 github flavor 編 |
 | `src/androidTest`、`androidTestGithub` | 實機／模擬器 |
-| `src/screenshotTest*` | Compose 截圖測試與參考圖（只維護 github） |
+| `src/screenshotTest`、`src/screenshotTestDefaultGithubDebug` | Compose 截圖測試與參考圖（只維護 github）。用 AGP test suites 跑，設定在 `app/build.gradle.kts` 的 `testOptions.screenshotTests` |
 
 - 一個能力在兩版是否存在，由 `FlavorGates`（main）與各 flavor 的 `FlavorFeatures` 決定；**不要在業務程式碼裡到處寫 `BuildConfig.FLAVOR`**。
 - 兩版都用同一種流程格式（schema 2）。只差在需要找畫面元件的步驟：`supportsUiSteps`（`data/FlowFileFormats.kt`）為假的版本在匯入時拒絕。

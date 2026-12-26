@@ -64,22 +64,24 @@ jobs:
           --tests '*AiCatalogTest'
 
       # Renders the @PreviewTest composables in app/src/screenshotTest and diffs them against
-      # the PNGs in app/src/screenshotTestGithubDebug/reference. Layoutlib renders off-device,
-      # so this needs no emulator and belongs in the fast job. Reference images are only kept
-      # for the github flavor — nothing previewed here is flavor-specific.
-      # Regenerate after an intentional UI change: ./gradlew :app:updateGithubDebugScreenshotTest
+      # the PNGs in app/src/screenshotTestDefaultGithubDebug/reference. Layoutlib renders
+      # off-device, so this needs no emulator and belongs in the fast job. Reference images are only
+      # kept for the github flavor — nothing previewed here is flavor-specific.
+      # Regenerate after an intentional UI change: ./gradlew :app:updateGithubDebugScreenshotTestDefaultTestSuite
       # Reference images are made on macOS, and layoutlib on Linux rounds alpha blending a hair
-      # differently: translucent text and gradients land 1/255 off in a channel. The plugin's
+      # differently: translucent text and gradients land 1/255 off in a channel. The engine's
       # threshold counts differing *pixels*, which can't separate that from a real change (the noise
       # touched 0.54% of a preview, rewording one label 0.64%), so an exact failure gets a second
       # look that measures how *far* pixels moved instead. See tools/ScreenshotTolerance.java.
+      # AGP does not document where the rendered images go, so the path below can move with an AGP
+      # update; the tool fails when it finds no images there rather than calling that a match.
       - name: Compose 截圖測試（ja 淺色、en 深色）
         run: |
-          if ! ./gradlew :app:validateGithubDebugScreenshotTest; then
+          if ! ./gradlew :app:testGithubDebugScreenshotTestDefaultTestSuite; then
             echo "Exact comparison failed; checking whether every difference is within 1/255 per channel."
             java tools/ScreenshotTolerance.java \
-              app/src/screenshotTestGithubDebug/reference \
-              app/build/outputs/screenshotTest-results/preview/debug/github/rendered \
+              app/src/screenshotTestDefaultGithubDebug/reference \
+              app/build/intermediates/test_suite_results/githubDebug/testGithubDebugScreenshotTestDefaultTestSuite/rendered \
               1
           fi
 
@@ -92,8 +94,7 @@ jobs:
           # rendered and diff images a failure only names the preview, not what differs.
           path: |
             **/build/reports/tests/**
-            **/build/reports/screenshotTest/**
-            app/build/outputs/screenshotTest-results/**
+            app/build/intermediates/test_suite_results/**
           retention-days: 7
 
   lint:

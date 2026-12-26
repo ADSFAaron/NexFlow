@@ -82,7 +82,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 |----|------|------|--------|
 | JVM 單元 | `*/src/test`（純 Kotlin） | `:app:testGithubDebugUnitTest` 等 | 沒有 Android 相依的邏輯 |
 | Robolectric | `app/src/test`（`@RunWith(AndroidJUnit4::class)`） | 同上 | 要 Android runtime／字串資源／Compose，但不要實機 |
-| 截圖 | `app/src/screenshotTest` | `validateGithubDebugScreenshotTest` | 版面、翻譯長度、深淺色 |
+| 截圖 | `app/src/screenshotTest` | `testGithubDebugScreenshotTestDefaultTestSuite` | 版面、翻譯長度、深淺色 |
 | Instrumented | `app/src/androidTest` | `api36GithubDebugAndroidTest` | 只有真 Android 才有的東西（Hilt 全圖、Room migration） |
 | Release 冒煙 | `smoke/` | `tools/run-smoke.sh` | 只有 R8 打包後才會壞的東西；一條主要流程，不放細節 |
 
@@ -108,10 +108,10 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 #### 截圖測試（Compose Preview Screenshot Testing）
 
 - 每個預覽 2 種組合，定義在 `app/src/screenshotTest/.../LocaleThemePreviews.kt`：`ja · light`（日文是最長的翻譯，抓截字／換行；zh-TW／zh-CN 比英文短，不會在日文沒事的地方溢出）與 `en · dark`（預設語系 + 深色對比）。某個語系少翻一個字串是 `LogMessagesTest` 的事，不是截圖的
-- 參考圖在 `app/src/screenshotTestGithubDebug/reference/`，**要進 repo**。UI 改動是有意的就重跑 `./gradlew :app:updateGithubDebugScreenshotTest` 並一起 commit
-- 只維護 github flavor 的參考圖；被截圖的 composable 都與 flavor 無關，`validatePlayDebugScreenshotTest` 沒有參考圖可比
+- 參考圖在 `app/src/screenshotTestDefaultGithubDebug/reference/`，**要進 repo**。UI 改動是有意的就重跑 `./gradlew :app:updateGithubDebugScreenshotTestDefaultTestSuite` 並一起 commit
+- 只維護 github flavor 的參考圖；被截圖的 composable 都與 flavor 無關，所以 `targetVariants` 只列 `githubDebug`，play 沒有對應的任務
 - 預覽用 `NexFlowTheme(dynamicColor = false)`——動態色會讓不同機器算出不同顏色，圖就永遠對不起來
-- **CI 是 Linux、參考圖是 Mac 產的**：layoutlib 兩邊算半透明與漸層的取整差 1/255，會讓 AI 聊天那幾張在 CI 上「差 0.5% 像素」。plugin 的 `threshold` 只算「多少像素不同」，分不出這種雜訊與真的改字（改一行字也才 0.64%），所以**不要設 threshold**。CI 在精確比對失敗時改跑 `tools/ScreenshotTolerance.java`：每個通道差 ≤1 才放行，缺圖、尺寸不符、超過 1 都算失敗。本機照舊精確比對
+- **CI 是 Linux、參考圖是 Mac 產的**：layoutlib 兩邊算半透明與漸層的取整差 1/255，會讓 AI 聊天那幾張在 CI 上「差 0.5% 像素」。引擎的 `threshold` 只算「多少像素不同」，分不出這種雜訊與真的改字（改一行字也才 0.64%），所以**不要設 threshold**。CI 在精確比對失敗時改跑 `tools/ScreenshotTolerance.java`：每個通道差 ≤1 才放行，缺圖、尺寸不符、超過 1 都算失敗，**兩邊任一個目錄沒有圖也算失敗**（算圖路徑 `app/build/intermediates/test_suite_results/…/rendered` 官方沒有寫，升 AGP 可能會變）。本機照舊精確比對
 - **`AlertDialog` 截不到**：layoutlib 下 dialog 是獨立 window，畫面會是空的。對話框要驗就用 Robolectric 斷言，別用截圖
 
 #### Instrumented（實體／模擬器）
