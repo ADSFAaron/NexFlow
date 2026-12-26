@@ -15,14 +15,18 @@
  */
 package com.nexflow.smoke
 
+import android.app.UiAutomation
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Point
 import android.os.Build
+import android.os.Bundle
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
@@ -30,6 +34,8 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 
 /**
  * The installed app, driven from outside. Everything here clears, stops or taps [packageName] and
@@ -37,7 +43,7 @@ import org.junit.Assert.assertEquals
  */
 class AppUnderTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val device = UiDevice.getInstance(instrumentation)
+    private val device = connectToDevice()
 
     /** `com.adsf.nexflow.smoke` on a phone. Only an emulator may be given the published name. */
     val packageName: String = requireNotNull(InstrumentationRegistry.getArguments().getString("targetPackage")) {
@@ -68,7 +74,6 @@ class AppUnderTest {
     fun text(value: String): BySelector = By.pkg(packageName).text(value)
     fun described(@StringRes id: Int): BySelector = By.pkg(packageName).desc(string(id))
     fun inputs(): BySelector = By.pkg(packageName).clazz("android.widget.EditText")
-    fun clickable(): BySelector = By.pkg(packageName).clickable(true)
 
     /** From a fresh install, through [steps], to an app that never crashed on the way. */
     fun journey(steps: () -> Unit) {
@@ -103,17 +108,32 @@ class AppUnderTest {
         shell("am force-stop $packageName")
     }
 
-    /** Ends the process the way the system does to get memory back. Only works on one it may end. */
-    fun killInBackground() {
+    /**
+     * Ends the process the way the system does to get memory back, and says which one it was. Not
+     * `force-stop`, which also takes the app's screens away: here the user comes back to them.
+     * Only works on a process the system may end, so the engine's foreground service has to be off.
+     */
+    fun killInBackground(): Int {
+        val old = checkNotNull(processId()) { "$packageName is not running" }
         val deadline = System.nanoTime() + TIMEOUT_MS * 1_000_000
-        while (isRunning()) {
-            check(System.nanoTime() < deadline) { "$packageName cannot be killed: something keeps it in the foreground" }
+        while (processId() == old) {
+            check(System.nanoTime() < deadline) { "$packageName ($old) cannot be killed: something keeps it in the foreground" }
             shell("am kill $packageName")
             Thread.sleep(POLL_MS)
         }
+        report("killed process $old, running after that: ${processId()}")
+        return old
     }
 
-    private fun isRunning(): Boolean = shell("pidof $packageName").isNotBlank()
+    /** Fails unless the app is running again, in another process than [old]. */
+    fun assertRestartedSince(old: Int) {
+        val now = processId()
+        report("process was $old, is $now")
+        assertNotNull("$packageName is not running", now)
+        assertNotEquals("still the process that should have been killed", old, now)
+    }
+
+    private fun processId(): Int? = shell("pidof $packageName").trim().toIntOrNull()
 
     fun find(selector: BySelector): UiObject2 =
         device.wait(Until.findObject(selector), TIMEOUT_MS)
@@ -160,6 +180,44 @@ class AppUnderTest {
 
     fun tap(selector: BySelector) = device.tapWhenStill(selector, TIMEOUT_MS, ::find)
 
+    /** Where [selector] is, to tap later with [tapAt]. */
+    fun center(selector: BySelector): Point = find(selector).visibleCenter
+
+    fun tapAt(point: Point) {
+        device.click(point.x, point.y)
+    }
+
+    /**
+     * Runs [block] with animations slowed down, for a test of what happens while one is still running.
+     * [find] and [tap] have no place in it: UI Automator waits for the screen to be still before it
+     * looks for anything, so by then the animation is over. The phone's own setting comes back after.
+     */
+    fun inSlowMotion(block: () -> Unit) {
+        val before = shell("settings get global $ANIMATION_SCALE").trim()
+        shell("settings put global $ANIMATION_SCALE $SLOW")
+        try {
+            Thread.sleep(SETTING_ARRIVES_MS)
+            block()
+        } finally {
+            shell(if (before == "null") "settings delete global $ANIMATION_SCALE" else "settings put global $ANIMATION_SCALE $before")
+        }
+    }
+
+    /** The back gesture where the phone has it, the back key where it does not. */
+    fun goBackBySystem() {
+        val gestures = shell("settings get secure navigation_mode").trim() == "2"
+        report("going back by ${if (gestures) "gesture" else "key"}")
+        if (gestures) {
+            val y = device.displayHeight / 2
+            device.swipe(1, y, device.displayWidth / 2, y, GESTURE_STEPS)
+        } else {
+            device.pressBack()
+        }
+    }
+
+    /** Into the report `am instrument` prints. A phone's log is small and may have turned over by then. */
+    private fun report(line: String) = instrumentation.sendStatus(IN_PROGRESS, Bundle().apply { putString("nexflow", line) })
+
     /** Nothing left to draw or announce: what the last tap started has been shown. */
     fun waitForIdle() = device.waitForIdle()
 
@@ -177,10 +235,26 @@ class AppUnderTest {
         const val POLL_MS = 250L
         const val SCROLL_STEP = 0.4f
         const val MAX_SCROLLS = 8
+        const val GESTURE_STEPS = 20
+        const val ANIMATION_SCALE = "animator_duration_scale"
+        const val SLOW = 10
+        const val SETTING_ARRIVES_MS = 500L
+
+        /** Neither a pass (0, which check-instrumentation.sh counts) nor a failure (below 0). */
+        const val IN_PROGRESS = 2
 
         /** ApplicationExitInfo.REASON_CRASH, REASON_CRASH_NATIVE and REASON_ANR, as dumpsys prints them. */
         val BAD_EXITS = listOf("reason=4 ", "reason=5 ", "reason=6 ")
     }
+}
+
+/**
+ * UI Automator switches every accessibility service on the phone off for as long as it is connected,
+ * unless told not to. One of them may be the owner's own NexFlow, which would miss its triggers.
+ */
+internal fun connectToDevice(): UiDevice {
+    Configurator.getInstance().uiAutomationFlags = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
+    return UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 }
 
 /** Taps once [selector] has stopped moving, so an opening menu, dialog or result list is not missed. */

@@ -154,12 +154,14 @@ class BackupSmokeTest {
         app.tap(app.described(R.string.flows_stop_service))
         app.find(app.described(R.string.flows_start_service))
         val backup = files.newName()
+        var killed = 0
         backUp(PASSWORD) {
             files.waitForSaveScreen()
-            app.killInBackground()
+            killed = app.killInBackground()
             files.save(backup)
         }
         app.find(app.text(R.string.backup_export_failed))
+        app.assertRestartedSince(killed)
         app.waitForIdle()
         assertNull("An empty $backup was left behind", files.size(backup))
         app.find(app.text(R.string.backup_never))
@@ -178,10 +180,7 @@ class BackupSmokeTest {
 
     private fun createGlobal() {
         openSetting(R.string.settings_global_variables)
-        app.find(app.described(R.string.action_back))
-        app.find(app.text(R.string.gv_empty))
-        // "Add variable" has no label for accessibility, but on the empty page nothing else can be tapped.
-        app.findAll(app.clickable()).single { !it.hasObject(app.described(R.string.action_back)) }.click()
+        app.tap(app.described(R.string.gv_add))
         app.find(app.text(R.string.gv_new))
         app.findAll(app.inputs()).first().text = GLOBAL
         app.findAll(app.inputs()).last().text = VALUE
@@ -223,7 +222,7 @@ class BackupSmokeTest {
 
     /** From any tab to the settings row called [title]. */
     private fun openSetting(title: Int) {
-        app.goTo(R.string.nav_settings)
+        app.tap(app.text(R.string.nav_settings))
         app.scrollTo(app.text(title))
         app.tap(app.text(title))
     }

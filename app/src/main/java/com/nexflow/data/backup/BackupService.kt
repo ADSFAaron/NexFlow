@@ -181,7 +181,11 @@ class BackupService @Inject constructor(
 
     suspend fun hasFlows(): Boolean = flows.observeAll().first().isNotEmpty()
 
-    /** Changes when a flow or a global is added, removed or edited: "has anything changed since the backup". */
+    /**
+     * Changes when a flow is added, removed, edited or switched on or off, and when a global is added,
+     * removed or edited: "has anything changed since the backup". The value a global has right now is
+     * left out: flows write those all day, and the reminder would never be quiet.
+     */
     suspend fun currentFingerprint(): String =
         fingerprint(flows.observeAll().first(), globals.observeAll().first())
 
@@ -496,8 +500,9 @@ class BackupService @Inject constructor(
         return map(element) as JsonObject
     }
 
+    // The switch on its own, because flipping it leaves updatedAt alone (see FlowDao.setEnabled).
     private suspend fun fingerprint(all: List<Flow>, variables: List<GlobalVariable>): String {
-        val text = all.map { "${it.id}:${it.updatedAt}" }.sorted() + variables.map { "${it.name}=${it.defaultValue}" }.sorted()
+        val text = all.map { "${it.id}:${it.updatedAt}:${it.enabled}" }.sorted() + variables.map { "${it.name}=${it.defaultValue}" }.sorted()
         return MessageDigest.getInstance("SHA-256").digest(text.joinToString("\n").toByteArray())
             .joinToString("") { "%02x".format(it) }
     }

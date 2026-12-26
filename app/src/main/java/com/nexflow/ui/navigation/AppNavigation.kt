@@ -53,7 +53,6 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import com.nexflow.ui.about.AboutScreen
@@ -172,20 +171,20 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
             ) + fadeOut(animationSpec = fadeSpec)
         },
     ) {
-        composable(Screen.Flows.route) {
+        page(Screen.Flows.route) {
             FlowsScreen(
                 onFlowClick = { flowId, focusItemId -> navController.navigate(flowRoute(flowId, focusItemId)) },
                 onAiClick = { navController.navigate("ai_chat") },
                 onStoreClick = { navController.navigate(STORE_ROUTE) },
             )
         }
-        composable(STORE_ROUTE) {
+        page(STORE_ROUTE) {
             StoreScreen(
                 onBack = { navController.popBackStack() },
                 onFlowClick = { slug -> navController.navigate("$STORE_ROUTE/$slug") },
             )
         }
-        composable("$STORE_ROUTE/{${StoreDetailViewModel.ARG_SLUG}}") {
+        page("$STORE_ROUTE/{${StoreDetailViewModel.ARG_SLUG}}") {
             StoreDetailScreen(
                 onBack = { navController.popBackStack() },
                 // Straight to the new flow. The store page is dropped from the stack, so Back goes to
@@ -197,20 +196,20 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
                 },
             )
         }
-        composable(Screen.Logs.route) {
+        page(Screen.Logs.route) {
             LogsScreen(onEntryClick = { logId -> navController.navigate("runs/$logId") })
         }
-        composable("runs/{${RunDetailViewModel.ARG_LOG_ID}}") {
+        page("runs/{${RunDetailViewModel.ARG_LOG_ID}}") {
             RunDetailScreen(onBack = { navController.popBackStack() })
         }
-        composable(Screen.Settings.route) {
+        page(Screen.Settings.route) {
             SettingsScreen(
                 onAboutClick = { navController.navigate("about") },
                 onGlobalVariablesClick = { navController.navigate("global_variables") },
                 onAiSettingsClick = { navController.navigate(AI_SETTINGS_ROUTE) },
             )
         }
-        composable(
+        page(
             "flows/{flowId}?focus={focus}",
             arguments = listOf(
                 navArgument("focus") {
@@ -234,19 +233,19 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
                 },
             )
         }
-        composable("flows/{${StoreSubmitViewModel.ARG_FLOW_ID}}/submit") {
+        page("flows/{${StoreSubmitViewModel.ARG_FLOW_ID}}/submit") {
             StoreSubmitScreen(onBack = { navController.popBackStack() })
         }
-        composable("about") {
+        page("about") {
             AboutScreen(onBack = { navController.popBackStack() })
         }
-        composable("global_variables") {
+        page("global_variables") {
             GlobalVariablesScreen(onBack = { navController.popBackStack() })
         }
-        composable(AI_SETTINGS_ROUTE) {
+        page(AI_SETTINGS_ROUTE) {
             AiSettingsScreen(onBack = { navController.popBackStack() })
         }
-        composable(
+        page(
             AI_CHAT_ROUTE,
             arguments = listOf(
                 navArgument(AiChatViewModel.ARG_FLOW_ID) {

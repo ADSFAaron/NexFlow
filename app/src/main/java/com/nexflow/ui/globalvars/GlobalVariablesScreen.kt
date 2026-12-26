@@ -117,7 +117,8 @@ fun GlobalVariablesScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { editing = GlobalVariable("", VariableType.STRING, "", "") },
-                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                // The button hides its text from TalkBack; the icon's description is its name.
+                icon = { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.gv_add)) },
                 text = { Text(stringResource(R.string.gv_add)) },
             )
         },

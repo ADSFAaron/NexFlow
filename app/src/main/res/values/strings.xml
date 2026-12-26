@@ -1397,7 +1397,7 @@
     <string name="backup_too_large">This file is too large to be a NexFlow backup.</string>
     <string name="backup_from_newer_app">This backup was made by a newer version. Update NexFlow to restore it.</string>
     <string name="backup_nothing">There are no flows to back up yet.</string>
-    <string name="backup_wrong_password">Wrong password</string>
+    <string name="backup_wrong_password">Wrong password, or the file is damaged</string>
     <string name="backup_made_at">Backed up %s</string>
     <string name="backup_keep_both">Keep both</string>
     <string name="backup_replace">Replace with the backup\'s</string>
