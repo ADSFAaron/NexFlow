@@ -15,6 +15,8 @@
  */
 package com.nexflow.store.tools
 
+import com.nexflow.core.flowschema.ScreenApps
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.StoreBundle
 import com.nexflow.core.flowschema.StoreIndex
 import com.nexflow.core.flowschema.StoreJson
@@ -81,7 +83,7 @@ object StoreSite {
 
     private fun flowPage(e: StoreIndex.Entry, bundle: StoreBundle, source: String): String {
         val meta = bundle.meta
-        val flow = bundle.flow
+        val flow = ScreenTexts.fill(bundle.flow, bundle.meta.setup.associate { it.id to "you fill in: ${preferredLabel(it.label)}" })
         val languages = StoreJson.LANGUAGES.filter { it in meta.languages } + meta.languages.keys.filter { it !in StoreJson.LANGUAGES }
         val (firstLang, first) = preferred(meta.languages)
         val setupLabels = meta.setup.associate { s ->
@@ -105,6 +107,11 @@ object StoreSite {
             row("Works on", e.flavors.joinToString(", ") { FLAVORS[it] ?: it }.ifEmpty { "no current build" })
             row("Needs NexFlow", "${e.minAppVersion} or later")
             row("Risky actions", e.risks.joinToString(", ") { RISKS[it] ?: it }.ifEmpty { "none" })
+            if (ScreenApps.hasScreenSteps(flow)) {
+                row("Controls the screen of", flow.execution?.allowedPackages.orEmpty().joinToString(", ") { if (ScreenApps.isSettings(it)) "$it (your phone's settings)" else it })
+                if (ScreenApps.startsByItself(flow)) row("Starts by itself", "yes — it can take over the screen while you are not using the phone")
+                meta.testedOn?.let { on -> row("Tried on", listOfNotNull(on.language, on.android?.let { "Android $it" }, on.brand).joinToString(", ")) }
+            }
             if (e.tags.isNotEmpty()) row("Tags", e.tags.joinToString(" ") { "#$it" })
             append("</table>\n")
 
@@ -246,6 +253,9 @@ $body</main></body>
         "HTTP_REQUEST" to "talks to a web server",
         "LAUNCH_SHORTCUT" to "opens an app screen",
         "UI_TAP" to "taps the screen",
+        "UI_LONG_PRESS" to "presses and holds on the screen",
+        "UI_SET_TEXT" to "types into other apps",
+        "UI_SET_CHECKED" to "turns switches on or off",
         "UI_GESTURE" to "swipes the screen",
         "WRITE_FILE" to "writes files",
         "SET_WALLPAPER" to "changes the wallpaper",

@@ -38,12 +38,26 @@ data class StoreMeta(
      * Only since the version before, not a history. Plain text. Empty for a flow's first version.
      */
     val changelog: Map<String, String> = emptyMap(),
+    /** The phone the author ran it on. Required of a flow with screen steps, which look for words on it. */
+    @SerialName("tested_on") val testedOn: TestedOn? = null,
 ) {
     @Serializable
     data class Text(val title: String, val description: String = "")
+
+    @Serializable
+    data class TestedOn(
+        /** The phone's language as a BCP 47 tag: the one the words on screen were in. */
+        val language: String,
+        /** Android version as people know it, e.g. "16". */
+        val android: String? = null,
+        val brand: String? = null,
+    )
 }
 
-/** One value the user fills in at install; it replaces the whole of one config field. */
+/**
+ * One value the user fills in at install; it replaces the whole of one config field, or, for
+ * [Target.SCREEN_TEXT], every `{{setup.<id>}}` in the flow's screen steps.
+ */
 @Serializable
 data class SetupField(
     val id: String,
@@ -60,12 +74,26 @@ data class SetupField(
 ) {
     @Serializable
     data class Target(
-        /** `trigger`, `condition` or `action`. */
+        /** `trigger`, `condition`, `action` or [SCREEN_TEXT]. */
         val kind: String,
-        /** The step's id in flow.json. */
+        /** The step's id in flow.json; empty for [SCREEN_TEXT]. */
         val item: String,
+        /** The config key; the setup field's own id for [SCREEN_TEXT]. */
         val key: String,
-    )
+    ) {
+        companion object {
+            /** One text the same person sees in several places: a target, its fallbacks, a wait. */
+            const val SCREEN_TEXT = "screen_text"
+
+            /**
+             * Never in a store file: what [SCREEN_TEXT] becomes in an install record, one for each
+             * place it was written to. [key] is then a JSON pointer (see [ScreenTexts.Use]).
+             */
+            const val ACTION_PATH = "action_path"
+
+            fun screenText(setupId: String) = Target(SCREEN_TEXT, "", setupId)
+        }
+    }
 }
 
 /** What the store treats as risky, shared by the CLI that publishes flows and the app that updates them. */
@@ -73,7 +101,7 @@ object StoreRisk {
     /** Actions that cost money, send data off the phone, act for the user, or write files. */
     val HIGH_RISK = setOf(
         "SEND_SMS", "CALL_PHONE", "HTTP_REQUEST", "LAUNCH_SHORTCUT",
-        "UI_TAP", "UI_GESTURE", "WRITE_FILE", "SET_WALLPAPER",
+        "UI_TAP", "UI_LONG_PRESS", "UI_SET_TEXT", "UI_SET_CHECKED", "UI_GESTURE", "WRITE_FILE", "SET_WALLPAPER",
         // The address a browser is opened with can carry anything the flow holds.
         "OPEN_URL",
     )

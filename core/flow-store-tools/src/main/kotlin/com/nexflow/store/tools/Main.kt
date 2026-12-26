@@ -21,6 +21,7 @@ import com.nexflow.core.flowschema.FlowSerializer
 import com.nexflow.core.flowschema.FlowSchemaV2
 import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.NexArchive
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -58,10 +59,11 @@ private const val USAGE = """flow-store-tools <command> [options]
                Print the Flow v2 JSON Schema.
   verify-evidence --archive FILE
                Check a run diagnostic archive (.nexdiag.zip) and the frozen Flow revision.
-  from-export  --export FILE --slug SLUG --lang LANG --repo DIR [--json FILE]
+  from-export  --export FILE --slug SLUG --lang LANG --repo DIR [--tested-on LANG] [--json FILE]
                Turn a NexFlow .flow export into flows/SLUG/{flow.json,meta.json}, personal
                values moved to setup fields. --json lists those fields: each one had a value in
-               the export.
+               the export. --tested-on is the phone's language when the flow was recorded; a flow
+               that finds things on the screen needs it.
 
 Exits 1 when anything failed; the reasons go to stdout, one per line."""
 
@@ -281,7 +283,8 @@ class Cli(
     private fun fromExport(o: Map<String, String>): Int {
         val export = File(o.require("export")).inputStream().use { FlowSerializer.decode(it).getOrThrow() }
         val slug = o.require("slug")
-        val submission = StoreExport.fromExport(export, slug, o.require("lang"))
+        val testedOn = o["tested-on"]?.let { StoreMeta.TestedOn(it) }
+        val submission = StoreExport.fromExport(export, slug, o.require("lang"), testedOn = testedOn)
         val dir = File(o.require("repo"), "flows/$slug")
         if (dir.exists()) error("flows/$slug already exists")
         dir.mkdirs()
@@ -292,6 +295,7 @@ class Cli(
         }
         out("wrote flows/$slug with ${submission.meta.setup.size} setup field(s)")
         submission.meta.setup.forEach { out("  setup ${it.id}: ${it.target.kind} ${it.target.item} ${it.target.key}${if (it.secret) " (secret)" else ""}${if (it.optional) " (optional)" else ""}") }
+        ScreenTexts.texts(submission.flow).forEach { out("  published text on screen: ${it.value}") }
         return 0
     }
 

@@ -18,6 +18,8 @@ package com.nexflow.store.tools
 import com.nexflow.core.flowschema.ActionPolicy
 import com.nexflow.core.flowschema.FlowExecution
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.ScreenApps
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -75,6 +77,20 @@ object ReviewSummary {
         if (meta.setup.isNotEmpty()) {
             appendLine("\nfilled in at install:")
             meta.setup.forEach { appendLine("  ${setupLine(it)}") }
+        }
+
+        if (ScreenApps.hasScreenSteps(flow)) {
+            appendLine("\nCONTROLS THE SCREEN of: " + flow.execution?.allowedPackages.orEmpty().joinToString { app ->
+                name(app) + if (ScreenApps.isSettings(app)) " (SYSTEM SETTINGS)" else ""
+            })
+            if (ScreenApps.startsByItself(flow)) {
+                appendLine("  STARTS BY ITSELF: " + flow.triggers.filter { it.type != "MANUAL" }.joinToString { name(it.type) })
+            }
+            meta.testedOn?.let { on ->
+                appendLine("  tried on: " + listOfNotNull(on.language, on.android?.let { "Android $it" }, on.brand).joinToString(", ") { quote(it) })
+            }
+            appendLine("  text on screen, published with the flow (look for names, numbers and addresses):")
+            ScreenTexts.texts(flow).forEach { appendLine("    ${quote(it.value)}") }
         }
 
         fun step(number: Int, heading: String, kind: String, id: String, config: JsonObject) {
