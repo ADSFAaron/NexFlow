@@ -138,13 +138,42 @@ class AiDisclosureTest {
         assertEquals(AiDisclosure.OpenRouter, vm.disclosure.value)
     }
 
+    private fun assertThreeGroups() {
+        // The same three groups for every service: what is sent, what is hidden, what goes as it is.
+        listOf(
+            R.string.ai_disclosure_group_sent,
+            R.string.ai_disclosure_item_messages,
+            R.string.ai_disclosure_item_flow,
+            R.string.ai_disclosure_group_hidden,
+            R.string.ai_disclosure_item_secrets,
+            R.string.ai_disclosure_item_personal,
+            R.string.ai_disclosure_group_asis,
+            R.string.ai_disclosure_item_rest,
+        ).forEach { rule.onNodeWithText(context.getString(it)).assertExists() }
+    }
+
     @Test
     fun `the OpenRouter notice says it hands the messages to the model's provider`() {
         rule.setContent {
             AiDisclosureDialog(AiDisclosure.OpenRouter, onAccept = {}, onDecline = {})
         }
 
-        rule.onNodeWithText(context.getString(R.string.ai_disclosure_openrouter)).assertExists()
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_to_openrouter)).assertExists()
+        assertThreeGroups()
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_group_note)).assertExists()
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_note_openrouter)).assertExists()
+    }
+
+    @Test
+    fun `the Gemini notice warns about the free tier and the age limit`() {
+        rule.setContent {
+            AiDisclosureDialog(AiDisclosure.Gemini, onAccept = {}, onDecline = {})
+        }
+
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_to_gemini)).assertExists()
+        assertThreeGroups()
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_note_gemini_free)).assertExists()
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_note_gemini_age)).assertExists()
     }
 
     @Test
@@ -155,7 +184,10 @@ class AiDisclosureTest {
         }
 
         rule.onNodeWithText(context.getString(R.string.ai_disclosure_title)).assertExists()
-        rule.onNodeWithText(context.getString(R.string.ai_disclosure_custom, "llm.example.com")).assertExists()
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_to_other, "llm.example.com")).assertExists()
+        assertThreeGroups()
+        // Nothing extra to warn about for a service whose terms are not ours to describe.
+        rule.onNodeWithText(context.getString(R.string.ai_disclosure_group_note)).assertDoesNotExist()
         rule.onNodeWithText(context.getString(R.string.ai_disclosure_accept)).performClick()
         assertTrue(accepted)
     }
