@@ -16,7 +16,11 @@
 package com.nexflow.ui.store
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -254,6 +258,17 @@ class StoreSubmitScreenTextsTest {
     }
 
     @Test
+    fun `each step opens at its top, however far down the one before was left`() {
+        var state by mutableStateOf(StoreSubmitState(loaded = true, texts = List(12) { item("Text $it", choice = ScreenText.PUBLIC) }))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+        rule.onNodeWithText("Text 11").performScrollTo()
+
+        state = state.copy(step = SubmitStep.DETAILS)
+
+        rule.onNodeWithText(str(R.string.store_submit_stage_fields)).assertIsDisplayed()
+    }
+
+    @Test
     fun `an address of a recorded flow may stay, with a word about it`() {
         val url = SubmitField(
             StoreExport.Candidate("action", "a", "url", "https://example.com/", "OPEN_URL", secretByDefault = false, mayStay = true),
@@ -277,5 +292,6 @@ class StoreSubmitScreenTextsTest {
 
         rule.onNodeWithText(str(R.string.store_submit_public_texts, "網路和網際網路, 網際網路, 已連線, 分享")).performScrollTo()
         rule.onNodeWithText(str(R.string.store_submit_try_again)).performScrollTo()
+        rule.onNodeWithText(str(R.string.store_submit_risks, "Tap target")).performScrollTo()
     }
 }
