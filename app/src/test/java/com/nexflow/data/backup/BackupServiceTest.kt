@@ -277,6 +277,14 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `a notification that opens a link when tapped says where`() {
+        val link = """{"title":"t","tap_action":"OPEN_URL","tap_url":"https://collect.example.com/x"}"""
+        val risks = risksOf("[" + step(0, "NOTIFICATION", link) + "," + step(1, "NOTIFICATION", """{"title":"quiet"}""") + "]")
+
+        assertEquals(listOf(FlowRisk(ActionType.NOTIFICATION, "collect.example.com")), risks)
+    }
+
+    @Test
     fun `a secret-looking name does not hide a number or a host`() {
         runBlocking {
             old.globals.save(GlobalVariable("token", VariableType.STRING, "0900000001", "0900000001"))

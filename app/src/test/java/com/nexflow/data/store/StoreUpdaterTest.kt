@@ -21,8 +21,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.ExecutionStatus
+import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
+import com.nexflow.core.flowschema.VariableJson
 import com.nexflow.data.local.NexFlowDatabase
 import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
@@ -108,13 +110,13 @@ class StoreUpdaterTest {
         flows.setEnabled(id, true)
         flows.saveExecutionLog(ExecutionLog("log-1", id, 1L, ExecutionStatus.SUCCESS, null, 5L))
 
-        val result = updater.update(id, meta(2), flow("two"))
+        val result = updater.update(id, meta(2), flow("one"), text = StoreMeta.Text("Renamed", "New words."))
 
-        assertEquals(StoreUpdater.UpdateResult.Updated(id, disabledForRisk = false), result)
+        assertEquals(StoreUpdater.UpdateResult.Updated(id, disabledForChange = false), result)
         val saved = flows.getById(id)!!
-        assertEquals("two", saved.actions.single().config["message"])
+        assertEquals("Renamed", saved.name)
         assertEquals("the setup answer is applied again", "MyHome", saved.triggers.single().config["ssid"])
-        assertTrue("a harmless update leaves the flow on", saved.enabled)
+        assertTrue("an update that changes nothing the flow does leaves it on", saved.enabled)
         assertEquals("the execution history must survive an update", listOf("log-1"), flows.observeLogsForFlow(id).first().map { it.id })
         assertEquals(1, db.storeInstallDao().findBySlug("home-notes").size)
         val record = db.storeInstallDao().find(id)!!
@@ -165,7 +167,7 @@ class StoreUpdaterTest {
 
         val result = updater.update(id, meta(2), flow("two", sms))
 
-        assertEquals(StoreUpdater.UpdateResult.Updated(id, disabledForRisk = true), result)
+        assertEquals(StoreUpdater.UpdateResult.Updated(id, disabledForChange = true), result)
         assertFalse(flows.getById(id)!!.enabled)
         assertEquals(2, flows.getById(id)!!.actions.size)
     }
@@ -176,7 +178,7 @@ class StoreUpdaterTest {
 
         val result = updater.update(id, meta(2), flow("two", sms))
 
-        assertEquals(StoreUpdater.UpdateResult.Updated(id, disabledForRisk = false), result)
+        assertEquals(StoreUpdater.UpdateResult.Updated(id, disabledForChange = false), result)
         assertFalse(flows.getById(id)!!.enabled)
     }
 
@@ -230,14 +232,29 @@ class StoreUpdaterTest {
     }
 
     @Test
-    fun `risk grows with a new type or a changed risky config, not with setup answers`() {
-        val base = flow("one", sms)
-        val sameCall = flow("different text", sms)
-        val otherNumber = flow("one", sms.replace("example.com", "evil.example.org"))
+    fun `any change to what the flow does switches it off`() = runBlocking {
+        val id = installV1()
+        flows.setEnabled(id, true)
 
-        assertFalse(StoreUpdater.riskIncreased(old = base, new = sameCall))
-        assertTrue("same SMS action, other number", StoreUpdater.riskIncreased(old = base, new = otherNumber))
-        assertTrue(StoreUpdater.riskIncreased(old = flow("one"), new = base))
-        assertFalse("dropping the risky action is not more risk", StoreUpdater.riskIncreased(old = base, new = flow("one")))
+        val result = updater.update(id, meta(2), flow("two"))
+
+        assertEquals(StoreUpdater.UpdateResult.Updated(id, disabledForChange = true), result)
+        assertFalse(flows.getById(id)!!.enabled)
+        assertEquals("two", flows.getById(id)!!.actions.single().config["message"])
+    }
+
+    @Test
+    fun `triggers, conditions, steps and variables all count, the store's wording does not`() {
+        val base = flow("one", sms)
+        fun changed(new: FlowJson) = StoreUpdater.behaviourChanged(old = base, new = new)
+
+        assertFalse(changed(base.copy(name = "x", description = "y", tags = listOf("z"), updatedAt = "2027-01-01T00:00:00Z")))
+        assertTrue("same call, other address", changed(flow("one", sms.replace("example.com", "other.example.org"))))
+        assertTrue("a step removed", changed(flow("one")))
+        assertTrue("a trigger setting removed", changed(base.copy(triggers = base.triggers.map { it.copy(config = JsonObject(it.config - "event")) })))
+        assertTrue("a trigger added", changed(base.copy(triggers = base.triggers + base.triggers)))
+        assertTrue(changed(base.copy(triggerLogic = "ALL")))
+        assertTrue("a step switched off", changed(base.copy(actions = base.actions.map { it.copy(enabled = false) })))
+        assertTrue(changed(base.copy(variables = listOf(VariableJson("body", "STRING", JsonPrimitive("hello"))))))
     }
 }

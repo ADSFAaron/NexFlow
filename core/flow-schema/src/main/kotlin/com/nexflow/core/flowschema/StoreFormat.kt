@@ -74,6 +74,8 @@ object StoreRisk {
     val HIGH_RISK = setOf(
         "SEND_SMS", "CALL_PHONE", "HTTP_REQUEST", "LAUNCH_SHORTCUT",
         "UI_TAP", "UI_GESTURE", "WRITE_FILE", "SET_WALLPAPER",
+        // The address a browser is opened with can carry anything the flow holds.
+        "OPEN_URL",
     )
 }
 

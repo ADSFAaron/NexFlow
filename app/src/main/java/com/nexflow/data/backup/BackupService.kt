@@ -241,7 +241,7 @@ class BackupService @Inject constructor(
             val credentials = credentialVariables(flow)
             val shown = values.filterKeys { !FlowSecrets.isSecretName(it) && it !in credentials }
             val risks = flow.actions.sortedBy { it.order }
-                .filter { it.enabled && (it.type.name in StoreRisk.HIGH_RISK || it.type in ALSO_SHOWN) }
+                .filter { it.enabled && (it.type.name in StoreRisk.HIGH_RISK || it.type in ALSO_SHOWN || opensLink(it)) }
                 .map { FlowRisk(it.type, destination(it, values, shown)?.onOneLine()) }
                 .distinct()
             EnableCandidate(flow.id, flow.name.onOneLine(), risks)
@@ -262,7 +262,7 @@ class BackupService @Inject constructor(
             text(key)?.let { ExpressionEvaluator.interpolate(it, from) }
 
         // The host alone when it is certain what it is, otherwise the whole address.
-        fun host(parse: (String) -> String?): String? = text("url")?.let { raw ->
+        fun host(key: String = "url", parse: (String) -> String?): String? = text(key)?.let { raw ->
             webHost(ExpressionEvaluator.interpolate(raw, values), parse)
                 ?: ExpressionEvaluator.interpolate(raw, shown)
         }
@@ -271,10 +271,19 @@ class BackupService @Inject constructor(
             // Each read by the parser that will be given the address when the step runs.
             ActionType.HTTP_REQUEST -> host { URLBuilder().takeFrom(it).host }
             ActionType.OPEN_URL -> host { it.toUri().host }
+            ActionType.NOTIFICATION -> host("tap_url") { it.toUri().host }
             ActionType.WRITE_FILE -> filled("path", shown)
             ActionType.LAUNCH_SHORTCUT -> text("intent_uri")?.let(::shortcutTarget)
             else -> null
         }
+    }
+
+    /** A notification is only worth listing when tapping it goes somewhere. A variable may decide that. */
+    private fun opensLink(action: Action): Boolean {
+        if (action.type != ActionType.NOTIFICATION || action.config["tap_url"].isNullOrBlank()) return false
+        // Read the way the executor reads it.
+        val tap = action.config["tap_action"].orEmpty().trim().uppercase()
+        return tap == "OPEN_URL" || "{{" in tap
     }
 
     /** What a shortcut opens: its address, else the app it starts, else its action. */
@@ -497,7 +506,7 @@ class BackupService @Inject constructor(
 
         /** Steps that reach outside or act for the user, beyond what the store counts as risky. */
         val ALSO_SHOWN = setOf(
-            ActionType.OPEN_URL, ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_LONG_PRESS,
+            ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_LONG_PRESS,
         )
         val SPACED_GLOBAL = Regex("^g:\\s+")
 
