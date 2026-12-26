@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,7 +62,8 @@ private fun DialogLook(disclosure: AiDisclosure) {
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.padding(bottom = 16.dp),
                 )
-                AiDisclosureText(disclosure)
+                // An AlertDialog sets its text to bodyMedium; without this the preview is drawn larger.
+                ProvideTextStyle(MaterialTheme.typography.bodyMedium) { AiDisclosureText(disclosure) }
                 Row(
                     horizontalArrangement = Arrangement.End,
                     modifier = Modifier
