@@ -38,6 +38,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -47,12 +51,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -63,6 +69,7 @@ import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.model.VariableType
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ListItemDefaults
@@ -83,6 +90,22 @@ fun GlobalVariablesScreen(
     // null = no dialog; a GlobalVariable with a blank name = "add new".
     var editing by remember { mutableStateOf<GlobalVariable?>(null) }
     val existingNames = remember(variables) { variables.map { it.name } }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+
+    // As with flows: deleting is immediate, with an Undo.
+    val deleteWithUndo: (GlobalVariable) -> Unit = { variable ->
+        vm.delete(variable.name)
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = resources.getString(R.string.snackbar_deleted, variable.name),
+                actionLabel = resources.getString(R.string.action_undo),
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) vm.restore(variable)
+        }
+    }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -90,6 +113,7 @@ fun GlobalVariablesScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = SettingsDefaults.pageColor,
         topBar = { SettingsTopAppBar(stringResource(R.string.gv_title), scrollBehavior, onBack = onBack) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { editing = GlobalVariable("", VariableType.STRING, "", "") },
@@ -142,7 +166,7 @@ fun GlobalVariablesScreen(
                     },
                     leadingContent = { Icon(Icons.Outlined.Public, contentDescription = null) },
                     trailingContent = {
-                        IconButton(onClick = { vm.delete(variable.name) }) {
+                        IconButton(onClick = { deleteWithUndo(variable) }) {
                             Icon(
                                 Icons.Outlined.Delete,
                                 contentDescription = stringResource(R.string.action_delete),

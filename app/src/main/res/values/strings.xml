@@ -1402,6 +1402,8 @@
     <string name="backup_keep_both">Keep both</string>
     <string name="backup_replace">Replace with the backup\'s</string>
     <string name="backup_reason_ui_steps">This version cannot run screen steps</string>
+    <string name="backup_reason_unusable">It has settings this version cannot use</string>
+    <string name="backup_unnamed_flow">Unnamed flow</string>
     <string name="backup_no_secrets">This backup has no password, so secret fields are empty. Fill them in again after restoring.</string>
     <string name="backup_restored_off">Restored flows are switched off.</string>
     <string name="backup_risk_line">%1$s: %2$s</string>

@@ -1367,6 +1367,8 @@
     <string name="backup_keep_both">保留两份</string>
     <string name="backup_replace">用备份覆盖</string>
     <string name="backup_reason_ui_steps">这个版本无法运行屏幕操作步骤</string>
+    <string name="backup_reason_unusable">含有此版本无法使用的设置</string>
+    <string name="backup_unnamed_flow">未命名的流程</string>
     <string name="backup_no_secrets">这个备份没有设密码，机密字段是空的，还原后需要重新填写。</string>
     <string name="backup_restored_off">还原的流程一律先停用。</string>
     <string name="backup_risk_line">%1$s：%2$s</string>

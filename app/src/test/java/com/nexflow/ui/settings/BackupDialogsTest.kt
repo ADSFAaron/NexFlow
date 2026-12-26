@@ -27,6 +27,8 @@ import com.nexflow.data.backup.ConflictChoice
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.data.backup.EnableCandidate
 import com.nexflow.data.backup.FlowRisk
+import com.nexflow.data.backup.RejectReason
+import com.nexflow.data.backup.RejectedBackupFlow
 import com.nexflow.data.backup.RestoreOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -134,6 +136,19 @@ class BackupDialogsTest {
         show(BackupDialog.Preview(summary(different = 1).copy(replaceNames = listOf("On this phone"))))
 
         rule.onNodeWithText("On this phone", substring = true).assertExists()
+    }
+
+    @Test
+    fun `a flow that cannot be restored is named with the step to blame`() {
+        val rejected = listOf(
+            RejectedBackupFlow("Home", RejectReason.Step(2, "SEND_SMS"), "actions[1].config.phone: nope"),
+            RejectedBackupFlow("", RejectReason.Other, "triggers[0].type: Unknown trigger: X"),
+        )
+        show(BackupDialog.Preview(summary().copy(rejected = rejected)))
+
+        rule.onNodeWithText("Home: Step 2 “Send SMS” has settings this version cannot use").assertExists()
+        rule.onNodeWithText("Unnamed flow: It has settings this version cannot use").assertExists()
+        rule.onNodeWithText("actions[1].config.phone: nope").assertExists()
     }
 
     private fun restored() = BackupDialog.Restored(

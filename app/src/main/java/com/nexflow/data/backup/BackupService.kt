@@ -80,8 +80,24 @@ import kotlinx.serialization.json.jsonObject
 /** A backup ready to be written, and what [BackupService.create] had to leave out. */
 class CreatedBackup(val bytes: ByteArray, val flowCount: Int, val failed: List<String>, val fingerprint: String)
 
-/** Why a flow in a backup cannot be restored on this build. */
-data class RejectedBackupFlow(val name: String, val reason: String)
+/** What in a flow this build cannot use. */
+sealed interface RejectReason {
+    data object ScreenSteps : RejectReason
+
+    /** @param number from 1, as the editor shows it. */
+    data class Step(val number: Int, val actionType: String) : RejectReason
+
+    data object Other : RejectReason
+}
+
+/**
+ * A flow in a backup that cannot be restored on this build.
+ *
+ * @param detail the validator's or decoder's own wording: English, for whoever wrote the file.
+ */
+data class RejectedBackupFlow(val name: String, val reason: RejectReason, val detail: String)
+
+private class UnusableFlow(val reason: RejectReason, detail: String) : IllegalArgumentException(detail)
 
 /** One restorable flow of a backup, and what the device already has under its id. */
 class BackupCandidate(
@@ -174,9 +190,13 @@ class BackupService @Inject constructor(
         val variables = globals.observeAll().first()
         val rejected = mutableListOf<RejectedBackupFlow>()
         val candidates = document.flows.mapNotNull { entry ->
-            val name = (entry.flow["name"] as? JsonPrimitive)?.content.orEmpty()
+            val name = (entry.flow["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty().onOneLine()
             runCatching { candidate(entry, variables, document.secretsIncluded) }.getOrElse { error ->
-                rejected += RejectedBackupFlow(name, error.message.orEmpty())
+                rejected += RejectedBackupFlow(
+                    name,
+                    (error as? UnusableFlow)?.reason ?: RejectReason.Other,
+                    error.message.orEmpty().onOneLine().take(MAX_DETAIL_LENGTH),
+                )
                 null
             }
         }
@@ -338,15 +358,21 @@ class BackupService @Inject constructor(
         )
         val derived = FlowCatalog.bundled.requirementsFor(current)
         val json = current.copy(requirements = derived)
-        require(supportsUiSteps || json.actions.none { V2Actions.contains(it.type) }) {
-            "ui_steps"
+        if (!supportsUiSteps && json.actions.any { V2Actions.contains(it.type) }) {
+            throw UnusableFlow(RejectReason.ScreenSteps, "")
         }
         // "UNKNOWN" is a condition the MacroDroid converter could not map. It is kept, and the
         // engine refuses to run it, so it is not a reason to lose the flow.
         val checked = json.copy(conditions = json.conditions.filter { it.type != UNKNOWN_CONDITION })
         val error = FlowSchemaValidator.validate(checked, flavor = BuildConfig.FLAVOR, appVersion = BuildConfig.VERSION_NAME)
             .firstOrNull { it.isError && !it.editorCanSave }
-        require(error == null) { "${error?.field}: ${error?.message}" }
+        if (error != null) {
+            val step = STEP_FIELD.find(error.field)?.groupValues?.get(1)?.toIntOrNull()
+            val reason = step?.let { index ->
+                json.actions.getOrNull(index)?.let { RejectReason.Step(index + 1, it.type) }
+            }
+            throw UnusableFlow(reason ?: RejectReason.Other, "${error.field}: ${error.message}")
+        }
 
         val domain = json.toDomain(forceDisabled = true)
         val flow = domain.copy(updatedAt = epoch(json.updatedAt) ?: domain.updatedAt)
@@ -509,6 +535,8 @@ class BackupService @Inject constructor(
             ActionType.UI_SET_TEXT, ActionType.UI_SET_CHECKED, ActionType.UI_LONG_PRESS,
         )
         val SPACED_GLOBAL = Regex("^g:\\s+")
+        val STEP_FIELD = Regex("""^actions\[(\d+)]""")
+        const val MAX_DETAIL_LENGTH = 200
 
         /** Config keys that name the variable a step writes to. */
         val VARIABLE_TARGET_KEYS = setOf("variable_name", "name", "response_var", "output_variable", "status_variable")
