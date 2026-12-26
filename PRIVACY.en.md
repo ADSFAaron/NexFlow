@@ -1,6 +1,6 @@
 # NexFlow Privacy Policy
 
-**Last updated: December 24, 2026**　|　[中文](PRIVACY.md)
+**Last updated: December 26, 2026**　|　[中文](PRIVACY.md)
 
 This policy explains how the NexFlow Android app (including its widgets and other companion components, "the app") handles data. The app is developed and maintained by "the NexFlow maintainers" ("we", "us"). Its source code is public on [GitHub](https://github.com/ADSFAaron/NexFlow).
 
@@ -88,7 +88,7 @@ We receive no data from the app. We only see data you **choose to provide outsid
 
 | Data | Source | Purpose | Retention | Visibility |
 |---|---|---|---|---|
-| GitHub username, submission content (flow, title, description, tags) | A submission issue you open in the store repo | Reviewing, publishing and maintaining submissions | Published flows stay public permanently under CC0 and remain in git history; unpublished issues remain until closed or deleted | Public |
+| GitHub username, submission content (flow, title, description, tags; for a flow that looks for things on the screen, also the on-screen text you chose to publish, your phone's language, and its Android version and brand unless you leave them out) | A submission issue you open in the store repo | Reviewing, publishing and maintaining submissions | Published flows stay public permanently under CC0 and remain in git history; unpublished issues remain until closed or deleted | Public |
 | GitHub username, report content | A report issue | Handling the report, removing flows | Kept as a record after handling | Public |
 | GitHub username, your question | An issue or private security report in the NexFlow repo | Answering questions, fixing bugs | Until handled | Issues are public; private security reports are visible only to maintainers |
 
@@ -215,7 +215,7 @@ The Flow Store is a public GitHub repo ([nexflow-flow-store](https://github.com/
 
 ## A.4 Submissions and reports
 
-- **Submitting**: the app checks the flow on the device, puts the submission on the **clipboard**, and opens the store's submission form on GitHub, where you paste it and submit. The app itself uploads nothing. Personal fields in the submission are cleared by default for the installer to fill in; **anything you type in the form is public**.
+- **Submitting**: the app checks the flow on the device, puts the submission on the **clipboard**, and opens the store's submission form on GitHub, where you paste it and submit. The app itself uploads nothing. Personal fields in the submission are cleared by default for the installer to fill in. A recorded flow may hold text from your screen, such as a Wi-Fi network's name or a contact; the app lists each one, and you decide whether to publish it, ask the installer for it, or leave it out. **On-screen text you choose to publish, and anything you type in the form, is public**.
 - **Visibility**: the submitted issue is public **before review**, together with your GitHub username. Once published, the flow is released under CC0; see Appendix B of the [Terms of Service](TERMS.en.md).
 - **Reporting**: the app opens the report form with the flow's ID and version filled in; you sign in to GitHub and submit it yourself. The submitted issue is public.
 - **Clipboard**: while the submission is on the clipboard, your keyboard app or other apps with clipboard access may be able to read it.

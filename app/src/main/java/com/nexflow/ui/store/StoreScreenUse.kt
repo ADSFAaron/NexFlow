@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
@@ -71,13 +72,21 @@ internal fun screenUse(
         notFound = names.filterValues { it == null }.keys.map { it.onOneLine() },
         settings = packages.any(ScreenApps::isSettings),
         startsByItself = ScreenApps.startsByItself(flow),
-        testedOn = tested?.let {
-            listOfNotNull(written?.getDisplayName(locale), it.android?.let { v -> "Android $v" }, it.brand).joinToString(" · ").onOneLine()
-        },
+        testedOn = tested?.let { testedOnText(it, locale) },
         otherLanguage = written?.takeIf { StoreListing.storeLanguage(it) != StoreListing.storeLanguage(shown) }
             ?.let { shown.getDisplayName(locale) to it.getDisplayName(locale) },
     )
 }
+
+/** "Chinese (Taiwan) · Android 16 · samsung", in the language of [locale]. */
+internal fun testedOnText(tested: StoreMeta.TestedOn, locale: Locale): String = listOfNotNull(
+    Locale.forLanguageTag(tested.language).getDisplayName(locale),
+    tested.android?.let { "Android $it" },
+    tested.brand,
+).joinToString(" · ").onOneLine()
+
+@Composable
+internal fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
 
 private fun appName(context: Context, packageName: String): String? = runCatching {
     val pm = context.packageManager
@@ -85,7 +94,7 @@ private fun appName(context: Context, packageName: String): String? = runCatchin
 }.getOrNull()
 
 /** The language of the phone, not the one chosen for NexFlow: other apps are in the former. */
-private fun phoneLocale(context: Context): Locale {
+internal fun phoneLocale(context: Context): Locale {
     val locales = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         context.getSystemService(LocaleManager::class.java)?.systemLocales
     } else {

@@ -18,6 +18,7 @@ package com.nexflow.ui.store
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -83,6 +84,24 @@ fun StoreSubmitFields() {
         }
     }
     NexFlowTheme(dynamicColor = false) { StoreSubmitContent(base.copy(fields = mixed), onBack = {}, onNext = {}) }
+}
+
+/** A text on the author's screen: one that looks like their own, still open, and one asked of the installer. */
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun StoreSubmitScreenTexts() {
+    fun text(value: String, type: String, instead: String? = null) =
+        ScreenTexts.Text(value, listOf(ScreenTexts.Use("a", type, "/config", value, ScreenTexts.Role.LOCATOR)), instead != null, instead)
+    val state = base.copy(
+        fields = emptyList(),
+        apps = listOf("Settings (com.android.settings)"),
+        texts = listOf(
+            SubmitText(text("Example-Home-5G", "UI_TAP", instead = "Connected")),
+            SubmitText(text("Alex", "UI_SET_TEXT"), choice = StoreExport.ScreenText.ASK, label = "Who to share it with"),
+        ),
+    )
+    NexFlowTheme(dynamicColor = false) { StoreSubmitContent(state, onBack = {}, onNext = {}) }
 }
 
 /** Everything decided: the button names the step it leads to. */
