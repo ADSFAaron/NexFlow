@@ -76,6 +76,7 @@ class BackupRoundTripTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val id = UUID.randomUUID().toString()
     private val global = "roundtrip_" + id.take(8)
+    private val secretGlobal = global + "_token"
     private val wallpaper = File(context.filesDir, "wallpapers/wp_${UUID.randomUUID()}.img")
     private val pixels = ByteArray(4096) { (it * 31).toByte() }
 
@@ -86,6 +87,7 @@ class BackupRoundTripTest {
         wallpaper.writeBytes(pixels)
         flows.save(flow())
         globals.save(GlobalVariable(global, VariableType.STRING, "at first", "by now"))
+        globals.save(GlobalVariable(secretGlobal, VariableType.STRING, GLOBAL_SECRET, GLOBAL_SECRET))
         installs.upsert(install())
     }
 
@@ -96,6 +98,7 @@ class BackupRoundTripTest {
         // The store record goes with its flow.
         flows.delete(id)
         globals.delete(global)
+        globals.delete(secretGlobal)
         wallpaper.delete()
         Unit
     }
@@ -125,6 +128,7 @@ class BackupRoundTripTest {
         val variable = globals.observeAll().first().single { it.name == global }
         assertEquals("at first", variable.defaultValue)
         assertEquals("by now", variable.currentValue)
+        assertEquals(GLOBAL_SECRET, globals.currentValues()[secretGlobal])
         assertArrayEquals(pixels, wallpaper.readBytes())
         assertEquals(install(), installs.find(id))
     }
@@ -135,7 +139,7 @@ class BackupRoundTripTest {
 
         // Readable, so a secret would show; the flow itself is there.
         assertTrue(FLOW_NAME in text)
-        for (secret in listOf(TOKEN, PLATE, STORE_SECRET)) assertFalse("$secret is in the file", secret in text)
+        for (secret in listOf(TOKEN, PLATE, STORE_SECRET, GLOBAL_SECRET)) assertFalse("$secret is in the file", secret in text)
     }
 
     @Test
@@ -195,5 +199,6 @@ class BackupRoundTripTest {
         const val TOKEN = "fake-token-abcdef123456"
         const val PLATE = "FAKE-1234"
         const val STORE_SECRET = "fake-store-secret-987"
+        const val GLOBAL_SECRET = "fake-global-secret-654"
     }
 }

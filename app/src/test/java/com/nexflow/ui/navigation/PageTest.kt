@@ -15,6 +15,9 @@
  */
 package com.nexflow.ui.navigation
 
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -55,12 +58,14 @@ class PageTest {
     val rule = createComposeRule()
 
     private lateinit var nav: NavHostController
+    private lateinit var back: OnBackPressedDispatcher
     private val taps = mutableListOf<String>()
 
     @Before
     fun setUp() {
         rule.setContent {
             nav = rememberNavController()
+            back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             NavHost(
                 navController = nav,
                 startDestination = "list",
@@ -137,6 +142,41 @@ class PageTest {
         rule.runOnIdle { nav.navigate("flow") }
         rule.onNodeWithTag("flow").assertIsDisplayed().performClick()
         assertEquals(listOf("flow"), taps)
+    }
+
+    @Test
+    fun `a back gesture that is let go of leaves the page working`() {
+        fun swipe(progress: Float) = BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT)
+        rule.runOnUiThread { back.dispatchOnBackStarted(swipe(0f)) }
+        rule.waitForIdle()
+        rule.runOnUiThread { back.dispatchOnBackProgressed(swipe(0.1f)) }
+        rule.waitForIdle()
+        // The gesture is real: the page underneath is already coming into view.
+        rule.onNodeWithTag("list").assertExists()
+
+        rule.runOnUiThread { back.dispatchOnBackCancelled() }
+        rule.waitForIdle()
+
+        assertEquals("flow", nav.currentDestination?.route)
+        rule.onNodeWithTag("flow").assertIsDisplayed().performClick()
+        assertEquals(listOf("flow"), taps)
+    }
+
+    @Test
+    fun `a tap right after a finished back gesture reaches the page underneath`() {
+        fun swipe(progress: Float) = BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT)
+        rule.runOnUiThread { back.dispatchOnBackStarted(swipe(0f)) }
+        rule.waitForIdle()
+        rule.runOnUiThread { back.dispatchOnBackProgressed(swipe(0.3f)) }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { back.onBackPressed() }
+        repeat(4) { rule.mainClock.advanceTimeByFrame() }
+        rule.onNodeWithTag("flow").assertExists()
+
+        tapTheMiddle()
+
+        assertEquals(listOf("list"), taps)
     }
 
     private companion object {

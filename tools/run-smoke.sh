@@ -16,7 +16,7 @@ if [ $# -lt 2 ]; then
 fi
 APP_APK=$1
 TEST_APK=$2
-TEST_CLASS=${3:-com.nexflow.smoke.ReleaseSmokeTest}
+TEST_CLASS=${3:-com.nexflow.smoke.ReleaseSmokeTest,com.nexflow.smoke.NavigationSmokeTest}
 REAL_APP=com.adsf.nexflow
 TEST_PACKAGE=com.adsf.nexflow.smoke.test
 OUT=build/smoke
@@ -59,6 +59,11 @@ real_app_state() {
 cleanup() {
   adb uninstall "$TEST_PACKAGE" >/dev/null 2>&1 || true
   adb uninstall "$APP_PACKAGE" >/dev/null 2>&1 || true
+  if [ "$SCALE" = null ]; then
+    adb shell settings delete global animator_duration_scale >/dev/null || true
+  elif [ -n "$SCALE" ]; then
+    adb shell settings put global animator_duration_scale "$SCALE" || true
+  fi
   if ! $EMULATOR; then
     local after
     after=$(real_app_state)
@@ -77,6 +82,10 @@ if ! $EMULATOR; then
   [ "$BEFORE" != unknown ] || die "cannot read the state of $REAL_APP, so could not tell if it changed"
   echo "$REAL_APP before: $(echo "$BEFORE" | tr '\n' ' ')"
 fi
+
+# The navigation test slows animations down for a moment and puts them back itself. This is for when it
+# is stopped halfway.
+SCALE=$(adb shell settings get global animator_duration_scale | tr -d '\r')
 
 mkdir -p "$OUT"
 trap cleanup EXIT

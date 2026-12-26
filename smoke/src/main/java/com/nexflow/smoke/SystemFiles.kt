@@ -15,10 +15,8 @@
  */
 package com.nexflow.smoke
 
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.util.UUID
@@ -33,7 +31,7 @@ import org.junit.Assert.assertTrue
  * language, whatever the app's is.
  */
 class SystemFiles {
-    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val device = connectToDevice()
     private val made = mutableListOf<String>()
 
     fun newName(): String = "nexflow-smoke-${UUID.randomUUID()}.nexbackup".also { made += it }

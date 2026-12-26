@@ -153,6 +153,9 @@ ANDROID_SERIAL=<裝置> tools/run-smoke.sh \
 - `releaseSmoke` 與 `release` 只差簽章、`.smoke` 後綴、App 名稱。**不要再加別的差異**，否則測到的就不是要發佈的東西；冒煙測試失敗時補 keep 規則，不要放寬整份 proguard
 - `:smoke` 是 self-instrumenting：跑在自己的程序，不需要跟 App 同簽章，所以同一個測試 APK 也能測正式簽章的 release。`release.yml` 就是這樣：打包 → 冒煙測試同一個 APK → 發佈，沒過就不會有 tag
 - 找畫面文字用 `:smoke` 自己的 `R.string`（建置時從 app 的 `strings.xml` 複製），不要寫死文字、不要 `getIdentifier`。Android 13 以上會把測試套件設成 en-US；更舊的版本沒有 `cmd locale`，直接用手機的語言
+- 不指定類別時跑 `ReleaseSmokeTest` 與 `NavigationSmokeTest`（CI 與發佈也是這兩個）。要測「動畫還沒結束時」的行為，照後者的做法：先記下座標，在 `inSlowMotion` 裡直接點座標。**裡面不能用 `find`／`tap`**：UI Automator 找元件前會先等畫面靜止，等到的時候動畫早就結束，產品壞了測試也會過（實際發生過）
+- 連 UI Automator 一律走 `connectToDevice()`：預設會在測試期間停掉手機上**所有** App 的無障礙服務，包括正式版 NexFlow 的。`adb shell uiautomator dump` 也一樣，不要在實機上用
+- 測試要留的紀錄（例如程序被回收前後的 PID）用 `AppUnderTest.report`，會出現在 `build/smoke/instrument.txt`；狀態碼不能用 0，`check-instrumentation.sh` 會把它算成一個通過的測試
 - **備份與還原的完整操作**在 `BackupSmokeTest`，**不在 CI**：它要操作系統的檔案畫面（DocumentsUI），各廠牌與版本不同，目前只在一台 Android 12 實機上驗過。動到備份或發版前手動跑，指令最後加上類別名稱 `com.nexflow.smoke.BackupSmokeTest`。跑的時候手機要解鎖、不要操作
 - 檔案畫面只用 resource-id 定位（語言跟著手機走），只開啟與刪除測試自己取的唯一檔名，不要讀出或記錄畫面上其他檔案
 - `adb shell am instrument` 失敗時 exit code 仍是 0，成敗以 `tools/check-instrumentation.sh` 解析的結果為準（略過也算失敗）

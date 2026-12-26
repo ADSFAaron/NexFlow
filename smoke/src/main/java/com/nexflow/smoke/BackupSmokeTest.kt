@@ -154,12 +154,14 @@ class BackupSmokeTest {
         app.tap(app.described(R.string.flows_stop_service))
         app.find(app.described(R.string.flows_start_service))
         val backup = files.newName()
+        var killed = 0
         backUp(PASSWORD) {
             files.waitForSaveScreen()
-            app.killInBackground()
+            killed = app.killInBackground()
             files.save(backup)
         }
         app.find(app.text(R.string.backup_export_failed))
+        app.assertRestartedSince(killed)
         app.waitForIdle()
         assertNull("An empty $backup was left behind", files.size(backup))
         app.find(app.text(R.string.backup_never))
