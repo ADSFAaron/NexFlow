@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -207,7 +208,8 @@ internal fun StoreSubmitContent(
                 // Before the scroll, not after: padded inside it, the page would still scroll up
                 // under the bottom bar and its last cards would be hidden behind the button.
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                // One per step: the next page would otherwise open as far down as this one was left.
+                .verticalScroll(key(state.step) { rememberScrollState() })
                 .padding(horizontal = 24.dp, vertical = 8.dp),
         ) {
             StepIndicator(state.step)
@@ -542,7 +544,7 @@ private fun ReviewStep(state: StoreSubmitState, onCopyAndOpen: () -> Unit, onSav
         )
         if (built.risks.isNotEmpty()) {
             Text(
-                stringResource(R.string.store_submit_risks, built.risks.joinToString(", ")),
+                stringResource(R.string.store_submit_risks, actionLabels(LocalContext.current, built.risks).joinToString(stringResource(R.string.store_screen_separator))),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

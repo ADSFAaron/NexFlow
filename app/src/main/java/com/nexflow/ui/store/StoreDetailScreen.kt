@@ -369,7 +369,7 @@ internal fun setupInput(context: Context, flow: FlowJson, field: SetupField, loc
 
 /** What the flow does that the user should know before installing: risky steps, and where it sends data. */
 private fun riskLines(context: Context, risks: List<String>, flow: FlowJson?): List<String> {
-    val labels = risks.map { r -> runCatching { ActionType.valueOf(r).info(context).label }.getOrDefault(r) }
+    val labels = actionLabels(context, risks)
     val hosts = flow?.actions.orEmpty().mapNotNull { action ->
         fun url(key: String) = (action.config[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
         // Each read by the parser that will be given the address; when the host is not certain, all of it is shown.

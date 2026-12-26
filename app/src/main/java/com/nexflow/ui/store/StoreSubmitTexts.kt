@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.store
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,10 @@ data class SubmitText(
     /** The steps still find everything without it, given the texts already left out. */
     val canRemove: Boolean = text.removable,
 )
+
+/** What the app calls each of these kinds of step; the name in the file for one this version does not know. */
+internal fun actionLabels(context: Context, types: List<String>): List<String> =
+    types.map { type -> runCatching { ActionType.valueOf(type).info(context).label }.getOrDefault(type) }
 
 /** What a recording took from the author's screen. Only they can tell a button's name from a contact's. */
 @Composable
@@ -102,8 +107,7 @@ private fun TextCard(
                     )
                 }
             }
-            val steps = item.text.uses.map { it.type }.distinct()
-                .map { type -> runCatching { ActionType.valueOf(type).info(context).label }.getOrDefault(type) }
+            val steps = actionLabels(context, item.text.uses.map { it.type }.distinct())
             Text(
                 stringResource(R.string.store_submit_text_used, steps.joinToString(stringResource(R.string.store_screen_separator))),
                 style = MaterialTheme.typography.bodySmall,
