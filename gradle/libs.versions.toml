@@ -39,11 +39,10 @@ kotlinxCoroutines = "1.11.0"
 # tests run at (4.16 stopped at API 36, which is why that pin used to be 36).
 robolectric = "4.18.1"
 # Compose Preview Screenshot Testing: the engine AGP's test suites run (engineVersion in
-# app/build.gradle.kts) and the validation API, which are versioned together. From alpha17 on the
-# engine lets animations run before it captures, which moves the spinner in FlowCardRunning to
-# another frame (checked with alpha18: those 2 of the 79 images change, nothing else). Moving up
-# therefore means approving new reference images for that preview.
-screenshot = "0.0.1-alpha16"
+# app/build.gradle.kts) and the validation API, which are versioned together. An engine update can
+# change what gets rendered with no UI change on our side, so look at every reference image that
+# differs before regenerating it (alpha16 -> alpha18 moved the spinner in FlowCardRunning).
+screenshot = "0.0.1-alpha18"
 
 [libraries]
 # AndroidX Core
