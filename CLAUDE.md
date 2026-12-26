@@ -16,6 +16,7 @@ NexFlow 是一個 Android 自動化 App（類似 MacroDroid / Tasker）。
 
 ```
 app/                        # 主 App module（UI、executor、trigger、service）
+smoke/                      # release 冒煙測試（com.android.test），從外面操作 R8 打包後的 App
 core/automation/            # 核心模型、interpreter、repository 介面
 core/flow-schema/           # JSON schema（匯入/匯出格式）
 core/macrodroid-compat/     # MacroDroid .mdr 格式解析
@@ -73,7 +74,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 
 ### 3. 測試
 
-測試分四層，全部由 `.github/workflows/ci.yml` 在 PR 上把關。**寫新測試前先問：最低能在哪一層驗？** 越低層跑越快、回饋越早。
+測試分五層，全部由 `.github/workflows/ci.yml` 在 PR 上把關。**寫新測試前先問：最低能在哪一層驗？** 越低層跑越快、回饋越早。
 
 | 層 | 位置 | 任務 | 何時用 |
 |----|------|------|--------|
@@ -81,6 +82,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 | Robolectric | `app/src/test`（`@RunWith(AndroidJUnit4::class)`） | 同上 | 要 Android runtime／字串資源／Compose，但不要實機 |
 | 截圖 | `app/src/screenshotTest` | `validateGithubDebugScreenshotTest` | 版面、翻譯長度、深淺色 |
 | Instrumented | `app/src/androidTest` | `api36GithubDebugAndroidTest` | 只有真 Android 才有的東西（Hilt 全圖、Room migration） |
+| Release 冒煙 | `smoke/` | `tools/run-smoke.sh` | 只有 R8 打包後才會壞的東西；一條主要流程，不放細節 |
 
 #### JVM 單元 + Robolectric
 
@@ -134,6 +136,23 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 - instrumented 測試用 `com.nexflow.HiltTestRunner`（HiltTestApplication），新的 Hilt 測試直接標 `@HiltAndroidTest` 即可
 - **Room migration 有自動測試了**（`NexFlowDatabaseMigrationTest`），改 schema 一定要跟著跑。`DatabaseModule` 沒有 `fallbackToDestructiveMigration`，migration 失敗等於既有使用者一開 App 就 crash
 
+#### Release 冒煙測試（`:smoke`）
+
+其他測試跑的都是沒經過 R8 的程式碼，instrumented 測試還換掉了 `NexFlowApplication`；只有這一層會啟動使用者真正拿到的東西。
+
+```bash
+./gradlew :app:assembleGithubReleaseSmoke :smoke:assembleGithubReleaseSmoke
+ANDROID_SERIAL=<裝置> tools/run-smoke.sh \
+  app/build/outputs/apk/github/releaseSmoke/app-github-releaseSmoke.apk \
+  smoke/build/outputs/apk/github/releaseSmoke/smoke-github-releaseSmoke.apk
+```
+
+- 流程：清空資料 → 走完導覽頁 → 建立流程 → 執行 → 紀錄顯示成功 → 強制停止後重開，流程還在；過程中不得有 crash 或 ANR
+- `releaseSmoke` 與 `release` 只差簽章、`.smoke` 後綴、App 名稱。**不要再加別的差異**，否則測到的就不是要發佈的東西；冒煙測試失敗時補 keep 規則，不要放寬整份 proguard
+- `:smoke` 是 self-instrumenting：跑在自己的程序，不需要跟 App 同簽章，所以同一個測試 APK 也能測正式簽章的 release。`release.yml` 就是這樣：打包 → 冒煙測試同一個 APK → 發佈，沒過就不會有 tag
+- 找畫面文字用 `:smoke` 自己的 `R.string`（建置時從 app 的 `strings.xml` 複製），不要寫死文字、不要 `getIdentifier`。Android 13 以上會把測試套件設成 en-US；更舊的版本沒有 `cmd locale`，直接用手機的語言
+- `adb shell am instrument` 失敗時 exit code 仍是 0，成敗以 `tools/check-instrumentation.sh` 解析的結果為準（略過也算失敗）
+
 #### Lint
 
 - `./gradlew :app:lintGithubDebug`，CI 會擋。只跑 github：它是 play 程式碼的超集合，play 端由出 AAB 時的 `lintVitalPlayRelease` 把關
@@ -145,6 +164,18 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 #### 實機驗證（手動）
 
 實機是使用者的私人手機，上面有真實流程：**不要啟用或執行既有流程，不要儲存 AI 對既有流程的修改**。
+
+**自動化測試只能碰隔離套件**，不能對 `com.adsf.nexflow` 安裝、解除安裝、`pm clear`、`force-stop` 或操作：
+
+| 套件 | 來源 |
+|------|------|
+| `com.adsf.nexflow.smoke` | `tools/run-smoke.sh` |
+| `com.adsf.nexflow.uitest` | `:app` 的 connected 測試，**一定要加 `-PphysicalUiTest`** |
+
+- 沒加 `-PphysicalUiTest` 會用正式版的套件名稱：手機上若是同一把 debug 金鑰簽的版本，會直接被蓋掉，跑完還會被解除安裝，資料全毀
+- 安裝前先確認 APK 的套件名稱有後綴：`aapt2 dump packagename <apk>`（`run-smoke.sh` 會自己檢查並拒絕）
+- 前後各記一次 `adb shell dumpsys package com.adsf.nexflow | grep -E "versionCode|firstInstallTime|lastUpdateTime"`，必須完全相同
+- 用 `ANDROID_SERIAL` 指定裝置；改過的系統設定要還原；截圖與 logcat 只留在 `build/`
 
 - 先確認前景與螢幕狀態：`adb shell dumpsys activity activities | grep mResumedActivity`、`adb shell dumpsys power | grep mWakefulness`
 - **保留資料升級**：`adb install -r`，但 flavor 與簽章必須與裝置上的一致。先確認裝的是什麼：

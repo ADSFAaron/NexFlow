@@ -45,6 +45,7 @@ core/flow-schema ◄── core/automation ◄──┐
 | `core/macrodroid-compat` | MacroDroid `.mdr` 解析與轉成 NexFlow 流程（[對照說明](MACRODROID_IMPORT.md)） | 純 JVM |
 | `core/flow-store-tools` | 流程商店的 CLI（validate／review／dry-run／build-index／from-export），商店 repo 的 CI 用 | 純 JVM |
 | `app` | 其餘全部：UI、服務、所有 Android 相依的 executor／trigger、Room、Hilt | Android |
+| `smoke` | release 冒煙測試：用 UI Automator 從外面操作 R8 打包後的 App。不含產品程式碼，也不依賴 `app` 的類別，只在建置時複製它的 `strings.xml` | Android（`com.android.test`） |
 
 **判斷放哪**：不需要 `Context` 的邏輯放 `core/*`（測試最快，在 JVM 跑）；一碰到 Android API 就放 `app`。
 畫面操作是範例：執行流程在 `core/automation/ui/`，Android 實作（`AndroidUiNodeDriver`、`AndroidGestureDispatcher`）在 `app/uiautomation/`。
@@ -161,6 +162,7 @@ NexExposedMenu(expanded, onDismissRequest, items)
 | 讓圖示選擇器用某種語言搜尋，或補一個概念 | 改 `res/values*/icon_keywords.xml`（每項 `英文詞|常用說法,常用說法`，左邊是圖示 key 裡的一段，如 `directions_car` 的 `car`）；比對邏輯在 `ui/common/IconKeywords.kt`、`FlowIcons.search`。中文另有逐一圖示的 `res/raw-zh-*/icon_names.txt`：**產生檔**，要改就改 `tools/generate_icon_names.py`（用詞替換表在裡面）再重產 | `IconKeywordsResourcesTest`（詞打錯會失敗）、`IconKeywordsTest` |
 | 新增 UI 文字 | `values/`、`values-zh-rTW/`、`values-zh-rCN/`、`values-ja/` 四份 | Lint（`warningsAsErrors`，缺翻譯會擋） |
 | 改備份與還原 | 格式與加密在 `core/flow-schema` 的 `Backup.kt`；收集與寫回在 `data/backup/BackupService`；畫面在 `ui/settings/Backup*`。流程多了要跟著走的資料（新資料表、新的私有檔案）要加進備份 | `BackupCodecTest`、`BackupServiceTest`、`BackupViewModelTest` |
+| 改 proguard 規則、R8 或會用到反射的函式庫 | `app/proguard-rules.pro` | `tools/run-smoke.sh`（見 CLAUDE.md 的「Release 冒煙測試」）；其他測試都不經過 R8 |
 | 改 `.flow` 格式 | `core/flow-schema`；先改 [FLOW_SCHEMA.md](FLOW_SCHEMA.md)／[v2 契約](ui-automation/FLOW_SCHEMA_V2.md) | `core/flow-schema` 的測試（含 golden 範例） |
 | 新增 MacroDroid 對照 | `core/macrodroid-compat`，先看 [MACRODROID_IMPORT.md](MACRODROID_IMPORT.md) | `MdrToFlowConverterTest` |
 
