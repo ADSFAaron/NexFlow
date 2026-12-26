@@ -95,6 +95,10 @@ class StoreValidator(
                     }
                 }
                 if (key in URL_KEYS && !isSetup) checkUrl(step, key, text, problems)
+                // The taint and global rules read these names as written; a built name would be another one at run time.
+                if (key in VARIABLE_TARGET_KEYS && "{{" in text) {
+                    problems += "${step.where}.$key: name the variable, do not build the name from another one"
+                }
             }
             checkRegex(step, problems)
         }
@@ -160,10 +164,13 @@ class StoreValidator(
             }
             // People update a flow already running on their phone: they need to know what they agree to.
             if (meta.version > baseMeta.version) {
+                // Each language on its own: a reader of one would otherwise be told about the update before.
+                val stale = meta.changelog.filter { (lang, text) -> text.isNotBlank() && text == baseMeta.changelog[lang] }.keys
                 if (meta.changelog.values.all { it.isBlank() }) {
                     problems += "meta.json changelog: say what changed since version ${baseMeta.version}"
-                } else if (meta.changelog == baseMeta.changelog) {
-                    problems += "meta.json changelog: still describes version ${baseMeta.version}; say what changed since"
+                } else if (stale.isNotEmpty()) {
+                    problems += "meta.json changelog: still describes version ${baseMeta.version} in " +
+                        "${stale.joinToString()}; say what changed since"
                 }
             }
         }
@@ -267,8 +274,9 @@ class StoreValidator(
 
     /**
      * Data from outside the phone may not reach a [FieldPolicy.SINKS] field, directly or through a
-     * variable it was copied into. The sources are trigger values, an HTTP reply, and whatever an
-     * action other than Set variable stores into a variable (a clipboard, say).
+     * variable it was copied into. The sources are trigger values, an HTTP reply, whatever an
+     * action other than Set variable stores into a variable (a clipboard, say), and the choice made
+     * in a menu whose options hold any of these.
      */
     private fun checkTaint(flow: FlowJson, steps: List<Step>, problems: MutableList<String>) {
         val tainted = mutableSetOf(HTTP_STATUS)
@@ -281,6 +289,9 @@ class StoreValidator(
         // Set variable copies taint from its value to its target; repeat until nothing changes.
         do {
             val before = tainted.size
+            actions.filter { it.type == "SHOW_MENU" }.forEach { a ->
+                if (a.config["options"]?.let { isTainted(it.text(), tainted) } == true) tainted += MENU_CHOICE
+            }
             actions.filter { it.type == "SET_VARIABLE" }.forEach { a ->
                 val target = a.config["variable_name"]?.text()?.trim().orEmpty()
                 val value = a.config.values.joinToString(" ") { it.text() }
@@ -326,10 +337,12 @@ class StoreValidator(
 
         private const val MAX_CHANGELOG = 500
         private val URL_KEYS = setOf("url", "tap_url")
-        private val LOCAL_DOMAINS = listOf(".localhost", ".local", ".internal", ".lan", ".home.arpa")
+        private val LOCAL_DOMAINS = listOf(".localhost", ".localdomain", ".local", ".internal", ".lan", ".home.arpa")
         private val PATTERN_KEYS = listOf("keyword", "body_keyword")
         private val VARIABLE_TARGET_KEYS = setOf("variable_name", "response_var")
         private const val HTTP_STATUS = "__http_status__"
+        /** What Show menu stores the picked option in. */
+        private const val MENU_CHOICE = "__menu_choice__"
 
         /** Actions that cost money, send data off the phone, act for the user, or write files. */
         val HIGH_RISK = com.nexflow.core.flowschema.StoreRisk.HIGH_RISK
@@ -351,10 +364,12 @@ class StoreValidator(
         fun isPublicHost(host: String): Boolean {
             if (IPV4.matches(host)) {
                 val octets = host.split('.').map { it.toInt() }
-                val (a, b) = octets
+                val (a, b, c) = octets
                 return octets.all { it <= 255 } &&
                     !(a == 10 || a == 127 || a == 0 || a >= 224 || (a == 169 && b == 254) || (a == 172 && b in 16..31) ||
-                        (a == 192 && b == 168) || (a == 100 && b in 64..127))
+                        (a == 192 && b == 168) || (a == 100 && b in 64..127) ||
+                        // Protocol assignments and benchmarking: never a server on the internet.
+                        (a == 192 && b == 0 && c == 0) || (a == 198 && b in 18..19))
             }
             return HOST_NAME.matches(host) && LOCAL_DOMAINS.none { host.endsWith(it) }
         }

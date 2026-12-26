@@ -88,8 +88,8 @@ internal fun UpdateSection(
         when (val notice = state.notice) {
             is UpdateNotice.Updated -> {
                 Text(stringResource(R.string.store_update_done, notice.version))
-                if (notice.disabledForRisk) {
-                    Text(stringResource(R.string.store_update_disabled_risk), color = MaterialTheme.colorScheme.error)
+                if (notice.disabledForChange) {
+                    Text(stringResource(R.string.store_update_disabled_changed), color = MaterialTheme.colorScheme.error)
                 }
             }
             is UpdateNotice.Failed -> Text(installErrorText(notice.error), color = MaterialTheme.colorScheme.error)

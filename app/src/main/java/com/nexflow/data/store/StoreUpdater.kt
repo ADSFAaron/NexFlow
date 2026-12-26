@@ -25,7 +25,6 @@ import com.nexflow.core.flowschema.FlowSchemaValidator
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
-import com.nexflow.core.flowschema.StoreRisk
 import com.nexflow.core.flowschema.ValidationError
 import com.nexflow.data.local.dao.StoreInstallDao
 import com.nexflow.data.local.entity.StoreInstallEntity
@@ -55,8 +54,8 @@ class StoreUpdater @Inject constructor(
     private val installs: StoreInstallDao,
 ) {
     sealed interface UpdateResult {
-        /** @param disabledForRisk the new version does more than the old one, so it was switched off. */
-        data class Updated(val flowId: String, val disabledForRisk: Boolean) : UpdateResult
+        /** @param disabledForChange the new version does something differently, so it was switched off. */
+        data class Updated(val flowId: String, val disabledForChange: Boolean) : UpdateResult
         data class Refused(val error: StoreInstallError) : UpdateResult
 
         /** The user changed this flow; nothing was written. */
@@ -115,12 +114,14 @@ class StoreUpdater @Inject constructor(
         }
 
         val newTargets = meta.setup.map { it.target }
-        val risky = riskIncreased(
+        val incoming = prepared.toDomain(forceDisabled = false)
+        // Both as a stored flow reads, so that only a real difference shows.
+        val changed = behaviourChanged(
             old = StoreInstaller.blankSetup(current.toFlowJson(), oldTargets),
-            new = StoreInstaller.blankSetup(prepared, newTargets),
+            new = StoreInstaller.blankSetup(incoming.toFlowJson(), newTargets),
         )
-        val domain = prepared.toDomain(forceDisabled = false).copy(
-            enabled = current.enabled && !risky,
+        val domain = incoming.copy(
+            enabled = current.enabled && !changed,
             createdAt = current.createdAt,
         )
         val existingGlobals = globals.currentValues().keys
@@ -150,7 +151,7 @@ class StoreUpdater @Inject constructor(
                 previousFlowJson = StoreJson.json.encodeToString(Snapshot.serializer(), snapshotOf(install, current)),
             ),
         )
-        return UpdateResult.Updated(flowId, disabledForRisk = current.enabled && risky)
+        return UpdateResult.Updated(flowId, disabledForChange = current.enabled && changed)
     }
 
     /** Puts back the state before the last update. Doing it again goes forward again. */
@@ -245,17 +246,17 @@ class StoreUpdater @Inject constructor(
         }
 
         /**
-         * Whether [new] asks for more trust than [old]: a trigger or action type the old one did
-         * not have, or a high-risk action the old one did not have *with that exact config*
-         * (so the same HTTP call to a different address counts). Both are compared with setup
-         * answers blanked, because the user's own answers are not the author's change.
+         * Whether [new] does anything differently from [old]: a trigger, condition, step or variable,
+         * or a setting of one. Telling harmless changes apart does not work, since another address, a
+         * new value fed into a request or a dropped condition each let a flow do more with no new kind
+         * of step. Its name and description are not behaviour. The caller blanks the setup answers,
+         * which are the user's and not the author's change.
          */
-        fun riskIncreased(old: FlowJson, new: FlowJson): Boolean {
-            fun types(f: FlowJson) = f.triggers.map { "T:${it.type}" }.toSet() +
-                f.conditions.map { "C:${it.type}" } + f.actions.map { "A:${it.type}" }
-            fun risky(f: FlowJson) = f.actions.filter { it.type in StoreRisk.HIGH_RISK }
-                .map { "${it.type}|${it.config}" }.toSet()
-            return (types(new) - types(old)).isNotEmpty() || (risky(new) - risky(old)).isNotEmpty()
-        }
+        fun behaviourChanged(old: FlowJson, new: FlowJson): Boolean = behaviour(old) != behaviour(new)
+
+        private fun behaviour(flow: FlowJson) = flow.copy(
+            id = "", name = "", description = "", author = null, icon = null, iconColor = null,
+            tags = emptyList(), enabled = false, createdAt = "", updatedAt = "", globalVariables = emptyList(),
+        )
     }
 }

@@ -62,8 +62,8 @@ data class CopyUpdate(
 
 /** What the last update attempt came to. */
 sealed interface UpdateNotice {
-    /** @param disabledForRisk the new version does more than the old one, so the flow was switched off. */
-    data class Updated(val version: Int, val disabledForRisk: Boolean) : UpdateNotice
+    /** @param disabledForChange the new version does something differently, so the flow was switched off. */
+    data class Updated(val version: Int, val disabledForChange: Boolean) : UpdateNotice
 
     /** The user changed this copy; it was left alone and they choose what to do. */
     data class Modified(val flowId: String) : UpdateNotice
@@ -194,7 +194,7 @@ class StoreDetailViewModel @Inject constructor(
             _state.update { it.copy(updating = flowId, notice = null) }
             val answers = current.setupValues.filterKeys { id -> copy.newFields.any { it.id == id } }
             val notice = when (val r = updater.update(flowId, meta, flow, answers, StoreListing.text(meta.languages, locale)?.text)) {
-                is StoreUpdater.UpdateResult.Updated -> UpdateNotice.Updated(meta.version, r.disabledForRisk)
+                is StoreUpdater.UpdateResult.Updated -> UpdateNotice.Updated(meta.version, r.disabledForChange)
                 StoreUpdater.UpdateResult.Modified -> UpdateNotice.Modified(flowId)
                 is StoreUpdater.UpdateResult.Refused -> UpdateNotice.Failed(r.error)
                 StoreUpdater.UpdateResult.NotInstalled -> null

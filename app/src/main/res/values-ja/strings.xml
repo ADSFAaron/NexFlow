@@ -1258,7 +1258,7 @@
     <string name="store_updating">更新中…</string>
     <string name="store_update_new_fields">新しいバージョンで入力項目が増えました：</string>
     <string name="store_update_done">バージョン %d に更新しました。</string>
-    <string name="store_update_disabled_risk">新しいバージョンは以前より多くのことを行うため、フローをオフにしました。内容を確認してから、フロー一覧でオンにしてください。</string>
+    <string name="store_update_disabled_changed">新しいバージョンでフローの動作が変わるため、オフにしました。内容を確認してから、フロー一覧でオンにしてください。</string>
     <string name="store_update_modified_title">このフローは変更されています</string>
     <string name="store_update_modified_body">更新するとあなたの変更が上書きされるため、何も変更していません。新しいバージョンを別のコピーとして入れますか、それとも今のまま残しますか？</string>
     <string name="store_update_save_copy">新しいコピーとして保存</string>

@@ -1291,7 +1291,7 @@
     <string name="store_updating">Updating…</string>
     <string name="store_update_new_fields">The new version asks you for more:</string>
     <string name="store_update_done">Updated to version %d.</string>
-    <string name="store_update_disabled_risk">The new version does more than the old one, so the flow was switched off. Check it, then turn it on in your flows.</string>
+    <string name="store_update_disabled_changed">The new version changes what the flow does, so it was switched off. Check it, then turn it on in your flows.</string>
     <string name="store_update_modified_title">You changed this flow</string>
     <string name="store_update_modified_body">An update would overwrite your changes, so nothing was touched. Install the new version as a separate copy, or keep yours?</string>
     <string name="store_update_save_copy">Save as new copy</string>
