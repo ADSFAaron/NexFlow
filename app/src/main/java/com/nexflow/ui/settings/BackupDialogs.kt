@@ -348,12 +348,17 @@ private fun RejectedRow(rejected: RejectedBackupFlow) {
         RejectReason.Other -> stringResource(R.string.backup_reason_unusable)
     }
     Column {
-        Text(stringResource(R.string.backup_risk_line, name, reason), style = MaterialTheme.typography.bodySmall)
+        // A dialog's text is already the quieter colour, so the sentence is the one that steps up.
+        Text(
+            stringResource(R.string.backup_risk_line, name, reason),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         if (rejected.detail.isNotEmpty()) {
             SelectionContainer {
                 Text(
                     rejected.detail,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
