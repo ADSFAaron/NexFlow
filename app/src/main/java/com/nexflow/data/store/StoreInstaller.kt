@@ -24,6 +24,7 @@ import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
@@ -62,7 +63,8 @@ sealed interface StoreInstallError {
  * (docs/flow-store/DESIGN.md, P3 "安裝"):
  *
  * 1. setup values are written into the config as literal text, never as variables, because
- *    `ActionPolicy.LITERAL_ONLY_KEYS` refuse variables at run time;
+ *    `ActionPolicy.LITERAL_ONLY_KEYS` refuse variables at run time. A text on screen goes to every
+ *    place the flow has its placeholder;
  * 2. every global the flow declares is renamed `store_<slug>[_<n>]__<name>`, and every use of it
  *    rewritten, so two store flows (or two copies of one) never share state by accident;
  * 3. the result is checked by the same validator an import uses;
@@ -115,6 +117,7 @@ class StoreInstaller @Inject constructor(
                 ),
             )
         }
+        val targets = targetsIn(meta, flow)
         installs.upsert(
             StoreInstallEntity(
                 flowId = domain.id,
@@ -124,8 +127,8 @@ class StoreInstaller @Inject constructor(
                 setupValues = StoreJson.json.encodeToString(SETUP_VALUES, setupValues.filterKeys { id -> meta.setup.any { it.id == id } }),
                 secretIds = StoreJson.json.encodeToString(SECRET_IDS, meta.setup.filter { it.secret }.map { it.id }),
                 // The same path an update later takes on the stored flow, so the two compare equal.
-                contentFingerprint = fingerprint(domain.toFlowJson(), meta.setup),
-                setupTargets = StoreJson.json.encodeToString(TARGETS, meta.setup.map { it.target }),
+                contentFingerprint = fingerprintOf(domain.toFlowJson(), targets),
+                setupTargets = StoreJson.json.encodeToString(TARGETS, targets),
                 installedAt = System.currentTimeMillis(),
             ),
         )
@@ -169,7 +172,7 @@ class StoreInstaller @Inject constructor(
             newId: String,
             text: StoreMeta.Text? = null,
         ): Prepared {
-            val missing = meta.setup.filter { !it.optional && setupValues[it.id].isNullOrBlank() }.map { it.id }
+            val missing = meta.setup.filter { it.required && setupValues[it.id].isNullOrBlank() }.map { it.id }
             if (missing.isNotEmpty()) return Prepared.Refused(StoreInstallError.MissingSetup(missing))
             val withVariables = meta.setup.filter { "{{" in setupValues[it.id].orEmpty() }.map { it.id }
             if (withVariables.isNotEmpty()) return Prepared.Refused(StoreInstallError.VariableInSetup(withVariables))
@@ -190,6 +193,14 @@ class StoreInstaller @Inject constructor(
                 },
             )
             val catalog = FlowCatalog.bundled
+            val filled = ScreenTexts.fill(
+                flow,
+                meta.setup.filter { it.target.kind == SetupField.Target.SCREEN_TEXT }
+                    .associate { it.target.key to setupValues.getValue(it.id).trim() },
+            )
+            // The store never publishes one nobody is asked for; left in, a step would look for the placeholder.
+            val unasked = ScreenTexts.uses(filled).mapNotNull { ScreenTexts.placeholderId(it.value) }.distinct()
+            if (unasked.isNotEmpty()) return Prepared.Refused(StoreInstallError.MissingSetup(unasked))
 
             return Prepared.Ready(
                 flow.copy(
@@ -203,7 +214,7 @@ class StoreInstaller @Inject constructor(
                     conditions = flow.conditions.map {
                         it.copy(config = config("condition", it.id, it.config, catalog.conditions[it.type]))
                     },
-                    actions = flow.actions.map {
+                    actions = filled.actions.map {
                         it.copy(config = config("action", it.id, it.config, catalog.actions[it.type]))
                     },
                     globalVariables = flow.globalVariables.map { it.copy(name = renames.getValue(it.name)) },
@@ -240,6 +251,33 @@ class StoreInstaller @Inject constructor(
         private val REFERENCE = Regex("""\{\{([^{}]+)\}\}""")
 
         /**
+         * Where the answers to [meta]'s setup end up in [flow], which is as the store ships it: a
+         * text on screen is one answer for as many places as have its placeholder.
+         */
+        fun targetsIn(meta: StoreMeta, flow: FlowJson): List<SetupField.Target> =
+            meta.setup.flatMap { placesOf(it, flow) }
+
+        fun placesOf(field: SetupField, flow: FlowJson): List<SetupField.Target> =
+            if (field.target.kind != SetupField.Target.SCREEN_TEXT) {
+                listOf(field.target)
+            } else {
+                ScreenTexts.uses(flow).filter { ScreenTexts.placeholderId(it.value) == field.target.key }
+                    .map { SetupField.Target(SetupField.Target.ACTION_PATH, it.action, it.pointer) }
+            }
+
+        /** What [flow] holds at [target] now. Null when the place is gone or holds more than a text. */
+        fun valueAt(flow: FlowJson, target: SetupField.Target): String? {
+            val config = when (target.kind) {
+                SetupField.Target.ACTION_PATH ->
+                    return ScreenTexts.uses(flow).find { it.action == target.item && it.pointer == target.key }?.value
+                "trigger" -> flow.triggers.find { it.id == target.item }?.config
+                "condition" -> flow.conditions.find { it.id == target.item }?.config
+                else -> flow.actions.find { it.id == target.item }?.config
+            }
+            return (config?.get(target.key) as? JsonPrimitive)?.contentOrNull
+        }
+
+        /**
          * A hash of what the store shipped, independent of what the user typed into setup and of
          * device state (id, on/off, timestamps). Comparing it later says whether the user changed
          * the flow itself, which decides whether an update may replace it (P4).
@@ -261,10 +299,11 @@ class StoreInstaller @Inject constructor(
             val blank = targets.map { Triple(it.kind, it.item, it.key) }.toSet()
             fun config(kind: String, id: String, config: JsonObject) =
                 JsonObject(config.mapValues { (key, value) -> if (Triple(kind, id, key) in blank) JsonPrimitive("") else value })
+            val texts = targets.filter { it.kind == SetupField.Target.ACTION_PATH }.map { it.item to it.key }.toSet()
             return flow.copy(
                 triggers = flow.triggers.map { it.copy(config = config("trigger", it.id, it.config)) },
                 conditions = flow.conditions.map { it.copy(config = config("condition", it.id, it.config)) },
-                actions = flow.actions.map { it.copy(config = config("action", it.id, it.config)) },
+                actions = ScreenTexts.blank(flow, texts).actions.map { it.copy(config = config("action", it.id, it.config)) },
             )
         }
     }

@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.store
 
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import com.android.tools.screenshot.PreviewTest
 import com.nexflow.core.flowschema.FlowSerializer
@@ -120,5 +121,26 @@ fun StoreDetail() {
             installedCopies = 1,
             onBack = {}, onRetry = {}, onSetupValue = { _, _ -> }, onInstall = {},
         )
+    }
+}
+
+/** Every warning a flow that works other apps can carry, the longest texts on the page. */
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun StoreDetailScreenSteps() {
+    NexFlowTheme(dynamicColor = false) {
+        Surface {
+            ScreenUseSection(
+                ScreenUse(
+                    apps = listOf("Settings", "Example Notes"),
+                    notFound = listOf("com.example.home"),
+                    settings = true,
+                    startsByItself = true,
+                    testedOn = "Chinese (Taiwan) · Android 16 · samsung",
+                    otherLanguage = "Japanese (Japan)" to "Chinese (Taiwan)",
+                ),
+            )
+        }
     }
 }

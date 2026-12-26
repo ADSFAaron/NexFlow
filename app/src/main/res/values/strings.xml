@@ -1379,6 +1379,15 @@
     <string name="store_delete_body">Variables this flow created that no other flow uses (%1$d):</string>
     <string name="store_delete_variables">Also delete these variables</string>
     <string name="store_setup_optional">Optional — left as the author set it</string>
+    <string name="store_screen_title">It controls your screen</string>
+    <string name="store_screen_separator">", "</string>
+    <string name="store_screen_apps">Acts in: %1$s</string>
+    <string name="store_screen_settings">It acts in the phone\'s settings, where anything on the phone can be changed. Look through its steps before you turn it on.</string>
+    <string name="store_screen_by_itself">Once turned on, it starts on its own and takes over the screen without asking you first.</string>
+    <string name="store_screen_not_found">Not found on this phone: %1$s</string>
+    <string name="store_screen_tested_on">The author tested it on: %1$s</string>
+    <string name="store_screen_other_language">Your phone is in %1$s, but the flow looks for text in %2$s and may not find it. It then stops; it does not tap something else.</string>
+    <string name="store_setup_screen_text">Exactly as it appears on screen</string>
     <plurals name="flows_upgraded_banner">
         <item quantity="one">%d flow was converted to the new format. .flow files exported by earlier versions can no longer be imported, so export again if you keep backups.</item>
         <item quantity="other">%d flows were converted to the new format. .flow files exported by earlier versions can no longer be imported, so export again if you keep backups.</item>

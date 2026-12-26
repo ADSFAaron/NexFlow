@@ -92,7 +92,7 @@ data class StoreDetailState(
 ) {
     val canInstall: Boolean
         get() = meta != null && flow != null && compatibility == StoreCompatibility.OK && !installing &&
-            meta.setup.all { it.optional || !setupValues[it.id].isNullOrBlank() }
+            meta.setup.all { !it.required || !setupValues[it.id].isNullOrBlank() }
 }
 
 @HiltViewModel
@@ -189,7 +189,7 @@ class StoreDetailViewModel @Inject constructor(
         val meta = current.meta ?: return
         val flow = current.flow ?: return
         val copy = updates.value.find { it.flowId == flowId } ?: return
-        if (current.updating != null || !copy.newFields.all { it.optional || !current.setupValues[it.id].isNullOrBlank() }) return
+        if (current.updating != null || !copy.newFields.all { !it.required || !current.setupValues[it.id].isNullOrBlank() }) return
         viewModelScope.launch {
             _state.update { it.copy(updating = flowId, notice = null) }
             val answers = current.setupValues.filterKeys { id -> copy.newFields.any { it.id == id } }

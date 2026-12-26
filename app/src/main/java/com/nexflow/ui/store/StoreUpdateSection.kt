@@ -67,7 +67,7 @@ internal fun UpdateSection(
                     TextButton(onClick = { onEditField(field.id) }) {
                         Text(
                             "${setupLabel(field, locale)}: " + when {
-                                value.isBlank() && field.optional -> stringResource(R.string.store_setup_optional)
+                                value.isBlank() && !field.required -> stringResource(R.string.store_setup_optional)
                                 value.isBlank() -> stringResource(R.string.store_setup_empty)
                                 field.secret -> SECRET_MASK
                                 else -> value
@@ -76,7 +76,7 @@ internal fun UpdateSection(
                     }
                 }
             }
-            val ready = copy.newFields.all { it.optional || !state.setupValues[it.id].isNullOrBlank() }
+            val ready = copy.newFields.all { !it.required || !state.setupValues[it.id].isNullOrBlank() }
             Button(
                 onClick = { onUpdate(copy.flowId) },
                 enabled = ready && state.updating == null,

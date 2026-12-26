@@ -100,7 +100,7 @@ class StoreUpdater @Inject constructor(
         if (isModified(install, current, meta)) return UpdateResult.Modified
 
         val oldTargets = targetsOf(install) ?: legacyTargets(install, meta)
-        val stored = decodeValues(install.setupValues)
+        val stored = answersNow(install, meta, flow, current.toFlowJson(), oldTargets) ?: return UpdateResult.Modified
         val values = stored.filterKeys { id -> meta.setup.any { it.id == id } } + newSetupValues
         val prepared = when (val p = StoreInstaller.prepare(meta, flow, values, install.installSeq, flowId, text)) {
             is StoreInstaller.Prepared.Ready -> p.flow
@@ -113,7 +113,7 @@ class StoreUpdater @Inject constructor(
             return UpdateResult.Refused(StoreInstallError.Invalid(problems.map { "${it.field}: ${it.message}" }))
         }
 
-        val newTargets = meta.setup.map { it.target }
+        val newTargets = StoreInstaller.targetsIn(meta, flow)
         val incoming = prepared.toDomain(forceDisabled = false)
         // Both as a stored flow reads, so that only a real difference shows.
         val changed = behaviourChanged(
@@ -199,6 +199,31 @@ class StoreUpdater @Inject constructor(
     private fun isModified(install: StoreInstallEntity, current: AutomationFlow, meta: StoreMeta? = null): Boolean {
         val targets = targetsOf(install) ?: meta?.let { legacyTargets(install, it) } ?: emptyList()
         return StoreInstaller.fingerprintOf(current.toFlowJson(), targets) != install.contentFingerprint
+    }
+
+    /**
+     * The setup answers as the flow has them now, which is not what was typed at install when the
+     * user changed one in the editor since: an update that went by the record would undo that.
+     *
+     * Null when the flow holds something an answer cannot carry over (emptied, a variable, or two
+     * different texts where there was one answer); the caller then asks, as for any other edit.
+     */
+    private fun answersNow(
+        install: StoreInstallEntity,
+        meta: StoreMeta,
+        flow: FlowJson,
+        current: FlowJson,
+        oldTargets: List<SetupField.Target>,
+    ): Map<String, String>? = decodeValues(install.setupValues).mapValues { (id, recorded) ->
+        val field = meta.setup.find { it.id == id } ?: return@mapValues recorded
+        val now = StoreInstaller.placesOf(field, flow).filter { it in oldTargets }
+            .mapNotNull { StoreInstaller.valueAt(current, it) }.distinct()
+        when {
+            // The new version has the field somewhere else, or it was never filled in.
+            now.isEmpty() || recorded.isBlank() && now.all(String::isBlank) -> recorded
+            now.size > 1 || now.single().isBlank() || "{{" in now.single() -> return null
+            else -> now.single()
+        }
     }
 
     /** The targets of the setup fields this copy was answered for, found in the store's current [meta]. */
