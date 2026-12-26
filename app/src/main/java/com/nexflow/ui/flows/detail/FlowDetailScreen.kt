@@ -557,19 +557,16 @@ private fun FlowDetailContent(
                                 },
                             ),
                         )
-                        // The store takes no step that looks for something on screen (docs/flow-store/DESIGN.md).
-                        if (!f.hasGuardedUiSteps) {
-                            add(
-                                NexMenuItem(
-                                    text = stringResource(R.string.store_submit_title),
-                                    icon = Icons.Outlined.Publish,
-                                    onClick = {
-                                        menuOpen = false
-                                        onSubmitToStore()
-                                    },
-                                ),
-                            )
-                        }
+                        add(
+                            NexMenuItem(
+                                text = stringResource(R.string.store_submit_title),
+                                icon = Icons.Outlined.Publish,
+                                onClick = {
+                                    menuOpen = false
+                                    onSubmitToStore()
+                                },
+                            ),
+                        )
                         restorableVersion?.let { version ->
                             add(
                                 NexMenuItem(

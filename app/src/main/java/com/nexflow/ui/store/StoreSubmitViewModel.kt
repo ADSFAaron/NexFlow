@@ -17,6 +17,7 @@ package com.nexflow.ui.store
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -25,9 +26,14 @@ import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.ScreenApps
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreExport
+import com.nexflow.core.flowschema.StoreExport.ScreenText
+import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.data.FlowExportDocument
+import com.nexflow.data.store.StoreListing
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.store.tools.StoreValidator
 import com.nexflow.store.tools.SubmissionBuilder
@@ -65,6 +71,14 @@ data class StoreSubmitState(
     val flowName: String = "",
     val step: SubmitStep = SubmitStep.FIELDS,
     val fields: List<SubmitField> = emptyList(),
+    /** For a flow that works other apps: every text it looks for or types, and the apps it names. */
+    val texts: List<SubmitText> = emptyList(),
+    val apps: List<String> = emptyList(),
+    /** What the store would refuse whatever is decided here, such as a step with no target yet. */
+    val blockers: List<String> = emptyList(),
+    /** This phone, as the store page would show it; null when it makes no difference to the flow. */
+    val device: StoreMeta.TestedOn? = null,
+    val shareDevice: Boolean = true,
     val slug: String = "",
     val language: String = "en",
     val title: String = "",
@@ -82,20 +96,25 @@ data class StoreSubmitState(
     val tagResult: StoreNames.Tags get() = StoreNames.tags(tags)
 
     /** Values the author has not decided on yet. */
-    val pending: Int get() = fields.count { !it.decided }
+    val pending: Int get() = fields.count { !it.decided } + texts.count { it.choice == null }
+    val total: Int get() = fields.size + texts.size
+
+    /** What is published of [device]: the language always, since the texts are in it. */
+    val testedOn: StoreMeta.TestedOn? get() = if (shareDevice) device else device?.let { StoreMeta.TestedOn(it.language) }
 
     /**
      * Values the author chose to leave in the flow. The store refuses every one of them (a personal
      * value must be empty or a setup field), so the wizard stops here rather than at the last step.
      */
-    val kept: Int get() = fields.count { it.decided && !it.askInstaller }
+    val kept: Int get() = fields.count { it.decided && !it.askInstaller && !it.candidate.mayStay }
 
     /** A value the installer is asked for needs a question to be asked with. */
-    val labelsFilled: Boolean get() = fields.all { !it.askInstaller || it.label.isNotBlank() }
+    val labelsFilled: Boolean get() = fields.all { !it.askInstaller || it.label.isNotBlank() } &&
+            texts.all { it.choice != ScreenText.ASK || it.label.isNotBlank() }
 
     val canContinue: Boolean
         get() = when (step) {
-            SubmitStep.FIELDS -> pending == 0 && kept == 0 && labelsFilled
+            SubmitStep.FIELDS -> blockers.isEmpty() && pending == 0 && kept == 0 && labelsFilled
             SubmitStep.DETAILS -> slugValid && title.isNotBlank() && tagResult.ok
             SubmitStep.REVIEW -> false
         }
@@ -125,10 +144,15 @@ class StoreSubmitViewModel @Inject constructor(
             val mask = secrets.maskFor(flowId)
             val document = builder.prepare(FlowExportDocument.of(flow, globals.observeAll().first(), mask))
             export = document
+            val looksAtScreen = ScreenApps.hasScreenSteps(document)
             _state.value = StoreSubmitState(
                 loaded = true,
                 flowName = flow.name,
                 fields = StoreExport.candidates(document).map { SubmitField(it, label = defaultLabelFor(it, ::appName)) },
+                texts = ScreenTexts.texts(document).map { SubmitText(it) },
+                apps = ScreenApps.used(document).sorted().map { pkg -> appName(pkg)?.let { "$it ($pkg)" } ?: pkg },
+                blockers = if (looksAtScreen) blockersIn(document) else emptyList(),
+                device = if (looksAtScreen) thisDevice() else null,
                 slug = slugFrom(flow.name),
                 language = languageFor(Locale.getDefault()),
                 title = flow.name.take(MAX_TITLE),
@@ -162,6 +186,35 @@ class StoreSubmitViewModel @Inject constructor(
     private fun updateField(target: SetupField.Target, change: (SubmitField) -> SubmitField) =
         _state.update { s -> s.copy(fields = s.fields.map { if (it.candidate.target == target) change(it) else it }) }
 
+    /** Leaving a text out is only taken when the steps can do without it; see [SubmitText.canRemove]. */
+    fun setTextChoice(text: String, choice: ScreenText) = updateTexts {
+        if (it.text.value != text || choice == ScreenText.REMOVE && !it.canRemove) it else it.copy(choice = choice)
+    }
+
+    /** "The rest are only labels": never says so of a text that looks like the author's own. */
+    fun publishRest() = updateTexts {
+        if (it.choice == null && !it.text.likelyPersonal) it.copy(choice = ScreenText.PUBLIC) else it
+    }
+
+    fun setTextSecret(text: String, secret: Boolean) = updateTexts { if (it.text.value == text) it.copy(secret = secret) else it }
+
+    fun setTextLabel(text: String, label: String) =
+        updateTexts { if (it.text.value == text) it.copy(label = label.take(MAX_LABEL)) else it }
+
+    private fun updateTexts(change: (SubmitText) -> SubmitText) = _state.update { s ->
+        val texts = s.texts.map(change)
+        val document = export ?: return@update s
+        // Each can be spared on its own, but two may be each other's only fallback.
+        val removed = texts.filter { it.choice == ScreenText.REMOVE }.map { it.text.value }.toSet()
+        s.copy(
+            texts = texts.map {
+                it.copy(canRemove = it.text.removable && ScreenTexts.without(document, removed + it.text.value) != null)
+            },
+        )
+    }
+
+    fun setShareDevice(share: Boolean) = _state.update { it.copy(shareDevice = share) }
+
     // Twice the limit: what is typed is tidied afterwards (spaces, capitals), so it may run longer.
     fun setSlug(value: String) = _state.update { it.copy(slug = value.take(MAX_SLUG * 2)) }
     fun setLanguage(value: String) = _state.update { it.copy(language = value) }
@@ -190,6 +243,22 @@ class StoreSubmitViewModel @Inject constructor(
         return true
     }
 
+    /** The check with every open question answered in the way that can cause no problem of its own. */
+    private fun blockersIn(document: FlowJson): List<String> = builder.build(
+        document,
+        SubmissionBuilder.Draft(
+            slug = "check-only", language = "en", title = "Check", description = "", tags = emptyList(),
+            screenChoices = ScreenTexts.texts(document).associate { it.value to StoreExport.ScreenChoice(ScreenText.PUBLIC) },
+            testedOn = StoreMeta.TestedOn("en"),
+        ),
+    ).problems
+
+    private fun thisDevice() = StoreMeta.TestedOn(
+        language = StoreListing.storeLanguage(phoneLocale(context)),
+        android = Build.VERSION.RELEASE.takeIf { VERSION.matches(it) },
+        brand = Build.BRAND.trim().take(MAX_BRAND).takeIf { it.isNotEmpty() },
+    )
+
     private fun check(s: StoreSubmitState): SubmissionBuilder.Built? {
         val document = export ?: return null
         return builder.build(
@@ -201,6 +270,10 @@ class StoreSubmitViewModel @Inject constructor(
                 description = s.description.trim(),
                 tags = s.tagResult.valid,
                 choices = s.fields.associate { it.candidate.target to StoreExport.Choice(it.askInstaller, it.secret, it.label) },
+                screenChoices = s.texts.mapNotNull { t ->
+                    t.choice?.let { t.text.value to StoreExport.ScreenChoice(it, t.secret, t.label) }
+                }.toMap(),
+                testedOn = s.testedOn,
             ),
         )
     }
@@ -215,6 +288,8 @@ class StoreSubmitViewModel @Inject constructor(
         const val MAX_DESCRIPTION = 2000
         const val MAX_LABEL = 80
         private const val PACKAGE_KEY = "package_name"
+        private const val MAX_BRAND = 30
+        private val VERSION = Regex("^[0-9]{1,2}(\\.[0-9]{1,2})?$")
 
         /**
          * What the installer is asked for [candidate] until the author words it better. The phone

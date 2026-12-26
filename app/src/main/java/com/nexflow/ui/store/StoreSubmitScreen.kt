@@ -78,7 +78,9 @@ import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexflow.R
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.SetupField
+import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.SettingsTopAppBar
 import kotlinx.coroutines.launch
@@ -106,6 +108,11 @@ fun StoreSubmitScreen(
         onAskAll = vm::askForAll,
         onSecret = vm::setSecret,
         onLabel = vm::setLabel,
+        onTextChoice = vm::setTextChoice,
+        onPublishRest = vm::publishRest,
+        onTextSecret = vm::setTextSecret,
+        onTextLabel = vm::setTextLabel,
+        onShareDevice = vm::setShareDevice,
         onSlug = vm::setSlug,
         onLanguage = vm::setLanguage,
         onTitle = vm::setTitle,
@@ -153,6 +160,11 @@ internal fun StoreSubmitContent(
     onAskAll: () -> Unit = {},
     onSecret: (SetupField.Target, Boolean) -> Unit = { _, _ -> },
     onLabel: (SetupField.Target, String) -> Unit = { _, _ -> },
+    onTextChoice: (String, StoreExport.ScreenText) -> Unit = { _, _ -> },
+    onPublishRest: () -> Unit = {},
+    onTextSecret: (String, Boolean) -> Unit = { _, _ -> },
+    onTextLabel: (String, String) -> Unit = { _, _ -> },
+    onShareDevice: (Boolean) -> Unit = {},
     onSlug: (String) -> Unit = {},
     onLanguage: (String) -> Unit = {},
     onTitle: (String) -> Unit = {},
@@ -200,8 +212,14 @@ internal fun StoreSubmitContent(
         ) {
             StepIndicator(state.step)
             when (state.step) {
-                SubmitStep.FIELDS -> FieldsStep(state, onAsk, onAskAll, onSecret, onLabel)
-                SubmitStep.DETAILS -> DetailsStep(state, onSlug, onLanguage, onTitle, onDescription, onTags)
+                SubmitStep.FIELDS -> {
+                    FieldsStep(state, onAsk, onAskAll, onSecret, onLabel)
+                    if (state.blockers.isEmpty()) ScreenTextsSection(state, onTextChoice, onPublishRest, onTextSecret, onTextLabel)
+                }
+                SubmitStep.DETAILS -> {
+                    DetailsStep(state, onSlug, onLanguage, onTitle, onDescription, onTags)
+                    TestedOnSection(state, onShareDevice)
+                }
                 SubmitStep.REVIEW -> ReviewStep(state, onCopyAndOpen, onSaveFile)
             }
         }
@@ -211,6 +229,7 @@ internal fun StoreSubmitContent(
 @Composable
 private fun nextLabel(state: StoreSubmitState): String = when (state.step) {
     SubmitStep.FIELDS -> when {
+        state.blockers.isNotEmpty() -> stringResource(R.string.store_submit_next_blocked)
         state.pending > 0 -> stringResource(R.string.store_submit_next_pending, state.pending)
         state.kept > 0 -> stringResource(R.string.store_submit_next_kept)
         !state.labelsFilled -> stringResource(R.string.store_submit_next_labels)
@@ -281,22 +300,29 @@ private fun FieldsStep(
     onSecret: (SetupField.Target, Boolean) -> Unit,
     onLabel: (SetupField.Target, String) -> Unit,
 ) {
-    Text(
-        stringResource(if (state.fields.isEmpty()) R.string.store_submit_fields_none else R.string.store_submit_fields_intro),
-        style = MaterialTheme.typography.bodyLarge,
-    )
-    if (state.fields.isEmpty()) return
+    if (state.blockers.isNotEmpty()) {
+        // Said before anything is asked: no answer below would make the store take it.
+        Problems(state.blockers)
+        return
+    }
+    if (state.fields.isNotEmpty() || state.total == 0) {
+        Text(
+            stringResource(if (state.fields.isEmpty()) R.string.store_submit_fields_none else R.string.store_submit_fields_intro),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+    if (state.total == 0) return
 
-    val decided = state.fields.size - state.pending
+    val decided = state.total - state.pending
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            stringResource(R.string.store_submit_progress, decided, state.fields.size),
+            stringResource(R.string.store_submit_progress, decided, state.total),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        LinearProgressIndicator(progress = { decided.toFloat() / state.fields.size }, modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(progress = { decided.toFloat() / state.total }, modifier = Modifier.fillMaxWidth())
     }
-    if (state.pending > 0) {
+    if (state.fields.any { !it.decided }) {
         OutlinedButton(onClick = onAskAll, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.store_submit_ask_all), textAlign = TextAlign.Center)
         }
@@ -359,9 +385,9 @@ private fun FieldsStep(
                     SwitchRow(stringResource(R.string.store_submit_secret), field.secret) { onSecret(c.target, it) }
                 } else if (keepSelected) {
                     Text(
-                        stringResource(R.string.store_submit_keep_warning),
+                        stringResource(if (c.mayStay) R.string.store_submit_keep_look else R.string.store_submit_keep_warning),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = if (c.mayStay) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     )
                 }
             }
@@ -370,7 +396,7 @@ private fun FieldsStep(
 }
 
 @Composable
-private fun ChoiceRow(selected: Boolean, title: String, hint: String?, onClick: () -> Unit) {
+internal fun ChoiceRow(selected: Boolean, title: String, hint: String?, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.Top,
         modifier = Modifier
@@ -390,7 +416,7 @@ private fun ChoiceRow(selected: Boolean, title: String, hint: String?, onClick: 
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
         Text(label, modifier = Modifier.weight(1f).padding(end = 12.dp))
         Switch(checked = checked, onCheckedChange = onChange)
@@ -520,6 +546,17 @@ private fun ReviewStep(state: StoreSubmitState, onCopyAndOpen: () -> Unit, onSav
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        val separator = stringResource(R.string.store_screen_separator)
+        // Read from the finished submission rather than the answers, so it is what will be public.
+        val texts = remember(built) {
+            ScreenTexts.uses(built.submission.flow).map { it.value }.filter { ScreenTexts.placeholderId(it) == null }.distinct()
+        }
+        if (texts.isNotEmpty()) {
+            Text(stringResource(R.string.store_submit_public_texts, texts.joinToString(separator)), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (state.texts.any { it.choice == StoreExport.ScreenText.REMOVE }) {
+            Text(stringResource(R.string.store_submit_try_again), style = MaterialTheme.typography.bodyMedium)
+        }
         Text(
             stringResource(R.string.store_submit_public),
             style = MaterialTheme.typography.bodySmall,
@@ -537,15 +574,20 @@ private fun ReviewStep(state: StoreSubmitState, onCopyAndOpen: () -> Unit, onSav
             Text(stringResource(R.string.store_submit_save_file))
         }
     } else {
-        Text(stringResource(R.string.store_submit_review_problems), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
-        // The store's own wording, in English: these are the lines its CI would print.
-        built.problems.take(MAX_PROBLEMS).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-        if (built.problems.size > MAX_PROBLEMS) {
-            Text(
-                stringResource(R.string.store_submit_more_problems, built.problems.size - MAX_PROBLEMS),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+        Problems(built.problems)
+    }
+}
+
+@Composable
+private fun Problems(problems: List<String>) {
+    Text(stringResource(R.string.store_submit_review_problems), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+    // The store's own wording, in English: these are the lines its CI would print.
+    problems.take(MAX_PROBLEMS).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+    if (problems.size > MAX_PROBLEMS) {
+        Text(
+            stringResource(R.string.store_submit_more_problems, problems.size - MAX_PROBLEMS),
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
