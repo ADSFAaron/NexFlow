@@ -95,6 +95,15 @@ android {
                 "proguard-rules.pro",
             )
         }
+        // The release build under a name of its own, so :smoke can start what R8 produced on a
+        // device that also has the real app. Only these three things may differ from release: any
+        // other difference and the smoke test stops being about the APK users get.
+        create("releaseSmoke") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".smoke"
+            manifestPlaceholders["nexflowAppLabel"] = "NexFlow Smoke"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -148,6 +157,13 @@ android {
         // needs network in CI. Dependency freshness is a deliberate decision here anyway —
         // see the KSP/Kotlin version note in libs.versions.toml.
         disable += setOf("NewerVersionAvailable", "GradleDependency", "AndroidGradlePluginVersion")
+    }
+}
+
+androidComponents {
+    // The smoke test only covers the APK the release workflow publishes, which is github's.
+    beforeVariants(selector().withBuildType("releaseSmoke").withFlavor("distribution" to "play")) {
+        it.enable = false
     }
 }
 

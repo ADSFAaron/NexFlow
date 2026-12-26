@@ -2,7 +2,12 @@ name: Release APK
 
 # 每次 push 到 master 都會檢查 versionName；
 # 只有當 app/build.gradle.kts 的 versionName 變成一個「還沒有對應 tag」的新版本時，
-# 才會跑單元測試、簽章打包 github flavor 的 release APK，建立 tag 並發佈 GitHub Release。
+# 才會依序跑三個 job：
+#   package  跑單元測試、簽章打包 github flavor 的 release APK（只有這裡碰得到金鑰）
+#   smoke    在模擬器上安裝「同一個」APK 並實際操作一遍
+#   publish  建立 tag 與 GitHub Release（只有這裡有 contents: write）
+# 前一個沒過，後面就不會跑，所以沒啟動過的 APK 不會發佈。APK 以 artifact 傳遞，後兩個 job 都拿
+# package 算出的 sha256 核對。artifact 只留 1 天；要重跑失敗的 job 請在期限內，逾期就整個重跑。
 # 沒有要發版時什麼都不跑：進 master 的變更已經過 ci.yml（PR 階段）的完整檢查。
 on:
   push:
@@ -10,20 +15,29 @@ on:
   workflow_dispatch: # 也可以在 Actions 頁面手動觸發
 
 permissions:
-  contents: write # 建立 tag / Release 需要
+  contents: read # 只有 publish 另外要寫入權限
+
+# 這個 workflow 碰得到簽章金鑰與發佈權限，所以 action 一律釘選完整 commit SHA：tag 可以被改指到
+# 別的程式碼，SHA 不行。升級時 SHA 與後面註解的版本要一起改。
 
 concurrency:
   group: release-master
   cancel-in-progress: false # 發佈流程不中斷，避免 tag 建到一半被砍
 
 jobs:
-  build-and-release:
+  package:
+    name: 打包簽章
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.ver.outputs.release }}
+      version: ${{ steps.ver.outputs.version }}
+      sha256: ${{ steps.package.outputs.sha256 }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0 # 需要完整 tag 清單來判斷版本是否已發佈
+          persist-credentials: false
 
       - name: 讀取 versionName 並判斷是否需要發佈
         id: ver
@@ -46,14 +60,14 @@ jobs:
 
       - name: Set up JDK 21
         if: steps.ver.outputs.release == 'true'
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Set up Android SDK
         if: steps.ver.outputs.release == 'true'
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
           # - compileSdk 37.2 對應的套件 id 是 android-37.2（Android 17），不是 android-37；
           #   從 API 36.1 起 sdkmanager 的平台套件改用 <major>.<minor> 命名。
@@ -67,7 +81,7 @@ jobs:
 
       - name: Set up Gradle
         if: steps.ver.outputs.release == 'true'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       # 與 ci.yml 的 github 單元測試是同一組指令。
       - name: 單元測試
@@ -82,13 +96,16 @@ jobs:
 
       - name: 上傳測試報告（失敗時）
         if: failure() && steps.ver.outputs.release == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: test-reports
           path: '**/build/reports/tests/**'
           retention-days: 7
 
-      # ---- 以下只在偵測到新版本時執行 ----
+      # 冒煙測試的 APK 用 debug 金鑰簽，不需要正式金鑰，所以在還原金鑰之前就打包好。
+      - name: 打包冒煙測試 APK
+        if: steps.ver.outputs.release == 'true'
+        run: ./gradlew :smoke:assembleGithubReleaseSmoke
 
       - name: 還原簽章金鑰
         if: steps.ver.outputs.release == 'true'
@@ -133,6 +150,7 @@ jobs:
           # 手動挑，那個 App 就不能靜默更新了。要加別種 ABI 或別的 flavor 之前先想這件事。
           cp "$APK" "dist/NexFlow-v$VERSION.apk"
           ( cd dist && sha256sum "NexFlow-v$VERSION.apk" > "NexFlow-v$VERSION.apk.sha256" )
+          echo "sha256=$(cut -d' ' -f1 "dist/NexFlow-v$VERSION.apk.sha256")" >> "$GITHUB_OUTPUT"
 
           # 從 CHANGELOG.md 取出這個版本的段落，之後會擺在自動產生的 commit 清單前面
           awk -v ver="$VERSION" '
@@ -140,24 +158,119 @@ jobs:
             found && /^## \[/ { exit }
             found { print }
           ' CHANGELOG.md > dist/notes.md
-          if [ -s dist/notes.md ]; then
-            echo "has_notes=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_notes=false" >> "$GITHUB_OUTPUT"
-          fi
+
+      - name: 清除簽章金鑰
+        if: always()
+        run: rm -f app/keystore.properties "$RUNNER_TEMP/release.jks"
+
+      - name: 交出待發佈的 APK
+        if: steps.ver.outputs.release == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: 交出冒煙測試 APK
+        if: steps.ver.outputs.release == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: smoke-test
+          path: smoke/build/outputs/apk/github/releaseSmoke/smoke-github-releaseSmoke.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  smoke:
+    name: 冒煙測試
+    needs: package
+    if: needs.package.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: 取得待發佈的 APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release
+          path: dist
+
+      - name: 取得冒煙測試 APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: smoke-test
+          path: smoke-test
+
+      - name: 核對 sha256
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          SHA256: ${{ needs.package.outputs.sha256 }}
+        run: echo "$SHA256  dist/NexFlow-v$VERSION.apk" | sha256sum --check --strict
+
+      # 與 ci.yml 的 instrumented-tests 同一段；沒有它模擬器會退回軟體模擬，慢到逾時。
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # 與 ci.yml 的 release-smoke 同一台模擬器、同一支腳本，差別只在這裡測的是正式簽章的 APK。
+      - name: 冒煙測試
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          ANDROID_SERIAL: emulator-5554
+          APK: dist/NexFlow-v${{ needs.package.outputs.version }}.apk
+        with:
+          api-level: 36
+          target: aosp_atd
+          arch: x86_64
+          script: tools/run-smoke.sh "$APK" smoke-test/smoke-github-releaseSmoke.apk
+
+      - name: 上傳冒煙測試輸出（失敗時）
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: smoke-reports
+          path: build/smoke/**
+          retention-days: 7
+
+  publish:
+    name: 發佈
+    needs: [package, smoke]
+    if: needs.package.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # 建立 tag / Release 需要
+
+    steps:
+      - name: 取得待發佈的 APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release
+          path: dist
+
+      - name: 核對 sha256
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          SHA256: ${{ needs.package.outputs.sha256 }}
+        run: echo "$SHA256  dist/NexFlow-v$VERSION.apk" | sha256sum --check --strict
 
       - name: 建立 GitHub Release
-        if: steps.ver.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.ver.outputs.version }}
-          HAS_NOTES: ${{ steps.package.outputs.has_notes }}
+          GH_REPO: ${{ github.repository }} # 這個 job 沒有 checkout，gh 無從得知是哪個 repo
+          VERSION: ${{ needs.package.outputs.version }}
         run: |
           set -euo pipefail
           # --generate-notes 會列出「上一個 Release 之後的 commit / PR」與完整比較連結。
           # 若 CHANGELOG 有對應段落，用 --notes 一起帶上，GitHub 會把它放在自動產生的清單前面。
           NOTES_ARGS=(--generate-notes)
-          if [ "$HAS_NOTES" = "true" ]; then
+          if [ -s dist/notes.md ]; then
             NOTES_ARGS+=(--notes "$(cat dist/notes.md)")
           fi
           gh release create "v$VERSION" \
@@ -166,7 +279,3 @@ jobs:
             "${NOTES_ARGS[@]}" \
             "dist/NexFlow-v$VERSION.apk" \
             "dist/NexFlow-v$VERSION.apk.sha256"
-
-      - name: 清除簽章金鑰
-        if: always()
-        run: rm -f app/keystore.properties "$RUNNER_TEMP/release.jks"
