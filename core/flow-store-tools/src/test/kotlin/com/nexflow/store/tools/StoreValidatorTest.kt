@@ -107,7 +107,8 @@ class StoreValidatorTest {
 
     @Test
     fun `steps and authoring details the rules cannot read are refused`() {
-        assertFails(check(flow(actions = listOf(action("UI_WAIT")))), "does not take UI_WAIT steps")
+        assertFails(check(flow(actions = listOf(action("UI_QUERY")))), "does not take UI_QUERY steps")
+        assertFails(check(flow(actions = listOf(action("UI_GESTURE")))), "does not take UI_GESTURE steps")
         assertFails(check(flow(actions = listOf(action("TEXT_TRANSFORM")))), "does not take TEXT_TRANSFORM steps")
 
         val f = flow()

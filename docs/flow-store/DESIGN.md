@@ -36,7 +36,8 @@
 | P3b #23–#29 畫面、安裝、遮蔽、字串 | 完成（#46、#47、#48 已合併，實機驗證過） | 列表、詳情、安裝器；`setup` 欄位可標 `optional`（留白沿用作者的值，詳情頁與商店網站都標「選填」）；安裝後流程名稱與描述換成使用者 App 語言的商店文字；安裝後返回回到商店列表；機密值遮蔽（`store_installs.secret_ids`，v8 尚未發版所以直接加欄）；刪除時一併刪變數（復原會補回安裝紀錄）；debug 版 `dev_store_url`／`dev_store_key.pem`；`store-compat.yml`；列表、離線、詳情各 8 張截圖。**下架橫幅屬於 P4**，P3b 沒有這個 UI，截圖也未含。機密值只遮 4 字元以上，更短的值不遮 |
 | P4 #30–#34 更新、還原、下架 | 完成（#51 已合併；尚未實機驗證） | 更新只在開商店時；改過的流程不覆寫；流程內容有改就先停用（原為「風險變多才停用」）；還原可來回；下架檢查只在 MainActivity 前景、每 6 小時一次，不在 Application.onCreate。DB v9。更新畫面只顯示版本號，更新說明等商店 issue #14 |
 | P5 #35–#37 匯出到商店（投稿精靈） | 程式完成，PR 待合併；**尚未實機投稿**（和商店 #5 一起驗） | 流程頁溢出選單「投稿到商店」（不含畫面步驟的流程）；三步：個資欄位 → 標題／說明／代號／標籤 → 本機檢查與輸出。輸出是投稿包 `{flow, meta}`，複製到剪貼簿並開啟預填代號與語言的商店表單，或存成檔案 |
-| P6 #38、P7 #44 | 未開始 | |
+| P7 #44 錄製流程上架 | 進行中 | 分四個 PR：①格式與檢查（`ScreenTexts`、CLI）②App 安裝、更新、詳情頁警告 ③投稿精靈，打開入口 ④商店 repo。③合併前 App 不開放投稿含畫面步驟的流程，④更新 `nexflow-tools-v2.ref` 之前商店也不會收 |
+| P6 #38 | 未開始 | |
 
 ---
 
@@ -49,6 +50,7 @@
 | 安裝時要填的值 | 用 `setup`，**整欄由使用者填** |
 | 機密值 | `secret: true` 的值在 UI、匯出、送給 AI、執行紀錄、錯誤訊息裡一律遮蔽或清掉；AI 修改流程時不得覆寫。存放維持 Room，不另外加密 |
 | 高風險動作 | 座標模式的 UI_TAP／UI_GESTURE、LAUNCH_SHORTCUT 可以上架，但座標、intent、package 一律在 setup 由使用者填 |
+| 畫面步驟（2026-12-26） | 可以上架，**可以操作系統設定**，觸發器不限制；兩者都在安裝前警告，不禁止。規則見「P7」 |
 | 全域變數 | 只能用自己宣告的，安裝時改名為 `g:store_<slug 轉底線>[_<n>]__<name>` |
 | 外傳資料 | 外部可控的變數只能放進 HTTP 的 body 與 header。URL 要嘛寫死為 https 加固定 host，要嘛整欄由使用者填 |
 | 個資 key 能不能放 `{{變數}}` | 一律不行，**不開例外**，所以「自動回覆給寄件者」這類流程不能上架 |
@@ -232,6 +234,11 @@
 - `languages` 至少一種，`title` 不可空白。語言代碼用 App 支援的 `en`／`zh-TW`／`zh-CN`／`ja`。
 - `setup[].target.kind` 是 `trigger`／`condition`／`action`，`item` 是該步驟的 id，`key` 是 config key；
   每個 target 只能被一個 setup 接管，`label` 至少要有 `languages` 裡的每一種語言。
+- **畫面文字的 setup**：`"target": { "kind": "screen_text", "item": "", "key": "<這個 setup 的 id>" }`。
+  `flow.json` 裡要填的位置寫成 `{{setup.<id>}}`，同一個 id 可以出現在多處。佔位符必須是**整個值**，不能夾在文字中間；
+  佔位符與 setup 必須一一對應。它不是執行期變數：安裝時就換成字面值，執行時看不到。
+- `tested_on`：`{ "language": "zh-TW", "android": "16", "brand": "…" }`，作者測試時的環境。流程含畫面步驟時 `language` 必填，
+  因為畫面上的文字跟著手機語言走；`android` 與 `brand` 選填。
 - `changelog`（選填）：語言代碼 → 這一版改了什麼，純文字，每種語言最多 500 字，語言要在 `languages` 裡。只寫和上一版的差異，不是歷史紀錄。
   `version` 比 base 高時必填，而且每種語言都不能和 base 的一樣：更新會換掉使用者手機上正在跑的流程，要讓人看得懂再決定。
   它跟著 bundle 走、不進 index（只有要更新時才用得到）；不認得它的舊版 App 會略過。
@@ -272,7 +279,8 @@
 - `bundle` 是 `{ "meta": …, "flow": … }` 合併成一個檔，App 一次下載一個檔、比一次 sha256。
 - `min_app_version` 取流程用到的每個步驟與 key 在 catalog 裡 `since` 的最大值；`flavors` 是所有步驟的交集。
 - `risks` 列出流程用到的高風險動作：SEND_SMS、CALL_PHONE、HTTP_REQUEST、LAUNCH_SHORTCUT、
-  UI_TAP、UI_GESTURE、WRITE_FILE、SET_WALLPAPER、OPEN_URL（網址可以帶出流程手上的任何內容）。
+  UI_TAP、UI_LONG_PRESS、UI_SET_TEXT、UI_SET_CHECKED、UI_GESTURE、WRITE_FILE、SET_WALLPAPER、
+  OPEN_URL（網址可以帶出流程手上的任何內容）。
 
 **外部可控的變數（taint 來源）**：`{{trigger.*}}`、HTTP_REQUEST 的 `response_var` 與 `__http_status__`，
 以及值引用到上述任一者的 SET_VARIABLE 目標（反覆傳遞到不再變動為止）；
@@ -316,9 +324,7 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
   所以 2.0 發布前就能測，1.9.0 也不受影響。`revoked.json` 兩邊共用；2.0 發布後投稿改收到 `v2/flows/`，
   v1 只再處理撤下。
 - **座標模式的 `UI_TAP`／`UI_GESTURE`** 和以前的模擬點擊、滑動同一待遇：高風險，座標列為個資。
-- **拒絕需要找畫面元件的步驟**，以及 `source`、動作的 `origin`、非空的 `execution.allowedPackages`。
-  要收它們是 P7（#44），得先解決：setup 指向巢狀設定（需要像 JSON pointer 的定址）、錄到的目標文字本身可能是個資、
-  play 版不相容、UI_* 列入 `risks`。
+- **需要找畫面元件的步驟**依「P7」的規則收；`source` 與動作的 `origin` 仍一律拒絕（只有作者自己用得到）。
 - **App 端的防護**：bundle 的 flow 用 `FlowSerializer.decode` 解析；解不開、或含此 build 不支援的類型，
   列表與詳情顯示「此版本無法使用」，不提供安裝。
 
@@ -367,6 +373,45 @@ README(.zh-TW).md, CONTRIBUTING.md, MODERATION.md, SECURITY.md, MAINTAINING.md, 
 - **測試**：`SubmissionBuilderTest`（JVM：投稿包通過驗證、不含任何作者的值、秘密可選、保留個資會被拒、數字 id）、`StoreSubmitTest`（Robolectric：真實存下的流程走完三步、各步畫面）、4 個畫面 × 8 種組合的截圖。
 
 ### P6（NexFlow）：AI 助手先搜尋商店再產生流程 — [#38](https://github.com/ADSFAaron/NexFlow/issues/38)
+
+### P7（NexFlow ＋ 商店）：錄製流程上架 — [#44](https://github.com/ADSFAaron/NexFlow/issues/44)
+
+**驗收案例**：`docs/ui-automation/examples/wifi-share.recorded.flow`（分享目前連線的 Wi‑Fi）。它錄到的第一個定位是作者家的
+Wi‑Fi 名稱，但錄製器也替已連線的那一列記了備用定位「開頭為『已連線』」。上架版拿掉名稱、只留備用定位，所以安裝的人什麼都不用填，
+換一個 Wi‑Fi 也能用。任何會擋掉這個案例的規則（例如禁止操作設定）都太粗。
+
+**規則**（`StoreValidator`，本機投稿與商店 CI 相同）
+
+| 項目 | 規則 |
+|---|---|
+| 可收的步驟 | `UI_TAP`、`UI_LONG_PRESS`、`UI_SET_TEXT`、`UI_SET_CHECKED`、`UI_SCROLL_TO`、`UI_WAIT`、`UI_ASSERT`、`UI_WAIT_FOR_USER`、`UI_GLOBAL_ACTION` |
+| 可收的定位 | 只收 `NODE`，視窗限 `APP`／`DIALOG` |
+| 不收 | `UI_QUERY`（讀出畫面內容後可以經 HTTP 傳走）、OCR、POINT、`REGION_STABLE`、錄製的手勢、還沒綁定目標的步驟 |
+| 禁止操作的 App | 權限授予畫面、套件安裝程式、Play 商店、SystemUI、NexFlow 自己（含後綴版本）。執行器只操作 `allowed_packages` 裡的 App，所以從設定跳到權限授予畫面時也按不下去 |
+| `allowed_packages` | 必填，而且要剛好等於流程用到的 App：少了跑不動，多了是審核看不到理由的授權 |
+| 觸發器 | 不限制。含手動以外的觸發器時標示「會自己啟動」 |
+| `UI_SET_TEXT.text` | taint 的 sink：不能放通知、簡訊、HTTP 回應等外部資料 |
+| 定位與等待條件的文字 | 只能是字面值或整個 `{{setup.<id>}}`，不能有其他變數 |
+
+**畫面文字是個資的主要來源**。錄製會把螢幕上的字原樣記下來，裡面可能是聯絡人、Wi‑Fi 名稱、帳號，程式分不出來，所以
+`from-export` 與投稿精靈把每段文字列出來，由作者選一種：
+
+1. **公開**：App 介面上的字，例如「分享」。
+2. **由安裝的人填**：換成 `{{setup.<id>}}`。
+3. **不用這段文字**：刪掉含它的定位，改用剩下的備用定位；純粹用來確認頁面的條件也一併刪。任何一個目標會因此沒有定位可用時，
+   不提供這個選項，**絕不會**退回成公開。
+
+`core/flow-schema` 的 `ScreenTexts` 是列舉、填值、替換、移除的唯一入口，CLI、投稿、安裝與更新都用它。`ScreenTextsTest`
+會在 schema 的每個文字欄位放入唯一字串，日後新增欄位卻沒有歸類就會失敗。
+
+**安裝**：填值後把 `screen_text` 展開成實際位置（`kind = "action_path"`、步驟 id、JSON pointer）存進既有的 `setup_targets`，
+不改 Room schema。`action_path` 只存在於手機上，`meta.json` 不收。
+
+**接受的風險**
+- 無障礙服務開關、裝置管理員、預設 App 等頁面和一般設定同屬設定 App，靜態檢查分不出來。
+- 銀行、支付、密碼管理 App 列不完，所以沒有做一份看似完整的黑名單。
+- 以上靠三層把關：審核摘要列出操作的 App 與所有公開的畫面文字、維護者人工核准、安裝前警告。
+- 畫面文字跟著作者的手機語言、廠牌與 App 版本，換環境可能找不到。流程會停在那一步並回報，不會改按別的東西；不同語言要各自投稿。
 
 ### 發布與文件（P3／P4 發版時）
 

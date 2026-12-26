@@ -44,6 +44,8 @@ object StoreExport {
         /** Which step it is in, e.g. `WIFI`. */
         val stepType: String,
         val secretByDefault: Boolean,
+        /** Not personal in itself, only worth a look, so the store also takes it as it is. */
+        val mayStay: Boolean = false,
     ) {
         val target: SetupField.Target get() = SetupField.Target(kind, item, key)
     }
@@ -54,17 +56,40 @@ object StoreExport {
      */
     data class Choice(val moveToSetup: Boolean = true, val secret: Boolean = false, val label: String? = null)
 
+    /** What to do with one text of the flow's screen steps; see [ScreenTexts.texts]. */
+    enum class ScreenText {
+        /** Published as it is: a label of the app, the same for everyone. */
+        PUBLIC,
+
+        /** The installer fills it in. */
+        ASK,
+
+        /** Left out: what it named is found by the alternatives recorded beside it. */
+        REMOVE,
+    }
+
+    data class ScreenChoice(val what: ScreenText, val secret: Boolean = false, val label: String? = null)
+
+    /** For whoever does not choose, as the CLI does not: drops what is most likely the author's own. */
+    fun defaultScreenChoice(text: ScreenTexts.Text): ScreenChoice =
+        ScreenChoice(if (text.likelyPersonal) ScreenText.REMOVE else ScreenText.PUBLIC)
+
     /** What the installer is asked for a field, until the author words it better: the key, spaced out. */
     fun defaultLabel(key: String): String = key.replace('_', ' ').replaceFirstChar(Char::uppercase)
 
     /** Every personal, non-empty value in [export], in the order [fromExport] numbers them. */
     fun candidates(export: FlowJson): List<Candidate> {
         val found = mutableListOf<Candidate>()
+        val screenApps = ScreenApps.used(export)
         fun scan(kind: String, item: String, type: String, config: JsonObject) {
             config.forEach { (key, value) ->
                 val text = textOf(value)
-                if (FieldPolicy.isPersonal(key) && text.isNotBlank()) {
-                    found += Candidate(kind, item, key, text, type, secretByDefault = key in SECRET_KEYS)
+                val asks = asks(type, key, text, screenApps)
+                if (asks != Asks.NOTHING) {
+                    found += Candidate(
+                        kind, item, key, text, type,
+                        secretByDefault = key in SECRET_KEYS, mayStay = asks == Asks.LOOK,
+                    )
                 }
             }
         }
@@ -74,9 +99,25 @@ object StoreExport {
         return found
     }
 
+    private enum class Asks { NOTHING, LOOK, CLEAR }
+
+    /** What a config value needs from the author before it is published. */
+    private fun asks(type: String, key: String, text: String, screenApps: Set<String>): Asks = when {
+        text.isBlank() -> Asks.NOTHING
+        // The app the screen steps act in: they could not work in another one, so it is not a choice.
+        type == "OPEN_APP" && key == "package_name" && text in screenApps -> Asks.NOTHING
+        FieldPolicy.isPersonal(key) -> Asks.CLEAR
+        // A recording opens the page it started on, whose address may say who was looking at it.
+        type == "OPEN_URL" && key == "url" && screenApps.isNotEmpty() -> Asks.LOOK
+        else -> Asks.NOTHING
+    }
+
     /**
      * @param choices what to do with each candidate, by its [Candidate.target]; one not mentioned
-     *   is moved to setup and secret only where [Candidate.secretByDefault] says so.
+     *   is moved to setup and secret only where [Candidate.secretByDefault] says so. One that
+     *   [Candidate.mayStay] is moved only when it carries more than a plain address.
+     * @param screenChoices what to do with each text of the screen steps; one not mentioned gets
+     *   [defaultScreenChoice]. One that cannot be left out is asked of the installer instead, never published.
      */
     fun fromExport(
         export: FlowJson,
@@ -86,21 +127,31 @@ object StoreExport {
         title: String = export.name,
         description: String = export.description,
         tags: List<String> = export.tags,
+        screenChoices: Map<String, ScreenChoice> = emptyMap(),
+        testedOn: StoreMeta.TestedOn? = null,
     ): Submission {
         val setup = mutableListOf<SetupField>()
         val used = mutableMapOf<String, Int>()
 
-        fun strip(kind: String, item: String, config: JsonObject): JsonObject = JsonObject(
+        val screenApps = ScreenApps.used(export)
+
+        fun newId(key: String): String {
+            val n = (used[key] ?: 0) + 1
+            used[key] = n
+            return if (n == 1) key else "${key}_$n"
+        }
+
+        fun strip(kind: String, item: String, type: String, config: JsonObject): JsonObject = JsonObject(
             config.mapValues { (key, value) ->
                 val text = textOf(value)
-                if (!FieldPolicy.isPersonal(key) || text.isBlank()) return@mapValues value
+                val asks = asks(type, key, text, screenApps)
+                if (asks == Asks.NOTHING) return@mapValues value
                 val target = SetupField.Target(kind, item, key)
-                val choice = choices[target] ?: Choice(secret = key in SECRET_KEYS)
+                val choice = choices[target]
+                    ?: Choice(moveToSetup = asks == Asks.CLEAR || text.any { it in "?#@" }, secret = key in SECRET_KEYS)
                 if (!choice.moveToSetup) return@mapValues value
-                val n = (used[key] ?: 0) + 1
-                used[key] = n
                 setup += SetupField(
-                    id = if (n == 1) key else "${key}_$n",
+                    id = newId(key),
                     target = target,
                     label = mapOf(language to (choice.label?.trim()?.takeIf { it.isNotEmpty() } ?: defaultLabel(key))),
                     secret = choice.secret,
@@ -109,22 +160,51 @@ object StoreExport {
             },
         )
 
-        val flow = export.copy(
+        val stripped = export.copy(
             enabled = false,
             author = null,
-            triggers = export.triggers.map { it.copy(config = strip("trigger", it.id, it.config)) },
-            conditions = export.conditions.map { it.copy(config = strip("condition", it.id, it.config)) },
-            actions = export.actions.map { it.copy(config = strip("action", it.id, it.config), origin = null) },
-            // Where and how a flow was made, and the apps it was made on, are the author's own.
+            triggers = export.triggers.map { it.copy(config = strip("trigger", it.id, it.type, it.config)) },
+            conditions = export.conditions.map { it.copy(config = strip("condition", it.id, it.type, it.config)) },
+            actions = export.actions.map { it.copy(config = strip("action", it.id, it.type, it.config), origin = null) },
+            // What the author last answered; the installer is asked afresh.
+            variables = export.variables.map { if (it.askOnRun && it.type == "STRING") it.copy(defaultValue = JsonPrimitive("")) else it },
+            // Where and how a flow was made is the author's own.
             source = null,
-            execution = export.execution?.copy(allowedPackages = emptyList()),
+            // So is an app it was tried on. Only those the steps act in are part of the flow.
+            execution = export.execution?.let { execution ->
+                execution.copy(
+                    allowedPackages = execution.allowedPackages.filter { it in screenApps }
+                        .ifEmpty { execution.allowedPackages.takeIf { ScreenApps.hasScreenSteps(export) }.orEmpty() },
+                )
+            },
         )
+
+        val texts = ScreenTexts.texts(stripped)
+        val decided = texts.associate { it.value to (screenChoices[it.value] ?: defaultScreenChoice(it)) }
+        val removed = decided.filterValues { it.what == ScreenText.REMOVE }.keys
+        val reduced = if (removed.isEmpty()) stripped else ScreenTexts.without(stripped, removed)
+        val asked = decided.filterValues { it.what == ScreenText.ASK || it.what == ScreenText.REMOVE && reduced == null }
+        // Leaving one text out can take another with it, and a question nothing uses is refused.
+        val still = ScreenTexts.uses(reduced ?: stripped).map { it.value }.toSet()
+        val placeholders = asked.filterKeys { it in still }.mapValues { (_, choice) ->
+            val id = newId(SCREEN_TEXT_ID)
+            setup += SetupField(
+                id = id,
+                target = SetupField.Target.screenText(id),
+                label = mapOf(language to (choice.label?.trim()?.takeIf { it.isNotEmpty() } ?: SCREEN_TEXT_LABEL)),
+                secret = choice.secret,
+            )
+            ScreenTexts.placeholder(id)
+        }
+        val flow = ScreenTexts.replace(reduced ?: stripped, placeholders)
+
         val meta = StoreMeta(
             slug = slug,
             version = 1,
             languages = mapOf(language to StoreMeta.Text(title.take(60), description)),
             tags = tags,
             setup = setup,
+            testedOn = testedOn.takeIf { ScreenApps.hasScreenSteps(flow) },
         )
         return Submission(meta, flow)
     }
@@ -133,4 +213,7 @@ object StoreExport {
         (value as? JsonPrimitive)?.contentOrNull ?: value.toString()
 
     private val SECRET_KEYS = FieldPolicy.SECRET
+
+    private const val SCREEN_TEXT_ID = "screen_text"
+    const val SCREEN_TEXT_LABEL = "Text on screen"
 }

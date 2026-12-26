@@ -22,11 +22,17 @@ import com.nexflow.core.flowschema.FieldPolicy
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSchemaValidator
+import com.nexflow.core.flowschema.Locator
+import com.nexflow.core.flowschema.ScreenApps
 import com.nexflow.core.flowschema.ScreenGestures
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
+import com.nexflow.core.flowschema.UiPredicate
 import com.nexflow.core.flowschema.V2Actions
+import com.nexflow.core.flowschema.WindowKind
+import com.nexflow.core.flowschema.isGuardedUiStep
 import com.nexflow.core.flowschema.requirementsFor
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -76,7 +82,9 @@ class StoreValidator(
             flow.actions.mapIndexed { i, a -> Step("action", i, a.id, a.type, a.config) }
         checkStorable(flow, problems)
         checkStepIds(steps, problems)
-        val setupTargets = checkSetup(meta, steps, problems)
+        checkScreenTexts(meta, flow, problems)
+        val setupTargets = checkSetup(meta, steps, ScreenTexts.uses(flow).mapNotNull { ScreenTexts.placeholderId(it.value) }.toSet(), problems)
+        val screenApps = ScreenApps.used(flow)
         val entries = steps.associateWith { step -> catalogEntry(step) }
 
         steps.forEach { step ->
@@ -87,7 +95,9 @@ class StoreValidator(
                     problems += "${step.where}.$key: must be one of its fixed choices, not a variable"
                 }
                 val isSetup = Triple(step.kind, step.id, key) in setupTargets
-                if (FieldPolicy.isPersonal(key)) {
+                // The app the screen steps act in is part of the flow, and listed before it is installed.
+                val screenApp = step.type == "OPEN_APP" && key == "package_name" && text in screenApps
+                if (FieldPolicy.isPersonal(key) && !screenApp) {
                     when {
                         isSetup -> Unit
                         "{{" in text -> problems += "${step.where}.$key: personal data may not come from a variable"
@@ -129,19 +139,62 @@ class StoreValidator(
     )
 
     /**
-     * What a schema 2 flow can hold that the rules below do not look into. A step that finds things
-     * on screen, or reworks text into a variable, would pass them unread.
+     * What a schema 2 flow can hold beyond plain settings. Steps that find something on screen are
+     * taken when what they look for can be read here: by its words or its id, in an app the flow
+     * names. What is on screen may not be read into the flow (`UI_QUERY`), which could then send it
+     * anywhere, and a step that reworks text into a variable would pass the rules below unread.
      */
     private fun checkStorable(flow: FlowJson, problems: MutableList<String>) {
         flow.actions.forEachIndexed { i, a ->
-            if (V2Actions.contains(a.type) && !ScreenGestures.matches(a.type, a.config)) {
+            val screen = isGuardedUiStep(a.type, a.config)
+            if (V2Actions.contains(a.type) && !ScreenGestures.matches(a.type, a.config) && (!screen || a.type !in SCREEN_STEPS)) {
                 problems += "flow.json actions[$i].type: the store does not take ${a.type} steps"
+            }
+            val locators = ScreenTexts.locators(a)
+            if (locators.any { it !is Locator.Node } || ScreenTexts.predicates(a).any { it is UiPredicate.RegionStable }) {
+                problems += "flow.json actions[$i]: may find things on screen only by their text or id, not by position or by reading a picture"
+            }
+            if (locators.any { it.window != WindowKind.APP && it.window != WindowKind.DIALOG }) {
+                problems += "flow.json actions[$i]: may act only in an app's own windows"
             }
             if (a.origin != null) problems += "flow.json actions[$i].origin: must be removed"
         }
         if (flow.source != null) problems += "flow.json source: must be removed"
-        if (!flow.execution?.allowedPackages.isNullOrEmpty()) {
-            problems += "flow.json execution.allowed_packages: must be empty"
+        val declared = flow.execution?.allowedPackages.orEmpty().toSet()
+        val used = ScreenApps.used(flow)
+        when {
+            !ScreenApps.hasScreenSteps(flow) ->
+                if (declared.isNotEmpty()) problems += "flow.json execution.allowed_packages: must be empty"
+            // One app may be declared for steps that name none, such as Back.
+            used.isEmpty() -> if (declared.size != 1) problems += "flow.json execution.allowed_packages: name the one app these steps act in"
+            // The other way round, an app used but not declared, is refused with the schema's rules.
+            (declared - used).isNotEmpty() ->
+                problems += "flow.json execution.allowed_packages: no step acts in ${(declared - used).sorted().joinToString()}"
+        }
+        (declared + used).filter(ScreenApps::isOffLimits).sorted().forEach {
+            problems += "flow.json execution.allowed_packages: a store flow may not act in $it"
+        }
+    }
+
+    /** The words of the screen steps are fixed, or filled in whole by the installer: never put together at run time. */
+    private fun checkScreenTexts(meta: StoreMeta, flow: FlowJson, problems: MutableList<String>) {
+        val asked = meta.setup.filter { it.target.kind == SetupField.Target.SCREEN_TEXT }.map { it.id }.toSet()
+        ScreenTexts.uses(flow).filter { "{{" in it.value }.forEach { use ->
+            val where = "flow.json action ${use.action} (${use.type}) ${use.pointer}"
+            val id = ScreenTexts.placeholderId(use.value)
+            when {
+                id != null -> if (id !in asked) problems += "$where: no screen_text setup field has the id $id"
+                use.role != ScreenTexts.Role.TYPED -> problems += "$where: must be written out, not built from a variable"
+                SETUP_REFERENCE in use.value -> problems += "$where: a setup value must be the whole text"
+            }
+        }
+        if (ScreenApps.hasScreenSteps(flow) && meta.testedOn == null) {
+            problems += "meta.json tested_on: name the phone language the flow was tried in; its steps look for words on screen"
+        }
+        meta.testedOn?.let {
+            if (!LANGUAGE_TAG.matches(it.language)) problems += "meta.json tested_on.language: \"${it.language}\" is not a language tag such as zh-TW"
+            if (it.android != null && !ANDROID_VERSION.matches(it.android!!)) problems += "meta.json tested_on.android: use a version such as 16"
+            if (it.brand != null && it.brand!!.length !in 1..30) problems += "meta.json tested_on.brand: 1 to 30 characters"
         }
     }
 
@@ -204,7 +257,12 @@ class StoreValidator(
     }
 
     /** @return the (kind, step id, key) triples the setup fields take over. */
-    private fun checkSetup(meta: StoreMeta, steps: List<Step>, problems: MutableList<String>): Set<Triple<String, String, String>> {
+    private fun checkSetup(
+        meta: StoreMeta,
+        steps: List<Step>,
+        placeholders: Set<String>,
+        problems: MutableList<String>,
+    ): Set<Triple<String, String, String>> {
         val targets = mutableSetOf<Triple<String, String, String>>()
         val ids = mutableSetOf<String>()
         meta.setup.forEachIndexed { i, field: SetupField ->
@@ -213,7 +271,12 @@ class StoreValidator(
             if (!ids.add(field.id)) problems += "$where.id: \"${field.id}\" is used twice"
             val t = field.target
             val step = steps.find { it.kind == t.kind && it.id == t.item }
-            if (step == null) {
+            if (t.kind == SetupField.Target.SCREEN_TEXT) {
+                if (t != SetupField.Target.screenText(field.id)) problems += "$where.target: item must be empty and key must be ${field.id}"
+                if (field.id !in placeholders) problems += "$where.target: no screen step uses ${ScreenTexts.placeholder(field.id)}"
+                // There is no value of the author's to fall back to.
+                if (field.optional) problems += "$where.optional: a screen text is always needed"
+            } else if (step == null) {
                 problems += "$where.target: no ${t.kind} with id ${t.item}"
             } else {
                 val value = step.config[t.key]?.text()
@@ -301,7 +364,9 @@ class StoreValidator(
 
         steps.forEach { step ->
             step.config.forEach { (key, value) ->
-                if (FieldPolicy.isSink(key) && isTainted(value.text(), tainted)) {
+                // Typing goes wherever the cursor is taken: an address bar, a payee, a message to anyone.
+                val typed = step.type == "UI_SET_TEXT" && key == "text"
+                if ((typed || FieldPolicy.isSink(key)) && isTainted(value.text(), tainted)) {
                     problems += "${step.where}.$key: may not use data from outside the phone (trigger values, HTTP replies, or variables copied from them)"
                 }
             }
@@ -335,6 +400,14 @@ class StoreValidator(
         val TAG = Regex("^[a-z0-9-]{1,30}$")
         val SETUP_ID = Regex("^[a-z0-9_]{1,40}$")
 
+        /** Steps that find things on screen and can be reviewed by reading them; see [checkStorable]. */
+        private val SCREEN_STEPS = setOf(
+            "UI_TAP", "UI_LONG_PRESS", "UI_SET_TEXT", "UI_SET_CHECKED", "UI_SCROLL_TO",
+            "UI_WAIT", "UI_ASSERT", "UI_WAIT_FOR_USER", "UI_GLOBAL_ACTION",
+        )
+        private const val SETUP_REFERENCE = "{{setup."
+        private val LANGUAGE_TAG = Regex("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$")
+        private val ANDROID_VERSION = Regex("^[0-9]{1,2}(\\.[0-9]{1,2})?$")
         private const val MAX_CHANGELOG = 500
         private val URL_KEYS = setOf("url", "tap_url")
         private val LOCAL_DOMAINS = listOf(".localhost", ".localdomain", ".local", ".internal", ".lan", ".home.arpa")

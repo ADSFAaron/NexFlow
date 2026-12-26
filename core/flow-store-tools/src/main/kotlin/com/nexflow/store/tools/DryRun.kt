@@ -30,6 +30,7 @@ import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.flowschema.FlowJson
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.StoreMeta
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -50,12 +51,13 @@ object DryRun {
         "sender" to "+15550100", "number" to "+15550100", "package" to "com.example.app",
     )
 
-    fun run(meta: StoreMeta, json: FlowJson): Result {
+    fun run(meta: StoreMeta, flow: FlowJson): Result {
+        val json = ScreenTexts.fill(flow, meta.setup.associate { it.id to "<setup:${it.id}>" })
         val placeholders = meta.setup.associate { Triple(it.target.kind, it.target.item, it.target.key) to "<setup:${it.id}>" }
         fun config(kind: String, id: String, config: JsonObject) = JsonObject(config.mapValues { (key, value) ->
             placeholders[Triple(kind, id, key)]?.let(::JsonPrimitive) ?: value
         })
-        val flow = Flow(
+        val sample = Flow(
             id = json.id, schemaVersion = json.schemaVersion, name = json.name, description = json.description,
             author = null, tags = json.tags, enabled = true, createdAt = 0L, updatedAt = 0L,
             triggers = json.triggers.map { t ->
@@ -84,7 +86,7 @@ object DryRun {
         val globals = json.globalVariables.associate { it.name to it.defaultValue }
         val result = runBlocking {
             FlowInterpreter(executors).execute(
-                flow,
+                sample,
                 globalVariables = globals,
                 triggerVariables = SAMPLE_TRIGGER,
                 onStep = { r: StepReport -> steps += "${"  ".repeat(r.depth)}${r.actionType} ${r.status}${r.note?.let { " ($it)" } ?: ""}" },

@@ -15,9 +15,11 @@
  */
 package com.nexflow.store.tools
 
+import com.nexflow.core.flowschema.BindingStatus
 import com.nexflow.core.flowschema.FlowCatalog
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.FlowSerializer
+import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.core.flowschema.StoreJson
@@ -43,6 +45,9 @@ class SubmissionBuilder(catalog: FlowCatalog) {
         val description: String,
         val tags: List<String>,
         val choices: Map<SetupField.Target, StoreExport.Choice> = emptyMap(),
+        /** For every text of the screen steps, what the author decided; see [StoreExport.ScreenText]. */
+        val screenChoices: Map<String, StoreExport.ScreenChoice> = emptyMap(),
+        val testedOn: StoreMeta.TestedOn? = null,
     )
 
     /**
@@ -56,11 +61,26 @@ class SubmissionBuilder(catalog: FlowCatalog) {
     fun build(export: FlowJson, draft: Draft): Built {
         val submission = StoreExport.fromExport(
             prepare(export), draft.slug, draft.language, draft.choices, draft.title, draft.description, draft.tags,
+            draft.screenChoices, draft.testedOn,
         )
         val report = validator.check(draft.slug, submission.meta, submission.flow)
         val dry = if (report.ok) DryRun.run(submission.meta, submission.flow) else null
-        val problems = report.problems + listOfNotNull(dry?.takeIf { !it.ok }?.let { "dry run: ${it.message}" })
+        val problems = authoring(export, draft) + report.problems + listOfNotNull(dry?.takeIf { !it.ok }?.let { "dry run: ${it.message}" })
         return Built(submission, problems, report.risks)
+    }
+
+    /** What the finished submission can no longer show, because making it took it out. */
+    private fun authoring(export: FlowJson, draft: Draft): List<String> = buildList {
+        export.actions.filter { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }.forEach {
+            add("step ${it.order + 1} (${it.type}): choose what it acts on first")
+        }
+        ScreenTexts.texts(export).filter { it.value !in draft.screenChoices }.forEach {
+            add("\"${it.value}\": decide whether this text on screen may be public")
+        }
+        val removed = draft.screenChoices.filterValues { it.what == StoreExport.ScreenText.REMOVE }.keys
+        if (removed.isNotEmpty() && ScreenTexts.without(export, removed) == null) {
+            add("${removed.joinToString { "\"$it\"" }}: cannot be left out, a step would have nothing to find its place by")
+        }
     }
 
     /**
