@@ -221,6 +221,8 @@ internal fun StoreDetailContent(
 
             val risks = remember(entry.risks, state.flow) { riskLines(context, entry.risks, state.flow) }
             if (risks.isNotEmpty()) Section(stringResource(R.string.store_risks_title), risks)
+            remember(state.flow, state.meta, locale) { state.flow?.let { screenUse(context, it, state.meta, locale) } }
+                ?.let { ScreenUseSection(it) }
             if (state.missingPermissions.isNotEmpty()) {
                 Section(stringResource(R.string.store_permissions_title), state.missingPermissions)
             }
@@ -249,12 +251,12 @@ internal fun StoreDetailContent(
                             supportingContent = {
                                 Text(
                                     when {
-                                        value.isBlank() && field.optional -> stringResource(R.string.store_setup_optional)
+                                        value.isBlank() && !field.required -> stringResource(R.string.store_setup_optional)
                                         value.isBlank() -> stringResource(R.string.store_setup_empty)
                                         field.secret -> SECRET_MASK
                                         else -> value
                                     },
-                                    color = if (value.isBlank() && !field.optional) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (value.isBlank() && field.required) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
                         )
@@ -304,7 +306,7 @@ internal fun StoreDetailContent(
     if (field != null && state.flow != null) {
         ConfigDialog(
             title = setupLabel(field, locale),
-            fields = remember(field, state.flow) { setupInput(context, state.flow, field) },
+            fields = remember(field, state.flow) { setupInput(context, state.flow, field, locale) },
             initialValues = mapOf(field.target.key to state.setupValues[field.id].orEmpty()),
             // Setup values are typed in, never variables: the installer refuses `{{…}}` here.
             availableVariables = emptyList(),
@@ -334,8 +336,11 @@ internal fun setupLabel(field: SetupField, locale: Locale): String =
  * The editor's own input for the field the setup takes over (a Wi‑Fi picker for `ssid`, an app
  * picker for `package_name`), so the user fills it in exactly as when building a flow.
  */
-internal fun setupInput(context: Context, flow: FlowJson, field: SetupField): List<ConfigField> {
+internal fun setupInput(context: Context, flow: FlowJson, field: SetupField, locale: Locale): List<ConfigField> {
     val t = field.target
+    if (t.kind == SetupField.Target.SCREEN_TEXT) {
+        return listOf(ConfigField.TextInput(t.key, setupLabel(field, locale), hint = context.getString(R.string.store_setup_screen_text)))
+    }
     val type = when (t.kind) {
         "trigger" -> flow.triggers.find { it.id == t.item }?.type
         "condition" -> flow.conditions.find { it.id == t.item }?.type

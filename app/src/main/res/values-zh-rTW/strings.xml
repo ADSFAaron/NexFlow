@@ -1345,6 +1345,15 @@
     <string name="store_delete_body">這個流程建立了 %1$d 個沒有其他流程在用的變數：</string>
     <string name="store_delete_variables">一併刪除這些變數</string>
     <string name="store_setup_optional">選填，不填就用作者設定的預設值</string>
+    <string name="store_screen_title">它會操作你的畫面</string>
+    <string name="store_screen_separator">、</string>
+    <string name="store_screen_apps">會操作的 App：%1$s</string>
+    <string name="store_screen_settings">它會操作手機的「設定」，那裡可以改變手機的任何功能。啟用前請先看過每個步驟。</string>
+    <string name="store_screen_by_itself">啟用後會自己開始操作畫面，不會先問你。</string>
+    <string name="store_screen_not_found">這支手機上找不到：%1$s</string>
+    <string name="store_screen_tested_on">作者測試時用的手機：%1$s</string>
+    <string name="store_screen_other_language">你的手機語言是%1$s，這個流程要找的是%2$s的文字，可能會找不到。找不到時流程會停下來，不會改按別的地方。</string>
+    <string name="store_setup_screen_text">要和畫面上顯示的一模一樣</string>
     <plurals name="flows_upgraded_banner">
         <item quantity="other">已將 %d 個流程轉成新格式。舊版匯出的 .flow 檔無法再匯入，有留備份的話請重新匯出。</item>
     </plurals>

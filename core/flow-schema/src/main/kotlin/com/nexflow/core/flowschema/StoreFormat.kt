@@ -72,6 +72,9 @@ data class SetupField(
      */
     val optional: Boolean = false,
 ) {
+    /** A step cannot look for an empty text, so a [Target.SCREEN_TEXT] is needed whatever [optional] says. */
+    val required: Boolean get() = !optional || target.kind == Target.SCREEN_TEXT
+
     @Serializable
     data class Target(
         /** `trigger`, `condition`, `action` or [SCREEN_TEXT]. */

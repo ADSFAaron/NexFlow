@@ -1345,6 +1345,15 @@
     <string name="store_delete_body">このフローは、他のフローが使っていない変数を %1$d 個作成しました：</string>
     <string name="store_delete_variables">これらの変数も削除する</string>
     <string name="store_setup_optional">任意。空欄のままなら作成者の設定を使います</string>
+    <string name="store_screen_title">画面を操作します</string>
+    <string name="store_screen_separator">、</string>
+    <string name="store_screen_apps">操作するアプリ：%1$s</string>
+    <string name="store_screen_settings">端末の「設定」を操作します。設定では端末のあらゆる機能を変更できます。オンにする前に、各ステップを確認してください。</string>
+    <string name="store_screen_by_itself">オンにすると、確認なしで自動的に画面の操作を始めます。</string>
+    <string name="store_screen_not_found">この端末に見つかりません：%1$s</string>
+    <string name="store_screen_tested_on">作成者がテストした端末：%1$s</string>
+    <string name="store_screen_other_language">端末の言語は%1$sですが、このフローは%2$sの文字を探すため、見つからないことがあります。その場合は停止し、別の場所をタップすることはありません。</string>
+    <string name="store_setup_screen_text">画面の表示と完全に同じ文字</string>
     <plurals name="flows_upgraded_banner">
         <item quantity="other">%d 件のフローを新しい形式に変換しました。以前のバージョンでエクスポートした .flow ファイルはインポートできないため、バックアップは再度エクスポートしてください。</item>
     </plurals>
