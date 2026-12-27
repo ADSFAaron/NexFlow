@@ -38,6 +38,8 @@ import com.nexflow.permissions.PermissionSetup
 import com.nexflow.permissions.PermissionSetupManager
 import com.nexflow.permissions.PermissionSetupResult
 import com.nexflow.data.FlowExportDocument
+import com.nexflow.data.MenuOption
+import com.nexflow.data.withMenu
 import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.bindUiTap
 import com.nexflow.data.relaxWaitsMovedFrom
@@ -193,71 +195,9 @@ class FlowDetailViewModel @Inject constructor(
         copy(actions = sorted.mapIndexed { i, a -> a.copy(order = i) })
     }
 
-    /**
-     * Updates the SHOW_MENU action's title/options and synchronises the MENU_CASE
-     * markers that follow it (by position). Extra options append empty cases;
-     * removed options drop their case marker and any body actions up to the next case.
-     */
-    fun syncMenuBlock(showMenuId: String, newTitle: String, newOptions: List<String>) = edit {
-        val sorted = actions.sortedBy { it.order }.toMutableList()
-        val showMenuIdx = sorted.indexOfFirst { it.id == showMenuId }
-        if (showMenuIdx == -1) return@edit this
-
-        // Find matching END_MENU
-        var depth = 0
-        var endMenuIdx = -1
-        for (k in showMenuIdx until sorted.size) {
-            when (sorted[k].type) {
-                ActionType.SHOW_MENU -> depth++
-                ActionType.END_MENU -> { depth--; if (depth == 0) { endMenuIdx = k; break } }
-                else -> {}
-            }
-        }
-        if (endMenuIdx == -1) return@edit this
-
-        // Collect direct MENU_CASE indices (depth=1)
-        val caseStartIndices = mutableListOf<Int>()
-        depth = 0
-        for (k in showMenuIdx until endMenuIdx + 1) {
-            when (sorted[k].type) {
-                ActionType.SHOW_MENU -> depth++
-                ActionType.END_MENU -> depth--
-                ActionType.MENU_CASE -> if (depth == 1) caseStartIndices.add(k)
-                else -> {}
-            }
-        }
-
-        // Derive body ranges for each existing case
-        val caseBodyRanges = caseStartIndices.mapIndexed { i, startIdx ->
-            val bodyStart = startIdx + 1
-            val bodyEnd = if (i + 1 < caseStartIndices.size) caseStartIndices[i + 1] else endMenuIdx
-            bodyStart until bodyEnd
-        }
-
-        val optionsJson = kotlinx.serialization.json.Json.encodeToString(newOptions)
-        val updatedShowMenu = sorted[showMenuIdx].withTextFields(
-            mapOf("title" to newTitle, "options" to optionsJson),
-        )
-
-        // Build new block: for each new option reuse existing case (preserving body), add empty if new
-        val newBlock = mutableListOf<Action>()
-        newOptions.forEachIndexed { i, opt ->
-            val caseId = if (i < caseStartIndices.size) sorted[caseStartIndices[i]].id
-                         else java.util.UUID.randomUUID().toString()
-            newBlock += Action(caseId, ActionType.MENU_CASE, mapOf("option" to opt), 0, true)
-            if (i < caseBodyRanges.size) {
-                newBlock += sorted.subList(caseBodyRanges[i].first, caseBodyRanges[i].last)
-            }
-        }
-
-        val before = sorted.subList(0, showMenuIdx)
-        val endMenu = sorted[endMenuIdx]
-        val after = if (endMenuIdx + 1 < sorted.size) sorted.subList(endMenuIdx + 1, sorted.size) else emptyList()
-
-        val all = (before + updatedShowMenu + newBlock + endMenu + after)
-            .mapIndexed { i, a -> a.copy(order = i) }
-        copy(actions = all)
-    }
+    /** Saves the menu editor: the step itself and the branches under it (see [withMenu]). */
+    fun syncMenuBlock(showMenuId: String, title: String, options: List<MenuOption>) =
+        edit { withMenu(showMenuId, title, options) }
 
     fun updateAction(action: Action) = edit {
         copy(actions = actions.map { if (it.id == action.id) action else it })

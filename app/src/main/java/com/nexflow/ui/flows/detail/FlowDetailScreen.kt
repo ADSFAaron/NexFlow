@@ -108,6 +108,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.FlavorFeatures
 import com.nexflow.FlavorGates
 import com.nexflow.R
+import com.nexflow.data.menuOptions
 import com.nexflow.data.store.StoreUpdater
 import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.model.Action
@@ -1116,10 +1117,11 @@ private fun FlowDetailContent(
                     onConfirm = { title, options ->
                         val base = f.actions.size
                         val menuId = UUID.randomUUID().toString()
-                        val optionsJson = Json.encodeToString(options)
+                        val texts = options.map { it.text }
+                        val optionsJson = Json.encodeToString(texts)
                         val block = listOf(
                             Action(menuId, ActionType.SHOW_MENU, mapOf("title" to title, "options" to optionsJson), base, true),
-                        ) + options.mapIndexed { i, opt ->
+                        ) + texts.mapIndexed { i, opt ->
                             Action(UUID.randomUUID().toString(), ActionType.MENU_CASE, mapOf("option" to opt), base + 1 + i, true)
                         } + Action(UUID.randomUUID().toString(), ActionType.END_MENU, emptyMap(), base + 1 + options.size, true)
                         if (cfg.anchorId != null) vm.addActionsAfter(cfg.anchorId, block)
@@ -1197,9 +1199,7 @@ private fun FlowDetailContent(
                         onRecordTarget = recordTarget(action),
                     )
                     action.type == ActionType.SHOW_MENU -> {
-                        val currentOptions = runCatching {
-                            Json.decodeFromString<List<String>>(action.config["options"] ?: "[]")
-                        }.getOrElse { listOf("", "") }
+                        val currentOptions = action.menuOptions()
                         ShowMenuConfigDialog(
                             initialTitle = action.config["title"] ?: "",
                             initialOptions = currentOptions.ifEmpty { listOf("", "") },
