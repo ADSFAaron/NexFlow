@@ -100,6 +100,29 @@ class ConfigKeysTest {
         }
     }
 
+    @Test
+    fun `every preselected value is one the field can show`() {
+        val fields = TriggerType.entries.flatMap { it.info(context).fields } +
+            ConditionType.entries.flatMap { it.info(context).fields } +
+            ActionType.entries.flatMap { it.info(context).fields }
+        fields.forEach { field ->
+            when (field) {
+                is ConfigField.Dropdown ->
+                    assertTrue(field.options.any { it.first == field.default }, "${field.key}: ${field.default}")
+                is ConfigField.Slider ->
+                    assertTrue(field.default in field.min..field.max, "${field.key}: ${field.default}")
+                is ConfigField.UnitSlider -> listOf(
+                    field.defaultUnit to field.default,
+                    field.initialUnit to field.initial,
+                ).forEach { (unit, value) ->
+                    val def = field.units.single { it.id == unit }
+                    assertTrue(value in def.min..def.max, "${field.key}: $value $unit")
+                }
+                else -> Unit
+            }
+        }
+    }
+
     // ===== Conditions =====
 
     @TestFactory

@@ -129,7 +129,7 @@ fun TriggerType.info(context: Context): TriggerInfo = when (this) {
                 context.getString(R.string.cfg_info_note_label),
                 context.getString(R.string.cfg_info_battery_trigger_body),
             ),
-            ConfigField.Slider("level", context.getString(R.string.cfg_battery_level), 0, 100, "%"),
+            ConfigField.Slider("level", context.getString(R.string.cfg_battery_level), 0, 100, "%", default = 20),
             ConfigField.Dropdown("direction", context.getString(R.string.cfg_trigger_when), listOf(
                 "BELOW" to context.getString(R.string.opt_falls_below),
                 "ABOVE" to context.getString(R.string.opt_rises_above),
@@ -226,6 +226,7 @@ fun TriggerType.info(context: Context): TriggerInfo = when (this) {
                     "MEDIUM" to context.getString(R.string.opt_sens_medium),
                     "HIGH" to context.getString(R.string.opt_sens_high),
                 ),
+                default = "MEDIUM",
             ),
             ConfigField.InfoText(
                 "_shake_battery_info",
@@ -253,7 +254,7 @@ fun TriggerType.info(context: Context): TriggerInfo = when (this) {
             ConfigField.CurrentLocationButton(label = context.getString(R.string.cfg_use_current_location), latKey = "lat", lngKey = "lng"),
             ConfigField.TextInput("lat", context.getString(R.string.cfg_latitude), hint = "37.4219"),
             ConfigField.TextInput("lng", context.getString(R.string.cfg_longitude), hint = "-122.0840"),
-            ConfigField.Slider("radius_m", context.getString(R.string.cfg_radius), 50, 5000, "m"),
+            ConfigField.Slider("radius_m", context.getString(R.string.cfg_radius), 50, 5000, "m", default = 200),
             ConfigField.Dropdown("event", context.getString(R.string.cfg_event), listOf(
                 "ENTER" to context.getString(R.string.opt_entering_area),
                 "EXIT" to context.getString(R.string.opt_leaving_area),
