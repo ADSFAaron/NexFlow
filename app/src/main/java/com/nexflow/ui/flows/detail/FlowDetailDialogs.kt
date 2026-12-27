@@ -207,7 +207,9 @@ internal fun ShowMenuConfigDialog(
         ),
     ) { mutableStateOf(initialOptions.indices.toList()) }
 
-    val isValid = options.value.size >= 2 && options.value.all { it.isNotBlank() }
+    // A run picks the branch by its text, so two alike would always open the first.
+    val texts = options.value.map { it.trim() }
+    val isValid = texts.size >= 2 && texts.all { it.isNotBlank() } && texts.distinct().size == texts.size
 
     val titleFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -238,7 +240,9 @@ internal fun ShowMenuConfigDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val duplicateNote: @Composable () -> Unit = { Text(stringResource(R.string.fd_menu_duplicate)) }
                 options.value.forEachIndexed { idx, opt ->
+                    val repeated = opt.isNotBlank() && texts.count { it == opt.trim() } > 1
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -251,6 +255,8 @@ internal fun ShowMenuConfigDialog(
                                 options.value = updated
                             },
                             label = { Text(stringResource(R.string.fd_option_n, idx + 1)) },
+                            isError = repeated,
+                            supportingText = duplicateNote.takeIf { repeated },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )

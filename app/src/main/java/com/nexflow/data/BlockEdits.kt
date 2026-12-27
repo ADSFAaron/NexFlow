@@ -116,8 +116,34 @@ private fun Flow.blockProblems(): Set<Pair<String, BlockStructure.Kind>> {
         .toSet()
 }
 
-/** Whether [after] broke something about the blocks that was whole in this flow. */
-internal fun Flow.breaksBlocks(after: Flow): Boolean = (after.blockProblems() - blockProblems()).isNotEmpty()
+/** Which menu each branch row belongs to. */
+private fun Flow.branchMenus(): Map<String, String> {
+    val sorted = ordered()
+    val blocks = sorted.blocks()
+    return sorted.indices.filter { sorted[it].type == ActionType.MENU_CASE }
+        .mapNotNull { i -> blocks.openerOf(i)?.let { sorted[i].id to sorted[it].id } }
+        .toMap()
+}
+
+/**
+ * Whether [after] broke something about the blocks that was whole in this flow. A branch moved
+ * into another menu counts: that menu does not list it, so its steps would never run.
+ */
+internal fun Flow.breaksBlocks(after: Flow): Boolean {
+    val menus = after.branchMenus()
+    return branchMenus().any { (case, menu) -> menus[case] != menu } ||
+        (after.blockProblems() - blockProblems()).isNotEmpty()
+}
+
+/** Whether [step] is a menu branch taking a name another branch of its menu already has. */
+internal fun Flow.duplicatesOption(step: Action): Boolean {
+    if (step.type != ActionType.MENU_CASE) return false
+    val sorted = ordered()
+    val blocks = sorted.blocks()
+    val menu = blocks.openerOf(sorted.indexOfFirst { it.id == step.id }) ?: return false
+    return blocks.dividersOf(menu).map(sorted::get)
+        .any { it.id != step.id && it.config["option"] == step.config["option"] }
+}
 
 /**
  * Replaces one step with [step]. A menu branch is picked by its text, so renaming one from its

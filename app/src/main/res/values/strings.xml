@@ -128,6 +128,7 @@
     <string name="fd_prompt_title">Prompt / title</string>
     <string name="fd_menu_title_placeholder">Choose a payment method</string>
     <string name="fd_menu_options">Menu options</string>
+    <string name="fd_menu_duplicate">Options need different names</string>
     <string name="fd_new_variable">New Variable</string>
     <string name="fd_edit_variable">Edit Variable</string>
     <string name="fd_var_name_taken">A variable with this name already exists</string>

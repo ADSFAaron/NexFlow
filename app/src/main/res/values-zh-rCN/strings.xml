@@ -125,6 +125,7 @@
     <string name="fd_prompt_title">提示／标题</string>
     <string name="fd_menu_title_placeholder">选择支付方式</string>
     <string name="fd_menu_options">菜单选项</string>
+    <string name="fd_menu_duplicate">选项名称不能重复</string>
     <string name="fd_new_variable">新建变量</string>
     <string name="fd_edit_variable">编辑变量</string>
     <string name="fd_var_name_taken">已存在同名变量</string>

@@ -125,6 +125,7 @@
     <string name="fd_prompt_title">プロンプト／タイトル</string>
     <string name="fd_menu_title_placeholder">支払い方法を選択</string>
     <string name="fd_menu_options">メニューの選択肢</string>
+    <string name="fd_menu_duplicate">同じ名前の選択肢は使えません</string>
     <string name="fd_new_variable">新しい変数</string>
     <string name="fd_edit_variable">変数を編集</string>
     <string name="fd_var_name_taken">同じ名前の変数が既に存在します</string>

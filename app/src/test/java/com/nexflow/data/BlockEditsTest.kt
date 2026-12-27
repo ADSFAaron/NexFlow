@@ -122,6 +122,34 @@ class BlockEditsTest {
     }
 
     @Test
+    fun `a branch may not take another's name`() {
+        val menu = step("SHOW_MENU", 0, mapOf("title" to "Pick", "options" to """["one","two"]"""))
+        val first = step("MENU_CASE#1", 1, mapOf("option" to "one"))
+        val second = step("MENU_CASE#2", 2, mapOf("option" to "two"))
+        val before = flow().copy(actions = listOf(menu, first, second, step("END_MENU", 3)))
+
+        assertTrue(before.duplicatesOption(second.withTextFields(mapOf("option" to "one"))))
+        assertFalse(before.duplicatesOption(second.withTextFields(mapOf("option" to "two"))))
+        assertFalse(before.duplicatesOption(second.withTextFields(mapOf("option" to "three"))))
+    }
+
+    @Test
+    fun `a branch row stays with its menu`() {
+        val before = flow(
+            "SHOW_MENU#1", "MENU_CASE#1", "a", "MENU_CASE#2", "END_MENU#1", "SHOW_MENU#2", "MENU_CASE#3", "END_MENU#2",
+        )
+        // The first menu would list an option it no longer has, and the second would never offer it.
+        val moved = flow(
+            "SHOW_MENU#1", "MENU_CASE#1", "a", "END_MENU#1", "SHOW_MENU#2", "MENU_CASE#3", "MENU_CASE#2", "END_MENU#2",
+        )
+        assertTrue(before.breaksBlocks(moved))
+        val swapped = flow(
+            "SHOW_MENU#1", "MENU_CASE#2", "MENU_CASE#1", "a", "END_MENU#1", "SHOW_MENU#2", "MENU_CASE#3", "END_MENU#2",
+        )
+        assertFalse(before.breaksBlocks(swapped))
+    }
+
+    @Test
     fun `an already broken flow can still be rearranged and mended`() {
         val broken = flow("IF_BLOCK", "a", "b")
         assertFalse(broken.breaksBlocks(flow("IF_BLOCK", "b", "a")))

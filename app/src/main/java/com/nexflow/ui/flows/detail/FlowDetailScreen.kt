@@ -109,6 +109,7 @@ import com.nexflow.FlavorFeatures
 import com.nexflow.FlavorGates
 import com.nexflow.R
 import com.nexflow.data.canDelete
+import com.nexflow.data.duplicatesOption
 import com.nexflow.data.menuOptions
 import com.nexflow.data.offersStep
 import com.nexflow.data.store.StoreUpdater
@@ -1238,7 +1239,14 @@ private fun FlowDetailContent(
                         availableVariables = flowVariables,
                         onConfirm = { values ->
                             val fields = if (isScreenStep) ScreenGestures.complete(action.type.name, values) else values
-                            vm.updateAction(action.withTextFields(fields))
+                            val updated = action.withTextFields(fields)
+                            if (f.duplicatesOption(updated)) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(resources.getString(R.string.fd_menu_duplicate))
+                                }
+                            } else {
+                                vm.updateAction(updated)
+                            }
                             pendingConfig = null
                         },
                         onDismiss = { pendingConfig = null },
