@@ -107,6 +107,31 @@ class StickyTriggerTest {
         assertEquals(1, events.size)
     }
 
+    private fun battery(level: Int, charging: Boolean) = battery(level).putExtra(
+        BatteryManager.EXTRA_STATUS,
+        if (charging) BatteryManager.BATTERY_STATUS_CHARGING else BatteryManager.BATTERY_STATUS_DISCHARGING,
+    )
+
+    private fun crossingsFired(chargingChoice: String?, whileCharging: Boolean): Int {
+        events.clear()
+        broadcast(battery(50, whileCharging))
+        val config = mapOf("level" to "20", "direction" to "BELOW") +
+            listOfNotNull(chargingChoice?.let { "charging" to it })
+        observe(BatteryTriggerHandler(context), TriggerType.BATTERY, config)
+        broadcast(battery(15, whileCharging))
+        return events.size
+    }
+
+    @Test
+    fun batteryChargingChoice_limitsWhenItFires() {
+        assertEquals(1, crossingsFired("CHARGING", whileCharging = true))
+        assertEquals(0, crossingsFired("CHARGING", whileCharging = false))
+        assertEquals(0, crossingsFired("DISCHARGING", whileCharging = true))
+        assertEquals(1, crossingsFired("DISCHARGING", whileCharging = false))
+        assertEquals(1, crossingsFired("ANY", whileCharging = true))
+        assertEquals(1, crossingsFired(null, whileCharging = false))
+    }
+
     @Test
     fun wifiAlreadyConnected_doesNotFire_butConnectingDoes() {
         broadcast(wifi(true))

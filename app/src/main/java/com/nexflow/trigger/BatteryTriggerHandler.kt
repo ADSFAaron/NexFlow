@@ -46,6 +46,7 @@ class BatteryTriggerHandler @Inject constructor(
     override fun observe(trigger: Trigger): Flow<TriggerEvent> = callbackFlow {
         val threshold = trigger.config["level"]?.toIntOrNull() ?: 20
         val direction = trigger.config["direction"] ?: "BELOW"
+        val chargingChoice = trigger.config["charging"]?.uppercase()
         var lastTriggered = false
 
         val receiver = object : BroadcastReceiver() {
@@ -66,10 +67,17 @@ class BatteryTriggerHandler @Inject constructor(
                     return
                 }
                 // Only fire on the leading edge (not → condition met)
-                if (conditionMet && !lastTriggered) {
-                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                        status == BatteryManager.BATTERY_STATUS_FULL
+                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+                val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL
+                // Narrows a crossing rather than being part of it: plugging in and out while
+                // already past the threshold is not the level dropping again.
+                val chargingMatches = when (chargingChoice) {
+                    "CHARGING" -> charging
+                    "DISCHARGING" -> !charging
+                    else -> true
+                }
+                if (conditionMet && !lastTriggered && chargingMatches) {
                     trySend(
                         TriggerEvent(
                             triggerId = trigger.id,
