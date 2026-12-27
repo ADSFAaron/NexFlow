@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.TravelExplore
@@ -62,7 +63,7 @@ enum class TriggerCategory(@param:StringRes val labelRes: Int) {
 
 val TriggerType.category: TriggerCategory
     get() = when (this) {
-        TriggerType.MANUAL -> TriggerCategory.MANUAL
+        TriggerType.MANUAL, TriggerType.SHARE -> TriggerCategory.MANUAL
 
         TriggerType.TIME -> TriggerCategory.TIME
 
@@ -99,6 +100,9 @@ private fun matchModeField(context: Context) = ConfigField.Dropdown(
 fun TriggerType.info(context: Context): TriggerInfo = when (this) {
     TriggerType.MANUAL -> TriggerInfo(
         context.getString(R.string.trg_manual_label), Icons.Outlined.TouchApp, context.getString(R.string.trg_manual_desc), emptyList(),
+    )
+    TriggerType.SHARE -> TriggerInfo(
+        context.getString(R.string.trg_share_label), Icons.Outlined.Share, context.getString(R.string.trg_share_desc), emptyList(),
     )
     TriggerType.TIME -> TriggerInfo(
         context.getString(R.string.trg_time_label), Icons.Outlined.Schedule, context.getString(R.string.trg_time_desc),
@@ -275,6 +279,7 @@ private fun connectEventLabel(context: Context, value: String?): String = contex
 
 fun TriggerType.configSummary(context: Context, config: Map<String, String>): String = when (this) {
     TriggerType.MANUAL -> context.getString(R.string.sum_tap_to_run)
+    TriggerType.SHARE -> context.getString(R.string.sum_share_text)
     TriggerType.TIME -> buildString {
         val t = config["time"]?.takeIf { it.isNotBlank() } ?: "?"
         val r = config["repeat"] ?: "DAILY"

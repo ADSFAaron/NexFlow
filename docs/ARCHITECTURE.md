@@ -111,6 +111,14 @@ core/flow-schema ◄── core/automation ◄──┐
 文字問題多兩件事：離開畫面不算取消（`hide`，草稿留在 bridge，回來接著打），逾時算的是「沒有輸入」的時間。
 輸入面板固定顯示流程名稱：匯入的流程可以自訂提示文字，使用者要看得出是誰在問。
 
+### 分享給流程（`share/`）
+
+別的 App「分享 → NexFlow」進到 `ShareReceiveActivity`。對外只有 `ShareTargetAlias`，預設停用，
+`ShareDispatch`（在 `NexFlowApplication` 觀察已啟用的流程）只在有流程用 `SHARE` 觸發器時打開它。
+收到東西不會執行任何流程：面板列出可接收的流程，使用者點了才跑，同一個視窗接著當提問的 host（`RunHostActivity`，
+與桌面捷徑共用）。`SHARE` 觸發器本身不監聽任何東西；分享的內容以 `{{trigger.text}}` 等變數帶進那一次執行。
+App 內按「執行」有分享觸發器的流程時，用同一個面板填內容。
+
 ### 選單（`ui/common/ExpressiveMenu.kt`）
 
 專案裡所有選單都走這個檔，不直接寫 Material 的 `DropdownMenu`。用法：

@@ -262,6 +262,14 @@
         }
       }
     },
+    "SHARE": {
+      "since": "1.10.0",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "keys": {}
+    },
     "SMS_RECEIVED": {
       "since": "1.7.1",
       "flavors": [

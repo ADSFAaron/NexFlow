@@ -86,6 +86,7 @@
               "NOTIFICATION_RECEIVED",
               "SCREEN",
               "SHAKE",
+              "SHARE",
               "SMS_RECEIVED",
               "TIME",
               "WIFI"
@@ -409,6 +410,24 @@
                       "type": "string"
                     }
                   }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SHARE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
                 }
               }
             }

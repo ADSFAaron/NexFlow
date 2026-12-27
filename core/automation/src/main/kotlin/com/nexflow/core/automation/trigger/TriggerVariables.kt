@@ -89,6 +89,9 @@ object TriggerVariables {
     /** TIME: the scheduled `HH:mm` that fired. */
     const val TIME = "time"
 
+    /** SHARE: the first web address in what was shared, empty when there is none. */
+    const val URL = "url"
+
     /** Keys the engine fills in for every trigger, whatever its type. */
     val COMMON: List<String> = listOf(TYPE, TIMESTAMP)
 
@@ -113,5 +116,6 @@ object TriggerVariables {
         TriggerType.SHAKE -> emptyList()
         TriggerType.AMBIENT_LIGHT -> listOf(LUX)
         TriggerType.MANUAL -> emptyList()
+        TriggerType.SHARE -> listOf(TEXT, URL, TITLE)
     }
 }

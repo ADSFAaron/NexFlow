@@ -19,7 +19,10 @@ import android.app.Application
 import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.service.ExecutionJournal
+import com.nexflow.share.ShareDispatch
+import dagger.Lazy
 import com.nexflow.prefs.BackupPrefs
 import com.nexflow.work.BackupReminderWorker
 import com.nexflow.work.LogPrunerWorker
@@ -37,6 +40,8 @@ class NexFlowApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var executionJournal: ExecutionJournal
+    @Inject lateinit var flowRepository: Lazy<FlowRepository>
+    @Inject lateinit var shareDispatch: ShareDispatch
 
     private val startup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -50,6 +55,16 @@ class NexFlowApplication : Application(), Configuration.Provider {
         NotificationChannels.create(this)
         LogPrunerWorker.schedule(this)
         BackupReminderWorker.schedule(this, BackupPrefs.reminder(this), keepExisting = true)
+        // Here rather than in the engine: sharing works with automation switched off.
+        startup.launch {
+            try {
+                flowRepository.get().observeEnabled().collect(shareDispatch::sync)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("NexFlowApplication", "Could not keep the share target in step", error)
+            }
+        }
         startup.launch {
             try {
                 executionJournal.reconcile()

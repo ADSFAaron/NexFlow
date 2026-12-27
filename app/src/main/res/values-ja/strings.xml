@@ -1489,4 +1489,15 @@
     </plurals>
     <string name="logmsg_ask_no_variable">回答を保存する変数が指定されていません</string>
     <string name="logmsg_ask_global_variable">回答はこのフローの変数にのみ保存できます（%1$s は使えません）</string>
+    <string name="trg_share_label">NexFlow に共有</string>
+    <string name="trg_share_desc">他のアプリから共有したテキストや URL で実行</string>
+    <string name="sum_share_text">共有されたテキストや URL</string>
+    <string name="share_sheet_title">フローに渡す</string>
+    <string name="share_pick_flow">実行</string>
+    <plurals name="share_truncated">
+        <item quantity="other">長すぎるため、先頭の %1$d 文字だけを使います</item>
+    </plurals>
+    <string name="share_no_flows">共有を受け取れる有効なフローがありません</string>
+    <string name="share_flow_busy">「%1$s」は実行中です</string>
+    <string name="share_flow_skipped">「%1$s」は条件を満たさないため実行されませんでした</string>
 </resources>

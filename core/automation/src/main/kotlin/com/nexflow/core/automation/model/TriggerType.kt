@@ -32,4 +32,5 @@ enum class TriggerType {
     SHAKE,
     AMBIENT_LIGHT,
     MANUAL,
+    SHARE,
 }

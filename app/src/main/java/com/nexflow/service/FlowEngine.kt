@@ -125,8 +125,11 @@ class FlowEngine @Inject constructor(
      */
     val runningFlows: StateFlow<List<RunningFlow>> = _runningFlows.asStateFlow()
 
-    fun requestUserRun(flowId: String, debug: RunDebugOptions = RunDebugOptions()): Boolean =
-        FlowExecutionService.runFlow(context, flowId, debug = debug)
+    fun requestUserRun(
+        flowId: String,
+        debug: RunDebugOptions = RunDebugOptions(),
+        triggerVariables: Map<String, String> = emptyMap(),
+    ): Boolean = FlowExecutionService.runFlow(context, flowId, triggerVariables = triggerVariables, debug = debug)
 
     fun stopAllRuns() {
         val jobs = synchronized(runningLock) { activeRuns.values.map { it.job } }
@@ -334,7 +337,7 @@ class FlowEngine @Inject constructor(
             val startMs = System.currentTimeMillis()
             val outcome = (try {
                 if (run.control != null) {
-                    executionJournal?.begin(run, startMs, triggerVariables["trigger.type"] ?: "MANUAL", mask)
+                    executionJournal?.begin(run, startMs, triggerVariables[TriggerVariables.TYPE] ?: TriggerType.MANUAL.name, mask)
                 }
                 scheduledExecution(run, triggerVariables, onActionStart, steps, mask)
             } catch (e: CancellationException) {
@@ -412,7 +415,14 @@ class FlowEngine @Inject constructor(
         }
         val typedGlobals = if (needsTypedOutputs) globalVariableRepository.observeAll().first() else null
         val globals = typedGlobals?.associate { it.name to it.currentValue } ?: globalVariableRepository.currentValues()
-        val triggerValues = defaultTriggerVariables() + suppliedTriggerValues
+        // A flow that takes shared content still reads its variables when run some other way
+        // (shortcut, widget): they are empty then, not left as literal placeholders.
+        val shareDefaults = if (flow.triggers.any { it.type == TriggerType.SHARE }) {
+            TriggerVariables.keysFor(TriggerType.SHARE).associateWith { "" }
+        } else {
+            emptyMap()
+        }
+        val triggerValues = shareDefaults + defaultTriggerVariables() + suppliedTriggerValues
         // Evaluate after queue admission, against the values the actions will see.
         val gate = conditionGate.evaluate(flow.conditions, conditionVariables(flow, globals, triggerValues))
         if (gate is ConditionResult.Unsatisfied) {

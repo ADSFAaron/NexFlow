@@ -30,6 +30,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.MainActivity
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -180,12 +181,17 @@ class FlowExecutionService : Service() {
                 // Manual runs are allowed while the master switch is off, but the service must
                 // not linger afterwards — see StopWhenIdle for why that is not a plain stopSelf().
                 serveOnce {
+                    var outcome = RunEnd.RAN
                     try {
-                        flowEngine.runNow(flowId, triggerVariables, triggerId, debug = debug)
+                        outcome = when (flowEngine.runNow(flowId, triggerVariables, triggerId, debug = debug)) {
+                            null -> RunEnd.NOT_STARTED
+                            ExecutionStatus.SKIPPED -> RunEnd.SKIPPED
+                            else -> RunEnd.RAN
+                        }
                     } finally {
                         // Always report the end of the run, however it ended: the shortcut host
                         // window waits on this to dismiss itself.
-                        runToken?.let { _runFinished.tryEmit(it) }
+                        runToken?.let { _runFinished.tryEmit(FinishedRun(it, outcome)) }
                     }
                 }
             } else {
@@ -309,6 +315,19 @@ class FlowExecutionService : Service() {
         addAction(R.drawable.ic_notification, getString(label), pending)
     }
 
+    /** How the run behind a [runFlow] token ended, as far as its host needs to know. */
+    enum class RunEnd {
+        RAN,
+
+        /** Held back by the flow's conditions, or cancelled by the user at a question. */
+        SKIPPED,
+
+        /** The flow was already running, or no longer exists. */
+        NOT_STARTED,
+    }
+
+    data class FinishedRun(val token: String, val end: RunEnd)
+
     companion object {
         /** How long the running set must hold still before the notification is re-posted. */
         private const val NOTIFICATION_SETTLE_MS = 250L
@@ -355,10 +374,10 @@ class FlowExecutionService : Service() {
 
         // Replays recent tokens: a caller that starts a run and only then begins collecting
         // must not miss the completion of a flow that finished in the meantime.
-        private val _runFinished = MutableSharedFlow<String>(replay = 8)
+        private val _runFinished = MutableSharedFlow<FinishedRun>(replay = 8)
 
         /** Emits the [EXTRA_RUN_TOKEN] of each finished run. */
-        val runFinished: SharedFlow<String> = _runFinished.asSharedFlow()
+        val runFinished: SharedFlow<FinishedRun> = _runFinished.asSharedFlow()
 
         fun start(context: Context) {
             // On Android 12+ a foreground service cannot always be started from the background

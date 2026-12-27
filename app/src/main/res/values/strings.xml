@@ -1538,4 +1538,16 @@
     </plurals>
     <string name="logmsg_ask_no_variable">No variable to store the answer in</string>
     <string name="logmsg_ask_global_variable">The answer can only go into a variable of this flow, not %1$s</string>
+    <string name="trg_share_label">Share to NexFlow</string>
+    <string name="trg_share_desc">Run with text or a link shared from another app</string>
+    <string name="sum_share_text">Shared text or link</string>
+    <string name="share_sheet_title">Send to a flow</string>
+    <string name="share_pick_flow">Run</string>
+    <plurals name="share_truncated">
+        <item quantity="one">Too long: only the first %1$d character is kept</item>
+        <item quantity="other">Too long: only the first %1$d characters are kept</item>
+    </plurals>
+    <string name="share_no_flows">No enabled flow takes shared content</string>
+    <string name="share_flow_busy">“%1$s” is already running</string>
+    <string name="share_flow_skipped">“%1$s” did not run: its conditions are not met</string>
 </resources>
