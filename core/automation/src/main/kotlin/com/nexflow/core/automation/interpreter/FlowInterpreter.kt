@@ -343,7 +343,7 @@ class FlowInterpreter(
                     }
 
                     // UI writes "variable_name"; older flows and MacroDroid imports may use "name"
-                    val name = action.config["variable_name"] ?: action.config["name"]
+                    val name = (action.config["variable_name"] ?: action.config["name"])?.takeIf { it.isNotBlank() }
                         ?: return fail(LogText.of("set_var_no_name"))
                     val template = action.config["value"] ?: ""
                     val interpolated = interpolate(template, variables)

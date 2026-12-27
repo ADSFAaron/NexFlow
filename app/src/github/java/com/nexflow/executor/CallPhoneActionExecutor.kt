@@ -33,7 +33,8 @@ class CallPhoneActionExecutor @Inject constructor(
     override val supportedType = ActionType.CALL_PHONE
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
-        val number = action.config["number"]?.trim()?.takeIf { it.isNotBlank() }
+        // Without a digit there is nothing to dial; the dialer rejects it where the run can't see.
+        val number = action.config["number"]?.trim()?.takeIf { it.any(Char::isDigit) }
             ?: return ActionResult.Failure(LogText.of("call_no_number"))
 
         return runCatching {

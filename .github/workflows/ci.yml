@@ -62,6 +62,7 @@ jobs:
           ./gradlew :app:testPlayDebugUnitTest
           --tests '*ImportViewModelTest'
           --tests '*AiCatalogTest'
+          --tests '*HostileConfigTest'
 
       # Renders the @PreviewTest composables in app/src/screenshotTest and diffs them against
       # the PNGs in app/src/screenshotTestDefaultGithubDebug/reference. Layoutlib renders

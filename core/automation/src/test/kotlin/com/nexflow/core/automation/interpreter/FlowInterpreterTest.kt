@@ -501,4 +501,15 @@ class FlowInterpreterTest {
         assertEquals(InterpreterResult.Success, result)
         assertEquals(listOf("x", "x", "z"), ran)
     }
+
+    @Test
+    fun `set variable with a blank name fails instead of setting nothing`() = runTest {
+        for (name in listOf("", "  ")) {
+            val step = action(ActionType.SET_VARIABLE, 0, mapOf("variable_name" to name, "value" to "1"))
+
+            val result = interpreter().execute(flow(listOf(step)))
+
+            assertEquals(LogText.of("set_var_no_name"), (result as? InterpreterResult.Failure)?.message)
+        }
+    }
 }
