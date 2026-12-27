@@ -165,6 +165,9 @@ class StoreSubmitScreenTextsTest {
         val vm = viewModel()
         vm.publishRest()
         vm.setTextChoice("HomeWiFi", ScreenText.ASK)
+        // Nothing is suggested: a stock wording would be published by whoever skips over it.
+        assertEquals("", vm.text("HomeWiFi").label)
+        assertFalse(vm.state.value.canContinue)
         vm.setTextLabel("HomeWiFi", " ")
         assertFalse(vm.state.value.canContinue)
 
@@ -310,7 +313,8 @@ class StoreSubmitScreenTextsTest {
 
         rule.onNodeWithText("網路和網際網路, 網際網路, 已連線, 分享").performScrollTo()
         rule.onNodeWithText(str(R.string.store_submit_try_again)).performScrollTo()
-        rule.onNodeWithText("Tap target").performScrollTo()
+        rule.onNodeWithText(str(R.string.store_verb_tap)).performScrollTo()
+        rule.onNodeWithText("Tap target").assertDoesNotExist()
         rule.onNodeWithText("HomeWiFi", substring = true).assertDoesNotExist()
     }
 }

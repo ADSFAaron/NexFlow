@@ -241,10 +241,11 @@ class StoreSubmitTest {
     }
 
     @Test
-    fun `an app this phone does not have falls back to the key, and the author can still reword it`() {
+    fun `an app this phone does not have falls back to the name of the setting, and the author can still reword it`() {
         val vm = viewModel(saveFlowOpening("com.not.installed"))
         val field = vm.state.value.fields.single()
-        assertEquals("Package name", field.label)
+        assertEquals(fieldTitle(context, field.candidate).field, field.label)
+        assertTrue("not the key it is stored under", field.label != "Package name")
 
         vm.setLabel(field.candidate.target, "Which music app?")
         vm.review()
@@ -259,13 +260,13 @@ class StoreSubmitTest {
             com.nexflow.core.flowschema.StoreExport.Candidate("trigger", "t", key, value, "WIFI", secretByDefault = false)
         val known: (String) -> String? = { "Spotify" }
 
-        assertEquals("Spotify", StoreSubmitViewModel.defaultLabelFor(candidate("package_name", "com.spotify.music"), known))
-        assertEquals("Ssid", StoreSubmitViewModel.defaultLabelFor(candidate("ssid", "Home"), known))
-        assertEquals("Package name", StoreSubmitViewModel.defaultLabelFor(candidate("package_name", "x")) { null })
+        assertEquals("Spotify", StoreSubmitViewModel.defaultLabelFor(candidate("package_name", "com.spotify.music"), "App", known))
+        assertEquals("Network", StoreSubmitViewModel.defaultLabelFor(candidate("ssid", "Home"), "Network", known))
+        assertEquals("App", StoreSubmitViewModel.defaultLabelFor(candidate("package_name", "x"), "App") { null })
         assertEquals(
             "a long app name is cut like any label",
             StoreSubmitViewModel.MAX_LABEL,
-            StoreSubmitViewModel.defaultLabelFor(candidate("package_name", "x")) { "A".repeat(200) }.length,
+            StoreSubmitViewModel.defaultLabelFor(candidate("package_name", "x"), "App") { "A".repeat(200) }.length,
         )
     }
 

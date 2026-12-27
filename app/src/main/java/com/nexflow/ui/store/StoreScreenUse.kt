@@ -37,6 +37,8 @@ import java.util.Locale
  * never be done, and this says the rest.
  */
 internal data class ScreenUse(
+    /** The kinds of thing it does there that act for the user ("Tap", "Type text"). */
+    val does: List<String>,
     /** The apps it acts in, by the name they have on this phone. */
     val apps: List<String>,
     /** The ones this phone does not have, or does not show to NexFlow, by package name. */
@@ -48,6 +50,27 @@ internal data class ScreenUse(
     /** This phone's language and the author's, when the words on screen will not be the same. */
     val otherLanguage: Pair<String, String>?,
 )
+
+/** The risky screen steps, said as what they do: the editor's own "Tap target" means nothing to someone installing. */
+private val SCREEN_VERBS = mapOf(
+    "UI_TAP" to R.string.store_verb_tap,
+    "UI_LONG_PRESS" to R.string.store_verb_long_press,
+    "UI_SET_TEXT" to R.string.store_verb_type,
+    "UI_SET_CHECKED" to R.string.store_verb_switch,
+    "UI_GESTURE" to R.string.store_verb_gesture,
+)
+
+internal fun isScreenVerb(type: String): Boolean = type in SCREEN_VERBS
+
+/** Each risky kind of step, in words for someone who has not seen the editor. */
+internal fun riskLabels(context: Context, risks: List<String>): List<String> =
+    risks.map { type -> SCREEN_VERBS[type]?.let(context::getString) ?: actionLabels(context, listOf(type)).single() }
+
+/** How to answer a setup field that stands for a text on screen: where to read it off, when that is one app. */
+internal fun screenTextHint(context: Context, use: ScreenUse?): String =
+    use?.takeIf { it.notFound.isEmpty() }?.apps?.singleOrNull()
+        ?.let { context.getString(R.string.store_setup_screen_where, it) }
+        ?: context.getString(R.string.store_setup_screen_text)
 
 /** Null for a flow that does not look at the screen. [phone] is the language other apps show; this phone's when null. */
 internal fun screenUse(
@@ -64,6 +87,7 @@ internal fun screenUse(
     val tested = meta?.testedOn
     val written = tested?.let { Locale.forLanguageTag(it.language) }
     return ScreenUse(
+        does = flow.actions.map { it.type }.distinct().mapNotNull(SCREEN_VERBS::get).map(context::getString),
         apps = names.values.filterNotNull().distinct(),
         notFound = names.filterValues { it == null }.keys.map { it.onOneLine() },
         settings = packages.any(ScreenApps::isSettings),
@@ -104,6 +128,7 @@ internal fun ScreenUseSection(use: ScreenUse) {
     val separator = stringResource(R.string.store_screen_separator)
     SettingsGroup(title = stringResource(R.string.store_screen_title)) {
         fact(R.string.store_screen_apps, use.apps.joinToString(separator))
+        fact(R.string.store_screen_does, use.does.joinToString(separator))
         if (use.notFound.isNotEmpty()) {
             item { shapes ->
                 NoticeItem(shapes, stringResource(R.string.store_screen_not_found, use.notFound.joinToString(separator)), error = true)

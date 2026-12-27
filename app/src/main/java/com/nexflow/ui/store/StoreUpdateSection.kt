@@ -40,6 +40,8 @@ internal fun UpdateSection(
     state: StoreDetailState,
     storeVersion: Int,
     locale: Locale,
+    /** See [screenTextHint]. */
+    screenHint: String,
     onEditField: (fieldId: String) -> Unit,
     onUpdate: (flowId: String) -> Unit,
 ) {
@@ -60,7 +62,7 @@ internal fun UpdateSection(
                     summary = if (copy.newFields.isEmpty()) null else stringResource(R.string.store_update_new_fields),
                 )
             }
-            copy.newFields.forEach { field -> setupItem(field, state.setupValues[field.id].orEmpty(), locale) { onEditField(field.id) } }
+            copy.newFields.forEach { field -> setupItem(field, state.setupValues[field.id].orEmpty(), locale, screenHint) { onEditField(field.id) } }
             if (updates.size > 1) {
                 item { shapes ->
                     SettingsItem(

@@ -121,7 +121,7 @@ class StoreUpdaterTest {
         assertEquals(1, db.storeInstallDao().findBySlug("home-notes").size)
         val record = db.storeInstallDao().find(id)!!
         assertEquals(2, record.version)
-        assertEquals("the old version is kept for restore", 1, StoreUpdater.previousVersion(record))
+        assertEquals("the update can be undone", StoreUpdater.Restorable.UNDO, StoreUpdater.restorable(record))
         assertEquals("a second update must see the first one as unmodified", false, updater.isModified(id))
     }
 
@@ -216,7 +216,7 @@ class StoreUpdaterTest {
         val record = db.storeInstallDao().find(id)!!
         assertEquals(1, record.version)
         assertEquals("a restored flow counts as unmodified, so it can be updated again", false, updater.isModified(id))
-        assertEquals("restoring again goes forward", 2, StoreUpdater.previousVersion(record))
+        assertEquals("restoring again goes forward", StoreUpdater.Restorable.REDO, StoreUpdater.restorable(record))
 
         assertEquals(StoreUpdater.RestoreResult.Restored(id, 2), updater.restore(id))
         assertEquals("two", flows.getById(id)!!.actions.single().config["message"])

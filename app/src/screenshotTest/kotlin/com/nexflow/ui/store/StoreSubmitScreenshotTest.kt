@@ -31,17 +31,18 @@ import com.nexflow.ui.theme.NexFlowTheme
  * are the intro, the public-issue notice and the problem lines, which is where a translation
  * would clip.
  */
-private fun field(kind: String, key: String, value: String, type: String, ask: Boolean = true, secret: Boolean = false) = SubmitField(
+private fun field(kind: String, key: String, value: String, type: String, label: String, ask: Boolean = true, secret: Boolean = false) = SubmitField(
     StoreExport.Candidate(kind, "i-$key", key, value, type, secretByDefault = secret),
     askInstaller = ask,
     secret = secret,
     decided = true,
+    label = label,
 )
 
 private val fields = listOf(
-    field("trigger", "ssid", "Aaron-Home-5G", "WIFI"),
-    field("action", "headers", "Authorization: Bearer sk-live-123456", "HTTP_REQUEST", secret = true),
-    field("action", "number", "+886912345678", "SEND_SMS"),
+    field("trigger", "ssid", "Example-Home-5G", "WIFI", "Name of your Wi-Fi"),
+    field("action", "headers", "Authorization: Bearer sk-live-123456", "HTTP_REQUEST", "API key", secret = true),
+    field("action", "number", "+886912345678", "SEND_SMS", "Phone number"),
 )
 
 private val base = StoreSubmitState(
@@ -60,8 +61,8 @@ private val submission = StoreExport.Submission(
         StoreMeta.serializer(),
         """{"slug":"home-arrival","version":1,"languages":{"en":{"title":"Home arrival","description":"Tells someone I am home when my phone joins the Wi-Fi."}},
             "tags":["home","wifi"],"tested_on":{"language":"en","android":"16","brand":"Example"},
-            "setup":[{"id":"ssid","target":{"kind":"trigger","item":"t1","key":"ssid"},"label":{"en":"Ssid"}},
-                     {"id":"headers","target":{"kind":"action","item":"a1","key":"headers"},"label":{"en":"Headers"},"secret":true}]}""",
+            "setup":[{"id":"ssid","target":{"kind":"trigger","item":"t1","key":"ssid"},"label":{"en":"Name of your Wi-Fi"}},
+                     {"id":"headers","target":{"kind":"action","item":"a1","key":"headers"},"label":{"en":"API key"},"secret":true}]}""",
     ),
     flow = FlowSerializer.decode(
         """{"schema_version":2,"id":"11111111-1111-4111-8111-111111111111","name":"n","description":"","tags":[],

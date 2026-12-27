@@ -140,6 +140,8 @@ internal fun StoreDetailContent(
     var confirmAgain by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
+    val use = remember(state.flow, state.meta, locale) { state.flow?.let { screenUse(context, it, state.meta, locale) } }
+    val screenHint = screenTextHint(context, use)
     val install = { if (installedCopies > 0) confirmAgain = true else onInstall() }
     // The button is always in reach, what came of pressing it is said at the top.
     LaunchedEffect(state.notice, state.installError) {
@@ -243,18 +245,21 @@ internal fun StoreDetailContent(
                 state = state,
                 storeVersion = entry.version,
                 locale = locale,
+                screenHint = screenHint,
                 onEditField = { editing = it },
                 onUpdate = onUpdate,
             )
 
-            val risks = remember(entry.risks, state.flow) { riskLines(context, entry.risks, state.flow) }
+            // What it does on screen is said below, next to the apps it does it in.
+            val risks = remember(entry.risks, state.flow, use) {
+                riskLines(context, entry.risks.filterNot { use != null && isScreenVerb(it) }, state.flow)
+            }
             SettingsGroup(title = stringResource(R.string.store_risks_title)) {
                 risks.forEach { (icon, line) ->
                     item { shapes -> SettingsItem(shapes, title = line, leading = { Icon(icon, contentDescription = null) }) }
                 }
             }
-            remember(state.flow, state.meta, locale) { state.flow?.let { screenUse(context, it, state.meta, locale) } }
-                ?.let { ScreenUseSection(it) }
+            use?.let { ScreenUseSection(it) }
             SettingsGroup(title = stringResource(R.string.store_permissions_title)) {
                 state.missingPermissions.forEach { permission ->
                     item { shapes ->
@@ -274,7 +279,7 @@ internal fun StoreDetailContent(
                 modifier = if (fields.isEmpty()) GroupGap else Modifier,
             ) {
                 fields.forEach { field ->
-                    setupItem(field, state.setupValues[field.id].orEmpty(), locale) { editing = field.id }
+                    setupItem(field, state.setupValues[field.id].orEmpty(), locale, screenHint) { editing = field.id }
                 }
                 if (another) {
                     item { shapes ->
@@ -320,7 +325,7 @@ internal fun StoreDetailContent(
     if (field != null && state.flow != null) {
         ConfigDialog(
             title = setupLabel(field, locale),
-            fields = remember(field, state.flow) { setupInput(context, state.flow, field, locale) },
+            fields = remember(field, state.flow, screenHint) { setupInput(context, state.flow, field, locale, screenHint) },
             initialValues = mapOf(field.target.key to state.setupValues[field.id].orEmpty()),
             // Setup values are typed in, never variables: the installer refuses `{{…}}` here.
             availableVariables = emptyList(),
@@ -374,7 +379,13 @@ private fun installLabel(state: StoreDetailState, installedCopies: Int): String 
 }
 
 /** One thing the installer fills in: what is asked, and the answer so far. Tapping it opens the editor's own input. */
-internal fun SettingsGroupScope.setupItem(field: SetupField, value: String, locale: Locale, onClick: () -> Unit) = item { shapes ->
+internal fun SettingsGroupScope.setupItem(
+    field: SetupField,
+    value: String,
+    locale: Locale,
+    screenHint: String,
+    onClick: () -> Unit,
+) = item { shapes ->
     SettingsItem(
         shapes = shapes,
         title = setupLabel(field, locale),
@@ -382,6 +393,8 @@ internal fun SettingsGroupScope.setupItem(field: SetupField, value: String, loca
             Text(
                 when {
                     value.isBlank() && !field.required -> stringResource(R.string.store_setup_optional)
+                    // "Not filled in" does not help with what to fill in, and this one is not on a list anywhere.
+                    value.isBlank() && field.target.kind == SetupField.Target.SCREEN_TEXT -> screenHint
                     value.isBlank() -> stringResource(R.string.store_setup_empty)
                     field.secret -> SECRET_MASK
                     else -> value
@@ -403,10 +416,16 @@ internal fun setupLabel(field: SetupField, locale: Locale): String =
  * The editor's own input for the field the setup takes over (a Wi‑Fi picker for `ssid`, an app
  * picker for `package_name`), so the user fills it in exactly as when building a flow.
  */
-internal fun setupInput(context: Context, flow: FlowJson, field: SetupField, locale: Locale): List<ConfigField> {
+internal fun setupInput(
+    context: Context,
+    flow: FlowJson,
+    field: SetupField,
+    locale: Locale,
+    screenHint: String,
+): List<ConfigField> {
     val t = field.target
     if (t.kind == SetupField.Target.SCREEN_TEXT) {
-        return listOf(ConfigField.TextInput(t.key, setupLabel(field, locale), hint = context.getString(R.string.store_setup_screen_text)))
+        return listOf(ConfigField.TextInput(t.key, setupLabel(field, locale), hint = screenHint))
     }
     val type = when (t.kind) {
         "trigger" -> flow.triggers.find { it.id == t.item }?.type
@@ -437,7 +456,7 @@ internal fun setupInput(context: Context, flow: FlowJson, field: SetupField, loc
 /** What the flow does that the user should know before installing: risky steps, and where it sends data. */
 private fun riskLines(context: Context, risks: List<String>, flow: FlowJson?): List<Pair<ImageVector, String>> {
     val icons = risks.map { type -> runCatching { ActionType.valueOf(type).info(context).icon }.getOrDefault(Icons.Outlined.Warning) }
-    val labels = icons.zip(actionLabels(context, risks))
+    val labels = icons.zip(riskLabels(context, risks))
     val hosts = flow?.actions.orEmpty().mapNotNull { action ->
         fun url(key: String) = (action.config[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
         // Each read by the parser that will be given the address; when the host is not certain, all of it is shown.

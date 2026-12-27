@@ -380,9 +380,22 @@ private fun FieldsStep(
 }
 
 /** What the installer is asked, and whether their answer is hidden: the same two tiles for a value and for a text. */
-internal fun SettingsGroupScope.questionItems(label: String, onLabel: (String) -> Unit, secret: Boolean, onSecret: (Boolean) -> Unit) {
+internal fun SettingsGroupScope.questionItems(
+    label: String,
+    onLabel: (String) -> Unit,
+    secret: Boolean,
+    onSecret: (Boolean) -> Unit,
+    /** An example question, for a value the app cannot name by itself. */
+    example: Int? = null,
+) {
     item { shapes ->
-        SettingsTextFieldItem(shapes, value = label, onValueChange = onLabel, label = stringResource(R.string.store_submit_label))
+        SettingsTextFieldItem(
+            shapes,
+            value = label,
+            onValueChange = onLabel,
+            label = stringResource(R.string.store_submit_label),
+            supporting = example?.let { { Text(stringResource(it)) } },
+        )
     }
     item { shapes ->
         SettingsSwitchItem(shapes, title = stringResource(R.string.store_submit_secret), checked = secret, onCheckedChange = onSecret)
@@ -552,7 +565,7 @@ private fun ReviewStep(state: StoreSubmitState, onSaveFile: () -> Unit) {
         }
         fact(R.string.store_submit_slug, meta.slug)
         fact(R.string.store_submit_review_tags, meta.tags.joinToString(separator))
-        fact(R.string.store_risks_title, actionLabels(context, built.risks).joinToString(separator))
+        fact(R.string.store_risks_title, riskLabels(context, built.risks).joinToString(separator))
         fact(R.string.store_submit_apps, state.apps.joinToString(separator))
         fact(R.string.store_submit_texts_title, texts.joinToString(separator))
         item { shapes ->

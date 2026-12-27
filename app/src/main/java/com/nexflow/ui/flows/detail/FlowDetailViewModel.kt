@@ -330,9 +330,9 @@ class FlowDetailViewModel @Inject constructor(
             .map { rows -> rows.find { it.flowId == flowId } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** The store version "restore" would go back to, or null when there is nothing to restore. */
-    val restorableVersion: StateFlow<Int?> = storeInstall
-        .map { install -> install?.let(StoreUpdater::previousVersion) }
+    /** Whether the last store update can be undone, or an undone one put back; null when neither. */
+    val restorable: StateFlow<StoreUpdater.Restorable?> = storeInstall
+        .map { install -> install?.let(StoreUpdater::restorable) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** `malicious` or `broken` once the store withdrew this flow, for the banner on its page. */
