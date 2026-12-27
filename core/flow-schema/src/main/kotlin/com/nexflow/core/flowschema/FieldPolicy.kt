@@ -73,7 +73,8 @@ object FieldPolicy {
         "days", "direction", "duration", "duration_unit", "duration_value", "end", "event", "expression",
         "extra_dim", "fresh_start", "json_path", "keyword", "level", "match_field", "match_mode", "message",
         "method", "mode", "option", "options", "radius_m", "repeat", "sensitivity", "start", "state",
-        "stream", "tap_action", "target", "text", "threshold_lux", "time", "title", "value", "volume_percent",
+        "source", "rotate", "crop", "crop_ratio", "max_edge", "position", "text_size", "format", "quality",
+        "accept", "stream", "tap_action", "target", "text", "threshold_lux", "time", "title", "value", "volume_percent",
     )
 
     fun isPersonal(key: String): Boolean = key in PERSONAL

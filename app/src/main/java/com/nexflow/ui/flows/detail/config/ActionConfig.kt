@@ -15,6 +15,9 @@
  */
 package com.nexflow.ui.flows.detail.config
 
+import androidx.compose.material.icons.outlined.Crop
+import com.nexflow.executor.SaveImageActionExecutor
+import com.nexflow.executor.ImageEditActionExecutor
 import android.content.Context
 import android.media.AudioManager
 import androidx.annotation.StringRes
@@ -113,7 +116,7 @@ val ActionType.category: ActionCategory
         ActionType.OPEN_APP, ActionType.LAUNCH_SHORTCUT, ActionType.MEDIA_PLAY_PAUSE, ActionType.SHARE,
         -> ActionCategory.APPS_MEDIA
 
-        ActionType.WRITE_FILE, ActionType.CLIPBOARD_COPY,
+        ActionType.WRITE_FILE, ActionType.CLIPBOARD_COPY, ActionType.IMAGE_EDIT, ActionType.SAVE_IMAGE,
         -> ActionCategory.FILES_DATA
     }
 
@@ -543,6 +546,53 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
             ConfigField.TextInput(AskInputActionExecutor.KEY_OUTPUT, context.getString(R.string.cfg_ask_variable), hint = "answer"),
         ),
     )
+    ActionType.IMAGE_EDIT -> ActionInfo(
+        context.getString(R.string.act_image_edit_label), Icons.Outlined.Crop, context.getString(R.string.act_image_edit_desc),
+        listOf(
+            ConfigField.TextInput(ImageEditActionExecutor.KEY_SOURCE, context.getString(R.string.cfg_image_source), hint = "{{trigger.image}}"),
+            ConfigField.Dropdown(
+                ImageEditActionExecutor.KEY_ROTATE, context.getString(R.string.cfg_image_rotate),
+                listOf("0", "90", "180", "270").map { it to "$it°" },
+            ),
+            ConfigField.Dropdown(
+                ImageEditActionExecutor.KEY_CROP, context.getString(R.string.cfg_image_crop),
+                listOf(ImageEditActionExecutor.CROP_NONE to context.getString(R.string.opt_crop_none)) +
+                    listOf("1:1", "4:3", "3:4", "16:9", "9:16").map { it to it } +
+                    (ImageEditActionExecutor.CROP_CUSTOM to context.getString(R.string.opt_crop_custom)),
+            ),
+            ConfigField.TextInput(
+                ImageEditActionExecutor.KEY_CROP_RATIO, context.getString(R.string.cfg_image_crop_ratio), hint = "2:1",
+                showWhenKey = ImageEditActionExecutor.KEY_CROP, showWhenValue = ImageEditActionExecutor.CROP_CUSTOM,
+            ),
+            ConfigField.TextInput(ImageEditActionExecutor.KEY_MAX_EDGE, context.getString(R.string.cfg_image_max_edge), hint = "1920"),
+            ConfigField.TextInput(ImageEditActionExecutor.KEY_TEXT, context.getString(R.string.cfg_image_text), multiline = true),
+            ConfigField.Dropdown(
+                ImageEditActionExecutor.KEY_POSITION, context.getString(R.string.cfg_image_position), listOf(
+                    "BOTTOM_RIGHT" to context.getString(R.string.opt_pos_bottom_right),
+                    "BOTTOM_LEFT" to context.getString(R.string.opt_pos_bottom_left),
+                    "TOP_RIGHT" to context.getString(R.string.opt_pos_top_right),
+                    "TOP_LEFT" to context.getString(R.string.opt_pos_top_left),
+                    "CENTER" to context.getString(R.string.opt_pos_center),
+                ),
+            ),
+            ConfigField.Slider(ImageEditActionExecutor.KEY_TEXT_SIZE, context.getString(R.string.cfg_image_text_size), 1, 20, "%"),
+            ConfigField.TextInput(ImageEditActionExecutor.KEY_OUTPUT, context.getString(R.string.cfg_image_output), hint = "edited"),
+        ),
+    )
+    ActionType.SAVE_IMAGE -> ActionInfo(
+        context.getString(R.string.act_save_image_label), Icons.Outlined.SaveAlt, context.getString(R.string.act_save_image_desc),
+        listOf(
+            ConfigField.TextInput(ImageEditActionExecutor.KEY_SOURCE, context.getString(R.string.cfg_image_source), hint = "{{trigger.image}}"),
+            ConfigField.Dropdown(
+                SaveImageActionExecutor.KEY_FORMAT, context.getString(R.string.cfg_image_format), listOf(
+                    SaveImageActionExecutor.FORMAT_JPEG to "JPEG",
+                    SaveImageActionExecutor.FORMAT_PNG to "PNG",
+                    SaveImageActionExecutor.FORMAT_WEBP to "WebP",
+                ),
+            ),
+            ConfigField.Slider(SaveImageActionExecutor.KEY_QUALITY, context.getString(R.string.cfg_image_quality), 1, 100, "%"),
+        ),
+    )
     ActionType.SHOW_MENU -> ActionInfo(
         context.getString(R.string.act_show_menu_label), Icons.Outlined.List, context.getString(R.string.act_show_menu_desc),
         listOf(
@@ -653,6 +703,10 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
     ActionType.END_REPEAT -> context.getString(R.string.sum_closes_repeat)
     ActionType.ASK_INPUT -> config["title"]?.takeIf { it.isNotBlank() }
         ?: context.getString(R.string.act_ask_input_label)
+    ActionType.IMAGE_EDIT -> config[ImageEditActionExecutor.KEY_OUTPUT]?.takeIf { it.isNotBlank() }?.let { "→ {{$it}}" }
+        ?: context.getString(R.string.act_image_edit_label)
+    ActionType.SAVE_IMAGE -> config[SaveImageActionExecutor.KEY_FORMAT]?.takeIf { it.isNotBlank() }
+        ?: SaveImageActionExecutor.FORMAT_JPEG
     ActionType.SHOW_MENU -> config["title"]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.sum_choose_option)
     ActionType.MENU_CASE -> config["option"]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.sum_option)
     ActionType.END_MENU -> context.getString(R.string.sum_closes_menu)

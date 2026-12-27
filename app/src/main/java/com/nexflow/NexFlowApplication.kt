@@ -15,6 +15,7 @@
  */
 package com.nexflow
 
+import com.nexflow.image.FlowImages
 import android.app.Application
 import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
@@ -71,6 +72,7 @@ class NexFlowApplication : Application(), Configuration.Provider {
                 // Image templates arrived only through flowpack imports, which no longer exist.
                 File(filesDir, "flow_assets").deleteRecursively()
                 File(cacheDir, "flow_imports").deleteRecursively()
+                FlowImages(this@NexFlowApplication).sweep()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

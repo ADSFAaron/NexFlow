@@ -427,7 +427,11 @@
                 "config": {
                   "type": "object",
                   "additionalProperties": false,
-                  "properties": {}
+                  "properties": {
+                    "accept": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -802,6 +806,7 @@
               "END_REPEAT",
               "HTTP_REQUEST",
               "IF_BLOCK",
+              "IMAGE_EDIT",
               "LAUNCH_SHORTCUT",
               "MEDIA_PLAY_PAUSE",
               "MENU_CASE",
@@ -809,6 +814,7 @@
               "OPEN_APP",
               "OPEN_URL",
               "REPEAT_BLOCK",
+              "SAVE_IMAGE",
               "SCREENSHOT",
               "SEND_SMS",
               "SET_VARIABLE",
@@ -1202,6 +1208,54 @@
             "if": {
               "properties": {
                 "type": {
+                  "const": "IMAGE_EDIT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "crop": {
+                      "type": "string"
+                    },
+                    "crop_ratio": {
+                      "type": "string"
+                    },
+                    "max_edge": {
+                      "type": "string"
+                    },
+                    "output_variable": {
+                      "type": "string"
+                    },
+                    "position": {
+                      "type": "string"
+                    },
+                    "rotate": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "text_size": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
                   "const": "LAUNCH_SHORTCUT"
                 }
               }
@@ -1378,6 +1432,36 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "SAVE_IMAGE"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "format": {
+                      "type": "string"
+                    },
+                    "quality": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    },
+                    "source": {
+                      "type": "string"
                     }
                   }
                 }

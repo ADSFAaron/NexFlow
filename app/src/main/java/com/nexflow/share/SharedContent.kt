@@ -15,6 +15,8 @@
  */
 package com.nexflow.share
 
+import androidx.core.content.IntentCompat
+import android.net.Uri
 import android.content.Intent
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.trigger.TriggerVariables
@@ -28,18 +30,41 @@ private const val MAX_URL = 8_192
 /** A single character class, so matching cannot backtrack however hostile the text is. */
 private val WEB_ADDRESS = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
 
-/** Text another app sent, cut to size. Everything in it is chosen by that app. */
+/** What a share trigger takes. A flow with no choice stored takes text. */
+enum class ShareKind {
+    TEXT,
+    IMAGE,
+    ;
+
+    companion object {
+        const val CONFIG_KEY = "accept"
+        fun of(value: String?): ShareKind = if (value == IMAGE.name) IMAGE else TEXT
+    }
+}
+
+/**
+ * Text or a picture another app sent. Everything in it is chosen by that app.
+ *
+ * @param image where to read the picture from; it still has to be imported
+ *   ([com.nexflow.image.FlowImages.import], which also decides whether it may be read at all).
+ */
 data class SharedContent(
     val text: String,
     val title: String = "",
     val truncated: Boolean = false,
+    val image: Uri? = null,
 ) {
     companion object {
-        /** @return null when [intent] is not a share of text, or carries none. */
+        /** @return null when [intent] is not a share of text or of one picture, or carries none. */
         fun from(intent: Intent?): SharedContent? {
             if (intent?.action != Intent.ACTION_SEND) return null
-            if (intent.type?.startsWith("text/") != true) return null
+            val picture = intent.type?.startsWith("image/") == true
+            if (!picture && intent.type?.startsWith("text/") != true) return null
             return try {
+                if (picture) {
+                    val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                    return uri?.let { SharedContent(text = "", image = it) }
+                }
                 val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
                 if (text.isNullOrBlank()) return null
                 val title = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)
@@ -67,10 +92,11 @@ fun firstWebAddress(text: String): String {
 }
 
 /** The `{{trigger.x}}` values for a run started from a share, using the text as the user left it. */
-fun shareVariables(text: String, title: String): Map<String, String> = mapOf(
+fun shareVariables(text: String, title: String, image: String = ""): Map<String, String> = mapOf(
     TriggerVariables.TYPE to TriggerType.SHARE.name,
     TriggerVariables.TIMESTAMP to System.currentTimeMillis().toString(),
     TriggerVariables.TEXT to text,
     TriggerVariables.URL to firstWebAddress(text),
     TriggerVariables.TITLE to title,
+    TriggerVariables.IMAGE to image,
 )

@@ -92,6 +92,9 @@ object TriggerVariables {
     /** SHARE: the first web address in what was shared, empty when there is none. */
     const val URL = "url"
 
+    /** SHARE: the shared picture, as the path of a temporary file the image steps can read. */
+    const val IMAGE = "image"
+
     /** Keys the engine fills in for every trigger, whatever its type. */
     val COMMON: List<String> = listOf(TYPE, TIMESTAMP)
 
@@ -116,6 +119,6 @@ object TriggerVariables {
         TriggerType.SHAKE -> emptyList()
         TriggerType.AMBIENT_LIGHT -> listOf(LUX)
         TriggerType.MANUAL -> emptyList()
-        TriggerType.SHARE -> listOf(TEXT, URL, TITLE)
+        TriggerType.SHARE -> listOf(TEXT, URL, TITLE, IMAGE)
     }
 }

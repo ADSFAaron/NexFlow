@@ -216,6 +216,19 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The same for pictures, enabled only while a flow takes a shared picture. -->
+        <activity-alias
+            android:name=".share.ShareImageTargetAlias"
+            android:targetActivity=".share.ShareReceiveActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Re-schedule TIME alarms as exact ones the moment the user grants
              "Alarms & reminders". Not exported: the system sends this broadcast directly. -->
         <receiver

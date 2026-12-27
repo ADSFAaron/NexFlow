@@ -15,6 +15,8 @@
  */
 package com.nexflow.di
 
+import com.nexflow.executor.SaveImageActionExecutor
+import com.nexflow.executor.ImageEditActionExecutor
 import com.nexflow.condition.BatteryLevelConditionEvaluator
 import com.nexflow.condition.BluetoothConnectedConditionEvaluator
 import com.nexflow.condition.ChargingConditionEvaluator
@@ -195,6 +197,12 @@ abstract class ExecutionModule {
 
     @Binds @IntoSet
     abstract fun bindAskInput(impl: AskInputActionExecutor): ActionExecutor
+
+    @Binds @IntoSet
+    abstract fun bindImageEdit(impl: ImageEditActionExecutor): ActionExecutor
+
+    @Binds @IntoSet
+    abstract fun bindSaveImage(impl: SaveImageActionExecutor): ActionExecutor
 
     // ----- ConditionEvaluators -----
     // Flow-level constraints ("only if…"), evaluated by FlowEngine before any action runs.

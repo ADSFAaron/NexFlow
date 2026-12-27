@@ -298,15 +298,15 @@ object FlowDraftMapper {
         return errors
     }
 
-    /** ASK_INPUT only fills a variable of the running flow. */
+    /** ASK_INPUT and IMAGE_EDIT only fill a variable of the running flow. */
     private fun validateAnswerTargets(actions: List<ActionJson>): List<String> =
         actions.withIndex()
-            .filter { (_, a) -> a.type == "ASK_INPUT" }
+            .filter { (_, a) -> a.type == "ASK_INPUT" || a.type == "IMAGE_EDIT" }
             .mapNotNull { (i, a) ->
                 val target = (a.config["output_variable"] as? JsonPrimitive)?.contentOrNull?.trim()
                 when {
                     target.isNullOrEmpty() ->
-                        "actions[$i].config.output_variable: required, it names the variable that receives the answer."
+                        "actions[$i].config.output_variable: required, it names the variable that receives the result."
                     target.startsWith(FlowInterpreter.GLOBAL_PREFIX) ->
                         "actions[$i].config.output_variable: must be a plain flow variable, not \"$target\"."
                     else -> null

@@ -31,6 +31,27 @@ private fun SharePreview(truncated: Boolean, flows: List<Flow>) {
     }
 }
 
+/** A picture flow run from the app, before a picture is chosen: its tile cannot be tapped yet. */
+@PreviewTest
+@LocaleThemePreviews
+@Composable
+fun ShareSheetPickImage() {
+    NexFlowTheme(dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            ShareSheetContent(
+                text = "",
+                truncated = false,
+                flows = listOf(flow("a", "Add my watermark")),
+                onTextChange = {},
+                onPick = {},
+                showText = false,
+                onPickImage = {},
+                canRun = false,
+            )
+        }
+    }
+}
+
 @PreviewTest
 @LocaleThemePreviews
 @Composable

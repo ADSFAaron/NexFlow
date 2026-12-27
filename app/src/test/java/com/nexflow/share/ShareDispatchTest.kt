@@ -25,7 +25,7 @@ class ShareDispatchTest {
 
     private fun state(): Int = context.packageManager.getComponentEnabledSetting(alias)
 
-    private fun flow(enabled: Boolean, type: TriggerType) = Flow(
+    private fun flow(enabled: Boolean, type: TriggerType, accept: String? = null) = Flow(
         id = "f-${type.name}-$enabled",
         schemaVersion = 2,
         name = "test",
@@ -35,7 +35,7 @@ class ShareDispatchTest {
         enabled = enabled,
         createdAt = 0L,
         updatedAt = 0L,
-        triggers = listOf(Trigger(id = "t1", type = type, config = emptyMap())),
+        triggers = listOf(Trigger(id = "t1", type = type, config = accept?.let { mapOf("accept" to it) }.orEmpty())),
         triggerLogic = TriggerLogic.ANY,
         conditions = emptyList(),
         actions = emptyList(),
@@ -69,6 +69,26 @@ class ShareDispatchTest {
 
         dispatch.sync(emptyList())
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state())
+    }
+
+    @Test
+    fun `text and pictures are offered separately`() {
+        val imageAlias = ComponentName(context, "com.nexflow.share.ShareImageTargetAlias")
+        fun imageState() = context.packageManager.getComponentEnabledSetting(imageAlias)
+
+        dispatch.sync(listOf(flow(enabled = true, type = TriggerType.SHARE, accept = "IMAGE")))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, imageState())
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state())
+        val share = Intent(Intent.ACTION_SEND).setType("image/jpeg").setPackage(context.packageName)
+        assertEquals(
+            listOf("com.nexflow.share.ShareImageTargetAlias"),
+            context.packageManager.queryIntentActivities(share, PackageManager.MATCH_DEFAULT_ONLY)
+                .map { it.activityInfo.name },
+        )
+
+        dispatch.sync(listOf(flow(enabled = true, type = TriggerType.SHARE)))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, imageState())
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state())
     }
 
     @Test
