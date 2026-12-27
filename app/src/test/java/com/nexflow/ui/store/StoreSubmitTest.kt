@@ -17,6 +17,7 @@ package com.nexflow.ui.store
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
@@ -40,8 +41,10 @@ import com.nexflow.data.repository.FlowRepositoryImpl
 import com.nexflow.data.repository.GlobalVariableRepositoryImpl
 import com.nexflow.data.store.StoreSecrets
 import com.nexflow.data.toDomain
+import com.nexflow.service.FlowRecorder
 import com.nexflow.testing.decodeV1
 import com.nexflow.ui.flows.detail.config.info
+import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -316,6 +319,7 @@ class StoreSubmitTest {
     fun `starting values come from the flow and the phone's language`() {
         assertEquals("home-wi-fi-ringer", StoreSubmitViewModel.slugFrom("  Home Wi-Fi ringer! "))
         assertEquals("", StoreSubmitViewModel.slugFrom("到家"))
+        assertEquals("a date is no name to be stuck with", "", StoreSubmitViewModel.slugFrom("錄製 2026/12/27 上午10:41"))
         assertEquals(listOf("sleep", "night-mode"), StoreNames.tags("Sleep, night mode, ,sleep").valid)
         assertEquals("zh-TW", StoreSubmitViewModel.languageFor(Locale.forLanguageTag("zh-TW")))
         assertEquals("zh-CN", StoreSubmitViewModel.languageFor(Locale.forLanguageTag("zh-CN")))
@@ -625,6 +629,52 @@ class StoreSubmitTest {
     }
 
     @Test
+    fun `a recording nobody has named starts with no title and no store name`() {
+        val unnamed = viewModel(saveFlow(FlowRecorder.defaultName(context, Date()))).state.value
+        assertEquals("", unnamed.title)
+        assertEquals("", unnamed.slug)
+
+        // Named by its author, even if it begins the same way.
+        val named = FlowRecorder.defaultName(context, Date()) + " at home"
+        assertEquals(named, viewModel(saveFlow(named)).state.value.title)
+    }
+
+    @Test
+    fun `a store name or tags sent as typed are not repeated under the field`() {
+        val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "ok-name", title = "T", tags = "home, wifi")
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        rule.onNodeWithText(text(R.string.store_submit_slug_preview, "ok-name")).assertDoesNotExist()
+        rule.onNodeWithText(text(R.string.store_submit_tags_preview, "home, wifi")).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the language is one tile that opens a menu of the four`() {
+        val chosen = mutableListOf<String>()
+        val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, language = "zh-TW")
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}, onLanguage = { chosen += it }) }
+
+        rule.onNodeWithText("日本語").assertDoesNotExist()
+        rule.onNodeWithText("繁體中文").performScrollTo().performClick()
+        rule.onNodeWithText("日本語").performClick()
+        assertEquals(listOf("ja"), chosen)
+        rule.onNodeWithText("日本語").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the review shows the title, description and store name that go public`() {
+        val vm = viewModel(saveFlow())
+        vm.setTitle("My title")
+        vm.setDescription("What it is for")
+        vm.setSlug("my-name")
+        vm.review()
+        val state = vm.state.value
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+
+        listOf("My title", "What it is for", "my-name").forEach { rule.onNodeWithText(it).assertExists() }
+    }
+
+    @Test
     fun `a missing title is named before a missing slug`() {
         val state = StoreSubmitState(loaded = true, step = SubmitStep.DETAILS, slug = "", title = " ")
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
@@ -649,7 +699,7 @@ class StoreSubmitTest {
             StoreSubmitContent(state, onBack = {}, onNext = {}, onCopyAndOpen = { opened++ }, onSaveFile = { saved++ })
         }
         rule.onNodeWithText(text(R.string.store_submit_review_ok)).assertExists()
-        rule.onNodeWithText(text(R.string.store_submit_copy_open)).performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.store_submit_copy_open)).assertIsDisplayed().performClick()
         rule.onNodeWithText(text(R.string.store_submit_save_file)).performScrollTo().performClick()
         assertEquals(1, opened)
         assertEquals(1, saved)

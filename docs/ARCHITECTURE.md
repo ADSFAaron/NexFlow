@@ -93,6 +93,13 @@ core/flow-schema ◄── core/automation ◄──┐
 | `di/` | Hilt module：`ExecutionModule`（trigger／executor／condition 的註冊總表）、`DatabaseModule`、`RepositoryModule`、`NetworkModule`、`StoreModule` |
 | `ui/` | Compose 畫面，一個功能一個子 package（`flows/`、`flows/detail/`、`logs/`、`settings/`、`store/`、`ai/`、`update/`…）；導覽在 `ui/navigation/AppNavigation.kt`；畫面搭配 `*ViewModel` |
 
+### 分組頁面與表單（`ui/common/SettingsList.kt`）
+
+設定、關於、紀錄、投稿精靈這類頁面都由 `SettingsGroup` 組成：一組圓角磚，形狀由位置決定，條件列照樣寫 `if (…) item { … }`。
+一般列用 `SettingsItem`（整列就是按鈕，不要在列裡再放按鈕），開關用 `SettingsSwitchItem`，單選用 `SettingsRadioItem`，
+**直接在頁面上輸入文字用 `SettingsTextFieldItem`**，不要放 `OutlinedTextField`：外框輸入框疊在這種頁面上會像另一個 App。
+說明文字放在欄位的 `supporting` 裡，或整組的 `footer`。對話框裡的輸入框不受此限。
+
 ### 選單（`ui/common/ExpressiveMenu.kt`）
 
 專案裡所有選單都走這個檔，不直接寫 Material 的 `DropdownMenu`。用法：
