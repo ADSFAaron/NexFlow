@@ -1198,6 +1198,12 @@
     <string name="logmsg_tts_timeout">文字转语音太久没有响应，已放弃</string>
     <string name="logmsg_tts_interrupted">朗读被其他语音打断</string>
     <string name="logmsg_steps_not_done">有步骤没有做到，请看这次的详细记录</string>
+    <string name="logmsg_trigger_no_sensor">这部手机没有所需的传感器，这个触发器不会触发</string>
+    <string name="logmsg_trigger_no_location">没有定位权限，地理围栏没有启用</string>
+    <string name="logmsg_trigger_bad_place">地理围栏没有填写位置</string>
+    <string name="logmsg_trigger_geofence_failed">地理围栏设置失败：%1$s</string>
+    <string name="logmsg_trigger_no_permission">这个触发器目前无法运行，缺少：%1$s。允许后如果还是没反应，请把流程关掉再打开</string>
+    <string name="logmsg_trigger_failed">触发器停止运行：%1$s</string>
     <string name="logmsg_block_no_end">缺少对应的“结束”，流程在这一步停止</string>
     <string name="logmsg_block_no_start">前面没有对应的“如果”“重复”或菜单，流程在这一步停止</string>
     <string name="logmsg_menu_stray_step">菜单和第一个选项之间有步骤，流程在这一步停止。请移到某个选项下面，或移出菜单</string>

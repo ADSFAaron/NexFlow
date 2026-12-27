@@ -1231,6 +1231,12 @@
     <string name="logmsg_tts_timeout">Text-to-speech did not finish in time</string>
     <string name="logmsg_tts_interrupted">Speaking was interrupted by another voice</string>
     <string name="logmsg_steps_not_done">Some steps were not done — see the run details</string>
+    <string name="logmsg_trigger_no_sensor">This phone has no sensor for this trigger, so it will not fire</string>
+    <string name="logmsg_trigger_no_location">Location permission is not granted, so the geofence was not set up</string>
+    <string name="logmsg_trigger_bad_place">The geofence has no location filled in</string>
+    <string name="logmsg_trigger_geofence_failed">The geofence could not be set up: %1$s</string>
+    <string name="logmsg_trigger_no_permission">This trigger cannot fire — missing: %1$s. If it stays quiet after you allow it, turn the flow off and on</string>
+    <string name="logmsg_trigger_failed">The trigger stopped working: %1$s</string>
     <string name="logmsg_block_no_end">This block has no matching end, so the flow stopped here</string>
     <string name="logmsg_block_no_start">Nothing earlier opens the block this belongs to, so the flow stopped here</string>
     <string name="logmsg_menu_stray_step">There are steps between the menu and its first option, so the flow stopped here. Move them under an option or out of the menu</string>

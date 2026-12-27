@@ -15,6 +15,10 @@
  */
 package com.nexflow.service
 
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import com.nexflow.trigger.TriggerUnavailableException
+import com.nexflow.permissions.FlowPermissionChecker
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
@@ -92,6 +96,7 @@ class FlowEngine @Inject constructor(
     private val executionJournal: ExecutionJournal? = null,
     // A flow installed from the store has secret values that must not reach the log.
     private val flowSecrets: FlowSecrets? = null,
+    private val permissionChecker: FlowPermissionChecker? = null,
 ) {
     private companion object {
         const val TAG = "FlowEngine"
@@ -112,6 +117,9 @@ class FlowEngine @Inject constructor(
     private val scheduler = FlowRunScheduler()
 
     private var engineJob: Job? = null
+
+    /** Flow and reason already written this process, so restarting the engine doesn't repeat it. */
+    private val reportedUnavailable = ConcurrentHashMap.newKeySet<Pair<String, String>>()
 
     private val runningLock = Any()
     private val _runningFlows = MutableStateFlow<List<RunningFlow>>(emptyList())
@@ -206,13 +214,21 @@ class FlowEngine @Inject constructor(
      */
     private suspend fun subscribe(key: TriggerKey, runScope: CoroutineScope) {
         val handler = triggerHandlers[key.trigger.type] ?: return
+        // Most handlers can't tell that they will never hear anything: the receiver or service
+        // that would feed them simply stays silent without the permission.
+        val blocked = reportMissingPermissions(key)
         handler.observe(key.trigger)
             // Isolate per-trigger failures: a handler that errors (e.g. geofence registration
             // failing) must not take the engine — and every other trigger — down with it.
-            // Swallow + log; that one stream just ends.
+            // Record it for the user; that one stream just ends.
             .catch { e ->
                 if (e is CancellationException) throw e
                 Log.w(TAG, "Trigger ${key.trigger.type} for flow ${key.flowId} failed; stream stopped", e)
+                if (!blocked) {
+                    val reason = (e as? TriggerUnavailableException)?.reason
+                        ?: LogText.of("trigger_failed", e.message)
+                    reportUnavailable(key.flowId, reason)
+                }
             }
             .collect { event ->
                 // The freshest flow is re-fetched when the trigger fires, so action edits take
@@ -225,6 +241,34 @@ class FlowEngine @Inject constructor(
                     )
                 }
             }
+    }
+
+    /** @return true if something this trigger needs is missing, after recording what. */
+    private suspend fun reportMissingPermissions(key: TriggerKey): Boolean {
+        val checker = permissionChecker ?: return false
+        val flow = repository.getById(key.flowId) ?: return false
+        val missing = checker.missingPermissions(
+            flow.copy(triggers = listOf(key.trigger), conditions = emptyList(), actions = emptyList()),
+        )
+        if (missing.isEmpty()) return false
+        reportUnavailable(key.flowId, LogText.of("trigger_no_permission", missing.joinToString { it.label }))
+        return true
+    }
+
+    /** A trigger that will not fire leaves no run behind, so say so in the log. */
+    private suspend fun reportUnavailable(flowId: String, reason: String) {
+        if (!reportedUnavailable.add(flowId to reason)) return
+        repository.saveExecutionLog(
+            ExecutionLog(
+                id = UUID.randomUUID().toString(),
+                flowId = flowId,
+                triggeredAt = System.currentTimeMillis(),
+                status = ExecutionStatus.FAIL,
+                errorMessage = reason,
+                executionDurationMs = 0,
+            ),
+            steps = emptyList(),
+        )
     }
 
     fun stop() {

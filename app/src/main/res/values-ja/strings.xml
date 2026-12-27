@@ -1198,6 +1198,12 @@
     <string name="logmsg_tts_timeout">読み上げが時間内に終わりませんでした</string>
     <string name="logmsg_tts_interrupted">別の音声により読み上げが中断されました</string>
     <string name="logmsg_steps_not_done">実行できなかったステップがあります。詳細ログを確認してください</string>
+    <string name="logmsg_trigger_no_sensor">この端末には必要なセンサーがないため、このトリガーは動作しません</string>
+    <string name="logmsg_trigger_no_location">位置情報の権限がないため、ジオフェンスを設定できませんでした</string>
+    <string name="logmsg_trigger_bad_place">ジオフェンスの場所が入力されていません</string>
+    <string name="logmsg_trigger_geofence_failed">ジオフェンスを設定できませんでした：%1$s</string>
+    <string name="logmsg_trigger_no_permission">このトリガーは動作できません。不足：%1$s。許可しても反応がない場合は、フローをオフにしてからオンにしてください</string>
+    <string name="logmsg_trigger_failed">トリガーが停止しました：%1$s</string>
     <string name="logmsg_block_no_end">対応する「終了」がないため、このステップでフローを停止しました</string>
     <string name="logmsg_block_no_start">前に対応する「もし」「繰り返し」またはメニューがないため、このステップでフローを停止しました</string>
     <string name="logmsg_menu_stray_step">メニューと最初の分岐の間にステップがあるため、フローを停止しました。分岐の下かメニューの外に移動してください</string>
