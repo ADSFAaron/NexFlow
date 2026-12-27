@@ -31,12 +31,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -127,6 +129,12 @@ internal fun NoticeItem(shapes: ListItemShapes, text: String, error: Boolean) {
             )
         },
     )
+}
+
+/** The icon of a tile that does something: in the accent colour, unless it cannot be used now. */
+@Composable
+internal fun ActionIcon(icon: ImageVector, enabled: Boolean) {
+    Icon(icon, contentDescription = null, tint = if (enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current)
 }
 
 /** A name and what it is; nothing at all when there is nothing to say. */

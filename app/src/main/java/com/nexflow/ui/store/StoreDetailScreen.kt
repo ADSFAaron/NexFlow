@@ -264,18 +264,26 @@ internal fun StoreDetailContent(
             }
 
             // With a copy to update, the button below is for that. Installing another one is a separate
-            // thing to do, kept together with what it asks for.
+            // thing to do, kept together with what it asks for. What the update asks is not asked again:
+            // one answer serves both.
             val another = updates.isNotEmpty() && state.meta != null
-            SettingsGroup(title = stringResource(if (another) R.string.store_install_another else R.string.store_setup_title)) {
-                state.meta?.setup.orEmpty().forEach { field ->
+            val askedAbove = updates.flatMap { copy -> copy.newFields.map { it.id } }
+            val fields = state.meta?.setup.orEmpty().filter { it.id !in askedAbove }
+            SettingsGroup(
+                title = if (fields.isEmpty()) null else stringResource(R.string.store_setup_title),
+                modifier = if (fields.isEmpty()) GroupGap else Modifier,
+            ) {
+                fields.forEach { field ->
                     setupItem(field, state.setupValues[field.id].orEmpty(), locale) { editing = field.id }
                 }
                 if (another) {
                     item { shapes ->
+                        val left = state.blank(state.meta?.setup.orEmpty())
                         SettingsItem(
                             shapes = shapes,
-                            title = installLabel(state, installedCopies),
-                            leading = { Icon(Icons.Outlined.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                            title = stringResource(if (state.installing) R.string.store_installing else R.string.store_install_another),
+                            summary = if (left > 0) stringResource(R.string.store_install_pending, left) else null,
+                            leading = { ActionIcon(Icons.Outlined.Add, state.canInstall) },
                             enabled = state.canInstall,
                             onClick = install,
                         )

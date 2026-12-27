@@ -111,7 +111,11 @@ object SettingsDefaults {
         @Composable get() = MaterialTheme.colorScheme.run { if (isDark) surfaceContainer else surfaceContainerHigh }
 
     @Composable
-    fun itemColors(): ListItemColors = ListItemDefaults.segmentedColors(containerColor = tileColor)
+    fun itemColors(): ListItemColors = ListItemDefaults.segmentedColors(
+        containerColor = tileColor,
+        // A tile that cannot be used now is still a tile of its group: only what is on it fades.
+        disabledContainerColor = tileColor,
+    )
 
     /** The bar takes the page colour scrolled or not, so it reads as part of the page. */
     @OptIn(ExperimentalMaterial3Api::class)

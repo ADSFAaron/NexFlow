@@ -242,10 +242,18 @@ class StoreDetailContentTest {
         rule.onNodeWithText(text(R.string.store_update_action)).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.store_install)).assertDoesNotExist()
 
-        // The group's heading and the tile that does it.
-        rule.onAllNodesWithText(text(R.string.store_install_another)).onLast().performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.store_install_another)).performScrollTo().performClick()
         rule.onNodeWithText(text(R.string.store_install_again_title)).assertExists()
         assertEquals(emptyList<String>(), updated)
+    }
+
+    @Test
+    fun `what the update asks is not asked a second time for another copy`() {
+        val token = meta.setup.single()
+        showUpdates(loaded(), listOf(old.copy(newFields = listOf(token))))
+        rule.onAllNodesWithText("Bot token").assertCountEquals(1)
+        rule.onNodeWithText(text(R.string.store_setup_title)).assertDoesNotExist()
+        rule.onNodeWithText(text(R.string.store_install_another)).performScrollTo().assertIsNotEnabled()
     }
 
     @Test
