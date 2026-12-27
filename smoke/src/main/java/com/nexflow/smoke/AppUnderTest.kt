@@ -174,6 +174,9 @@ class AppUnderTest {
         false
     }
 
+    /** Whether [selector] leaves the screen shortly; unlike [waitUntilGone], staying is an answer. */
+    fun goesAway(selector: BySelector): Boolean = device.wait(Until.gone(selector), SHORT_MS) == true
+
     fun waitUntilGone(selector: BySelector) {
         if (!device.wait(Until.gone(selector), TIMEOUT_MS)) throw AssertionError("Still on screen: $selector")
     }
@@ -238,6 +241,7 @@ class AppUnderTest {
         const val GESTURE_STEPS = 20
         const val ANIMATION_SCALE = "animator_duration_scale"
         const val SLOW = 10
+        const val SHORT_MS = 1_500L
         const val SETTING_ARRIVES_MS = 500L
 
         /** Neither a pass (0, which check-instrumentation.sh counts) nor a failure (below 0). */

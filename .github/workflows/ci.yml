@@ -240,7 +240,10 @@ jobs:
           api-level: 36
           target: aosp_atd
           arch: x86_64
-          script: tools/run-smoke.sh app/build/outputs/apk/github/releaseSmoke/app-github-releaseSmoke.apk smoke/build/outputs/apk/github/releaseSmoke/smoke-github-releaseSmoke.apk
+          # Then random taps from a fixed seed; run-monkey.sh refuses anything but an emulator.
+          script: |
+            tools/run-smoke.sh app/build/outputs/apk/github/releaseSmoke/app-github-releaseSmoke.apk smoke/build/outputs/apk/github/releaseSmoke/smoke-github-releaseSmoke.apk
+            tools/run-monkey.sh app/build/outputs/apk/github/releaseSmoke/app-github-releaseSmoke.apk
 
       - name: 上傳冒煙測試輸出（失敗時）
         if: failure()

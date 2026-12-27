@@ -159,6 +159,9 @@ ANDROID_SERIAL=<裝置> tools/run-smoke.sh \
 - **備份與還原的完整操作**在 `BackupSmokeTest`，**不在 CI**：它要操作系統的檔案畫面（DocumentsUI），各廠牌與版本不同，目前只在一台 Android 12 實機上驗過。動到備份或發版前手動跑，指令最後加上類別名稱 `com.nexflow.smoke.BackupSmokeTest`。跑的時候手機要解鎖、不要操作
 - 檔案畫面只用 resource-id 定位（語言跟著手機走），只開啟與刪除測試自己取的唯一檔名，不要讀出或記錄畫面上其他檔案
 - `adb shell am instrument` 失敗時 exit code 仍是 0，成敗以 `tools/check-instrumentation.sh` 解析的結果為準（略過也算失敗）
+- `tools/run-monkey.sh`：固定種子的隨機點擊，有 crash／ANR 就失敗，CI 在冒煙測試後跑。**只在模擬器**（腳本會拒絕實機）：它什麼都會按，包括流程的執行鈕
+- 新增頁面、底部面板或對話框時，在 `NavigationSmokeTest.everyScreenLeadsBack` 加一筆
+- 不靠人想情境的單元測試，新類型會自動涵蓋：`HostileConfigTest`（每個動作類型餵壞設定）、`StepRoundTripTest`（儲存／匯出／備份往返）、`RandomEditTest`（隨機編輯序列）、`RandomBlockStructureTest`（隨機區塊結構）。失敗訊息裡的種子可以重現
 
 #### Lint
 
