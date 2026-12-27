@@ -19,20 +19,16 @@ import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Resources
 import android.os.Build
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.nexflow.R
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.core.flowschema.ScreenApps
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.data.onOneLine
 import com.nexflow.data.store.StoreListing
+import com.nexflow.ui.common.SettingsGroup
 import java.util.Locale
 
 /**
@@ -105,25 +101,19 @@ internal fun phoneLocale(context: Context): Locale {
 
 @Composable
 internal fun ScreenUseSection(use: ScreenUse) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.store_screen_title), style = MaterialTheme.typography.titleMedium)
-        val separator = stringResource(R.string.store_screen_separator)
-        if (use.apps.isNotEmpty()) Line(stringResource(R.string.store_screen_apps, use.apps.joinToString(separator)))
-        if (use.settings) Line(stringResource(R.string.store_screen_settings), warning = true)
-        if (use.startsByItself) Line(stringResource(R.string.store_screen_by_itself), warning = true)
+    val separator = stringResource(R.string.store_screen_separator)
+    SettingsGroup(title = stringResource(R.string.store_screen_title)) {
+        fact(R.string.store_screen_apps, use.apps.joinToString(separator))
         if (use.notFound.isNotEmpty()) {
-            Line(stringResource(R.string.store_screen_not_found, use.notFound.joinToString(separator)), warning = true)
+            item { shapes ->
+                NoticeItem(shapes, stringResource(R.string.store_screen_not_found, use.notFound.joinToString(separator)), error = true)
+            }
         }
-        use.testedOn?.let { Line(stringResource(R.string.store_screen_tested_on, it)) }
+        if (use.settings) item { shapes -> NoticeItem(shapes, stringResource(R.string.store_screen_settings), error = true) }
+        if (use.startsByItself) item { shapes -> NoticeItem(shapes, stringResource(R.string.store_screen_by_itself), error = true) }
         use.otherLanguage?.let { (phone, written) ->
-            Line(stringResource(R.string.store_screen_other_language, phone, written), warning = true)
+            item { shapes -> NoticeItem(shapes, stringResource(R.string.store_screen_other_language, phone, written), error = true) }
         }
+        fact(R.string.store_screen_tested_on, use.testedOn.orEmpty())
     }
 }
-
-@Composable
-private fun Line(text: String, warning: Boolean = false) = Text(
-    "• $text",
-    style = MaterialTheme.typography.bodyMedium,
-    color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-)

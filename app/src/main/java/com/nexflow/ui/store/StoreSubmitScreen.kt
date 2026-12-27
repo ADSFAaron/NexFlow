@@ -34,9 +34,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -47,14 +44,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -81,7 +72,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -252,30 +242,6 @@ internal fun StoreSubmitContent(
     }
 }
 
-/** The one thing to do next, in the same place on every step: at the bottom, above the keyboard. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun BottomAction(text: String, enabled: Boolean, onClick: () -> Unit) {
-    val height = ButtonDefaults.MediumContainerHeight
-    // Solid, so nothing shows through, and clear of the gesture area. The page ends where it begins.
-    Surface(color = SettingsDefaults.pageColor, modifier = Modifier.fillMaxWidth()) {
-        Button(
-            onClick = onClick,
-            shapes = ButtonDefaults.shapesFor(height),
-            enabled = enabled,
-            contentPadding = ButtonDefaults.contentPaddingFor(height),
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .heightIn(min = height),
-        ) {
-            Text(text, style = ButtonDefaults.textStyleFor(height), textAlign = TextAlign.Center)
-        }
-    }
-}
-
 @Composable
 private fun nextLabel(state: StoreSubmitState): String = when (state.step) {
     SubmitStep.FIELDS -> when {
@@ -330,20 +296,6 @@ private fun StepIndicator(current: SubmitStep) {
         }
     }
 }
-
-/** What a step is about, on the page itself: it speaks for all the groups under it. */
-@Composable
-internal fun StepIntro(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
-    )
-}
-
-/** Between groups that have no heading of their own to keep them apart. */
-internal val GroupGap = Modifier.padding(top = 16.dp)
 
 @Composable
 private fun FieldsStep(
@@ -451,22 +403,6 @@ internal fun AnswerMark(decided: Boolean) {
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
-}
-
-/** Something to know before answering, as a tile of the group it is about. */
-@Composable
-internal fun NoticeItem(shapes: ListItemShapes, text: String, error: Boolean) {
-    SettingsItem(
-        shapes = shapes,
-        title = text,
-        leading = {
-            Icon(
-                if (error) Icons.Outlined.Warning else Icons.Outlined.Info,
-                contentDescription = null,
-                tint = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )
-        },
-    )
 }
 
 private val LANGUAGES = listOf("en" to "English", "zh-TW" to "繁體中文", "zh-CN" to "简体中文", "ja" to "日本語")
@@ -660,12 +596,6 @@ private fun ReviewStep(state: StoreSubmitState, onSaveFile: () -> Unit) {
     }
 }
 
-/** One fact about the submission; nothing at all when there is nothing to say. */
-private fun SettingsGroupScope.fact(title: Int, value: String) {
-    if (value.isEmpty()) return
-    item { shapes -> SettingsItem(shapes, title = stringResource(title), summary = value) }
-}
-
 @Composable
 private fun StepNumber(number: Int) {
     // Derived from the text size, so the number never outgrows its circle at a large font scale.
@@ -675,25 +605,6 @@ private fun StepNumber(number: Int) {
         modifier = Modifier.size(circle).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
     ) {
         Text("$number", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-}
-
-/** The verdict, the first thing on the page: a colour of its own, since the tiles under it are only its details. */
-@Composable
-private fun StatusCard(text: String, ok: Boolean) {
-    Surface(
-        color = if (ok) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(20.dp),
-        ) {
-            Icon(if (ok) Icons.Outlined.CheckCircle else Icons.Outlined.Warning, contentDescription = null)
-            Text(text, style = MaterialTheme.typography.titleMedium)
-        }
     }
 }
 

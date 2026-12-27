@@ -95,10 +95,13 @@ core/flow-schema ◄── core/automation ◄──┐
 
 ### 分組頁面與表單（`ui/common/SettingsList.kt`）
 
-設定、關於、紀錄、投稿精靈這類頁面都由 `SettingsGroup` 組成：一組圓角磚，形狀由位置決定，條件列照樣寫 `if (…) item { … }`。
+設定、關於、紀錄、投稿精靈、商店的流程詳情頁這類頁面都由 `SettingsGroup` 組成：一組圓角磚，形狀由位置決定，條件列照樣寫 `if (…) item { … }`。
 一般列用 `SettingsItem`（整列就是按鈕，不要在列裡再放按鈕），開關用 `SettingsSwitchItem`，單選用 `SettingsRadioItem`，
 **直接在頁面上輸入文字用 `SettingsTextFieldItem`**，不要放 `OutlinedTextField`：外框輸入框疊在這種頁面上會像另一個 App。
 說明文字放在欄位的 `supporting` 裡，或整組的 `footer`。對話框裡的輸入框不受此限。
+
+商店詳情頁與投稿精靈另外共用 `ui/store/StoreParts.kt`：`BottomAction`（固定在底部的主按鈕，不能按時直接寫出還差什麼）、
+`StatusCard`（頁首的結果或原因）、`NoticeItem`（只提醒、不能點的一格）。按鈕按完的結果顯示在頁首時，要把頁面捲回頂端。
 
 ### 選單（`ui/common/ExpressiveMenu.kt`）
 

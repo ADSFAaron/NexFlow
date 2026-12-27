@@ -1294,6 +1294,8 @@
     <string name="store_install_note">The flow is installed switched off. Check it, then turn it on in your flows.</string>
     <string name="store_install">Install</string>
     <string name="store_installing">Installing…</string>
+    <string name="store_install_pending">Still to fill in: %1$d</string>
+    <string name="store_install_another">Install another copy</string>
     <string name="store_install_again_title">Install another copy?</string>
     <string name="store_install_again_body">This flow is already installed. Another copy gets its own settings and its own global variables.</string>
     <string name="store_update_title">Update available</string>
@@ -1301,7 +1303,7 @@
     <string name="store_update_copy">%1$s · v%2$d → v%3$d</string>
     <string name="store_update_action">Update</string>
     <string name="store_updating">Updating…</string>
-    <string name="store_update_new_fields">The new version asks you for more:</string>
+    <string name="store_update_new_fields">The new version asks you for more</string>
     <string name="store_update_done">Updated to version %d.</string>
     <string name="store_update_disabled_changed">The new version changes what the flow does, so it was switched off. Check it, then turn it on in your flows.</string>
     <string name="store_update_modified_title">You changed this flow</string>
@@ -1402,11 +1404,11 @@
     <string name="store_setup_optional">Optional — left as the author set it</string>
     <string name="store_screen_title">It controls your screen</string>
     <string name="store_screen_separator">", "</string>
-    <string name="store_screen_apps">Acts in: %1$s</string>
+    <string name="store_screen_apps">Apps it acts in</string>
     <string name="store_screen_settings">It acts in the phone\'s settings, where anything on the phone can be changed. Look through its steps before you turn it on.</string>
     <string name="store_screen_by_itself">Once turned on, it starts on its own and takes over the screen without asking you first.</string>
     <string name="store_screen_not_found">Not found on this phone: %1$s</string>
-    <string name="store_screen_tested_on">The author tested it on: %1$s</string>
+    <string name="store_screen_tested_on">Phone the author tested it on</string>
     <string name="store_screen_other_language">Your phone is in %1$s, but the flow looks for text in %2$s and may not find it. It then stops; it does not tap something else.</string>
     <string name="store_setup_screen_text">Exactly as it appears on screen</string>
     <plurals name="flows_upgraded_banner">

@@ -15,25 +15,26 @@
  */
 package com.nexflow.ui.store
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.nexflow.R
 import com.nexflow.data.store.StoreListing
+import com.nexflow.ui.common.SettingsGroup
+import com.nexflow.ui.common.SettingsItem
 import java.util.Locale
 
 /**
- * "Update available": what the new version changed, then one row per installed copy that is behind the store, with the setup fields
- * the new version added (answered here, before the update), and what the last attempt came to.
+ * "Update available": what the new version changed, then each installed copy that is behind the store, with the setup fields
+ * the new version added (answered here, before the update). With one copy the page's own button updates it; with several,
+ * each has a tile for it.
  */
 @Composable
 internal fun UpdateSection(
@@ -44,57 +45,46 @@ internal fun UpdateSection(
     onEditField: (fieldId: String) -> Unit,
     onUpdate: (flowId: String) -> Unit,
 ) {
-    if (updates.isEmpty() && state.notice !is UpdateNotice.Updated) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (updates.isNotEmpty()) {
-            Text(stringResource(R.string.store_update_title), style = MaterialTheme.typography.titleMedium)
-            // Plain text on purpose, like the description: a stranger wrote it.
-            state.meta?.let { StoreListing.pick(it.changelog, locale) }?.let { changes ->
-                Text(stringResource(R.string.store_update_changes, storeVersion), style = MaterialTheme.typography.labelLarge)
-                Text(changes, style = MaterialTheme.typography.bodyMedium)
+    // Plain text on purpose, like the description: a stranger wrote it.
+    val changes = state.meta?.let { StoreListing.pick(it.changelog, locale) }
+    updates.forEachIndexed { index, copy ->
+        SettingsGroup(
+            title = if (index == 0) stringResource(R.string.store_update_title) else null,
+            modifier = if (index == 0) Modifier else GroupGap,
+        ) {
+            if (index == 0 && changes != null) {
+                item { shapes -> SettingsItem(shapes, title = stringResource(R.string.store_update_changes, storeVersion), summary = changes) }
             }
-        }
-        updates.forEach { copy ->
-            Text(stringResource(R.string.store_update_copy, copy.name, copy.installedVersion, storeVersion))
-            if (copy.newFields.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.store_update_new_fields),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            item { shapes ->
+                SettingsItem(
+                    shapes = shapes,
+                    title = stringResource(R.string.store_update_copy, copy.name, copy.installedVersion, storeVersion),
+                    summary = if (copy.newFields.isEmpty()) null else stringResource(R.string.store_update_new_fields),
                 )
-                copy.newFields.forEach { field ->
-                    val value = state.setupValues[field.id].orEmpty()
-                    TextButton(onClick = { onEditField(field.id) }) {
-                        Text(
-                            "${setupLabel(field, locale)}: " + when {
-                                value.isBlank() && !field.required -> stringResource(R.string.store_setup_optional)
-                                value.isBlank() -> stringResource(R.string.store_setup_empty)
-                                field.secret -> SECRET_MASK
-                                else -> value
-                            },
-                        )
-                    }
+            }
+            copy.newFields.forEach { field -> setupItem(field, state.setupValues[field.id].orEmpty(), locale) { onEditField(field.id) } }
+            if (updates.size > 1) {
+                item { shapes ->
+                    SettingsItem(
+                        shapes = shapes,
+                        title = updateLabel(state, copy),
+                        leading = { Icon(Icons.Outlined.Update, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        enabled = state.canUpdate(copy),
+                        onClick = { onUpdate(copy.flowId) },
+                    )
                 }
             }
-            val ready = copy.newFields.all { !it.required || !state.setupValues[it.id].isNullOrBlank() }
-            Button(
-                onClick = { onUpdate(copy.flowId) },
-                enabled = ready && state.updating == null,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(if (state.updating == copy.flowId) R.string.store_updating else R.string.store_update_action))
-            }
         }
-        when (val notice = state.notice) {
-            is UpdateNotice.Updated -> {
-                Text(stringResource(R.string.store_update_done, notice.version))
-                if (notice.disabledForChange) {
-                    Text(stringResource(R.string.store_update_disabled_changed), color = MaterialTheme.colorScheme.error)
-                }
-            }
-            is UpdateNotice.Failed -> Text(installErrorText(notice.error), color = MaterialTheme.colorScheme.error)
-            else -> Unit
-        }
+    }
+}
+
+@Composable
+internal fun updateLabel(state: StoreDetailState, copy: CopyUpdate): String {
+    val left = state.blank(copy.newFields)
+    return when {
+        state.updating == copy.flowId -> stringResource(R.string.store_updating)
+        left > 0 -> stringResource(R.string.store_install_pending, left)
+        else -> stringResource(R.string.store_update_action)
     }
 }
 

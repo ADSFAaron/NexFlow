@@ -1261,6 +1261,8 @@
     <string name="store_install_note">安装后默认为停用。确认内容后，再到流程列表开启。</string>
     <string name="store_install">安装</string>
     <string name="store_installing">安装中…</string>
+    <string name="store_install_pending">待填写：%1$d 项</string>
+    <string name="store_install_another">再装一份</string>
     <string name="store_install_again_title">要再装一份吗？</string>
     <string name="store_install_again_body">这个流程已经安装过。再装的那一份会有自己的设置和全局变量。</string>
     <string name="store_update_title">有新版本</string>
@@ -1268,7 +1270,7 @@
     <string name="store_update_copy">%1$s · v%2$d → v%3$d</string>
     <string name="store_update_action">更新</string>
     <string name="store_updating">更新中…</string>
-    <string name="store_update_new_fields">新版多了需要你填写的字段：</string>
+    <string name="store_update_new_fields">新版多了需要你填写的字段</string>
     <string name="store_update_done">已更新到第 %d 版。</string>
     <string name="store_update_disabled_changed">新版改了流程做的事，已先停用。确认内容后，再到流程列表开启。</string>
     <string name="store_update_modified_title">这份流程你改过</string>
@@ -1368,11 +1370,11 @@
     <string name="store_setup_optional">选填，不填就用作者设置的默认值</string>
     <string name="store_screen_title">它会操作你的屏幕</string>
     <string name="store_screen_separator">、</string>
-    <string name="store_screen_apps">会操作的应用：%1$s</string>
+    <string name="store_screen_apps">会操作的应用</string>
     <string name="store_screen_settings">它会操作手机的“设置”，那里可以更改手机的任何功能。启用前请先看过每个步骤。</string>
     <string name="store_screen_by_itself">启用后会自己开始操作屏幕，不会先问你。</string>
     <string name="store_screen_not_found">这部手机上找不到：%1$s</string>
-    <string name="store_screen_tested_on">作者测试时用的手机：%1$s</string>
+    <string name="store_screen_tested_on">作者测试时用的手机</string>
     <string name="store_screen_other_language">你的手机语言是%1$s，这个流程要找的是%2$s的文字，可能会找不到。找不到时流程会停下来，不会改点别的地方。</string>
     <string name="store_setup_screen_text">要和屏幕上显示的完全一样</string>
     <plurals name="flows_upgraded_banner">

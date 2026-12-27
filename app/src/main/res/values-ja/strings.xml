@@ -1261,6 +1261,8 @@
     <string name="store_install_note">インストール直後はオフです。内容を確認してから、フロー一覧でオンにしてください。</string>
     <string name="store_install">インストール</string>
     <string name="store_installing">インストール中…</string>
+    <string name="store_install_pending">未入力：%1$d 件</string>
+    <string name="store_install_another">もう一つインストール</string>
     <string name="store_install_again_title">もう一つインストールしますか？</string>
     <string name="store_install_again_body">このフローはインストール済みです。追加した方は独自の設定とグローバル変数を持ちます。</string>
     <string name="store_update_title">新しいバージョンがあります</string>
@@ -1268,7 +1270,7 @@
     <string name="store_update_copy">%1$s · v%2$d → v%3$d</string>
     <string name="store_update_action">更新</string>
     <string name="store_updating">更新中…</string>
-    <string name="store_update_new_fields">新しいバージョンで入力項目が増えました：</string>
+    <string name="store_update_new_fields">新しいバージョンで入力項目が増えました</string>
     <string name="store_update_done">バージョン %d に更新しました。</string>
     <string name="store_update_disabled_changed">新しいバージョンでフローの動作が変わるため、オフにしました。内容を確認してから、フロー一覧でオンにしてください。</string>
     <string name="store_update_modified_title">このフローは変更されています</string>
@@ -1368,11 +1370,11 @@
     <string name="store_setup_optional">任意。空欄のままなら作成者の設定を使います</string>
     <string name="store_screen_title">画面を操作します</string>
     <string name="store_screen_separator">、</string>
-    <string name="store_screen_apps">操作するアプリ：%1$s</string>
+    <string name="store_screen_apps">操作するアプリ</string>
     <string name="store_screen_settings">端末の「設定」を操作します。設定では端末のあらゆる機能を変更できます。オンにする前に、各ステップを確認してください。</string>
     <string name="store_screen_by_itself">オンにすると、確認なしで自動的に画面の操作を始めます。</string>
     <string name="store_screen_not_found">この端末に見つかりません：%1$s</string>
-    <string name="store_screen_tested_on">作成者がテストした端末：%1$s</string>
+    <string name="store_screen_tested_on">作成者がテストした端末</string>
     <string name="store_screen_other_language">端末の言語は%1$sですが、このフローは%2$sの文字を探すため、見つからないことがあります。その場合は停止し、別の場所をタップすることはありません。</string>
     <string name="store_setup_screen_text">画面の表示と完全に同じ文字</string>
     <plurals name="flows_upgraded_banner">
