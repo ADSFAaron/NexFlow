@@ -19,6 +19,7 @@ import android.content.Context
 import android.media.AudioManager
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.AirplanemodeActive
 import androidx.compose.material.icons.outlined.AppShortcut
 import androidx.compose.material.icons.outlined.Bluetooth
@@ -55,6 +56,7 @@ import com.nexflow.R
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.flowschema.ScreenGestures
+import com.nexflow.executor.AskInputActionExecutor
 import com.nexflow.executor.NotificationActionExecutor
 import com.nexflow.executor.OpenAppActionExecutor
 import com.nexflow.executor.VolumeActionExecutor
@@ -85,7 +87,7 @@ val ActionType.category: ActionCategory
         ActionType.IF_BLOCK, ActionType.ELSE_BLOCK, ActionType.END_IF,
         ActionType.REPEAT_BLOCK, ActionType.END_REPEAT,
         ActionType.DELAY, ActionType.SET_VARIABLE, ActionType.TEXT_TRANSFORM,
-        ActionType.SHOW_MENU, ActionType.MENU_CASE, ActionType.END_MENU,
+        ActionType.SHOW_MENU, ActionType.MENU_CASE, ActionType.END_MENU, ActionType.ASK_INPUT,
         -> ActionCategory.CONTROL_FLOW
 
         ActionType.WIFI_TOGGLE, ActionType.BLUETOOTH_TOGGLE, ActionType.AIRPLANE_TOGGLE,
@@ -527,6 +529,20 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
     ActionType.END_REPEAT -> ActionInfo(
         context.getString(R.string.act_end_repeat_label), Icons.Outlined.Done, context.getString(R.string.act_end_repeat_desc), emptyList(),
     )
+    ActionType.ASK_INPUT -> ActionInfo(
+        context.getString(R.string.act_ask_input_label), Icons.Outlined.Keyboard, context.getString(R.string.act_ask_input_desc),
+        listOf(
+            ConfigField.TextInput("title", context.getString(R.string.fd_prompt_title)),
+            ConfigField.TextInput("default_value", context.getString(R.string.cfg_ask_default)),
+            ConfigField.Dropdown(
+                "input_type", context.getString(R.string.cfg_input_type), listOf(
+                    AskInputActionExecutor.INPUT_TEXT to context.getString(R.string.opt_input_text),
+                    AskInputActionExecutor.INPUT_NUMBER to context.getString(R.string.opt_input_number),
+                ),
+            ),
+            ConfigField.TextInput(AskInputActionExecutor.KEY_OUTPUT, context.getString(R.string.cfg_ask_variable), hint = "answer"),
+        ),
+    )
     ActionType.SHOW_MENU -> ActionInfo(
         context.getString(R.string.act_show_menu_label), Icons.Outlined.List, context.getString(R.string.act_show_menu_desc),
         listOf(
@@ -635,6 +651,8 @@ fun ActionType.configSummary(context: Context, config: Map<String, String>): Str
     ActionType.ELSE_BLOCK -> context.getString(R.string.sum_otherwise)
     ActionType.END_IF -> context.getString(R.string.sum_closes_if)
     ActionType.END_REPEAT -> context.getString(R.string.sum_closes_repeat)
+    ActionType.ASK_INPUT -> config["title"]?.takeIf { it.isNotBlank() }
+        ?: context.getString(R.string.act_ask_input_label)
     ActionType.SHOW_MENU -> config["title"]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.sum_choose_option)
     ActionType.MENU_CASE -> config["option"]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.sum_option)
     ActionType.END_MENU -> context.getString(R.string.sum_closes_menu)

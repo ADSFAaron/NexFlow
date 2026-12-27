@@ -34,6 +34,7 @@ import com.nexflow.executor.DelayActionExecutor
 import com.nexflow.executor.DndActionExecutor
 import com.nexflow.executor.HttpActionExecutor
 import com.nexflow.executor.MediaActionExecutor
+import com.nexflow.executor.AskInputActionExecutor
 import com.nexflow.executor.MenuActionExecutor
 import com.nexflow.executor.NotificationActionExecutor
 import com.nexflow.executor.LaunchShortcutActionExecutor
@@ -187,6 +188,9 @@ abstract class ExecutionModule {
 
     @Binds @IntoSet
     abstract fun bindMenu(impl: MenuActionExecutor): ActionExecutor
+
+    @Binds @IntoSet
+    abstract fun bindAskInput(impl: AskInputActionExecutor): ActionExecutor
 
     // ----- ConditionEvaluators -----
     // Flow-level constraints ("only if…"), evaluated by FlowEngine before any action runs.

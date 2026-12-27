@@ -103,6 +103,14 @@ core/flow-schema ◄── core/automation ◄──┐
 商店詳情頁與投稿精靈另外共用 `ui/store/StoreParts.kt`：`BottomAction`（固定在底部的主按鈕，不能按時直接寫出還差什麼）、
 `StatusCard`（頁首的結果或原因）、`NoticeItem`（只提醒、不能點的一格）。按鈕按完的結果顯示在頁首時，要把頁面捲回頂端。
 
+### 執行中詢問使用者（`ui/menu/`）
+
+「顯示選單」與「要求輸入」共用一條路：executor → `Prompter` → `MenuPickerBridge`（排隊，一次一題），
+再由目前在畫面上的 host 用 `PromptSheet` 畫出來；沒有 host 時發通知（`MenuWaitingNotifier`）。
+
+文字問題多兩件事：離開畫面不算取消（`hide`，草稿留在 bridge，回來接著打），逾時算的是「沒有輸入」的時間。
+輸入面板固定顯示流程名稱：匯入的流程可以自訂提示文字，使用者要看得出是誰在問。
+
 ### 選單（`ui/common/ExpressiveMenu.kt`）
 
 專案裡所有選單都走這個檔，不直接寫 Material 的 `DropdownMenu`。用法：

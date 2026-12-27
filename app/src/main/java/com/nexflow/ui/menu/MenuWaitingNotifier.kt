@@ -42,7 +42,7 @@ import javax.inject.Singleton
 class MenuWaitingNotifier @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
-    fun show(menuTitle: String) {
+    fun show(title: String, textInput: Boolean = false) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -55,10 +55,12 @@ class MenuWaitingNotifier @Inject constructor(
             Intent(context, MenuPickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val text = menuTitle.ifBlank { context.getString(R.string.menu_waiting_notification_text) }
+        val heading = if (textInput) R.string.input_waiting_notification_title else R.string.menu_waiting_notification_title
+        val hint = if (textInput) R.string.input_waiting_notification_text else R.string.menu_waiting_notification_text
+        val text = title.ifBlank { context.getString(hint) }
         val notification = NotificationCompat.Builder(context, RateLimitNotifier.CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.menu_waiting_notification_title))
+            .setContentTitle(context.getString(heading))
             .setContentText(text)
             .setContentIntent(open)
             .setAutoCancel(true)

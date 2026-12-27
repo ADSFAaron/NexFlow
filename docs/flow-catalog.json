@@ -578,6 +578,36 @@
         }
       }
     },
+    "ASK_INPUT": {
+      "since": "1.10.0",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "keys": {
+        "default_value": {
+          "since": "1.10.0",
+          "input": "TextInput"
+        },
+        "input_type": {
+          "since": "1.10.0",
+          "input": "Dropdown",
+          "values": [
+            "TEXT",
+            "NUMBER"
+          ]
+        },
+        "output_variable": {
+          "since": "1.10.0",
+          "input": "TextInput",
+          "sink": true
+        },
+        "title": {
+          "since": "1.10.0",
+          "input": "TextInput"
+        }
+      }
+    },
     "BLUETOOTH_TOGGLE": {
       "since": "1.7.1",
       "flavors": [

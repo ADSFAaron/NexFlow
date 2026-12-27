@@ -770,6 +770,7 @@
           "type": {
             "enum": [
               "AIRPLANE_TOGGLE",
+              "ASK_INPUT",
               "BLUETOOTH_TOGGLE",
               "BRIGHTNESS_ADJUST",
               "CALL_PHONE",
@@ -868,6 +869,37 @@
                   "additionalProperties": false,
                   "properties": {
                     "state": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "ASK_INPUT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "default_value": {
+                      "type": "string"
+                    },
+                    "input_type": {
+                      "type": "string"
+                    },
+                    "output_variable": {
+                      "type": "string"
+                    },
+                    "title": {
                       "type": "string"
                     }
                   }

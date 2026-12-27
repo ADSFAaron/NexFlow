@@ -103,6 +103,7 @@ object FlowDraftMapper {
 
         errors += validateMenuMarkers(actions)
         errors += validateGlobalWrites(actions, knownGlobals)
+        errors += validateAnswerTargets(actions)
 
         val icon = parseIcon(args.stringValue("icon"), errors)
         val iconColor = parseIconColor(args.stringValue("icon_color"), errors)
@@ -296,6 +297,21 @@ object FlowDraftMapper {
         if (menuDepth > 0) errors += "actions: unclosed SHOW_MENU (missing END_MENU)"
         return errors
     }
+
+    /** ASK_INPUT only fills a variable of the running flow. */
+    private fun validateAnswerTargets(actions: List<ActionJson>): List<String> =
+        actions.withIndex()
+            .filter { (_, a) -> a.type == "ASK_INPUT" }
+            .mapNotNull { (i, a) ->
+                val target = (a.config["output_variable"] as? JsonPrimitive)?.contentOrNull?.trim()
+                when {
+                    target.isNullOrEmpty() ->
+                        "actions[$i].config.output_variable: required, it names the variable that receives the answer."
+                    target.startsWith(FlowInterpreter.GLOBAL_PREFIX) ->
+                        "actions[$i].config.output_variable: must be a plain flow variable, not \"$target\"."
+                    else -> null
+                }
+            }
 
     /** SET_VARIABLE may create a local variable on the fly, but never a global. */
     private fun validateGlobalWrites(actions: List<ActionJson>, knownGlobals: Set<String>): List<String> =

@@ -15,17 +15,13 @@
  */
 package com.nexflow.executor
 
-import android.content.Context
-import android.content.Intent
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
-import com.nexflow.ui.menu.MenuPickerActivity
 import com.nexflow.ui.menu.MenuPickerBridge
-import com.nexflow.ui.menu.MenuWaitingNotifier
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.nexflow.ui.menu.Prompter
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -33,8 +29,7 @@ import com.nexflow.core.automation.LogText
 
 @Singleton
 class MenuActionExecutor @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val waitingNotifier: MenuWaitingNotifier,
+    private val prompter: Prompter,
 ) : ActionExecutor {
 
     override val supportedType: ActionType = ActionType.SHOW_MENU
@@ -47,20 +42,7 @@ class MenuActionExecutor @Inject constructor(
 
         if (options.isEmpty()) return ActionResult.Failure(LogText.of("menu_no_options"))
 
-        // When a NexFlow window is already up (a shortcut run's transparent host, or the app
-        // itself) it renders the sheet inline; only otherwise do we start the trampoline. If the
-        // system refuses that start — silently, as it does for a background activity start —
-        // a notification takes over: tapping it is always allowed to open the sheet.
-        val answer = MenuPickerBridge.awaitChoice(
-            request = MenuPickerBridge.Request(title, options),
-            launchFallback = {
-                context.startActivity(
-                    Intent(context, MenuPickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            },
-            onNotShown = { waitingNotifier.show(title) },
-            onSettled = { waitingNotifier.clear() },
-        )
+        val answer = prompter.ask(MenuPickerBridge.Request.Menu(title, options))
 
         return when (answer) {
             is MenuPickerBridge.Answer.Chosen -> {

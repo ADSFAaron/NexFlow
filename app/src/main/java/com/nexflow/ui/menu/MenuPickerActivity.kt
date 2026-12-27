@@ -47,24 +47,21 @@ class MenuPickerActivity : ComponentActivity() {
                     // Answered elsewhere (or already gone) — nothing left to show.
                     LaunchedEffect(Unit) { finish() }
                 } else {
-                    LaunchedEffect(menu) {
-                        displayed = menu
-                        MenuPickerBridge.markShown(menu)
-                    }
-                    MenuPickerSheet(
-                        request = menu,
-                        onSelect = { choice ->
-                            MenuPickerBridge.deliver(menu, choice)
-                            finish()
-                        },
-                        onDismiss = {
-                            MenuPickerBridge.deliver(menu, null)
-                            finish()
-                        },
-                    )
+                    LaunchedEffect(menu) { displayed = menu }
+                    PromptSheet(menu, onDone = ::finish)
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val question = displayed as? MenuPickerBridge.Request.TextInput ?: return
+        if (isChangingConfigurations || MenuPickerBridge.request.value !== question) return
+        // This window is not in Recents, so once left there is no way back to it: hand the
+        // question to a notification, which opens a fresh one with the draft.
+        MenuPickerBridge.hide(question)
+        finish()
     }
 
     override fun onDestroy() {
@@ -72,6 +69,6 @@ class MenuPickerActivity : ComponentActivity() {
         // Back (gesture or button) dismisses the sheet, which already answers the bridge; this
         // only covers the activity being torn down some other way with a menu still pending.
         // deliver() ignores it unless that menu is still the pending one.
-        if (isFinishing) displayed?.let { MenuPickerBridge.deliver(it, null) }
+        if (isFinishing) (displayed as? MenuPickerBridge.Request.Menu)?.let { MenuPickerBridge.deliver(it, null) }
     }
 }

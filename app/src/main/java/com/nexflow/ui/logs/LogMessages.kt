@@ -84,6 +84,8 @@ object LogMessages {
         "needs_accessibility" to Spec(R.string.logmsg_needs_accessibility, mapOf(0 to Arg.ACTION)),
         "screenshot_failed" to Spec(R.string.logmsg_screenshot_failed),
         "menu_no_options" to Spec(R.string.logmsg_menu_no_options),
+        "ask_no_variable" to Spec(R.string.logmsg_ask_no_variable),
+        "ask_global_variable" to Spec(R.string.logmsg_ask_global_variable),
         "tts_init" to Spec(R.string.logmsg_tts_init),
         "tts_error" to Spec(R.string.logmsg_tts_error),
         "volume_no_level" to Spec(R.string.logmsg_volume_no_level),

@@ -663,6 +663,12 @@ private fun noteText(context: Context, step: ExecutionStep, repeatRounds: Int): 
             val minutes = (MenuPickerBridge.TIMEOUT_MS / 60_000).toInt()
             context.resources.getQuantityString(R.plurals.run_step_menu_timed_out, minutes, minutes)
         }
+        note == FlowInterpreter.NOTE_INPUT_CANCELLED ->
+            context.getString(R.string.run_step_input_cancelled)
+        note == FlowInterpreter.NOTE_INPUT_TIMED_OUT -> {
+            val minutes = (MenuPickerBridge.TIMEOUT_MS / 60_000).toInt()
+            context.resources.getQuantityString(R.plurals.run_step_input_timed_out, minutes, minutes)
+        }
         note.startsWith(FlowInterpreter.NOTE_REPEAT) ->
             context.resources.getQuantityString(R.plurals.run_step_repeat, repeatRounds, repeatRounds)
         note.startsWith(FlowInterpreter.NOTE_MENU) ->

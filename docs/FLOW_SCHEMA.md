@@ -172,6 +172,7 @@ Matching an SSID needs location permission, and Bluetooth needs the Bluetooth pe
 | `CLIPBOARD_COPY` | Copies text | `text` |
 | `WRITE_FILE` | Writes a text file | `path`, `content` |
 | `SET_VARIABLE` | Assigns a variable | `variable_name`, `value` |
+| `ASK_INPUT` | Asks the user to type a value | `title`, `default_value`, `input_type` (`TEXT`, `NUMBER`), `output_variable` (a flow variable, never `g:`). Cancelling, or 5 minutes without typing, ends the run |
 | `DELAY` | Waits | `duration_value` (**int**), `duration_unit` (`MS`, `SEC`) |
 | `WIFI_TOGGLE`, `BLUETOOTH_TOGGLE`, `DND_TOGGLE` | Switches the setting | `state` (`ON`, `OFF`, `TOGGLE`) |
 | `AIRPLANE_TOGGLE` | Airplane mode (GitHub build) | `state` |

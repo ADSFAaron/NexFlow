@@ -57,7 +57,7 @@ object FieldPolicy {
     val SINKS: Set<String> = setOf(
         "url", "tap_url",
         "intent_uri", "tap_shortcut_uri", "package_name", "tap_package",
-        "number", "path", "variable_name", "response_var",
+        "number", "path", "variable_name", "response_var", "output_variable",
         "x", "y", "x1", "y1", "x2", "y2",
     )
 
@@ -69,7 +69,7 @@ object FieldPolicy {
      * the author's own branches runs.
      */
     val NEUTRAL: Set<String> = setOf(
-        "_negate", "action", "body", "body_keyword", "brightness_unit", "charging", "content", "count",
+        "_negate", "action", "body", "default_value", "input_type", "body_keyword", "brightness_unit", "charging", "content", "count",
         "days", "direction", "duration", "duration_unit", "duration_value", "end", "event", "expression",
         "extra_dim", "fresh_start", "json_path", "keyword", "level", "match_field", "match_mode", "message",
         "method", "mode", "option", "options", "radius_m", "repeat", "sensitivity", "start", "state",

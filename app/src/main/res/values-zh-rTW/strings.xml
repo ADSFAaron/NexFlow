@@ -1473,4 +1473,20 @@
         <item quantity="other">至少 %d 個字元</item>
     </plurals>
     <string name="backup_no_file_app">沒有可以選擇位置的檔案 App，請啟用系統的「檔案」App。</string>
+    <string name="act_ask_input_label">要求輸入</string>
+    <string name="act_ask_input_desc">停下來讓你輸入一個值</string>
+    <string name="cfg_ask_default">預設答案（選填）</string>
+    <string name="cfg_input_type">鍵盤</string>
+    <string name="opt_input_text">文字</string>
+    <string name="opt_input_number">數字</string>
+    <string name="cfg_ask_variable">答案存到變數</string>
+    <string name="ask_input_from_flow">流程「%1$s」詢問</string>
+    <string name="input_waiting_notification_title">流程正在等你輸入</string>
+    <string name="input_waiting_notification_text">點一下來回答</string>
+    <string name="run_step_input_cancelled">沒有回答就關閉</string>
+    <plurals name="run_step_input_timed_out">
+        <item quantity="other">%d 分鐘內沒有回答</item>
+    </plurals>
+    <string name="logmsg_ask_no_variable">沒有指定存放答案的變數</string>
+    <string name="logmsg_ask_global_variable">答案只能存到這個流程的變數，不能存到 %1$s</string>
 </resources>

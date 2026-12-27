@@ -30,7 +30,7 @@ import androidx.lifecycle.lifecycleScope
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.service.FlowExecutionService
 import com.nexflow.ui.menu.MenuPickerBridge
-import com.nexflow.ui.menu.MenuPickerSheet
+import com.nexflow.ui.menu.PromptSheet
 import com.nexflow.ui.theme.NexFlowTheme
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -110,18 +110,9 @@ class ShortcutRunActivity : ComponentActivity() {
                 val menu = request?.takeIf { resumed }
                 LaunchedEffect(menu) {
                     setPassThrough(menu == null)
-                    if (menu != null) {
-                        displayed = menu
-                        MenuPickerBridge.markShown(menu)
-                    }
+                    if (menu != null) displayed = menu
                 }
-                if (menu != null) {
-                    MenuPickerSheet(
-                        request = menu,
-                        onSelect = { MenuPickerBridge.deliver(menu, it) },
-                        onDismiss = { MenuPickerBridge.deliver(menu, null) },
-                    )
-                }
+                if (menu != null) PromptSheet(menu)
             }
         }
 
@@ -158,6 +149,8 @@ class ShortcutRunActivity : ComponentActivity() {
         // The user moved on to something else. An invisible host that is no longer on screen
         // cannot legally open a sheet any more, and lingering would strand a later menu — and
         // the flow suspended on it — forever. Let go; the run itself carries on in the service.
+        // A half-typed answer is kept and a notification leads back to it.
+        (displayed as? MenuPickerBridge.Request.TextInput)?.let(MenuPickerBridge::hide)
         if (!isFinishing) finish()
     }
 
@@ -167,7 +160,7 @@ class ShortcutRunActivity : ComponentActivity() {
         // Going away for good with a menu still open (task swiped away, activity killed) would
         // leave the flow suspended forever — treat it as a dismissal.
         // deliver() ignores it unless that menu is still the pending one.
-        if (isFinishing) displayed?.let { MenuPickerBridge.deliver(it, null) }
+        if (isFinishing) (displayed as? MenuPickerBridge.Request.Menu)?.let { MenuPickerBridge.deliver(it, null) }
     }
 
     private fun setPassThrough(enabled: Boolean) {

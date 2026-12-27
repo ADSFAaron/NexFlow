@@ -38,7 +38,9 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class MenuPickerBridgeTest {
 
-    private fun request(title: String) = Request(title, listOf("yes", "no"))
+    private fun request(title: String) = Request.Menu(title, listOf("yes", "no"))
+
+    private fun textRequest(initial: String = "") = Request.TextInput("Name?", "Flow", initial)
 
     @Test
     fun `two menus at once are shown in turn and both get their own answer`() = runTest {
@@ -157,5 +159,68 @@ class MenuPickerBridgeTest {
         assertEquals(Answer.Chosen("yes"), second.await())
         advanceUntilIdle()
         assertTrue(first.isCancelled)
+    }
+
+    /** Leaving to copy something must not lose the question or what was already typed. */
+    @Test
+    fun `a text question survives its window going away and keeps the draft`() = runTest {
+        var notified = 0
+        val request = textRequest("Mr ")
+        val answer = async {
+            MenuPickerBridge.awaitChoice(
+                request,
+                launchFallback = { MenuPickerBridge.markShown(request) },
+                onNotShown = { notified++ },
+            )
+        }
+        runCurrent()
+        assertEquals("Mr ", MenuPickerBridge.draft(request))
+
+        MenuPickerBridge.updateDraft(request, "Mr Lin")
+        MenuPickerBridge.hide(request)
+        advanceTimeBy(MenuPickerBridge.SHOW_GRACE_MS * 2)
+
+        assertEquals(1, notified)
+        assertFalse(answer.isCompleted)
+        assertEquals("Mr Lin", MenuPickerBridge.draft(request))
+
+        MenuPickerBridge.deliver(request, "Mr Lin")
+        assertEquals(Answer.Chosen("Mr Lin"), answer.await())
+    }
+
+    @Test
+    fun `typing restarts the timeout of a text question`() = runTest {
+        val request = textRequest()
+        val answer = async { MenuPickerBridge.awaitChoice(request, launchFallback = {}) }
+        runCurrent()
+
+        advanceTimeBy(MenuPickerBridge.TIMEOUT_MS - 1_000)
+        MenuPickerBridge.updateDraft(request, "a")
+        advanceTimeBy(MenuPickerBridge.TIMEOUT_MS - 1_000)
+        assertFalse(answer.isCompleted)
+
+        advanceTimeBy(2_000)
+        assertEquals(Answer.TimedOut, answer.await())
+    }
+
+    /** The draft of one question must never turn up in the next one. */
+    @Test
+    fun `a draft does not carry over to the next question`() = runTest {
+        val a = textRequest()
+        val b = textRequest("b")
+        val first = async { MenuPickerBridge.awaitChoice(a, launchFallback = {}) }
+        runCurrent()
+        val second = async { MenuPickerBridge.awaitChoice(b, launchFallback = {}) }
+        runCurrent()
+
+        MenuPickerBridge.updateDraft(a, "secret")
+        MenuPickerBridge.deliver(a, "secret")
+        runCurrent()
+        MenuPickerBridge.updateDraft(a, "late")
+
+        assertEquals("b", MenuPickerBridge.draft(b))
+        MenuPickerBridge.deliver(b, null)
+        assertEquals(Answer.Dismissed, second.await())
+        first.await()
     }
 }
