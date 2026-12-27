@@ -30,6 +30,7 @@ import com.nexflow.core.automation.trigger.TriggerEvent
 import com.nexflow.core.automation.trigger.TriggerHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -57,9 +58,10 @@ class StickyTriggerTest {
     @After
     fun tearDown() = scope.cancel()
 
-    private fun observe(handler: TriggerHandler, type: TriggerType, config: Map<String, String>) {
-        handler.observe(Trigger("t", type, config)).onEach { events += it }.launchIn(scope)
+    private fun observe(handler: TriggerHandler, type: TriggerType, config: Map<String, String>): Job {
+        val job = handler.observe(Trigger("t", type, config)).onEach { events += it }.launchIn(scope)
         idle()
+        return job
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
@@ -117,8 +119,10 @@ class StickyTriggerTest {
         broadcast(battery(50, whileCharging))
         val config = mapOf("level" to "20", "direction" to "BELOW") +
             listOfNotNull(chargingChoice?.let { "charging" to it })
-        observe(BatteryTriggerHandler(context), TriggerType.BATTERY, config)
+        val subscription = observe(BatteryTriggerHandler(context), TriggerType.BATTERY, config)
         broadcast(battery(15, whileCharging))
+        subscription.cancel()
+        idle()
         return events.size
     }
 
