@@ -23,11 +23,15 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -269,6 +273,20 @@ class StoreSubmitScreenTextsTest {
     }
 
     @Test
+    fun `the title is large again on the next step, even if this one left it collapsed`() {
+        var state by mutableStateOf(StoreSubmitState(loaded = true, texts = List(12) { item("Text $it", choice = ScreenText.PUBLIC) }))
+        rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
+        fun top() = rule.onNodeWithText(str(R.string.store_submit_stage_fields)).getBoundsInRoot().top
+        val open = top()
+        rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+
+        state = state.copy(step = SubmitStep.DETAILS)
+
+        rule.waitForIdle()
+        assertEquals(open, top())
+    }
+
+    @Test
     fun `an address of a recorded flow may stay, with a word about it`() {
         val url = SubmitField(
             StoreExport.Candidate("action", "a", "url", "https://example.com/", "OPEN_URL", secretByDefault = false, mayStay = true),
@@ -290,8 +308,9 @@ class StoreSubmitScreenTextsTest {
         val state = vm.state.value
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
 
-        rule.onNodeWithText(str(R.string.store_submit_public_texts, "網路和網際網路, 網際網路, 已連線, 分享")).performScrollTo()
+        rule.onNodeWithText("網路和網際網路, 網際網路, 已連線, 分享").performScrollTo()
         rule.onNodeWithText(str(R.string.store_submit_try_again)).performScrollTo()
-        rule.onNodeWithText(str(R.string.store_submit_risks, "Tap target")).performScrollTo()
+        rule.onNodeWithText("Tap target").performScrollTo()
+        rule.onNodeWithText("HomeWiFi", substring = true).assertDoesNotExist()
     }
 }

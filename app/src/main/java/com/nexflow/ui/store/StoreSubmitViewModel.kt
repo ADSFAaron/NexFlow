@@ -35,6 +35,7 @@ import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.data.FlowExportDocument
 import com.nexflow.data.store.StoreListing
 import com.nexflow.data.store.StoreSecrets
+import com.nexflow.service.FlowRecorder
 import com.nexflow.store.tools.StoreValidator
 import com.nexflow.store.tools.SubmissionBuilder
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -144,6 +145,9 @@ class StoreSubmitViewModel @Inject constructor(
             val mask = secrets.maskFor(flowId)
             val document = builder.prepare(FlowExportDocument.of(flow, globals.observeAll().first(), mask))
             export = document
+            // "Recorded 27/12/2026 10:41" says nothing in a store, and its date would become a store
+            // name that can never be changed: the author is asked for both instead.
+            val name = flow.name.takeUnless { FlowRecorder.isDefaultName(context, it) }.orEmpty()
             val looksAtScreen = ScreenApps.hasScreenSteps(document)
             _state.value = StoreSubmitState(
                 loaded = true,
@@ -153,9 +157,9 @@ class StoreSubmitViewModel @Inject constructor(
                 apps = ScreenApps.used(document).sorted().map { pkg -> appName(pkg)?.let { "$it ($pkg)" } ?: pkg },
                 blockers = if (looksAtScreen) blockersIn(document) else emptyList(),
                 device = if (looksAtScreen) thisDevice() else null,
-                slug = slugFrom(flow.name),
+                slug = slugFrom(name),
                 language = languageFor(Locale.getDefault()),
-                title = flow.name.take(MAX_TITLE),
+                title = name.take(MAX_TITLE),
                 description = flow.description,
                 // Only the tags the store can take: a flow's own may be in Chinese, which it refuses.
                 tags = StoreNames.tags(flow.tags.joinToString(",")).valid.joinToString(", "),
@@ -300,14 +304,17 @@ class StoreSubmitViewModel @Inject constructor(
             candidate.takeIf { it.key == PACKAGE_KEY }?.let { appName(it.value) }?.take(MAX_LABEL)
                 ?: StoreExport.defaultLabel(candidate.key)
 
-        /** A starting slug from the flow's name: ASCII letters and digits only, as the store requires. */
+        /**
+         * A starting slug from the flow's name: ASCII letters and digits only, as the store requires.
+         * Empty when no letter is left: "2026-12" is allowed, but it is not a name to be stuck with.
+         */
         fun slugFrom(name: String): String {
             val slug = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC).lowercase(Locale.ROOT)
                 .replace(Regex("[^a-z0-9]+"), "-")
                 .trim('-')
                 .take(MAX_SLUG)
                 .trim('-')
-            return slug
+            return slug.takeIf { s -> s.any { it in 'a'..'z' } }.orEmpty()
         }
 
         /** Which of the store's four languages [locale] is closest to. */

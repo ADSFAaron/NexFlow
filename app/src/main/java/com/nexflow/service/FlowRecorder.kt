@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.text.DateFormat
+import java.text.ParsePosition
 import java.time.Instant
 import java.util.Date
 import java.util.UUID
@@ -353,10 +354,7 @@ class FlowRecorder @Inject constructor(
     private fun buildFlow(recorded: List<RecordedStep>, id: String, takenVariables: Set<String>) =
         RecordingFlowBuilder.build(
             recorded, id,
-            context.getString(
-                R.string.recording_flow_name,
-                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date()),
-            ),
+            defaultName(context, Date()),
             Instant.now().toString(), takenVariables,
         ) { UUID.randomUUID().toString() }
 
@@ -644,6 +642,21 @@ class FlowRecorder @Inject constructor(
     }
 
     companion object {
+        private fun nameFormat() = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+
+        /** What a new recording is called until the user names it: "Recorded" and when. */
+        internal fun defaultName(context: Context, at: Date): String =
+            context.getString(R.string.recording_flow_name, nameFormat().format(at))
+
+        /** Whether [name] is still [defaultName]'s: nothing but the word and a date and time. */
+        internal fun isDefaultName(context: Context, name: String): Boolean {
+            val (before, after) = context.getString(R.string.recording_flow_name, "\n").split("\n")
+            if (!name.startsWith(before) || !name.endsWith(after) || name.length <= before.length + after.length) return false
+            val date = name.substring(before.length, name.length - after.length)
+            val end = ParsePosition(0)
+            return nameFormat().parse(date, end) != null && end.index == date.length
+        }
+
         private const val TAG = "FlowRecorder"
         private const val MAX_SCREEN_NODES = 800
         private const val SCREEN_REFRESH_MS = 400L

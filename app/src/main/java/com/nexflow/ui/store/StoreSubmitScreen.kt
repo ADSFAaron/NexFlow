@@ -20,47 +20,57 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -68,12 +78,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -82,7 +92,15 @@ import com.nexflow.R
 import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreExport
+import com.nexflow.ui.common.NexMenu
+import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.SettingsDefaults
+import com.nexflow.ui.common.SettingsGroup
+import com.nexflow.ui.common.SettingsGroupScope
+import com.nexflow.ui.common.SettingsItem
+import com.nexflow.ui.common.SettingsRadioItem
+import com.nexflow.ui.common.SettingsSwitchItem
+import com.nexflow.ui.common.SettingsTextFieldItem
 import com.nexflow.ui.common.SettingsTopAppBar
 import kotlinx.coroutines.launch
 import java.io.File
@@ -175,55 +193,85 @@ internal fun StoreSubmitContent(
     onSaveFile: () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // One per step. Each step starts at its top, so the title starts large again too: left collapsed
+    // by the step before, it would sit small above a page that has not been scrolled.
+    val scrollBehavior = key(state.step) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
+    val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = SettingsDefaults.pageColor,
         snackbarHost = snackbarHost,
         topBar = { SettingsTopAppBar(stringResource(R.string.store_submit_title), scrollBehavior, onBack = onBack) },
         bottomBar = {
             if (state.step != SubmitStep.REVIEW) {
-                // A bar of its own at the very bottom: solid, so nothing shows through, and clear of
-                // the gesture area. The page above ends where it begins (see the padding below).
-                Surface(color = SettingsDefaults.pageColor, modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = onNext,
-                        enabled = state.loaded && state.canContinue,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
-                    ) {
-                        // The button says what is missing, or where it leads: never a bare "Next".
-                        Text(nextLabel(state), textAlign = TextAlign.Center)
-                    }
-                }
+                // The button says what is missing, or where it leads: never a bare "Next".
+                BottomAction(nextLabel(state), enabled = state.loaded && state.canContinue, onClick = onNext)
+            } else if (state.built?.ok == true) {
+                BottomAction(stringResource(R.string.store_submit_copy_open), enabled = true, onClick = onCopyAndOpen)
             }
         },
     ) { innerPadding ->
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                // Before the scroll, not after: padded inside it, the page would still scroll up
-                // under the bottom bar and its last cards would be hidden behind the button.
-                .padding(innerPadding)
-                // One per step: the next page would otherwise open as far down as this one was left.
-                .verticalScroll(key(state.step) { rememberScrollState() })
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-        ) {
-            StepIndicator(state.step)
-            when (state.step) {
-                SubmitStep.FIELDS -> {
-                    FieldsStep(state, onAsk, onAskAll, onSecret, onLabel)
-                    if (state.blockers.isEmpty()) ScreenTextsSection(state, onTextChoice, onPublishRest, onTextSecret, onTextLabel)
+        AnimatedContent(
+            targetState = state,
+            // By step only: an answer changes the page in place. The page on its way out keeps the
+            // state it had, so going back from the review does not flash "nothing to review".
+            contentKey = { it.step },
+            transitionSpec = {
+                val way = if (targetState.step.ordinal >= initialState.step.ordinal) 1 else -1
+                (slideInHorizontally(slide) { way * it / 4 } + fadeIn(fade)) togetherWith
+                        (slideOutHorizontally(slide) { -way * it / 4 } + fadeOut(fade))
+            },
+            // Before the scroll, not after: padded inside it, the page would still scroll up
+            // under the bottom bar and its last tiles would be hidden behind the button.
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            label = "submit_step",
+        ) { shown ->
+            // One scroll position per step: the next page would otherwise open as far down as this one was left.
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // Not the page on its way out: one still gliding would collapse the next step's title.
+                    .then(if (shown.step == state.step) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier)
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 16.dp),
+            ) {
+                StepIndicator(shown.step)
+                when (shown.step) {
+                    SubmitStep.FIELDS -> {
+                        FieldsStep(shown, onAsk, onAskAll, onSecret, onLabel)
+                        if (shown.blockers.isEmpty()) ScreenTextsSection(shown, onTextChoice, onPublishRest, onTextSecret, onTextLabel)
+                    }
+                    SubmitStep.DETAILS -> {
+                        DetailsStep(shown, onSlug, onLanguage, onTitle, onDescription, onTags)
+                        TestedOnSection(shown, onShareDevice)
+                    }
+                    SubmitStep.REVIEW -> ReviewStep(shown, onSaveFile)
                 }
-                SubmitStep.DETAILS -> {
-                    DetailsStep(state, onSlug, onLanguage, onTitle, onDescription, onTags)
-                    TestedOnSection(state, onShareDevice)
-                }
-                SubmitStep.REVIEW -> ReviewStep(state, onCopyAndOpen, onSaveFile)
             }
+        }
+    }
+}
+
+/** The one thing to do next, in the same place on every step: at the bottom, above the keyboard. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BottomAction(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val height = ButtonDefaults.MediumContainerHeight
+    // Solid, so nothing shows through, and clear of the gesture area. The page ends where it begins.
+    Surface(color = SettingsDefaults.pageColor, modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = onClick,
+            shapes = ButtonDefaults.shapesFor(height),
+            enabled = enabled,
+            contentPadding = ButtonDefaults.contentPaddingFor(height),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .heightIn(min = height),
+        ) {
+            Text(text, style = ButtonDefaults.textStyleFor(height), textAlign = TextAlign.Center)
         }
     }
 }
@@ -254,45 +302,48 @@ private fun StepIndicator(current: SubmitStep) {
         R.string.store_submit_stage_details,
         R.string.store_submit_stage_review,
     )
-    // Derived from the text size, so the number never outgrows its circle at a large font scale.
-    val circle = with(LocalDensity.current) { (MaterialTheme.typography.labelLarge.fontSize * 2f).toDp() }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
         SubmitStep.entries.forEachIndexed { index, step ->
-            val done = step.ordinal < current.ordinal
             val active = step == current
-            val container = when {
-                active -> MaterialTheme.colorScheme.primary
-                done -> MaterialTheme.colorScheme.secondaryContainer
-                else -> MaterialTheme.colorScheme.surfaceContainerHighest
-            }
-            val content = when {
-                active -> MaterialTheme.colorScheme.onPrimary
-                done -> MaterialTheme.colorScheme.onSecondaryContainer
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Box(modifier = Modifier.size(circle).background(container, CircleShape), contentAlignment = Alignment.Center) {
-                    if (done) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = content, modifier = Modifier.size(circle / 2))
-                    } else {
-                        Text("${index + 1}", style = MaterialTheme.typography.labelLarge, color = content)
-                    }
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .background(
+                            if (step.ordinal <= current.ordinal) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            CircleShape,
+                        ),
+                )
                 Text(
                     stringResource(names[index]),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                     color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
         }
     }
 }
+
+/** What a step is about, on the page itself: it speaks for all the groups under it. */
+@Composable
+internal fun StepIntro(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
+    )
+}
+
+/** Between groups that have no heading of their own to keep them apart. */
+internal val GroupGap = Modifier.padding(top = 16.dp)
 
 @Composable
 private fun FieldsStep(
@@ -308,25 +359,18 @@ private fun FieldsStep(
         return
     }
     if (state.fields.isNotEmpty() || state.total == 0) {
-        Text(
-            stringResource(if (state.fields.isEmpty()) R.string.store_submit_fields_none else R.string.store_submit_fields_intro),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-    }
-    if (state.total == 0) return
-
-    val decided = state.total - state.pending
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.store_submit_progress, decided, state.total),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        LinearProgressIndicator(progress = { decided.toFloat() / state.total }, modifier = Modifier.fillMaxWidth())
+        StepIntro(stringResource(if (state.fields.isEmpty()) R.string.store_submit_fields_none else R.string.store_submit_fields_intro))
     }
     if (state.fields.any { !it.decided }) {
-        OutlinedButton(onClick = onAskAll, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.store_submit_ask_all), textAlign = TextAlign.Center)
+        SettingsGroup(title = null, modifier = GroupGap) {
+            item { shapes ->
+                SettingsItem(
+                    shapes = shapes,
+                    title = stringResource(R.string.store_submit_ask_all),
+                    leading = { Icon(Icons.Outlined.DoneAll, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    onClick = onAskAll,
+                )
+            }
         }
     }
 
@@ -336,60 +380,46 @@ private fun FieldsStep(
     val titles = remember(candidates) { titlesNumbered(context, candidates.map { fieldTitle(context, it) }) }
     state.fields.forEachIndexed { index, field ->
         val c = field.candidate
-        val title = titles[index]
         val askSelected = field.decided && field.askInstaller
         val keepSelected = field.decided && !field.askInstaller
-        Card(
-            // An undecided value is outlined, so what still needs an answer stands out from the rest.
-            border = if (field.decided) null else BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    if (!field.decided) {
-                        Text(
-                            stringResource(R.string.store_submit_undecided),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-                // This phone's own value, shown so the author knows which one it is. It is not in the
-                // submission, unless it is kept: then all of it is shown, since all of it would be public.
-                Text(
-                    c.value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (keepSelected) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis,
+        SettingsGroup(title = null, modifier = GroupGap.selectableGroup()) {
+            item { shapes ->
+                SettingsItem(
+                    shapes = shapes,
+                    title = titles[index],
+                    // This phone's own value, shown so the author knows which one it is. It is not in the
+                    // submission, unless it is kept: then all of it is shown, since all of it would be public.
+                    summaryContent = {
+                        Text(c.value, maxLines = if (keepSelected) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                    },
+                    trailing = { AnswerMark(field.decided) },
                 )
-                ChoiceRow(
-                    selected = askSelected,
+            }
+            item { shapes ->
+                SettingsRadioItem(
+                    shapes = shapes,
                     title = stringResource(R.string.store_submit_ask),
-                    hint = stringResource(R.string.store_submit_ask_hint),
+                    summary = stringResource(R.string.store_submit_ask_hint),
+                    selected = askSelected,
                     onClick = { onAsk(c.target, true) },
                 )
-                ChoiceRow(
-                    selected = keepSelected,
+            }
+            item { shapes ->
+                SettingsRadioItem(
+                    shapes = shapes,
                     title = stringResource(R.string.store_submit_keep),
-                    hint = null,
+                    selected = keepSelected,
                     onClick = { onAsk(c.target, false) },
                 )
-                if (askSelected) {
-                    OutlinedTextField(
-                        value = field.label,
-                        onValueChange = { onLabel(c.target, it) },
-                        label = { Text(stringResource(R.string.store_submit_label)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    SwitchRow(stringResource(R.string.store_submit_secret), field.secret) { onSecret(c.target, it) }
-                } else if (keepSelected) {
-                    Text(
+            }
+            if (askSelected) {
+                questionItems(field.label, { onLabel(c.target, it) }, field.secret, { onSecret(c.target, it) })
+            } else if (keepSelected) {
+                item { shapes ->
+                    NoticeItem(
+                        shapes,
                         stringResource(if (c.mayStay) R.string.store_submit_keep_look else R.string.store_submit_keep_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (c.mayStay) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                        error = !c.mayStay,
                     )
                 }
             }
@@ -397,37 +427,59 @@ private fun FieldsStep(
     }
 }
 
-@Composable
-internal fun ChoiceRow(selected: Boolean, title: String, hint: String?, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.Top,
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(vertical = 4.dp),
-    ) {
-        // The row is the touch target; the button only draws the state.
-        RadioButton(selected = selected, onClick = null)
-        Column(modifier = Modifier.padding(start = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (hint != null) {
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+/** What the installer is asked, and whether their answer is hidden: the same two tiles for a value and for a text. */
+internal fun SettingsGroupScope.questionItems(label: String, onLabel: (String) -> Unit, secret: Boolean, onSecret: (Boolean) -> Unit) {
+    item { shapes ->
+        SettingsTextFieldItem(shapes, value = label, onValueChange = onLabel, label = stringResource(R.string.store_submit_label))
+    }
+    item { shapes ->
+        SettingsSwitchItem(shapes, title = stringResource(R.string.store_submit_secret), checked = secret, onCheckedChange = onSecret)
     }
 }
 
+/** On the tile that names a value: a label while it still needs an answer, a check once it has one. */
 @Composable
-internal fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-        Text(label, modifier = Modifier.weight(1f).padding(end = 12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+internal fun AnswerMark(decided: Boolean) {
+    if (decided) {
+        Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        return
     }
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = CircleShape) {
+        Text(
+            stringResource(R.string.store_submit_undecided),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** Something to know before answering, as a tile of the group it is about. */
+@Composable
+internal fun NoticeItem(shapes: ListItemShapes, text: String, error: Boolean) {
+    SettingsItem(
+        shapes = shapes,
+        title = text,
+        leading = {
+            Icon(
+                if (error) Icons.Outlined.Warning else Icons.Outlined.Info,
+                contentDescription = null,
+                tint = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+        },
+    )
 }
 
 private val LANGUAGES = listOf("en" to "English", "zh-TW" to "繁體中文", "zh-CN" to "简体中文", "ja" to "日本語")
 
-@OptIn(ExperimentalLayoutApi::class)
+private fun languageName(code: String): String = LANGUAGES.firstOrNull { it.first == code }?.second ?: code
+
+/** An English keyboard, and nothing "corrected": these are names, not sentences. */
+private val NameKeyboard = KeyboardOptions(
+    capitalization = KeyboardCapitalization.None,
+    autoCorrectEnabled = false,
+    keyboardType = KeyboardType.Ascii,
+)
+
 @Composable
 private fun DetailsStep(
     state: StoreSubmitState,
@@ -437,44 +489,66 @@ private fun DetailsStep(
     onDescription: (String) -> Unit,
     onTags: (String) -> Unit,
 ) {
-    Text(stringResource(R.string.store_submit_details_intro), style = MaterialTheme.typography.bodyLarge)
-    Text(stringResource(R.string.store_submit_language), style = MaterialTheme.typography.titleSmall)
-    // A row that wraps: four chips do not fit side by side on a narrow phone, and the last one
-    // ended up squeezed to a single column of characters.
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LANGUAGES.forEach { (code, name) ->
-            FilterChip(selected = state.language == code, onClick = { onLanguage(code) }, label = { Text(name) })
+    SettingsGroup(title = stringResource(R.string.store_submit_details_intro)) {
+        item { shapes ->
+            SettingsTextFieldItem(shapes, value = state.title, onValueChange = onTitle, label = stringResource(R.string.store_submit_name))
+        }
+        item { shapes ->
+            SettingsTextFieldItem(
+                shapes,
+                value = state.description,
+                onValueChange = onDescription,
+                label = stringResource(R.string.store_submit_description),
+                singleLine = false,
+                minLines = 3,
+            )
+        }
+        item { shapes -> LanguageItem(shapes, state.language, onLanguage) }
+        item { shapes ->
+            val tags = state.tagResult
+            SettingsTextFieldItem(
+                shapes,
+                value = state.tags,
+                onValueChange = onTags,
+                label = stringResource(R.string.store_submit_tags),
+                isError = !tags.ok,
+                singleLine = false,
+                keyboardOptions = NameKeyboard,
+            ) {
+                Text(stringResource(R.string.store_submit_tags_hint))
+                // Only when it is not simply what was typed.
+                val sent = tags.valid.joinToString(", ")
+                if (sent.isNotEmpty() && sent != state.tags.trim()) Text(stringResource(R.string.store_submit_tags_preview, sent))
+                if (tags.invalid.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.store_submit_tags_bad, tags.invalid.joinToString(", ")),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (tags.tooMany) Text(stringResource(R.string.store_submit_tags_many), color = MaterialTheme.colorScheme.error)
+            }
         }
     }
-    OutlinedTextField(
-        value = state.title,
-        onValueChange = onTitle,
-        label = { Text(stringResource(R.string.store_submit_name)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    OutlinedTextField(
-        value = state.description,
-        onValueChange = onDescription,
-        label = { Text(stringResource(R.string.store_submit_description)) },
-        minLines = 3,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    // Nothing is shown as wrong until something is typed: an empty field gets the explanation instead.
-    val slugProblem = state.slugProblem.takeIf { state.slug.isNotBlank() }
-    OutlinedTextField(
-        value = state.slug,
-        onValueChange = onSlug,
-        label = { Text(stringResource(R.string.store_submit_slug)) },
-        // An example in the empty field: "3–50 lowercase letters" says what is allowed, not what to write.
-        placeholder = { Text(stringResource(R.string.store_submit_slug_example)) },
-        supportingText = {
-            Column {
+    // Apart from the rest: the texts above can be changed in a later version, this cannot.
+    SettingsGroup(title = null, modifier = GroupGap) {
+        item { shapes ->
+            // Nothing is shown as wrong until something is typed: an empty field gets the explanation instead.
+            val problem = state.slugProblem.takeIf { state.slug.isNotBlank() }
+            SettingsTextFieldItem(
+                shapes,
+                value = state.slug,
+                onValueChange = onSlug,
+                label = stringResource(R.string.store_submit_slug),
+                // An example in the empty field: "3–50 lowercase letters" says what is allowed, not what to write.
+                placeholder = stringResource(R.string.store_submit_slug_example),
+                isError = problem != null,
+                keyboardOptions = NameKeyboard,
+            ) {
                 Text(stringResource(R.string.store_submit_slug_hint))
-                when {
-                    slugProblem != null -> Text(
+                if (problem != null) {
+                    Text(
                         stringResource(
-                            when (slugProblem) {
+                            when (problem) {
                                 StoreNames.SlugProblem.TOO_SHORT -> R.string.store_submit_slug_short
                                 StoreNames.SlugProblem.TOO_LONG -> R.string.store_submit_slug_long
                                 StoreNames.SlugProblem.BAD_CHARS -> R.string.store_submit_slug_chars
@@ -482,114 +556,158 @@ private fun DetailsStep(
                         ),
                         color = MaterialTheme.colorScheme.error,
                     )
-                    state.slug.isNotBlank() -> Text(stringResource(R.string.store_submit_slug_preview, state.slugFinal))
+                } else if (state.slug.isNotBlank() && state.slugFinal != state.slug) {
+                    Text(stringResource(R.string.store_submit_slug_preview, state.slugFinal))
                 }
             }
-        },
-        isError = slugProblem != null,
-        singleLine = true,
-        // An English keyboard, and nothing "corrected": this is a name, not a sentence.
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.None,
-            autoCorrectEnabled = false,
-            keyboardType = KeyboardType.Ascii,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    val tags = state.tagResult
-    OutlinedTextField(
-        value = state.tags,
-        onValueChange = onTags,
-        label = { Text(stringResource(R.string.store_submit_tags)) },
-        supportingText = {
-            Column {
-                Text(stringResource(R.string.store_submit_tags_hint))
-                if (tags.valid.isNotEmpty()) {
-                    Text(stringResource(R.string.store_submit_tags_preview, tags.valid.joinToString(", ")))
-                }
-                if (tags.invalid.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.store_submit_tags_bad, tags.invalid.joinToString(", ")),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (tags.tooMany) {
-                    Text(stringResource(R.string.store_submit_tags_many), color = MaterialTheme.colorScheme.error)
-                }
-            }
-        },
-        isError = !tags.ok,
-        minLines = 1,
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.None,
-            autoCorrectEnabled = false,
-            keyboardType = KeyboardType.Ascii,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    )
+        }
+    }
+}
+
+/** One tile and a menu: the phone's language is nearly always right, so four chips were a lot of page for it. */
+@Composable
+private fun LanguageItem(shapes: ListItemShapes, language: String, onLanguage: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SettingsItem(
+            shapes = shapes,
+            title = stringResource(R.string.store_submit_language),
+            summary = languageName(language),
+            trailing = { Icon(Icons.Outlined.ArrowDropDown, contentDescription = null) },
+            onClick = { open = true },
+        )
+        NexMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            items = LANGUAGES.map { (code, name) ->
+                NexMenuItem(text = name, selected = code == language, onClick = { open = false; onLanguage(code) })
+            },
+        )
+    }
 }
 
 @Composable
-private fun ReviewStep(state: StoreSubmitState, onCopyAndOpen: () -> Unit, onSaveFile: () -> Unit) {
+private fun ReviewStep(state: StoreSubmitState, onSaveFile: () -> Unit) {
     val built = state.built
     if (built == null) {
-        Text(stringResource(R.string.store_submit_unavailable), color = MaterialTheme.colorScheme.error)
+        StatusCard(stringResource(R.string.store_submit_unavailable), ok = false)
         return
     }
-    if (built.ok) {
-        Text(stringResource(R.string.store_submit_review_ok), style = MaterialTheme.typography.bodyLarge)
-        Text(
-            stringResource(R.string.store_submit_setup_count, built.submission.meta.setup.size),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (built.risks.isNotEmpty()) {
-            Text(
-                stringResource(R.string.store_submit_risks, actionLabels(LocalContext.current, built.risks).joinToString(stringResource(R.string.store_screen_separator))),
-                style = MaterialTheme.typography.bodyMedium,
+    if (!built.ok) {
+        Problems(built.problems)
+        return
+    }
+    StatusCard(stringResource(R.string.store_submit_review_ok), ok = true)
+
+    // Everything from here on is read from the finished submission rather than from the answers, so
+    // it is what will be public.
+    val meta = built.submission.meta
+    val context = LocalContext.current
+    val separator = stringResource(R.string.store_screen_separator)
+    val texts = remember(built) {
+        ScreenTexts.uses(built.submission.flow).map { it.value }.filter { ScreenTexts.placeholderId(it) == null }.distinct()
+    }
+    val shown = meta.languages.entries.firstOrNull()
+    SettingsGroup(title = stringResource(R.string.store_submit_review_public), footer = stringResource(R.string.store_submit_public)) {
+        if (shown != null) {
+            item { shapes ->
+                SettingsItem(shapes, title = shown.value.title, summary = shown.value.description.ifBlank { null })
+            }
+        }
+        fact(R.string.store_submit_slug, meta.slug)
+        fact(R.string.store_submit_review_tags, meta.tags.joinToString(separator))
+        fact(R.string.store_risks_title, actionLabels(context, built.risks).joinToString(separator))
+        fact(R.string.store_submit_apps, state.apps.joinToString(separator))
+        fact(R.string.store_submit_texts_title, texts.joinToString(separator))
+        item { shapes ->
+            SettingsItem(
+                shapes = shapes,
+                title = stringResource(R.string.store_submit_review_setup),
+                summary = meta.setup.joinToString(separator) { it.label.values.firstOrNull() ?: it.id }
+                    .ifEmpty { stringResource(R.string.store_submit_review_setup_none) },
             )
         }
-        val separator = stringResource(R.string.store_screen_separator)
-        // Read from the finished submission rather than the answers, so it is what will be public.
-        val texts = remember(built) {
-            ScreenTexts.uses(built.submission.flow).map { it.value }.filter { ScreenTexts.placeholderId(it) == null }.distinct()
+        meta.testedOn?.let { tested ->
+            item { shapes ->
+                SettingsItem(shapes, title = stringResource(R.string.store_submit_tested), summary = testedOnText(tested, currentLocale()))
+            }
         }
-        if (texts.isNotEmpty()) {
-            Text(stringResource(R.string.store_submit_public_texts, texts.joinToString(separator)), style = MaterialTheme.typography.bodyMedium)
+    }
+    if (state.texts.any { it.choice == StoreExport.ScreenText.REMOVE }) {
+        SettingsGroup(title = null, modifier = GroupGap) {
+            item { shapes -> NoticeItem(shapes, stringResource(R.string.store_submit_try_again), error = false) }
         }
-        if (state.texts.any { it.choice == StoreExport.ScreenText.REMOVE }) {
-            Text(stringResource(R.string.store_submit_try_again), style = MaterialTheme.typography.bodyMedium)
+    }
+    // What the button does, before it is pressed: it copies, then leaves the app for a web form.
+    SettingsGroup(title = stringResource(R.string.store_submit_review_how)) {
+        listOf(
+            R.string.store_submit_review_how_copy,
+            R.string.store_submit_review_how_paste,
+            R.string.store_submit_review_how_send,
+        ).forEachIndexed { index, text ->
+            item { shapes -> SettingsItem(shapes, title = stringResource(text), leading = { StepNumber(index + 1) }) }
         }
-        Text(
-            stringResource(R.string.store_submit_public),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // What the button does, before it is pressed: it copies, then leaves the app for a web form.
-        Text(
-            stringResource(R.string.store_submit_review_steps),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Button(onClick = onCopyAndOpen, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.store_submit_copy_open))
+    }
+    SettingsGroup(title = null, modifier = GroupGap) {
+        item { shapes ->
+            SettingsItem(
+                shapes = shapes,
+                title = stringResource(R.string.store_submit_save_file),
+                leading = { Icon(Icons.Outlined.Save, contentDescription = null) },
+                onClick = onSaveFile,
+            )
         }
-        OutlinedButton(onClick = onSaveFile, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.store_submit_save_file))
+    }
+}
+
+/** One fact about the submission; nothing at all when there is nothing to say. */
+private fun SettingsGroupScope.fact(title: Int, value: String) {
+    if (value.isEmpty()) return
+    item { shapes -> SettingsItem(shapes, title = stringResource(title), summary = value) }
+}
+
+@Composable
+private fun StepNumber(number: Int) {
+    // Derived from the text size, so the number never outgrows its circle at a large font scale.
+    val circle = with(LocalDensity.current) { (MaterialTheme.typography.labelLarge.fontSize * 2f).toDp() }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(circle).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+    ) {
+        Text("$number", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}
+
+/** The verdict, the first thing on the page: a colour of its own, since the tiles under it are only its details. */
+@Composable
+private fun StatusCard(text: String, ok: Boolean) {
+    Surface(
+        color = if (ok) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(20.dp),
+        ) {
+            Icon(if (ok) Icons.Outlined.CheckCircle else Icons.Outlined.Warning, contentDescription = null)
+            Text(text, style = MaterialTheme.typography.titleMedium)
         }
-    } else {
-        Problems(built.problems)
     }
 }
 
 @Composable
 private fun Problems(problems: List<String>) {
-    Text(stringResource(R.string.store_submit_review_problems), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+    StatusCard(stringResource(R.string.store_submit_review_problems), ok = false)
+    val more = problems.size - MAX_PROBLEMS
     // The store's own wording, in English: these are the lines its CI would print.
-    problems.take(MAX_PROBLEMS).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-    if (problems.size > MAX_PROBLEMS) {
-        Text(
-            stringResource(R.string.store_submit_more_problems, problems.size - MAX_PROBLEMS),
-            style = MaterialTheme.typography.bodySmall,
-        )
+    SettingsGroup(
+        title = null,
+        modifier = GroupGap,
+        footer = if (more > 0) stringResource(R.string.store_submit_more_problems, more) else null,
+    ) {
+        problems.take(MAX_PROBLEMS).forEach { problem -> item { shapes -> SettingsItem(shapes, title = problem) } }
     }
 }
 

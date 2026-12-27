@@ -16,29 +16,28 @@
 package com.nexflow.ui.store
 
 import android.content.Context
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.core.flowschema.StoreExport.ScreenText
+import com.nexflow.ui.common.SettingsGroup
+import com.nexflow.ui.common.SettingsGroupTitle
+import com.nexflow.ui.common.SettingsItem
+import com.nexflow.ui.common.SettingsRadioItem
+import com.nexflow.ui.common.SettingsSwitchItem
 import com.nexflow.ui.flows.detail.config.info
 
 /** One text the flow's screen steps look for or type, and what the author decided to do with it. */
@@ -66,24 +65,38 @@ internal fun ScreenTextsSection(
     onSecret: (text: String, Boolean) -> Unit,
     onLabel: (text: String, String) -> Unit,
 ) {
-    val separator = stringResource(R.string.store_screen_separator)
     if (state.apps.isNotEmpty()) {
-        Text(stringResource(R.string.store_submit_apps, state.apps.joinToString(separator)), style = MaterialTheme.typography.bodyMedium)
+        SettingsGroup(title = stringResource(R.string.store_submit_review_public)) {
+            item { shapes ->
+                SettingsItem(
+                    shapes = shapes,
+                    title = stringResource(R.string.store_submit_apps),
+                    summary = state.apps.joinToString(stringResource(R.string.store_screen_separator)),
+                )
+            }
+        }
     }
     if (state.texts.isEmpty()) return
-    Text(stringResource(R.string.store_submit_texts_title), style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(R.string.store_submit_texts_intro), style = MaterialTheme.typography.bodyMedium)
-    state.texts.forEach { TextCard(it, onChoice, onSecret, onLabel) }
+    SettingsGroupTitle(stringResource(R.string.store_submit_texts_title), modifier = Modifier.padding(horizontal = 16.dp))
+    StepIntro(stringResource(R.string.store_submit_texts_intro))
+    state.texts.forEach { TextGroup(it, onChoice, onSecret, onLabel) }
     // Last, so that it is reached after the texts it speaks for; the marked ones are left to be answered.
     if (state.texts.any { it.choice == null && !it.text.likelyPersonal }) {
-        OutlinedButton(onClick = onPublishRest, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.store_submit_texts_rest), textAlign = TextAlign.Center)
+        SettingsGroup(title = null, modifier = GroupGap) {
+            item { shapes ->
+                SettingsItem(
+                    shapes = shapes,
+                    title = stringResource(R.string.store_submit_texts_rest),
+                    leading = { Icon(Icons.Outlined.DoneAll, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    onClick = onPublishRest,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun TextCard(
+private fun TextGroup(
     item: SubmitText,
     onChoice: (String, ScreenText) -> Unit,
     onSecret: (String, Boolean) -> Unit,
@@ -91,67 +104,51 @@ private fun TextCard(
 ) {
     val value = item.text.value
     val context = LocalContext.current
-    Card(
-        border = if (item.choice != null) null else BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // All of it, however long: this is what the author is asked to judge.
-                Text(value, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                if (item.choice == null) {
-                    Text(
-                        stringResource(R.string.store_submit_undecided),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
+    SettingsGroup(title = null, modifier = GroupGap.selectableGroup()) {
+        item { shapes ->
             val steps = actionLabels(context, item.text.uses.map { it.type }.distinct())
-            Text(
-                stringResource(R.string.store_submit_text_used, steps.joinToString(stringResource(R.string.store_screen_separator))),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SettingsItem(
+                shapes = shapes,
+                // All of it, however long: this is what the author is asked to judge.
+                title = value,
+                summary = stringResource(R.string.store_submit_text_used, steps.joinToString(stringResource(R.string.store_screen_separator))),
+                trailing = { AnswerMark(item.choice != null) },
             )
-            if (item.text.likelyPersonal) {
-                Text(
-                    stringResource(R.string.store_submit_text_personal),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            if (item.canRemove) {
-                ChoiceRow(
-                    selected = item.choice == ScreenText.REMOVE,
+        }
+        if (item.text.likelyPersonal) {
+            item { shapes -> NoticeItem(shapes, stringResource(R.string.store_submit_text_personal), error = true) }
+        }
+        if (item.canRemove) {
+            item { shapes ->
+                SettingsRadioItem(
+                    shapes = shapes,
                     title = item.text.insteadOf?.let { stringResource(R.string.store_submit_text_remove_for, it) }
                         ?: stringResource(R.string.store_submit_text_remove),
-                    hint = stringResource(R.string.store_submit_text_remove_hint),
+                    summary = stringResource(R.string.store_submit_text_remove_hint),
+                    selected = item.choice == ScreenText.REMOVE,
                     onClick = { onChoice(value, ScreenText.REMOVE) },
                 )
             }
-            ChoiceRow(
-                selected = item.choice == ScreenText.PUBLIC,
+        }
+        item { shapes ->
+            SettingsRadioItem(
+                shapes = shapes,
                 title = stringResource(R.string.store_submit_text_public),
-                hint = stringResource(R.string.store_submit_text_public_hint),
+                summary = stringResource(R.string.store_submit_text_public_hint),
+                selected = item.choice == ScreenText.PUBLIC,
                 onClick = { onChoice(value, ScreenText.PUBLIC) },
             )
-            ChoiceRow(
-                selected = item.choice == ScreenText.ASK,
+        }
+        item { shapes ->
+            SettingsRadioItem(
+                shapes = shapes,
                 title = stringResource(R.string.store_submit_ask),
-                hint = stringResource(R.string.store_submit_ask_hint),
+                summary = stringResource(R.string.store_submit_ask_hint),
+                selected = item.choice == ScreenText.ASK,
                 onClick = { onChoice(value, ScreenText.ASK) },
             )
-            if (item.choice == ScreenText.ASK) {
-                OutlinedTextField(
-                    value = item.label,
-                    onValueChange = { onLabel(value, it) },
-                    label = { Text(stringResource(R.string.store_submit_label)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                SwitchRow(stringResource(R.string.store_submit_secret), item.secret) { onSecret(value, it) }
-            }
         }
+        if (item.choice == ScreenText.ASK) questionItems(item.label, { onLabel(value, it) }, item.secret, { onSecret(value, it) })
     }
 }
 
@@ -159,13 +156,23 @@ private fun TextCard(
 @Composable
 internal fun TestedOnSection(state: StoreSubmitState, onShareDevice: (Boolean) -> Unit) {
     val tested = state.testedOn ?: return
-    Text(stringResource(R.string.store_submit_tested, testedOnText(tested, currentLocale())), style = MaterialTheme.typography.bodyMedium)
-    Text(
-        stringResource(R.string.store_submit_tested_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (state.device?.let { it.android != null || it.brand != null } == true) {
-        SwitchRow(stringResource(R.string.store_submit_tested_device), state.shareDevice, onShareDevice)
+    SettingsGroup(title = stringResource(R.string.store_submit_tested), footer = stringResource(R.string.store_submit_tested_hint)) {
+        item { shapes ->
+            SettingsItem(
+                shapes = shapes,
+                title = testedOnText(tested, currentLocale()),
+                leading = { Icon(Icons.Outlined.PhoneAndroid, contentDescription = null) },
+            )
+        }
+        if (state.device?.let { it.android != null || it.brand != null } == true) {
+            item { shapes ->
+                SettingsSwitchItem(
+                    shapes = shapes,
+                    title = stringResource(R.string.store_submit_tested_device),
+                    checked = state.shareDevice,
+                    onCheckedChange = onShareDevice,
+                )
+            }
+        }
     }
 }

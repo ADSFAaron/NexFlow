@@ -58,7 +58,8 @@ private val base = StoreSubmitState(
 private val submission = StoreExport.Submission(
     meta = StoreJson.json.decodeFromString(
         StoreMeta.serializer(),
-        """{"slug":"home-arrival","version":1,"languages":{"en":{"title":"Home arrival"}},
+        """{"slug":"home-arrival","version":1,"languages":{"en":{"title":"Home arrival","description":"Tells someone I am home when my phone joins the Wi-Fi."}},
+            "tags":["home","wifi"],"tested_on":{"language":"en","android":"16","brand":"Example"},
             "setup":[{"id":"ssid","target":{"kind":"trigger","item":"t1","key":"ssid"},"label":{"en":"Ssid"}},
                      {"id":"headers","target":{"kind":"action","item":"a1","key":"headers"},"label":{"en":"Headers"},"secret":true}]}""",
     ),
@@ -117,7 +118,7 @@ fun StoreSubmitFieldsDecided() {
 @Composable
 fun StoreSubmitDetails() {
     NexFlowTheme(dynamicColor = false) {
-        StoreSubmitContent(base.copy(step = SubmitStep.DETAILS), onBack = {}, onNext = {})
+        StoreSubmitContent(base.copy(step = SubmitStep.DETAILS, device = StoreMeta.TestedOn("en", "16", "Example")), onBack = {}, onNext = {})
     }
 }
 
