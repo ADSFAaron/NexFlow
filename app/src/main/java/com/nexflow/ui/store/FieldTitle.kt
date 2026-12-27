@@ -71,8 +71,15 @@ internal fun fieldTitle(context: Context, candidate: StoreExport.Candidate): Fie
     return FieldTitle(step, own ?: part ?: spelledOut)
 }
 
-/** A button's own punctuation ("Choose image…") is not part of what it is a setting for. */
-private fun String.cleaned(): String? = trim().removeSuffix("…").trim().takeIf { it.isNotEmpty() }
+/**
+ * A button's own punctuation ("Choose image…") is not part of what it is a setting for, and neither
+ * is "(optional)": the installer has to answer, and would read it as something they may skip.
+ */
+private fun String.cleaned(): String? =
+    replace(OPTIONAL_NOTE, "").trim().removeSuffix("…").trim().takeIf { it.isNotEmpty() }
+
+/** The "(optional)" the editors write after a label, in each language the app has. */
+private val OPTIONAL_NOTE = Regex("""\s*[(（](optional|選填|可选|选填|任意)[^)）]*[)）]""")
 
 /**
  * The titles as strings, with a number added where two cards would read the same (two "Open app"

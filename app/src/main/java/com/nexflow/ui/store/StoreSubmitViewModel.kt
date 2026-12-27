@@ -152,7 +152,7 @@ class StoreSubmitViewModel @Inject constructor(
             _state.value = StoreSubmitState(
                 loaded = true,
                 flowName = flow.name,
-                fields = StoreExport.candidates(document).map { SubmitField(it, label = defaultLabelFor(it, ::appName)) },
+                fields = StoreExport.candidates(document).map { SubmitField(it, label = defaultLabelFor(it, fieldTitle(context, it).field, ::appName)) },
                 texts = ScreenTexts.texts(document).map { SubmitText(it) },
                 apps = ScreenApps.used(document).sorted().map { pkg -> appName(pkg)?.let { "$it ($pkg)" } ?: pkg },
                 blockers = if (looksAtScreen) blockersIn(document) else emptyList(),
@@ -297,12 +297,12 @@ class StoreSubmitViewModel @Inject constructor(
 
         /**
          * What the installer is asked for [candidate] until the author words it better. The phone
-         * already knows the name of an app it has installed, so that is offered ("Spotify") rather
-         * than the key spelled out ("Package name"); a wrong guess is one edit away.
+         * already knows the name of an app it has installed, so that is offered ("Spotify");
+         * otherwise [fieldName], what the editor calls the setting, never the key it is stored under
+         * ("Ssid"). A wrong guess is one edit away.
          */
-        fun defaultLabelFor(candidate: StoreExport.Candidate, appName: (String) -> String?): String =
-            candidate.takeIf { it.key == PACKAGE_KEY }?.let { appName(it.value) }?.take(MAX_LABEL)
-                ?: StoreExport.defaultLabel(candidate.key)
+        fun defaultLabelFor(candidate: StoreExport.Candidate, fieldName: String, appName: (String) -> String?): String =
+            (candidate.takeIf { it.key == PACKAGE_KEY }?.let { appName(it.value) } ?: fieldName).take(MAX_LABEL)
 
         /**
          * A starting slug from the flow's name: ASCII letters and digits only, as the store requires.

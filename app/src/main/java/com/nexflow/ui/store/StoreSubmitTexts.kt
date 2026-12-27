@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.nexflow.R
 import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.flowschema.ScreenTexts
-import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.core.flowschema.StoreExport.ScreenText
 import com.nexflow.ui.common.SettingsGroup
 import com.nexflow.ui.common.SettingsGroupTitle
@@ -46,8 +45,11 @@ data class SubmitText(
     /** Null until the author has said: nothing about a text on their screen is decided for them. */
     val choice: ScreenText? = null,
     val secret: Boolean = false,
-    /** What the installer is asked, when [choice] is [ScreenText.ASK]. */
-    val label: String = StoreExport.SCREEN_TEXT_LABEL,
+    /**
+     * What the installer is asked, when [choice] is [ScreenText.ASK]. Left for the author to write: no
+     * wording of ours could tell a stranger which text on which screen is meant.
+     */
+    val label: String = "",
     /** The steps still find everything without it, given the texts already left out. */
     val canRemove: Boolean = text.removable,
 )
@@ -143,12 +145,20 @@ private fun TextGroup(
             SettingsRadioItem(
                 shapes = shapes,
                 title = stringResource(R.string.store_submit_ask),
-                summary = stringResource(R.string.store_submit_ask_hint),
+                summary = stringResource(R.string.store_submit_text_ask_hint),
                 selected = item.choice == ScreenText.ASK,
                 onClick = { onChoice(value, ScreenText.ASK) },
             )
         }
-        if (item.choice == ScreenText.ASK) questionItems(item.label, { onLabel(value, it) }, item.secret, { onSecret(value, it) })
+        if (item.choice == ScreenText.ASK) {
+            questionItems(
+                item.label,
+                { onLabel(value, it) },
+                item.secret,
+                { onSecret(value, it) },
+                example = R.string.store_submit_text_label_hint,
+            )
+        }
     }
 }
 

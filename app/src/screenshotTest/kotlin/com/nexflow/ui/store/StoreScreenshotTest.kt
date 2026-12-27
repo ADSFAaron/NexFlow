@@ -154,6 +154,7 @@ fun StoreDetailScreenSteps() {
         Surface(color = SettingsDefaults.pageColor) {
             ScreenUseSection(
                 ScreenUse(
+                    does = listOf("Tap", "Type text"),
                     apps = listOf("Settings", "Example Notes"),
                     notFound = listOf("com.example.home"),
                     settings = true,

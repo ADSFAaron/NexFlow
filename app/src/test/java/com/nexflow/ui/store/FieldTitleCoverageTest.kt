@@ -16,6 +16,7 @@
 package com.nexflow.ui.store
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nexflow.core.automation.model.ActionType
@@ -28,6 +29,7 @@ import com.nexflow.ui.flows.detail.config.info
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 
 /**
  * Every personal value the editors can write is shown under a name the editor gave it. The wizard
@@ -54,7 +56,10 @@ class FieldTitleCoverageTest {
         fields.flatMap(::keysWritten).distinct().filter(FieldPolicy::isPersonal).mapNotNull { key ->
             val candidate = StoreExport.Candidate(kind, "i", key, "v", type, secretByDefault = false)
             val title = fieldTitle(context, candidate)
-            "$kind $type · $key → \"$title\"".takeIf { title.field == StoreExport.defaultLabel(key) }
+            val spelledOut = StoreExport.defaultLabel(key)
+            // "Headers (optional)" is a name the editor gave, though it happens to match the key.
+            val sameInEditor = fields.any { it.key == key && it.label.startsWith(spelledOut) }
+            "$kind $type · $key → \"$title\"".takeIf { title.field == spelledOut && !sameInEditor }
         }
 
     @Test
@@ -64,6 +69,24 @@ class FieldTitleCoverageTest {
             ActionType.entries.flatMap { unnamed("action", it.name, it.info(context).fields) }
 
         assertTrue("these would be shown as bare keys:\n" + bare.joinToString("\n"), bare.isEmpty())
+    }
+
+    @Test
+    fun `no name says the value may be left out, in any language`() {
+        val saysOptional = Regex("optional|選填|可选|选填|任意", RegexOption.IGNORE_CASE)
+        val left = listOf("en", "zh-TW", "zh-CN", "ja").flatMap { tag ->
+            val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }
+            val localized = context.createConfigurationContext(config)
+            fun names(kind: String, type: String, fields: List<ConfigField>) =
+                fields.flatMap(::keysWritten).distinct().filter(FieldPolicy::isPersonal).map { key ->
+                    "$tag: " + fieldTitle(localized, StoreExport.Candidate(kind, "i", key, "v", type, secretByDefault = false)).field
+                }
+            TriggerType.entries.flatMap { names("trigger", it.name, it.info(localized).fields) } +
+                ConditionType.entries.flatMap { names("condition", it.name, it.info(localized).fields) } +
+                ActionType.entries.flatMap { names("action", it.name, it.info(localized).fields) }
+        }.filter(saysOptional::containsMatchIn)
+
+        assertTrue(left.joinToString("\n"), left.isEmpty())
     }
 
     @Test

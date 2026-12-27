@@ -19,6 +19,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -127,16 +128,36 @@ class StoreScreenUseTest {
     }
 
     @Test
+    fun `someone asked for a text is told where to read it`() {
+        installSettings()
+        val asking = ScreenTexts.replace(flow, mapOf("HomeWiFi" to ScreenTexts.placeholder("network")))
+        show(asking, meta.copy(setup = listOf(asked)))
+        val where = context.getString(R.string.store_setup_screen_where, "Settings")
+        rule.onNodeWithText(where).performScrollTo().performClick()
+        // On the page, and again in the field it opens.
+        assertTrue(rule.onAllNodesWithText(where).fetchSemanticsNodes().size >= 2)
+    }
+
+    @Test
+    fun `what it does on screen is said once, in plain words`() {
+        show(flow, meta)
+        rule.onNodeWithText(context.getString(R.string.store_verb_tap), substring = true).performScrollTo()
+        rule.onNodeWithText(context.getString(R.string.act_ui_tap_label)).assertDoesNotExist()
+        rule.onNodeWithText(context.getString(R.string.store_risks_title)).assertDoesNotExist()
+    }
+
+    @Test
     fun `a text on screen is asked for in a plain field and holds the install back`() {
         val asking = ScreenTexts.replace(flow, mapOf("HomeWiFi" to ScreenTexts.placeholder("network")))
         show(asking, meta.copy(setup = listOf(asked)))
 
         rule.onNodeWithText(context.getString(R.string.store_install_pending, 1)).assertIsNotEnabled()
-        rule.onNodeWithText(context.getString(R.string.store_setup_empty)).performScrollTo()
+        rule.onNodeWithText(context.getString(R.string.store_setup_screen_text)).performScrollTo()
         rule.onNodeWithText("Wi-Fi name").performScrollTo().performClick()
-        rule.onNodeWithText(context.getString(R.string.store_setup_screen_text)).assertExists()
+        // On the page, and again in the field it opens.
+        assertTrue(rule.onAllNodesWithText(context.getString(R.string.store_setup_screen_text)).fetchSemanticsNodes().size >= 2)
 
-        val input = setupInput(context, asking, asked, Locale.ENGLISH).single() as ConfigField.TextInput
+        val input = setupInput(context, asking, asked, Locale.ENGLISH, "").single() as ConfigField.TextInput
         assertEquals("network" to "Wi-Fi name", input.key to input.label)
     }
 }

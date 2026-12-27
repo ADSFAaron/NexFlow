@@ -108,6 +108,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.FlavorFeatures
 import com.nexflow.FlavorGates
 import com.nexflow.R
+import com.nexflow.data.store.StoreUpdater
 import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
@@ -365,7 +366,7 @@ private fun FlowDetailContent(
     LaunchedEffect(vm) {
         vm.permissionReminder.collect { permissionReminder = it }
     }
-    val restorableVersion by vm.restorableVersion.collectAsState()
+    val restorable by vm.restorable.collectAsState()
     val revokedReason by vm.revokedReason.collectAsState()
     val confirmReenable by vm.confirmReenable.collectAsState()
     if (confirmReenable) {
@@ -567,10 +568,13 @@ private fun FlowDetailContent(
                                 },
                             ),
                         )
-                        restorableVersion?.let { version ->
+                        restorable?.let { what ->
                             add(
                                 NexMenuItem(
-                                    text = stringResource(R.string.fd_store_restore, version),
+                                    // No version number: "version 1" reads as the old flow format, not the store's.
+                                    text = stringResource(
+                                        if (what == StoreUpdater.Restorable.UNDO) R.string.fd_store_restore else R.string.fd_store_redo,
+                                    ),
                                     icon = Icons.Outlined.History,
                                     onClick = {
                                         menuOpen = false

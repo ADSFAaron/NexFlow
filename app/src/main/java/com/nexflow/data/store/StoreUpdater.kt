@@ -154,6 +154,8 @@ class StoreUpdater @Inject constructor(
         return UpdateResult.Updated(flowId, disabledForChange = current.enabled && changed)
     }
 
+    enum class Restorable { UNDO, REDO }
+
     /** Puts back the state before the last update. Doing it again goes forward again. */
     suspend fun restore(flowId: String): RestoreResult {
         val install = installs.find(flowId) ?: return RestoreResult.NotInstalled
@@ -261,8 +263,10 @@ class StoreUpdater @Inject constructor(
                 runCatching { StoreJson.json.decodeFromString(Snapshot.serializer(), it) }.getOrNull()
             }
 
-        /** The store version [restore] would go back to, for the "restore vN" label. */
-        fun previousVersion(install: StoreInstallEntity): Int? = snapshotOrNull(install)?.version
+        /** What [restore] would do now: undo the last update, or, once undone, put it back. Null when there is neither. */
+        fun restorable(install: StoreInstallEntity): Restorable? = snapshotOrNull(install)?.let {
+            if (it.version < install.version) Restorable.UNDO else Restorable.REDO
+        }
 
         /** Setup fields the installed copy was never asked about: the new version added them. */
         fun newFields(install: StoreInstallEntity, meta: StoreMeta): List<SetupField> {
