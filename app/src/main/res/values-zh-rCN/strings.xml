@@ -83,6 +83,7 @@
     <string name="fd_add_trigger">添加触发器</string>
     <string name="fd_add_condition">添加限制条件</string>
     <string name="fd_add_action">添加动作</string>
+    <string name="fd_marker_note">删除这个区块开头的步骤时，会一起移除</string>
     <string name="fd_move_breaks_block">这样移动会拆散“如果”“重复”或菜单，已放回原位</string>
     <string name="fd_add_variable">添加变量</string>
     <string name="fd_search_triggers">搜索触发器</string>

@@ -45,6 +45,9 @@ import com.nexflow.data.bindUiTap
 import com.nexflow.data.relaxWaitsMovedFrom
 import com.nexflow.data.retargetWait
 import com.nexflow.data.stepWithGuard
+import com.nexflow.data.breaksBlocks
+import com.nexflow.data.withInserted
+import com.nexflow.data.withStep
 import com.nexflow.data.withSteps
 import com.nexflow.data.withoutStep
 import com.nexflow.data.applyTypedActionEdit
@@ -67,6 +70,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.nexflow.data.saveRunAnswers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -171,9 +175,8 @@ class FlowDetailViewModel @Inject constructor(
 
     fun removeCondition(id: String) = edit { copy(conditions = conditions.filter { it.id != id }) }
 
-    fun addAction(action: Action) = edit {
-        copy(actions = actions + action.copy(order = actions.size))
-    }
+    /** Appends [action]; see [withInserted] for what comes with it and where it lands. */
+    fun addAction(action: Action) = edit { withInserted(listOf(action)) }
 
     /** Appends a batch of actions, assigning consecutive order indices. */
     fun addActions(newActions: List<Action>) = edit {
@@ -187,21 +190,13 @@ class FlowDetailViewModel @Inject constructor(
      * block markers (Menu Case / If / Else / Repeat), where appending at the end would
      * land the new action outside the block. Falls back to appending if the anchor is gone.
      */
-    fun addActionsAfter(anchorId: String, newActions: List<Action>) = edit {
-        val sorted = actions.sortedBy { it.order }.toMutableList()
-        val idx = sorted.indexOfFirst { it.id == anchorId }
-        val insertAt = if (idx == -1) sorted.size else idx + 1
-        sorted.addAll(insertAt, newActions)
-        copy(actions = sorted.mapIndexed { i, a -> a.copy(order = i) })
-    }
+    fun addActionsAfter(anchorId: String, newActions: List<Action>) = edit { withInserted(newActions, anchorId) }
 
     /** Saves the menu editor: the step itself and the branches under it (see [withMenu]). */
     fun syncMenuBlock(showMenuId: String, title: String, options: List<MenuOption>) =
         edit { withMenu(showMenuId, title, options) }
 
-    fun updateAction(action: Action) = edit {
-        copy(actions = actions.map { if (it.id == action.id) action else it })
-    }
+    fun updateAction(action: Action) = edit { withStep(action) }
 
     /**
      * Deletes a step. A recorded step's wait goes with it, and the waits that stood next to them
@@ -434,8 +429,41 @@ class FlowDetailViewModel @Inject constructor(
         val reordered = sorted.mapIndexed { i, a -> a.copy(order = i) }
         // A wait left in front of another step would hold for a page that never comes.
         val moved = current.copy(actions = reordered).relaxWaitsMovedFrom(current)
-        viewModelScope.launch {
+        val previous = moveJob
+        moveJob = viewModelScope.launch {
+            previous?.join()
             repository.save(moved.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    private var moveJob: Job? = null
+    private var beforeDrag: Flow? = null
+
+    private val _moveReverted = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** A drag ended somewhere that would have pulled a block apart, and was undone. */
+    val moveReverted: SharedFlow<Unit> = _moveReverted.asSharedFlow()
+
+    fun startDrag() {
+        beforeDrag = flow.value
+    }
+
+    /**
+     * Rows move one place at a time while the finger is down, passing through orders that are not
+     * meant to last, so blocks are only checked where the row is let go.
+     */
+    fun finishDrag() {
+        val before = beforeDrag ?: return
+        beforeDrag = null
+        val moves = moveJob
+        viewModelScope.launch {
+            moves?.join()
+            var reverted = false
+            repository.updateExisting(flowId) { current ->
+                reverted = before.breaksBlocks(current)
+                if (reverted) current.copy(actions = before.actions, updatedAt = System.currentTimeMillis()) else current
+            }
+            if (reverted) _moveReverted.emit(Unit)
         }
     }
 

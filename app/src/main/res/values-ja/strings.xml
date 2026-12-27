@@ -83,6 +83,7 @@
     <string name="fd_add_trigger">トリガーを追加</string>
     <string name="fd_add_condition">条件を追加</string>
     <string name="fd_add_action">アクションを追加</string>
+    <string name="fd_marker_note">このブロックの開始ステップを削除すると、一緒に削除されます</string>
     <string name="fd_move_breaks_block">その位置に移動すると「もし」「繰り返し」またはメニューが崩れるため、元に戻しました</string>
     <string name="fd_add_variable">変数を追加</string>
     <string name="fd_search_triggers">トリガーを検索</string>

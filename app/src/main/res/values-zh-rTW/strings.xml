@@ -83,6 +83,7 @@
     <string name="fd_add_trigger">新增觸發器</string>
     <string name="fd_add_condition">新增限制條件</string>
     <string name="fd_add_action">新增動作</string>
+    <string name="fd_marker_note">刪掉這個區塊開頭的步驟時，會一起移除</string>
     <string name="fd_move_breaks_block">這樣移動會拆散「如果」「重複」或選單，已放回原位</string>
     <string name="fd_add_variable">新增變數</string>
     <string name="fd_search_triggers">搜尋觸發器</string>

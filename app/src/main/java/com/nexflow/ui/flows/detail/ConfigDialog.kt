@@ -138,6 +138,8 @@ internal fun ConfigDialog(
     onDismiss: () -> Unit,
     /** Shown when editing something that exists; null while adding a new one. */
     onDelete: (() -> Unit)? = null,
+    /** Adding rather than editing; an existing step that cannot be deleted says so here. */
+    isNew: Boolean = onDelete == null,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -160,9 +162,8 @@ internal fun ConfigDialog(
     ) {
         mutableStateMapOf<String, String>().also { map ->
             map.putAll(initialValues)
-            // Adding, not editing: [onDelete] is only offered for a step that exists.
             fields.forEach { field ->
-                field.preselected(isNew = onDelete == null).forEach { (key, value) ->
+                field.preselected(isNew).forEach { (key, value) ->
                     if (key !in map) map[key] = value
                 }
             }

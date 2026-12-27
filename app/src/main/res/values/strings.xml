@@ -85,6 +85,7 @@
     <string name="fd_add_trigger">Add Trigger</string>
     <string name="fd_add_condition">Add Condition</string>
     <string name="fd_add_action">Add Action</string>
+    <string name="fd_marker_note">Removed together with the step that opens this block</string>
     <string name="fd_move_breaks_block">Moving it there would break an If, Repeat or menu block, so it was put back</string>
     <string name="fd_add_variable">Add Variable</string>
     <string name="fd_search_triggers">Search triggers</string>

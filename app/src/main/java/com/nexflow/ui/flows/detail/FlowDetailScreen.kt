@@ -108,7 +108,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.FlavorFeatures
 import com.nexflow.FlavorGates
 import com.nexflow.R
+import com.nexflow.data.canDelete
 import com.nexflow.data.menuOptions
+import com.nexflow.data.offersStep
 import com.nexflow.data.store.StoreUpdater
 import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.model.Action
@@ -147,6 +149,7 @@ import com.nexflow.ui.common.SettingsBackButton
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.aiGradientTint
 import com.nexflow.ui.flows.AskVariablesDialog
+import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.NEGATE_KEY
 import com.nexflow.ui.flows.detail.config.category
 import com.nexflow.ui.flows.detail.config.configSummary
@@ -332,6 +335,12 @@ private fun FlowDetailContent(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
+    LaunchedEffect(vm, resources) {
+        vm.moveReverted.collect {
+            snackbarHostState.showSnackbar(resources.getString(R.string.fd_move_breaks_block))
+        }
+    }
+
     LaunchedEffect(vm, resources) {
         vm.editRejected.collect { detail ->
             snackbarHostState.showSnackbar(resources.getString(R.string.fd_v2_edit_failed, detail))
@@ -808,7 +817,11 @@ private fun FlowDetailContent(
                         dragging = isDragging,
                         // Long-press anywhere on the row to start reordering (no visible handle).
                         dragModifier = if (isExecuting) Modifier else Modifier.longPressDraggableHandle(
-                            onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                            onDragStarted = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                vm.startDrag()
+                            },
+                            onDragStopped = { vm.finishDrag() },
                         ),
                         // Tap edits, long-press drags: the two gestures do not overlap.
                         onClick = { pendingConfig = PendingConfig.EditAction(action.id) },
@@ -986,9 +999,10 @@ private fun FlowDetailContent(
 
     if (showActionPicker) {
         SearchPickerSheet(
-            entries = remember {
+            entries = remember(f.actions) {
                 val screenSteps = if (supportsUiSteps) ActionKind.screenKinds else emptyList()
-                (ActionType.entries.filter { it !in FlavorFeatures.hiddenActionTypes }.map { ActionKind(it) } + screenSteps)
+                val types = ActionType.entries.filter { it !in FlavorFeatures.hiddenActionTypes && f.offersStep(it) }
+                (types.map { ActionKind(it) } + screenSteps)
                     .map {
                         val ai = it.info(context)
                         PickerEntry(it, ai.label, ai.icon, ai.description, resources.getString(it.type.category.labelRes), it.type.category.ordinal)
@@ -1213,7 +1227,14 @@ private fun FlowDetailContent(
                     }
                     else -> ConfigDialog(
                         title = action.kind.info(context).label,
-                        fields = action.kind.info(context).fields,
+                        fields = action.kind.info(context).fields + listOfNotNull(
+                            // An end or a menu branch goes when its block does, not on its own.
+                            ConfigField.InfoText(
+                                "_block_marker_info",
+                                stringResource(R.string.cfg_info_note_label),
+                                stringResource(R.string.fd_marker_note),
+                            ).takeUnless { f.canDelete(action.id) },
+                        ),
                         initialValues = action.config,
                         availableVariables = flowVariables,
                         onConfirm = { values ->
@@ -1222,7 +1243,8 @@ private fun FlowDetailContent(
                             pendingConfig = null
                         },
                         onDismiss = { pendingConfig = null },
-                        onDelete = deleteAction,
+                        onDelete = deleteAction.takeIf { f.canDelete(action.id) },
+                        isNew = false,
                     )
                 }
             }
