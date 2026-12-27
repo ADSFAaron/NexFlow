@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.flows
 
+import com.nexflow.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexflow.core.automation.model.ExecutionStatus
@@ -195,8 +196,10 @@ class FlowsViewModel @Inject constructor(
      * Emits when a run was held back by the flow's own conditions, so the list can correct the
      * "running…" snackbar it has already shown.
      */
-    private val _runSkipped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val runSkipped: SharedFlow<Unit> = _runSkipped.asSharedFlow()
+    private val _runSkipped = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+
+    /** The message for a run that did not do what it says. */
+    val runSkipped: SharedFlow<Int> = _runSkipped.asSharedFlow()
 
     /** @param answers values for the flow's asked-for variables, saved before the run starts. */
     fun runFlow(id: String, answers: Map<String, String> = emptyMap()) {
@@ -207,8 +210,11 @@ class FlowsViewModel @Inject constructor(
             if (!remindIfMissingPermissions(id, autoEnable = false)) {
                 if (repository.getById(id)?.hasGuardedUiSteps == true) {
                     flowEngine.requestUserRun(id)
-                } else if (flowEngine.runNow(id) == ExecutionStatus.SKIPPED) {
-                    _runSkipped.tryEmit(Unit)
+                } else {
+                    var notDone = false
+                    if (flowEngine.runNow(id, onStepsNotDone = { notDone = true }) == ExecutionStatus.SKIPPED) {
+                        _runSkipped.tryEmit(if (notDone) R.string.fd_run_incomplete else R.string.fd_flow_skipped)
+                    }
                 }
             }
         }

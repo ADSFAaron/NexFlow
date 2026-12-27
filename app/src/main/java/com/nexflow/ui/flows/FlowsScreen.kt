@@ -346,8 +346,8 @@ fun FlowsScreen(
     }
     // Corrects the "running…" snackbar shown on tap when the flow's conditions held it back.
     LaunchedEffect(vm) {
-        vm.runSkipped.collect {
-            snackbarHostState.showSnackbar(resources.getString(R.string.fd_flow_skipped))
+        vm.runSkipped.collect { message ->
+            snackbarHostState.showSnackbar(resources.getString(message))
         }
     }
 

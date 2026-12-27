@@ -67,6 +67,7 @@
     <string name="fd_pin_shortcut_unsupported">此启动器不支持固定快捷方式</string>
     <string name="fd_flow_started">流程已启动</string>
     <string name="fd_flow_stopped">流程已停止</string>
+    <string name="fd_run_incomplete">有步骤没有做到，请看记录</string>
     <string name="fd_flow_skipped">已跳过 — 限制条件不成立</string>
     <string name="fd_export_flow">导出流程</string>
     <string name="fd_export">导出</string>
@@ -1189,6 +1190,14 @@
     <string name="uireason_not_met">屏幕读取得到，但目标或条件没有出现</string>
     <string name="logmsg_text_transform_failed">文字转换失败（%1$s）</string>
     <string name="logmsg_output_unavailable">输出变量 %1$s 不可用</string>
+    <string name="logmsg_text_blank">没有填写文字，这一步已略过</string>
+    <string name="logmsg_bt_manual">Android 不允许 App 直接切换蓝牙，请到蓝牙设置手动切换</string>
+    <string name="logmsg_wifi_manual">Android 不允许 App 直接切换 Wi-Fi，请手动切换</string>
+    <string name="logmsg_delay_bad_value">等待：“%1$s”不是数字</string>
+    <string name="logmsg_tts_too_long">文字太长，无法朗读（最多 %1$s 字）</string>
+    <string name="logmsg_tts_timeout">文字转语音太久没有响应，已放弃</string>
+    <string name="logmsg_tts_interrupted">朗读被其他语音打断</string>
+    <string name="logmsg_steps_not_done">有步骤没有做到，请看这次的详细记录</string>
     <string name="logmsg_block_no_end">缺少对应的“结束”，流程在这一步停止</string>
     <string name="logmsg_block_no_start">前面没有对应的“如果”“重复”或菜单，流程在这一步停止</string>
     <string name="logmsg_menu_stray_step">菜单和第一个选项之间有步骤，流程在这一步停止。请移到某个选项下面，或移出菜单</string>

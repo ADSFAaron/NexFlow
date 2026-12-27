@@ -474,6 +474,7 @@ class FlowInterpreter(
                                 note = "$NOTE_RATE_LIMITED${category.perMinute}",
                             ),
                         )
+                        run.recordNotDone(null)
                         i++
                         continue
                     }
@@ -515,6 +516,7 @@ class FlowInterpreter(
                             durationMs = startedAt.elapsedNow().inWholeMilliseconds,
                         ),
                     )
+                    if (result is ActionResult.Skipped && !result.done) run.recordNotDone(result.note)
                     run.finishStep()
                     i++
                 }

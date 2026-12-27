@@ -391,9 +391,8 @@ private fun FlowDetailContent(
         }
     }
     // A run the flow's own conditions held back has no visible effect otherwise.
-    val skippedMessage = stringResource(R.string.fd_flow_skipped)
     LaunchedEffect(vm) {
-        vm.runSkipped.collect { snackbarHostState.showSnackbar(skippedMessage) }
+        vm.runSkipped.collect { snackbarHostState.showSnackbar(resources.getString(it)) }
     }
     LaunchedEffect(vm) {
         vm.setupComplete.collect { result ->

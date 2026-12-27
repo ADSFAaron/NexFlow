@@ -320,7 +320,7 @@ private fun LogEntryItem(
             ) {
                 Text("$time · $duration")
                 val errorMessage = LogMessages.render(LocalContext.current, entry.log.errorMessage)
-                if (entry.log.status == ExecutionStatus.FAIL && errorMessage != null) {
+                if (entry.log.status != ExecutionStatus.SUCCESS && errorMessage != null) {
                     Text(errorMessage, color = MaterialTheme.colorScheme.error)
                 }
             }

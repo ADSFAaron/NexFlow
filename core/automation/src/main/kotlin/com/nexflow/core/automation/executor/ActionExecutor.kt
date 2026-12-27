@@ -37,5 +37,9 @@ sealed class ActionResult {
      * Did not run, without that being an error. [note] is a log token saying why (see the NOTE_
      * constants in FlowInterpreter); null leaves the choice of wording to the interpreter.
      */
-    data class Skipped(val note: String? = null) : ActionResult()
+    data class Skipped(
+        val note: String? = null,
+        /** What the step asked for already holds, so a run with this step still succeeded. */
+        val done: Boolean = false,
+    ) : ActionResult()
 }

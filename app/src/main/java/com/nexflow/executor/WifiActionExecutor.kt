@@ -15,6 +15,7 @@
  */
 package com.nexflow.executor
 
+import com.nexflow.core.automation.LogText
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -55,6 +56,7 @@ class WifiActionExecutor @Inject constructor(
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             },
         )
-        return ActionResult.Success
+        // Opening the panel is not switching it: the user still has to.
+        return ActionResult.Skipped(LogText.of("wifi_manual"))
     }
 }

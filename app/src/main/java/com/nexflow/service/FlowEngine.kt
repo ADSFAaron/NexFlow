@@ -255,8 +255,10 @@ class FlowEngine @Inject constructor(
         triggerVariables: Map<String, String> = emptyMap(),
         triggerId: String? = null,
         debug: RunDebugOptions = RunDebugOptions(),
+        /** Called when the run is SKIPPED because steps could not be done, not held back. */
+        onStepsNotDone: (() -> Unit)? = null,
         onActionStart: (suspend (actionId: String) -> Unit)? = null,
-    ): ExecutionStatus? = runFlowById(flowId, triggerVariables, triggerId, debug, onActionStart)
+    ): ExecutionStatus? = runFlowById(flowId, triggerVariables, triggerId, debug, onActionStart, onStepsNotDone)
 
     /**
      * Runs every enabled flow whose NFC trigger matches [tagId] — for a tag that arrived while no
@@ -290,6 +292,7 @@ class FlowEngine @Inject constructor(
         triggerId: String? = null,
         debug: RunDebugOptions = RunDebugOptions(),
         onActionStart: (suspend (actionId: String) -> Unit)? = null,
+        onStepsNotDone: (() -> Unit)? = null,
     ): ExecutionStatus? {
         val flow = repository.getById(flowId) ?: return null
 
@@ -314,7 +317,7 @@ class FlowEngine @Inject constructor(
             triggerVariables
         }
 
-        return runFlow(flow, values, onActionStart, debug)
+        return runFlow(flow, values, onActionStart, debug, onStepsNotDone)
     }
 
     private suspend fun runFlow(
@@ -322,6 +325,7 @@ class FlowEngine @Inject constructor(
         triggerVariables: Map<String, String>,
         onActionStart: (suspend (actionId: String) -> Unit)? = null,
         debug: RunDebugOptions = RunDebugOptions(),
+        onStepsNotDone: (() -> Unit)? = null,
     ): ExecutionStatus? {
         // Skip if this flow is already executing — rapid repeated triggers must not stack
         // overlapping runs of the same flow.
@@ -352,6 +356,7 @@ class FlowEngine @Inject constructor(
             run.control?.finish(outcome.phase(), outcome.error)
             saveOutcome(run, startMs, steps, outcome)
             if (outcome.status == ExecutionStatus.FAIL) failureToast = outcome.error
+            if (outcome.status == ExecutionStatus.SKIPPED && run.notDone != null) onStepsNotDone?.invoke()
             return outcome.status
         } finally {
             endRun(run)
@@ -451,7 +456,9 @@ class FlowEngine @Inject constructor(
             globalVariableTypes = typedGlobals.orEmpty().associate { it.name to it.type },
         )
         return when (result) {
-            is InterpreterResult.Success -> RunOutcome(ExecutionStatus.SUCCESS)
+            is InterpreterResult.Success -> run.notDone
+                ?.let { RunOutcome(ExecutionStatus.SKIPPED, it) }
+                ?: RunOutcome(ExecutionStatus.SUCCESS)
             is InterpreterResult.Cancelled -> RunOutcome(ExecutionStatus.SKIPPED, phaseOverride = RunPhase.CANCELLED)
             is InterpreterResult.Failure -> RunOutcome(ExecutionStatus.FAIL, result.message)
         }

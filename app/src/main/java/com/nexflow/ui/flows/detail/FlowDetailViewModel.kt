@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.flows.detail
 
+import com.nexflow.R
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -368,8 +369,10 @@ class FlowDetailViewModel @Inject constructor(
      * Emits when a manual run was held back by the flow's own conditions. Without it, tapping Run
      * on a constrained flow looks like a bug: nothing happens and the only trace is a log entry.
      */
-    private val _runSkipped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val runSkipped: SharedFlow<Unit> = _runSkipped.asSharedFlow()
+    private val _runSkipped = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+
+    /** The message for a run that did not do what it says. */
+    val runSkipped: SharedFlow<Int> = _runSkipped.asSharedFlow()
 
     suspend fun saveRunAnswers(answers: Map<String, String>) = repository.saveRunAnswers(flowId, answers)
 
@@ -380,11 +383,14 @@ class FlowDetailViewModel @Inject constructor(
             _isRunning.value = true
             yield()
             try {
-                val status = flowEngine.runNow(flowId) { actionId ->
+                var notDone = false
+                val status = flowEngine.runNow(flowId, onStepsNotDone = { notDone = true }) { actionId ->
                     _currentActionId.value = actionId
                     delay(300)
                 }
-                if (status == ExecutionStatus.SKIPPED) _runSkipped.tryEmit(Unit)
+                if (status == ExecutionStatus.SKIPPED) {
+                    _runSkipped.tryEmit(if (notDone) R.string.fd_run_incomplete else R.string.fd_flow_skipped)
+                }
             } finally {
                 _isRunning.value = false
                 _currentActionId.value = null

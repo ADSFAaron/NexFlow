@@ -69,6 +69,7 @@
     <string name="fd_pin_shortcut_unsupported">This launcher does not support pinned shortcuts</string>
     <string name="fd_flow_started">Flow started</string>
     <string name="fd_flow_stopped">Flow stopped</string>
+    <string name="fd_run_incomplete">Some steps were not done — check the logs</string>
     <string name="fd_flow_skipped">Skipped — a condition is not met</string>
     <string name="fd_export_flow">Export flow</string>
     <string name="fd_export">Export</string>
@@ -1222,6 +1223,14 @@
     <string name="uireason_not_met">The screen was readable, but the target or condition was not there</string>
     <string name="logmsg_text_transform_failed">Text transformation failed (%1$s)</string>
     <string name="logmsg_output_unavailable">Output variable %1$s is unavailable</string>
+    <string name="logmsg_text_blank">No text is filled in, so this step was skipped</string>
+    <string name="logmsg_bt_manual">Android does not let apps switch Bluetooth — switch it yourself in Bluetooth settings</string>
+    <string name="logmsg_wifi_manual">Android did not let the app switch Wi-Fi — switch it yourself in the Wi-Fi panel</string>
+    <string name="logmsg_delay_bad_value">Wait: “%1$s” is not a number</string>
+    <string name="logmsg_tts_too_long">Text is too long to speak (at most %1$s characters)</string>
+    <string name="logmsg_tts_timeout">Text-to-speech did not finish in time</string>
+    <string name="logmsg_tts_interrupted">Speaking was interrupted by another voice</string>
+    <string name="logmsg_steps_not_done">Some steps were not done — see the run details</string>
     <string name="logmsg_block_no_end">This block has no matching end, so the flow stopped here</string>
     <string name="logmsg_block_no_start">Nothing earlier opens the block this belongs to, so the flow stopped here</string>
     <string name="logmsg_menu_stray_step">There are steps between the menu and its first option, so the flow stopped here. Move them under an option or out of the menu</string>

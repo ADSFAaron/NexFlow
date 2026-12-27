@@ -67,6 +67,7 @@
     <string name="fd_pin_shortcut_unsupported">このランチャーはショートカットの固定に対応していません</string>
     <string name="fd_flow_started">フローを開始しました</string>
     <string name="fd_flow_stopped">フローを停止しました</string>
+    <string name="fd_run_incomplete">実行できなかったステップがあります。ログを確認してください</string>
     <string name="fd_flow_skipped">スキップしました — 条件が成立していません</string>
     <string name="fd_export_flow">フローをエクスポート</string>
     <string name="fd_export">エクスポート</string>
@@ -1189,6 +1190,14 @@
     <string name="uireason_not_met">画面は読み取れましたが、対象または条件が見当たりませんでした</string>
     <string name="logmsg_text_transform_failed">テキストの変換に失敗しました（%1$s）</string>
     <string name="logmsg_output_unavailable">出力変数 %1$s を使用できません</string>
+    <string name="logmsg_text_blank">テキストが未入力のため、このステップをスキップしました</string>
+    <string name="logmsg_bt_manual">Android ではアプリが Bluetooth を切り替えられません。Bluetooth の設定で切り替えてください</string>
+    <string name="logmsg_wifi_manual">Android ではアプリが Wi-Fi を切り替えられませんでした。手動で切り替えてください</string>
+    <string name="logmsg_delay_bad_value">待機：「%1$s」は数値ではありません</string>
+    <string name="logmsg_tts_too_long">テキストが長すぎて読み上げられません（最大 %1$s 文字）</string>
+    <string name="logmsg_tts_timeout">読み上げが時間内に終わりませんでした</string>
+    <string name="logmsg_tts_interrupted">別の音声により読み上げが中断されました</string>
+    <string name="logmsg_steps_not_done">実行できなかったステップがあります。詳細ログを確認してください</string>
     <string name="logmsg_block_no_end">対応する「終了」がないため、このステップでフローを停止しました</string>
     <string name="logmsg_block_no_start">前に対応する「もし」「繰り返し」またはメニューがないため、このステップでフローを停止しました</string>
     <string name="logmsg_menu_stray_step">メニューと最初の分岐の間にステップがあるため、フローを停止しました。分岐の下かメニューの外に移動してください</string>
