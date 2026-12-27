@@ -85,6 +85,7 @@
     <string name="fd_add_trigger">Add Trigger</string>
     <string name="fd_add_condition">Add Condition</string>
     <string name="fd_add_action">Add Action</string>
+    <string name="fd_move_breaks_block">Moving it there would break an If, Repeat or menu block, so it was put back</string>
     <string name="fd_add_variable">Add Variable</string>
     <string name="fd_search_triggers">Search triggers</string>
     <string name="fd_search_conditions">Search conditions</string>
@@ -1220,6 +1221,9 @@
     <string name="uireason_not_met">The screen was readable, but the target or condition was not there</string>
     <string name="logmsg_text_transform_failed">Text transformation failed (%1$s)</string>
     <string name="logmsg_output_unavailable">Output variable %1$s is unavailable</string>
+    <string name="logmsg_block_no_end">This block has no matching end, so the flow stopped here</string>
+    <string name="logmsg_block_no_start">Nothing earlier opens the block this belongs to, so the flow stopped here</string>
+    <string name="logmsg_menu_stray_step">There are steps between the menu and its first option, so the flow stopped here. Move them under an option or out of the menu</string>
     <string name="act_ui_set_text_label">Set field text</string>
     <string name="act_ui_set_checked_label">Set checked state</string>
     <string name="logmsg_ui_node_change_failed">Could not change screen state: %1$s</string>

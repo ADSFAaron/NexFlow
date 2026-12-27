@@ -83,6 +83,7 @@
     <string name="fd_add_trigger">添加触发器</string>
     <string name="fd_add_condition">添加限制条件</string>
     <string name="fd_add_action">添加动作</string>
+    <string name="fd_move_breaks_block">这样移动会拆散“如果”“重复”或菜单，已放回原位</string>
     <string name="fd_add_variable">添加变量</string>
     <string name="fd_search_triggers">搜索触发器</string>
     <string name="fd_search_conditions">搜索限制条件</string>
@@ -1187,6 +1188,9 @@
     <string name="uireason_not_met">屏幕读取得到，但目标或条件没有出现</string>
     <string name="logmsg_text_transform_failed">文字转换失败（%1$s）</string>
     <string name="logmsg_output_unavailable">输出变量 %1$s 不可用</string>
+    <string name="logmsg_block_no_end">缺少对应的“结束”，流程在这一步停止</string>
+    <string name="logmsg_block_no_start">前面没有对应的“如果”“重复”或菜单，流程在这一步停止</string>
+    <string name="logmsg_menu_stray_step">菜单和第一个选项之间有步骤，流程在这一步停止。请移到某个选项下面，或移出菜单</string>
     <string name="act_ui_set_text_label">设置输入框文字</string>
     <string name="act_ui_set_checked_label">设置勾选状态</string>
     <string name="logmsg_ui_node_change_failed">无法更改屏幕状态：%1$s</string>
