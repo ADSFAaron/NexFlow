@@ -117,11 +117,12 @@ class StoreScreenUseTest {
         installSettings()
         show(flow.copy(triggers = listOf(TriggerJson("t2", "TIME", JsonObject(emptyMap())))), meta)
         listOf(
-            context.getString(R.string.store_screen_apps, "Settings"),
+            context.getString(R.string.store_screen_apps),
+            "Settings",
             context.getString(R.string.store_screen_settings),
             context.getString(R.string.store_screen_by_itself),
             context.getString(R.string.store_screen_other_language, "English (United States)", "Chinese (Taiwan)"),
-        ).forEach { rule.onNodeWithText("• $it").performScrollTo() }
+        ).forEach { rule.onNodeWithText(it).performScrollTo() }
         rule.onNodeWithText("Android 16 · samsung", substring = true).performScrollTo()
     }
 
@@ -130,7 +131,7 @@ class StoreScreenUseTest {
         val asking = ScreenTexts.replace(flow, mapOf("HomeWiFi" to ScreenTexts.placeholder("network")))
         show(asking, meta.copy(setup = listOf(asked)))
 
-        rule.onNodeWithText(context.getString(R.string.store_install)).performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText(context.getString(R.string.store_install_pending, 1)).assertIsNotEnabled()
         rule.onNodeWithText(context.getString(R.string.store_setup_empty)).performScrollTo()
         rule.onNodeWithText("Wi-Fi name").performScrollTo().performClick()
         rule.onNodeWithText(context.getString(R.string.store_setup_screen_text)).assertExists()

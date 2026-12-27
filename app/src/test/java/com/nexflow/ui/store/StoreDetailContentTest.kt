@@ -16,9 +16,14 @@
 package com.nexflow.ui.store
 
 import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -29,6 +34,8 @@ import com.nexflow.core.flowschema.StoreIndex
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
 import com.nexflow.data.store.StoreCompatibility
+import com.nexflow.data.store.StoreInstallError
+import com.nexflow.data.store.StoreProblem
 import com.nexflow.testing.decodeV1
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -86,7 +93,9 @@ class StoreDetailContentTest {
     fun `install stays off until every setup field is filled`() {
         show(loaded())
         rule.onNodeWithText(text(R.string.store_setup_empty)).performScrollTo()
-        rule.onNodeWithText(text(R.string.store_install)).performScrollTo().assertIsNotEnabled()
+        // Says what is missing, since the field may be further down the page than the reader has got.
+        rule.onNodeWithText(text(R.string.store_install_pending, 1)).assertIsDisplayed().assertIsNotEnabled()
+        rule.onNodeWithText(text(R.string.store_install)).assertDoesNotExist()
     }
 
     @Test
@@ -94,7 +103,7 @@ class StoreDetailContentTest {
         val optional = meta.copy(setup = meta.setup.map { it.copy(optional = true) })
         show(loaded().copy(meta = optional))
         rule.onNodeWithText(text(R.string.store_setup_optional)).performScrollTo()
-        rule.onNodeWithText(text(R.string.store_install)).performScrollTo().assertIsEnabled()
+        rule.onNodeWithText(text(R.string.store_install)).assertIsEnabled()
     }
 
     @Test
@@ -102,14 +111,14 @@ class StoreDetailContentTest {
         show(loaded(mapOf("token" to "123:SECRET")))
         rule.onNodeWithText("123:SECRET").assertDoesNotExist()
         rule.onNodeWithText("••••••").performScrollTo()
-        rule.onNodeWithText(text(R.string.store_install)).performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithText(text(R.string.store_install)).assertIsEnabled().performClick()
         assertEquals(1, installs)
     }
 
     @Test
     fun `installing again asks first`() {
         show(loaded(mapOf("token" to "x")), copies = 1)
-        rule.onNodeWithText(text(R.string.store_install)).performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.store_install_another)).performClick()
         assertEquals(0, installs)
         rule.onNodeWithText(text(R.string.store_install_again_title)).assertExists()
     }
@@ -118,13 +127,13 @@ class StoreDetailContentTest {
     fun `a flow this build cannot run says why and cannot be installed`() {
         show(loaded(mapOf("token" to "x"), StoreCompatibility.NOT_IN_THIS_BUILD))
         rule.onNodeWithText(text(R.string.store_not_in_this_build)).assertExists()
-        rule.onNodeWithText(text(R.string.store_install)).performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText(text(R.string.store_install)).assertIsNotEnabled()
     }
 
     @Test
     fun `where it sends data is listed`() {
         show(loaded())
-        rule.onNodeWithText("• " + text(R.string.store_risk_host, "api.telegram.org")).performScrollTo()
+        rule.onNodeWithText(text(R.string.store_risk_host, "api.telegram.org")).performScrollTo()
     }
 
     private fun flowWith(vararg actions: String) = decodeV1(
@@ -138,7 +147,7 @@ class StoreDetailContentTest {
     ).getOrThrow()
 
     private fun assertConnectsTo(address: String) =
-        rule.onNodeWithText("• " + text(R.string.store_risk_host, address)).performScrollTo()
+        rule.onNodeWithText(text(R.string.store_risk_host, address)).performScrollTo()
 
     @Test
     fun `a variable in an address does not take it off the list`() {
@@ -184,7 +193,7 @@ class StoreDetailContentTest {
     fun `an old copy offers an update that names the versions`() {
         showUpdates(loaded(), listOf(CopyUpdate("f1", "My notify", 2, emptyList())))
         rule.onNodeWithText(text(R.string.store_update_copy, "My notify", 2, 3)).performScrollTo()
-        rule.onNodeWithText(text(R.string.store_update_action)).performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithText(text(R.string.store_update_action)).assertIsEnabled().performClick()
         assertEquals(listOf("f1"), updated)
     }
 
@@ -212,15 +221,82 @@ class StoreDetailContentTest {
     fun `a field the new version added has to be answered before updating`() {
         val copy = CopyUpdate("f1", "My notify", 2, listOf(newField))
         showUpdates(loaded(), listOf(copy))
-        rule.onNodeWithText(text(R.string.store_update_action)).performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText(text(R.string.store_update_action)).assertDoesNotExist()
+        rule.onAllNodesWithText(text(R.string.store_install_pending, 1)).onLast().assertIsNotEnabled().performClick()
+        assertEquals(emptyList<String>(), updated)
     }
 
     @Test
     fun `once the new field is answered the update can go ahead`() {
         val copy = CopyUpdate("f1", "My notify", 2, listOf(newField))
         showUpdates(loaded(mapOf("chat" to "42")), listOf(copy))
-        rule.onNodeWithText(text(R.string.store_update_action)).performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithText(text(R.string.store_update_action)).assertIsEnabled().performClick()
         assertEquals(listOf("f1"), updated)
+    }
+
+    private val old = CopyUpdate("f1", "My notify", 2, emptyList())
+
+    @Test
+    fun `with a copy to update, the button updates it and another copy is a separate choice`() {
+        showUpdates(loaded(mapOf("token" to "x")), listOf(old))
+        rule.onNodeWithText(text(R.string.store_update_action)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.store_install)).assertDoesNotExist()
+
+        rule.onNodeWithText(text(R.string.store_install_another)).performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.store_install_again_title)).assertExists()
+        assertEquals(emptyList<String>(), updated)
+    }
+
+    @Test
+    fun `what the update asks is not asked a second time for another copy`() {
+        val token = meta.setup.single()
+        showUpdates(loaded(), listOf(old.copy(newFields = listOf(token))))
+        rule.onAllNodesWithText("Bot token").assertCountEquals(1)
+        rule.onNodeWithText(text(R.string.store_setup_title)).assertDoesNotExist()
+        rule.onNodeWithText(text(R.string.store_install_another)).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `several old copies are updated one by one`() {
+        showUpdates(loaded(), listOf(old, old.copy(flowId = "f2", name = "Second")))
+        rule.onAllNodesWithText(text(R.string.store_update_action)).assertCountEquals(2)[1].performScrollTo().performClick()
+        assertEquals(listOf("f2"), updated)
+    }
+
+    @Test
+    fun `a copy is not updated to a version this phone cannot run`() {
+        showUpdates(loaded(compatibility = StoreCompatibility.NEEDS_APP_UPDATE), listOf(old))
+        rule.onNodeWithText(text(R.string.store_needs_app_update)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.store_update_action)).assertIsNotEnabled().performClick()
+        assertEquals(emptyList<String>(), updated)
+    }
+
+    @Test
+    fun `a flow that could not be loaded can be tried again`() {
+        var retries = 0
+        rule.setContent {
+            StoreDetailContent(
+                slug = entry.slug, state = StoreDetailState(loading = false, entry = entry, problem = StoreProblem.OFFLINE), installedCopies = 0,
+                onBack = {}, onRetry = { retries++ }, onSetupValue = { _, _ -> }, onInstall = {},
+            )
+        }
+        rule.onNodeWithText(text(R.string.store_problem_offline)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_retry)).assertIsDisplayed().performClick()
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun `what came of the button is brought into view`() {
+        val state = mutableStateOf(loaded(mapOf("token" to "x")))
+        rule.setContent {
+            StoreDetailContent(
+                slug = entry.slug, state = state.value, installedCopies = 0,
+                onBack = {}, onRetry = {}, onSetupValue = { _, _ -> }, onInstall = {},
+            )
+        }
+        rule.onNodeWithText(text(R.string.store_install_note)).performScrollTo()
+        state.value = state.value.copy(installError = StoreInstallError.VariableInSetup(emptyList()))
+        rule.onNodeWithText(text(R.string.store_install_variable)).assertIsDisplayed()
     }
 
     @Test

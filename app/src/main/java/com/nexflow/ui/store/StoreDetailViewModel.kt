@@ -91,8 +91,15 @@ data class StoreDetailState(
     val notice: UpdateNotice? = null,
 ) {
     val canInstall: Boolean
-        get() = meta != null && flow != null && compatibility == StoreCompatibility.OK && !installing &&
-            meta.setup.all { !it.required || !setupValues[it.id].isNullOrBlank() }
+        get() = runsHere && !installing && blank(meta?.setup.orEmpty()) == 0
+
+    /** This phone can run the store's version: as true for a copy already installed as for a new one. */
+    private val runsHere: Boolean get() = meta != null && flow != null && compatibility == StoreCompatibility.OK
+
+    /** How many of [fields] still need an answer. */
+    fun blank(fields: List<SetupField>): Int = fields.count { it.required && setupValues[it.id].isNullOrBlank() }
+
+    fun canUpdate(copy: CopyUpdate): Boolean = runsHere && updating == null && blank(copy.newFields) == 0
 }
 
 @HiltViewModel
@@ -189,7 +196,7 @@ class StoreDetailViewModel @Inject constructor(
         val meta = current.meta ?: return
         val flow = current.flow ?: return
         val copy = updates.value.find { it.flowId == flowId } ?: return
-        if (current.updating != null || !copy.newFields.all { !it.required || !current.setupValues[it.id].isNullOrBlank() }) return
+        if (!current.canUpdate(copy)) return
         viewModelScope.launch {
             _state.update { it.copy(updating = flowId, notice = null) }
             val answers = current.setupValues.filterKeys { id -> copy.newFields.any { it.id == id } }
