@@ -15,6 +15,7 @@
  */
 package com.nexflow.service
 
+import com.nexflow.image.FlowImages
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
@@ -92,6 +93,8 @@ class FlowEngine @Inject constructor(
     private val executionJournal: ExecutionJournal? = null,
     // A flow installed from the store has secret values that must not reach the log.
     private val flowSecrets: FlowSecrets? = null,
+    // Deletes a run's temporary pictures when it ends.
+    private val flowImages: FlowImages? = null,
 ) {
     private companion object {
         const val TAG = "FlowEngine"
@@ -357,6 +360,7 @@ class FlowEngine @Inject constructor(
             if (outcome.status == ExecutionStatus.FAIL) failureToast = outcome.error
             return outcome.status
         } finally {
+            flowImages?.release(run.id, triggerVariables[TriggerVariables.IMAGE])
             endRun(run)
             failureToast?.let { showFailureToast(flow, it) }
         }

@@ -102,7 +102,7 @@ Values are JSON strings, except where a key is marked **int**, **bool** or **lis
 | `AMBIENT_LIGHT` | The light level crosses a threshold | `threshold_lux`, `mode` (`BELOW`, `ABOVE`) |
 | `DEVICE_BOOT` | The device finished booting | none |
 | `MANUAL` | Run by hand (button, widget, tile) | none |
-| `SHARE` | The user shares text or a link to NexFlow and picks this flow; or taps Run and types it | none |
+| `SHARE` | The user shares text, a link or one picture to NexFlow and picks this flow; or taps Run and provides it | `accept` (`TEXT`, the default, or `IMAGE`) |
 
 ### trigger_logic = ALL
 
@@ -170,6 +170,8 @@ Matching an SSID needs location permission, and Bluetooth needs the Bluetooth pe
 | `TOAST` | Shows a short message | `message` |
 | `TTS` | Speaks | `text` |
 | `SHARE` | Shares text | `text` |
+| `IMAGE_EDIT` | Turns, crops, shrinks and labels a picture, in that order | `source` (empty: the shared one), `rotate` (`0`, `90`, `180`, `270`), `crop` (`NONE`, `1:1`, `4:3`, `3:4`, `16:9`, `9:16`, `CUSTOM` with `crop_ratio`), `max_edge` (at most 4096), `text`, `position`, `text_size` (**int**, % of the shorter edge), `output_variable` |
+| `SAVE_IMAGE` | Saves a picture to `Pictures/NexFlow`; EXIF data such as place and time taken is not kept | `source`, `format` (`JPEG`, `PNG`, `WEBP`), `quality` (**int**) |
 | `CLIPBOARD_COPY` | Copies text | `text` |
 | `WRITE_FILE` | Writes a text file | `path`, `content` |
 | `SET_VARIABLE` | Assigns a variable | `variable_name`, `value` |
@@ -269,7 +271,7 @@ Per trigger type:
 | `NFC_TAG` | `tag_id` |
 | `GEOFENCE` | `event` (`ENTER`/`EXIT`), `lat`, `lng` |
 | `AMBIENT_LIGHT` | `lux` |
-| `SHARE` | `text`, `url` (first web address, may be empty), `title` (all empty when run from a shortcut or widget) |
+| `SHARE` | `text`, `url` (first web address, may be empty), `title`, `image` (a temporary file, readable only by the image steps and only during the run). All empty when run from a shortcut or widget |
 | `DEVICE_BOOT`, `SHAKE`, `MANUAL` | — (common names only) |
 
 A value the platform withholds arrives as an empty string rather than being absent — e.g. `ssid` without location permission, or `device` without the Bluetooth permission.

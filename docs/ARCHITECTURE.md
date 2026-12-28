@@ -119,6 +119,10 @@ core/flow-schema ◄── core/automation ◄──┐
 與桌面捷徑共用）。`SHARE` 觸發器本身不監聽任何東西；分享的內容以 `{{trigger.text}}` 等變數帶進那一次執行。
 App 內按「執行」有分享觸發器的流程時，用同一個面板填內容。
 
+圖片（`image/`）：`FlowImages` 管 `cacheDir/flow_images/`。分享來的圖片收到時立刻複製進去（URI 授權只給 activity），
+`{{trigger.image}}` 與 `IMAGE_EDIT` 的輸出都是那裡面的路徑；圖片動作只讀那個目錄裡的檔案，
+這是「匯入的流程不能把 App 私有檔案存進相簿」的那道牆。執行結束由 `FlowEngine` 刪掉，App 啟動時清超過一天的殘留。
+
 ### 選單（`ui/common/ExpressiveMenu.kt`）
 
 專案裡所有選單都走這個檔，不直接寫 Material 的 `DropdownMenu`。用法：

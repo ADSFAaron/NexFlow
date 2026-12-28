@@ -61,4 +61,6 @@ enum class ActionType {
     UI_ASSERT,
     TEXT_TRANSFORM,
     ASK_INPUT,
+    IMAGE_EDIT,
+    SAVE_IMAGE,
 }

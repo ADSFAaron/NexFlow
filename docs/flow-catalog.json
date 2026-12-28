@@ -268,7 +268,16 @@
         "github",
         "play"
       ],
-      "keys": {}
+      "keys": {
+        "accept": {
+          "since": "1.10.0",
+          "input": "Dropdown",
+          "values": [
+            "TEXT",
+            "IMAGE"
+          ]
+        }
+      }
     },
     "SMS_RECEIVED": {
       "since": "1.7.1",
@@ -846,6 +855,77 @@
         }
       }
     },
+    "IMAGE_EDIT": {
+      "since": "1.10.0",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "keys": {
+        "crop": {
+          "since": "1.10.0",
+          "input": "Dropdown",
+          "values": [
+            "NONE",
+            "1:1",
+            "4:3",
+            "3:4",
+            "16:9",
+            "9:16",
+            "CUSTOM"
+          ]
+        },
+        "crop_ratio": {
+          "since": "1.10.0",
+          "input": "TextInput"
+        },
+        "max_edge": {
+          "since": "1.10.0",
+          "input": "TextInput"
+        },
+        "output_variable": {
+          "since": "1.10.0",
+          "input": "TextInput",
+          "sink": true
+        },
+        "position": {
+          "since": "1.10.0",
+          "input": "Dropdown",
+          "values": [
+            "BOTTOM_RIGHT",
+            "BOTTOM_LEFT",
+            "TOP_RIGHT",
+            "TOP_LEFT",
+            "CENTER"
+          ]
+        },
+        "rotate": {
+          "since": "1.10.0",
+          "input": "Dropdown",
+          "values": [
+            "0",
+            "90",
+            "180",
+            "270"
+          ]
+        },
+        "source": {
+          "since": "1.10.0",
+          "input": "TextInput"
+        },
+        "text": {
+          "since": "1.10.0",
+          "input": "TextInput"
+        },
+        "text_size": {
+          "since": "1.10.0",
+          "input": "Slider",
+          "value_type": "INTEGER",
+          "min": 1,
+          "max": 20
+        }
+      }
+    },
     "LAUNCH_SHORTCUT": {
       "since": "1.7.1",
       "flavors": [
@@ -1017,6 +1097,35 @@
           "value_type": "INTEGER",
           "min": 1,
           "max": 100
+        }
+      }
+    },
+    "SAVE_IMAGE": {
+      "since": "1.10.0",
+      "flavors": [
+        "github",
+        "play"
+      ],
+      "keys": {
+        "format": {
+          "since": "1.10.0",
+          "input": "Dropdown",
+          "values": [
+            "JPEG",
+            "PNG",
+            "WEBP"
+          ]
+        },
+        "quality": {
+          "since": "1.10.0",
+          "input": "Slider",
+          "value_type": "INTEGER",
+          "min": 1,
+          "max": 100
+        },
+        "source": {
+          "since": "1.10.0",
+          "input": "TextInput"
         }
       }
     },

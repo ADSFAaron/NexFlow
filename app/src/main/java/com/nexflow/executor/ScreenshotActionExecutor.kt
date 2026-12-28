@@ -15,23 +15,17 @@
  */
 package com.nexflow.executor
 
-import android.content.ContentValues
 import android.content.Context
-import android.graphics.Bitmap
-import android.provider.MediaStore
 import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.ActionType
+import com.nexflow.image.saveToGallery
 import com.nexflow.service.ScreenshotCapture
 import com.nexflow.service.ScreenshotCoordinator
 import com.nexflow.service.ScreenshotError
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import java.io.IOException
 import javax.inject.Inject
 
 class ScreenshotActionExecutor @Inject constructor(
@@ -41,7 +35,7 @@ class ScreenshotActionExecutor @Inject constructor(
     override val supportedType = ActionType.SCREENSHOT
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult =
-        when (val result = coordinator.withFrame { saveToGallery(it.bitmap) }) {
+        when (val result = coordinator.withFrame { saveToGallery(context, it.bitmap, "Pictures/Screenshots") }) {
             is ScreenshotCapture.Success ->
                 if (result.value) ActionResult.Success else ActionResult.Failure(LogText.of("screenshot_failed"))
             is ScreenshotCapture.Failure -> {
@@ -53,37 +47,4 @@ class ScreenshotActionExecutor @Inject constructor(
                 }
             }
         }
-
-    private suspend fun saveToGallery(bitmap: Bitmap): Boolean = withContext(Dispatchers.IO) {
-        val resolver = context.contentResolver
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "NexFlow_${System.currentTimeMillis()}.png")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Screenshots")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
-        }
-
-        val uri = try {
-            resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        } catch (_: SecurityException) {
-            null
-        } ?: return@withContext false
-        var committed = false
-        try {
-            val written = resolver.openOutputStream(uri)?.use {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-            } == true
-            if (!written) return@withContext false
-            ensureActive()
-            val publish = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
-            committed = resolver.update(uri, publish, null, null) == 1
-            committed
-        } catch (_: IOException) {
-            false
-        } catch (_: SecurityException) {
-            false
-        } finally {
-            if (!committed) runCatching { resolver.delete(uri, null, null) }
-        }
-    }
 }

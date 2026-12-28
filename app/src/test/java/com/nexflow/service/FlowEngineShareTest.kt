@@ -11,6 +11,7 @@ import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
+import com.nexflow.image.FlowImages
 import com.nexflow.nfc.NfcBackgroundDispatch
 import com.nexflow.trigger.TimeTriggerScheduler
 import io.mockk.coEvery
@@ -18,6 +19,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -28,6 +30,7 @@ import org.junit.jupiter.api.Test
 class FlowEngineShareTest {
 
     private var seen: String? = null
+    private val images = mockk<FlowImages>(relaxed = true)
 
     private val recorder = object : ActionExecutor {
         override val supportedType = ActionType.TOAST
@@ -70,6 +73,7 @@ class FlowEngineShareTest {
             timeTriggerScheduler = mockk<TimeTriggerScheduler>(relaxed = true),
             nfcBackgroundDispatch = mockk<NfcBackgroundDispatch>(relaxed = true),
             context = context,
+            flowImages = images,
         )
         runBlocking { engine.runNow("f1", supplied) }
         return seen
@@ -81,6 +85,13 @@ class FlowEngineShareTest {
             "SHARE|hi|https://a.example",
             run(mapOf("type" to "SHARE", "text" to "hi", "url" to "https://a.example")),
         )
+    }
+
+    @Test
+    fun `the run's pictures are released when it ends`() {
+        run(mapOf("type" to "SHARE", "image" to "/x/in-1"))
+
+        verify { images.release(any(), "/x/in-1") }
     }
 
     @Test

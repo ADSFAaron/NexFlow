@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.flows.detail.config
 
+import com.nexflow.share.ShareKind
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
@@ -102,7 +103,15 @@ fun TriggerType.info(context: Context): TriggerInfo = when (this) {
         context.getString(R.string.trg_manual_label), Icons.Outlined.TouchApp, context.getString(R.string.trg_manual_desc), emptyList(),
     )
     TriggerType.SHARE -> TriggerInfo(
-        context.getString(R.string.trg_share_label), Icons.Outlined.Share, context.getString(R.string.trg_share_desc), emptyList(),
+        context.getString(R.string.trg_share_label), Icons.Outlined.Share, context.getString(R.string.trg_share_desc),
+        listOf(
+            ConfigField.Dropdown(
+                ShareKind.CONFIG_KEY, context.getString(R.string.cfg_share_accept), listOf(
+                    ShareKind.TEXT.name to context.getString(R.string.opt_share_text),
+                    ShareKind.IMAGE.name to context.getString(R.string.opt_share_image),
+                ),
+            ),
+        ),
     )
     TriggerType.TIME -> TriggerInfo(
         context.getString(R.string.trg_time_label), Icons.Outlined.Schedule, context.getString(R.string.trg_time_desc),
@@ -279,7 +288,9 @@ private fun connectEventLabel(context: Context, value: String?): String = contex
 
 fun TriggerType.configSummary(context: Context, config: Map<String, String>): String = when (this) {
     TriggerType.MANUAL -> context.getString(R.string.sum_tap_to_run)
-    TriggerType.SHARE -> context.getString(R.string.sum_share_text)
+    TriggerType.SHARE -> context.getString(
+        if (ShareKind.of(config[ShareKind.CONFIG_KEY]) == ShareKind.IMAGE) R.string.sum_share_image else R.string.sum_share_text,
+    )
     TriggerType.TIME -> buildString {
         val t = config["time"]?.takeIf { it.isNotBlank() } ?: "?"
         val r = config["repeat"] ?: "DAILY"

@@ -15,9 +15,8 @@
  */
 package com.nexflow.ui.flows
 
-import com.nexflow.share.shareVariables
 import com.nexflow.share.acceptsShare
-import com.nexflow.share.ShareSheet
+import com.nexflow.share.RunShareSheet
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -287,14 +286,12 @@ fun FlowsScreen(
         }
     }
     shareBeforeRun?.let { (sharing, answers) ->
-        ShareSheet(
-            initialText = "",
-            truncated = false,
-            flows = listOf(sharing),
-            onPick = { flow, text ->
+        RunShareSheet(
+            flow = sharing,
+            onRun = { variables ->
                 shareBeforeRun = null
-                vm.runFlow(flow.id, answers, shareVariables(text, title = ""))
-                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, flow.name)) }
+                vm.runFlow(sharing.id, answers, variables)
+                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, sharing.name)) }
             },
             onDismiss = { shareBeforeRun = null },
         )

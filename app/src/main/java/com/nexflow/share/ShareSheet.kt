@@ -15,7 +15,20 @@
  */
 package com.nexflow.share
 
+import java.io.File
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.nexflow.image.ImageOps
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.produceState
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.Image
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -39,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -52,11 +66,13 @@ import com.nexflow.ui.common.SettingsGroup
 import com.nexflow.ui.common.SettingsItem
 
 /**
- * Picks the flow that gets a piece of shared text, letting the user correct the text first. The
+ * Picks the flow that gets a shared text or picture, letting the user correct the text first. The
  * same sheet serves the share menu and the Run button of a flow that expects shared content.
  *
  * @param flows null while still loading.
  */
+private const val PREVIEW_EDGE = 1024
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShareSheet(
@@ -65,7 +81,15 @@ fun ShareSheet(
     flows: List<Flow>?,
     onPick: (flow: Flow, text: String) -> Unit,
     onDismiss: () -> Unit,
+    showText: Boolean = true,
+    image: File? = null,
+    onPickImage: (() -> Unit)? = null,
 ) {
+    val preview by produceState<Bitmap?>(null, image) {
+        value = image?.let { file ->
+            withContext(Dispatchers.Default) { runCatching { ImageOps.decode(file, PREVIEW_EDGE) }.getOrNull() }
+        }
+    }
     // Not saveable: a long share would not fit in the saved state, and the Intent brings it back.
     var text by remember(initialText) { mutableStateOf(initialText) }
     ModalBottomSheet(
@@ -81,6 +105,11 @@ fun ShareSheet(
             onTextChange = { text = it.take(MAX_SHARED_TEXT) },
             onPick = { onPick(it, text) },
             modifier = Modifier.imePadding(),
+            showText = showText,
+            preview = preview,
+            onPickImage = onPickImage,
+            // A flow that only takes a picture has nothing to run on until there is one.
+            canRun = showText || image != null,
         )
     }
 }
@@ -106,6 +135,10 @@ internal fun ShareSheetContent(
     onTextChange: (String) -> Unit,
     onPick: (Flow) -> Unit,
     modifier: Modifier = Modifier,
+    showText: Boolean = true,
+    preview: Bitmap? = null,
+    onPickImage: (() -> Unit)? = null,
+    canRun: Boolean = true,
 ) {
     Column(
         modifier = modifier
@@ -118,19 +151,48 @@ internal fun ShareSheetContent(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
-        TextField(
-            value = text,
-            onValueChange = onTextChange,
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp),
-            maxLines = 6,
-            shape = RoundedCornerShape(20.dp),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-        )
+        if (showText) {
+            TextField(
+                value = text,
+                onValueChange = onTextChange,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp),
+                maxLines = 6,
+                shape = RoundedCornerShape(20.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+            )
+        }
+        if (preview != null) {
+            Image(
+                bitmap = preview.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                // Sized to the picture itself, so the rounded corners are the picture's and not those
+                // of an empty band around it.
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(start = 16.dp, top = 12.dp, end = 16.dp)
+                    .heightIn(max = 240.dp)
+                    .aspectRatio(preview.width / preview.height.toFloat())
+                    .clip(RoundedCornerShape(20.dp)),
+            )
+        }
+        if (onPickImage != null) {
+            SettingsGroup(title = null, modifier = Modifier.padding(top = 12.dp)) {
+                item { shapes ->
+                    SettingsItem(
+                        shapes = shapes,
+                        title = stringResource(R.string.share_pick_image),
+                        leading = { Icon(Icons.Outlined.Image, contentDescription = null) },
+                        onClick = onPickImage,
+                    )
+                }
+            }
+        }
         if (truncated) {
             Text(
                 text = pluralStringResource(R.plurals.share_truncated, MAX_SHARED_TEXT, MAX_SHARED_TEXT),
@@ -162,6 +224,7 @@ internal fun ShareSheetContent(
                             )
                         },
                         trailing = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+                        enabled = canRun,
                         onClick = { onPick(flow) },
                     )
                 }

@@ -1,6 +1,7 @@
 package com.nexflow.share
 
 import android.content.Intent
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,10 +29,19 @@ class SharedContentTest {
     fun `anything that is not a share of text is refused`() {
         assertNull(SharedContent.from(null))
         assertNull(SharedContent.from(send("hello", action = Intent.ACTION_VIEW)))
-        assertNull(SharedContent.from(send("hello", type = "image/png")))
+        assertNull(SharedContent.from(send("hello", type = "video/mp4")))
         assertNull(SharedContent.from(send("hello", type = null)))
         assertNull(SharedContent.from(send(null)))
         assertNull(SharedContent.from(send("   ")))
+    }
+
+    @Test
+    fun `a picture is taken by where to read it, and only as a picture`() {
+        val uri = Uri.parse("content://com.other/1")
+        val intent = send(null, type = "image/png").putExtra(Intent.EXTRA_STREAM, uri)
+
+        assertEquals(uri, SharedContent.from(intent)!!.image)
+        assertNull(SharedContent.from(send("text but no picture", type = "image/png")))
     }
 
     @Test

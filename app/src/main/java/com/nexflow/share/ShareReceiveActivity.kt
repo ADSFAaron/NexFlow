@@ -15,6 +15,12 @@
  */
 package com.nexflow.share
 
+import java.io.File
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import com.nexflow.image.FlowImages
+import androidx.lifecycle.lifecycleScope
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -42,6 +48,10 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class ShareReceiveActivity : RunHostActivity() {
     @Inject lateinit var repository: FlowRepository
+    @Inject lateinit var images: FlowImages
+
+    /** The private copy of a shared picture; this window's to delete until a run takes it. */
+    private var picture by mutableStateOf<File?>(null)
 
     private var choosing by mutableStateOf(true)
 
@@ -59,18 +69,33 @@ class ShareReceiveActivity : RunHostActivity() {
         }
         choosing = running == null
 
+        // Copied at once: the permission to read it is this window's, not the run's.
+        val shared = content?.image
+        if (choosing && shared != null) {
+            lifecycleScope.launch {
+                picture = withContext(Dispatchers.IO) { images.import(shared) }
+                if (picture == null) {
+                    Toast.makeText(applicationContext, R.string.share_image_failed, Toast.LENGTH_LONG).show()
+                    finish()
+                }
+            }
+        }
+
         setContent {
             NexFlowTheme {
                 if (choosing && content != null) {
+                    val kind = if (content.image != null) ShareKind.IMAGE else ShareKind.TEXT
                     val flows by remember {
-                        repository.observeEnabled().map { all -> all.filter { it.acceptsShare } }
+                        repository.observeEnabled().map { all -> all.filter { it.accepts(kind) } }
                     }.collectAsState(initial = null)
-                    ShareSheet(
+                    if (kind == ShareKind.TEXT || picture != null) ShareSheet(
                         initialText = content.text,
                         truncated = content.truncated,
                         flows = flows,
                         onPick = { flow, text -> run(flow, text, content.title) },
                         onDismiss = { finish() },
+                        showText = kind == ShareKind.TEXT,
+                        image = picture,
                     )
                 } else {
                     HostedPrompt()
@@ -87,13 +112,20 @@ class ShareReceiveActivity : RunHostActivity() {
         hostRun(
             flowId = flow.id,
             restoredToken = null,
-            triggerVariables = shareVariables(text, title),
+            triggerVariables = shareVariables(text, title, picture?.absolutePath.orEmpty()),
             onEnd = { end, asked -> report(flow.name, end, asked) },
         )
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing && choosing) picture?.delete()
+    }
+
     /** There is no app screen here to show why nothing happened. */
     private fun report(flowName: String, end: RunEnd, asked: Boolean) {
+        // A run that started deletes its picture itself.
+        if (end == RunEnd.NOT_STARTED) picture?.delete()
         val message = when {
             end == RunEnd.NOT_STARTED -> R.string.share_flow_busy
             // Skipped after a question means the user cancelled it, which needs no explaining.

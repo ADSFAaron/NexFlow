@@ -15,9 +15,8 @@
  */
 package com.nexflow.ui.flows.detail
 
-import com.nexflow.share.shareVariables
 import com.nexflow.share.acceptsShare
-import com.nexflow.share.ShareSheet
+import com.nexflow.share.RunShareSheet
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -342,13 +341,11 @@ private fun FlowDetailContent(
     val context = LocalContext.current
     val resources = LocalResources.current
     if (shareBeforeRun) {
-        ShareSheet(
-            initialText = "",
-            truncated = false,
-            flows = listOf(f),
-            onPick = { _, text ->
+        RunShareSheet(
+            flow = f,
+            onRun = { variables ->
                 shareBeforeRun = false
-                val started = vm.runNow(shareVariables(text, title = ""))
+                val started = vm.runNow(variables)
                 val message = if (started) R.string.fd_flow_started else R.string.run_control_start_failed
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(message)) }
             },
@@ -447,8 +444,8 @@ private fun FlowDetailContent(
                             HttpActionExecutor.STATUS_VARIABLE,
                         )
                     } +
-                // What the user will be asked to type mid-run.
-                f.actions.filter { it.type == ActionType.ASK_INPUT }
+                // What the run itself produces: typed answers and edited pictures.
+                f.actions.filter { it.type == ActionType.ASK_INPUT || it.type == ActionType.IMAGE_EDIT }
                     .mapNotNull { it.config[AskInputActionExecutor.KEY_OUTPUT]?.trim()?.takeIf { n -> n.isNotBlank() } } +
                 // Global (cross-flow) variables, referenced as {{g:name}}.
                 globalVariableRefs +

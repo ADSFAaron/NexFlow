@@ -28,6 +28,9 @@ import javax.inject.Singleton
 /** Whether [this] flow is one a shared item can be handed to. */
 val Flow.acceptsShare: Boolean get() = triggers.any { it.type == TriggerType.SHARE }
 
+fun Flow.accepts(kind: ShareKind): Boolean =
+    triggers.any { it.type == TriggerType.SHARE && ShareKind.of(it.config[ShareKind.CONFIG_KEY]) == kind }
+
 /**
  * Puts NexFlow in the system share sheet only while an enabled flow can take what is shared, by
  * enabling the `activity-alias` that carries the SEND filter — the same technique as
@@ -40,10 +43,15 @@ val Flow.acceptsShare: Boolean get() = triggers.any { it.type == TriggerType.SHA
 class ShareDispatch @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
-    private val alias = ComponentName(context, ALIAS_CLASS)
-
     fun sync(flows: List<Flow>) {
-        val target = if (flows.any { it.enabled && it.acceptsShare }) {
+        ShareKind.entries.forEach { kind ->
+            setEnabled(aliasClass(kind), flows.any { it.enabled && it.accepts(kind) })
+        }
+    }
+
+    private fun setEnabled(aliasClass: String, enabled: Boolean) {
+        val alias = ComponentName(context, aliasClass)
+        val target = if (enabled) {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         } else {
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
@@ -53,12 +61,15 @@ class ShareDispatch @Inject constructor(
             if (context.packageManager.getComponentEnabledSetting(alias) == target) return
             context.packageManager.setComponentEnabledSetting(alias, target, PackageManager.DONT_KILL_APP)
         } catch (e: IllegalArgumentException) {
-            Log.e("ShareDispatch", "Share alias $ALIAS_CLASS is not declared in the manifest", e)
+            Log.e("ShareDispatch", "Share alias $aliasClass is not declared in the manifest", e)
         }
     }
 
     companion object {
-        /** Must match the `android:name` of the activity-alias in AndroidManifest.xml. */
-        const val ALIAS_CLASS = "com.nexflow.share.ShareTargetAlias"
+        /** Must match the `android:name` of each activity-alias in AndroidManifest.xml. */
+        fun aliasClass(kind: ShareKind): String = when (kind) {
+            ShareKind.TEXT -> "com.nexflow.share.ShareTargetAlias"
+            ShareKind.IMAGE -> "com.nexflow.share.ShareImageTargetAlias"
+        }
     }
 }
