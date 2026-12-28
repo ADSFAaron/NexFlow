@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.Image
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -169,10 +171,13 @@ internal fun ShareSheetContent(
                 bitmap = preview.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
+                // Sized to the picture itself, so the rounded corners are the picture's and not those
+                // of an empty band around it.
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
                     .padding(start = 16.dp, top = 12.dp, end = 16.dp)
                     .heightIn(max = 240.dp)
+                    .aspectRatio(preview.width / preview.height.toFloat())
                     .clip(RoundedCornerShape(20.dp)),
             )
         }
