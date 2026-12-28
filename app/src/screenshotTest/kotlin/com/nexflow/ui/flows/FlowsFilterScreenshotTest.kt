@@ -31,7 +31,7 @@ import com.nexflow.ui.PreviewSurface
 import com.nexflow.ui.common.SettingsDefaults
 
 /**
- * The Flows page's search box and trigger chips, what it says when nothing matches, and a card
+ * The Flows page's search bar and trigger chips, what it says when nothing matches, and a card
  * that says why a search found it. The chip labels and the reason line are the translated text.
  */
 private val chips = listOf(TriggerType.TIME, TriggerType.NFC_TAG, TriggerType.WIFI, TriggerType.MANUAL)
@@ -46,18 +46,21 @@ private fun FilterPreview(content: @Composable () -> Unit) {
 @PreviewTest
 @LocaleThemePreviews
 @Composable
-fun FlowFilterBarIdle() {
+fun FlowSearchTopBarIdle() {
     FilterPreview {
-        FlowFilterBar(query = "", onQueryChange = {}, chips = chips, selected = null, onSelect = {})
+        FlowSearchTopBar(query = "", onQueryChange = {}, chips = chips, selected = null, onSelect = {}, onClose = {})
     }
 }
 
 @PreviewTest
 @LocaleThemePreviews
 @Composable
-fun FlowFilterBarFilteringWithNoMatch() {
+fun FlowSearchTopBarFilteringWithNoMatch() {
     FilterPreview {
-        FlowFilterBar(query = "desk", onQueryChange = {}, chips = chips, selected = TriggerType.NFC_TAG, onSelect = {})
+        FlowSearchTopBar(
+            query = "desk", onQueryChange = {}, chips = chips, selected = TriggerType.NFC_TAG,
+            onSelect = {}, onClose = {},
+        )
         NoMatchingFlows(onClear = {})
     }
 }

@@ -29,21 +29,18 @@ import androidx.compose.runtime.setValue
  * above everything — but a keyed LazyColumn keeps the item that was on top where it is, which
  * puts the new one just above the viewport, unseen. A user scrolled further down stays put.
  *
- * @param itemsAbove how many items (search box, banners) sit above the first flow.
- *
  * The top key is saved with the screen: a recording saves its flow and opens it at once, so the
  * list may only get to react when the user comes back.
  */
 @Composable
-internal fun FollowNewTop(state: LazyListState, topKey: String?, itemsAbove: Int = 0) {
+internal fun FollowNewTop(state: LazyListState, topKey: String?) {
     var shownTop by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(topKey) {
         if (topKey == null) return@LaunchedEffect
         val previous = shownTop
         shownTop = topKey
-        // One past the items above: the old top flow, kept in view after the new one was inserted
-        // before it.
-        if (previous != null && previous != topKey && state.firstVisibleItemIndex <= itemsAbove + 1) {
+        // Index 1: the old top item, kept in view after the new one was inserted above it.
+        if (previous != null && previous != topKey && state.firstVisibleItemIndex <= 1) {
             state.scrollToItem(0)
         }
     }

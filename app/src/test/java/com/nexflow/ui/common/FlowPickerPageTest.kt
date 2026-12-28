@@ -16,10 +16,12 @@
 package com.nexflow.ui.common
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -75,6 +77,16 @@ class FlowPickerPageTest {
         rule.onNodeWithText("Lights on").performClick()
 
         assertEquals("tag", picked?.id)
+    }
+
+    @Test
+    fun `the box is still there after scrolling to the end of the list`() {
+        show((1..30).map { flow("$it", "Flow $it") })
+
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(29)
+
+        rule.onNodeWithText("Flow 30").assertIsDisplayed()
+        rule.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
     @Test

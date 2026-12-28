@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -72,11 +74,26 @@ fun FlowPickerPage(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = SettingsDefaults.pageColor,
         topBar = {
-            SettingsTopAppBar(
-                title = stringResource(R.string.widget_configure_title),
-                scrollBehavior = scrollBehavior,
-                onBack = onBack,
-            )
+            Column {
+                SettingsTopAppBar(
+                    title = stringResource(R.string.widget_configure_title),
+                    scrollBehavior = scrollBehavior,
+                    onBack = onBack,
+                )
+                // Part of the bar, so it can still be reached after scrolling down the list.
+                if (flows.size >= SEARCH_MIN_FLOWS || query.isNotEmpty()) {
+                    NexSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = stringResource(R.string.store_search),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(SettingsDefaults.pageColor)
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 8.dp),
+                    )
+                }
+            }
         },
     ) { innerPadding ->
         if (flows.isEmpty()) {
@@ -100,16 +117,6 @@ fun FlowPickerPage(
                 // TalkBack reads "n of m" across the radio tiles.
                 modifier = Modifier.fillMaxSize().selectableGroup(),
             ) {
-                if (flows.size >= SEARCH_MIN_FLOWS || query.isNotEmpty()) {
-                    item(key = "search") {
-                        NexSearchField(
-                            query = query,
-                            onQueryChange = { query = it },
-                            placeholder = stringResource(R.string.store_search),
-                            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                        )
-                    }
-                }
                 if (shown.isEmpty()) {
                     item(key = "no_matches") {
                         Text(

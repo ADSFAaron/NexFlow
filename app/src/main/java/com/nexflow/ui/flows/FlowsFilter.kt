@@ -16,6 +16,7 @@
 package com.nexflow.ui.flows
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,15 +24,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -42,8 +46,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -57,6 +62,8 @@ import com.nexflow.ui.common.FlowSearch
 import com.nexflow.ui.common.FlowSearchEntry
 import com.nexflow.ui.common.NexSearchField
 import com.nexflow.ui.common.SEARCH_MIN_FLOWS
+import com.nexflow.ui.common.SettingsBackButton
+import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.flows.detail.config.info
 
 /** What the Flows page is narrowed to. */
@@ -79,33 +86,48 @@ internal class FlowFilterState(query: MutableState<String>, typeName: MutableSta
 }
 
 /**
- * The filter as the page uses it.
+ * The search as the page uses it.
  *
- * @param barVisible whether there is a search box at all.
+ * @param available whether there are enough flows for a search button.
+ * @param searching whether the search bar has taken the top bar's place.
+ * @param focusRequested true from [open] until the box has taken the focus: the keyboard comes up
+ *   for somebody who just pressed the button, not for somebody coming back to the page.
  * @param matches the flows to list, or null while nothing is filtered: the page then shows the
  *   list it has.
  */
 internal class FlowListFilter(
     val state: FlowFilterState,
-    val barVisible: Boolean,
+    val available: Boolean,
+    val searching: Boolean,
     val chips: List<TriggerType>,
     val matches: List<FlowMatch>?,
-    val onSearchFocus: (Boolean) -> Unit,
+    val focusRequested: Boolean,
+    val onFocusTaken: () -> Unit,
+    val open: () -> Unit,
+    val close: () -> Unit,
 )
 
 /**
- * The filter's state and rules. It is kept while the page is away (another tab, a flow's own
+ * The search's state and rules. It is kept while the page is away (another tab, a flow's own
  * page, a rotation) and is gone when the app is opened afresh.
  *
- * Back clears an active filter before it leaves the app. A screen with its own reason to handle
- * back first must declare its handler after this.
+ * Back closes the search before it leaves the app. A screen with its own reason to handle back
+ * first must declare its handler after this.
  */
 @Composable
 internal fun rememberFlowListFilter(flows: List<Flow>, index: List<FlowSearchEntry>): FlowListFilter {
     val query = rememberSaveable { mutableStateOf("") }
     val typeName = rememberSaveable { mutableStateOf<String?>(null) }
     val state = remember(query, typeName) { FlowFilterState(query, typeName) }
-    var focused by remember { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    var focusRequested by remember { mutableStateOf(false) }
+    // With no flows the page is the empty state, which has its own top bar.
+    val searching = opened && flows.isNotEmpty()
+    val close = {
+        opened = false
+        focusRequested = false
+        state.clear()
+    }
 
     val matches = remember(index, state.query, state.type) {
         if (state.active) FlowSearch.filter(index, state.query, state.type) else null
@@ -124,43 +146,73 @@ internal fun rememberFlowListFilter(flows: List<Flow>, index: List<FlowSearchEnt
         seen = ArrayList((before.orEmpty() + ids).distinct())
         if (added.isEmpty() || !state.active) return@LaunchedEffect
         val shown = FlowSearch.filter(index, state.query, state.type).mapTo(mutableSetOf()) { it.flow.id }
-        if (!shown.containsAll(added)) state.clear()
+        if (!shown.containsAll(added)) close()
     }
 
-    BackHandler(enabled = state.active && flows.isNotEmpty()) { state.clear() }
+    BackHandler(enabled = searching) { close() }
 
     return FlowListFilter(
         state = state,
-        // Kept while in use: deleting down to five flows must not take away the only way to
-        // clear the filter, nor the box somebody is typing in.
-        barVisible = flows.size >= SEARCH_MIN_FLOWS || state.active || focused,
+        available = flows.size >= SEARCH_MIN_FLOWS,
+        searching = searching,
         chips = FlowSearch.triggerChips(flows, state.type),
         matches = matches,
-        onSearchFocus = { focused = it },
+        focusRequested = focusRequested,
+        onFocusTaken = { focusRequested = false },
+        open = {
+            opened = true
+            focusRequested = true
+        },
+        close = close,
     )
 }
 
-/** The search box and, under it, one chip per trigger type the user's flows use. */
+/**
+ * What the top bar becomes while searching: back, the box and, under them, one chip per trigger
+ * type the user's flows use. It stays put while the results scroll.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FlowFilterBar(
+internal fun FlowSearchTopBar(
     query: String,
     onQueryChange: (String) -> Unit,
     chips: List<TriggerType>,
     selected: TriggerType?,
     onSelect: (TriggerType?) -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    onSearchFocus: (Boolean) -> Unit = {},
+    focusRequested: Boolean = false,
+    onFocusTaken: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    Column(modifier = modifier) {
-        NexSearchField(
-            query = query,
-            onQueryChange = onQueryChange,
-            placeholder = stringResource(R.string.store_search),
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .onFocusChanged { onSearchFocus(it.hasFocus) },
-        )
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(focusRequested) {
+        if (focusRequested) {
+            focusRequester.requestFocus()
+            onFocusTaken()
+        }
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(SettingsDefaults.pageColor)
+            .windowInsetsPadding(TopAppBarDefaults.windowInsets),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            SettingsBackButton(onClose)
+            NexSearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = stringResource(R.string.store_search),
+                focusRequester = focusRequester,
+                modifier = Modifier.weight(1f),
+            )
+        }
         if (chips.isNotEmpty()) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -171,7 +223,11 @@ internal fun FlowFilterBar(
                     val isSelected = type == selected
                     FilterChip(
                         selected = isSelected,
-                        onClick = { onSelect(if (isSelected) null else type) },
+                        onClick = {
+                            // Picking a chip is choosing from what is shown: the keyboard goes.
+                            focusManager.clearFocus()
+                            onSelect(if (isSelected) null else type)
+                        },
                         label = { Text(info.label) },
                         // The check takes the icon's place, so selecting does not move the chips.
                         leadingIcon = {

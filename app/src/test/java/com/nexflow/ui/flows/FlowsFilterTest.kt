@@ -18,19 +18,20 @@ package com.nexflow.ui.flows
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
@@ -49,11 +50,12 @@ import com.nexflow.ui.common.flowSearchIndex
 import com.nexflow.ui.common.rememberFlowSearchIndex
 import com.nexflow.ui.theme.NexFlowTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** When the Flows page's search box is there, what it lists, and when it forgets what was typed. */
+/** When the Flows page can be searched, what it lists, and when it forgets what was typed. */
 @RunWith(AndroidJUnit4::class)
 class FlowsFilterTest {
     @get:Rule
@@ -81,21 +83,25 @@ class FlowsFilterTest {
 
     private var flows by mutableStateOf(emptyList<Flow>())
 
-    /** The filter as the page wires it, over a list of names. */
+    /** The search as the page wires it, over a list of names. */
     @Composable
     private fun Page() {
         NexFlowTheme(dynamicColor = false) {
             val filter = rememberFlowListFilter(flows, rememberFlowSearchIndex(flows))
             Column {
-                if (filter.barVisible) {
-                    FlowFilterBar(
+                if (filter.searching) {
+                    FlowSearchTopBar(
                         query = filter.state.query,
                         onQueryChange = { filter.state.query = it },
                         chips = filter.chips,
                         selected = filter.state.type,
                         onSelect = { filter.state.type = it },
-                        onSearchFocus = filter.onSearchFocus,
+                        onClose = filter.close,
+                        focusRequested = filter.focusRequested,
+                        onFocusTaken = filter.onFocusTaken,
                     )
+                } else if (filter.available) {
+                    TextButton(onClick = filter.open) { Text(OPEN) }
                 }
                 val shown = filter.matches?.map { it.flow } ?: flows
                 if (shown.isEmpty()) NoMatchingFlows(onClear = filter.state::clear)
@@ -110,7 +116,19 @@ class FlowsFilterTest {
     }
 
     private val searchBox get() = rule.onNode(hasSetTextAction())
+    private val openButton get() = rule.onNodeWithText(OPEN)
+    private val closeButton get() = rule.onNodeWithContentDescription(context.getString(R.string.action_back))
     private val nfcChip get() = rule.onNodeWithText(context.getString(R.string.trg_nfc_label))
+
+    private fun openSearch() {
+        openButton.performClick()
+        rule.waitForIdle()
+    }
+
+    private fun pressBack() {
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
 
     private fun change(to: List<Flow>) {
         flows = to
@@ -122,21 +140,35 @@ class FlowsFilterTest {
     private fun assertNotListed(name: String) = rule.onNodeWithText(name).assertDoesNotExist()
 
     @Test
-    fun `there is no search box for five flows and there is one for six`() {
+    fun `there is no way to search five flows and there is one for six`() {
         show(six.take(5))
-        searchBox.assertDoesNotExist()
+        openButton.assertDoesNotExist()
 
         change(six)
-        searchBox.assertIsDisplayed()
+        openButton.assertIsDisplayed()
     }
 
     @Test
-    fun `a chip narrows the list and pressing it again brings everything back`() {
+    fun `the box and the chips are only there once asked for, and the box has the focus`() {
         show(six)
+        searchBox.assertDoesNotExist()
+        nfcChip.assertDoesNotExist()
+
+        openSearch()
+
+        searchBox.assertIsFocused()
+        nfcChip.assertIsDisplayed()
+    }
+
+    @Test
+    fun `a chip narrows the list, puts the keyboard away and pressing it again brings everything back`() {
+        show(six)
+        openSearch()
 
         nfcChip.performClick()
         assertListed("Lights on")
         assertNotListed("Flow 1")
+        searchBox.assertIsNotFocused()
 
         nfcChip.performClick()
         assertListed("Flow 1")
@@ -145,6 +177,7 @@ class FlowsFilterTest {
     @Test
     fun `typing finds a flow by its trigger and by an action`() {
         show(six + flow("bt", "Car", actions = listOf(ActionType.BLUETOOTH_TOGGLE)))
+        openSearch()
 
         searchBox.performTextInput("nfc")
         assertListed("Lights on")
@@ -171,52 +204,72 @@ class FlowsFilterTest {
     @Test
     fun `nothing matching says so and offers to clear`() {
         show(six)
+        openSearch()
         searchBox.performTextInput("nothing like it")
 
         rule.onNodeWithText(context.getString(R.string.store_no_results)).assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.flows_clear_filter)).performClick()
 
         assertListed("Flow 1")
+        searchBox.assertIsDisplayed()
     }
 
     @Test
-    fun `back clears the filter`() {
+    fun `back closes the search and forgets what was filtered`() {
         show(six)
+        openSearch()
         nfcChip.performClick()
-        assertNotListed("Flow 1")
 
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        pressBack()
 
+        searchBox.assertDoesNotExist()
+        assertListed("Flow 1")
+        openSearch()
         assertListed("Flow 1")
     }
 
     @Test
-    fun `the box stays when a filtered list is deleted down to five flows`() {
+    fun `back closes a search nothing was typed into`() {
         show(six)
+        openSearch()
+
+        pressBack()
+
+        searchBox.assertDoesNotExist()
+        assertFalse(rule.activity.isFinishing)
+    }
+
+    @Test
+    fun `the arrow closes the search`() {
+        show(six)
+        openSearch()
         nfcChip.performClick()
 
+        closeButton.performClick()
+
+        searchBox.assertDoesNotExist()
+        assertListed("Flow 1")
+    }
+
+    @Test
+    fun `an open search stays when the list is deleted down to five flows`() {
+        show(six)
+        openSearch()
+
         change(six.dropLast(1))
 
         searchBox.assertIsDisplayed()
     }
 
     @Test
-    fun `the box stays under the person typing in it`() {
+    fun `a new flow that the filter would hide closes the search`() {
         show(six)
-        searchBox.performClick()
-
-        change(six.dropLast(1))
-
-        searchBox.assertIsDisplayed()
-    }
-
-    @Test
-    fun `a new flow that the filter would hide clears it`() {
-        show(six)
+        openSearch()
         nfcChip.performClick()
 
         change(listOf(flow("new", "Just made")) + six)
 
+        searchBox.assertDoesNotExist()
         assertListed("Just made")
         assertListed("Flow 1")
     }
@@ -224,10 +277,12 @@ class FlowsFilterTest {
     @Test
     fun `a new flow that the filter shows leaves it alone`() {
         show(six)
+        openSearch()
         nfcChip.performClick()
 
         change(listOf(flow("new", "Just made", TriggerType.NFC_TAG)) + six)
 
+        searchBox.assertIsDisplayed()
         assertListed("Just made")
         assertNotListed("Flow 1")
     }
@@ -235,6 +290,7 @@ class FlowsFilterTest {
     @Test
     fun `editing a flow and undoing a delete leave the filter alone`() {
         show(six)
+        openSearch()
         nfcChip.performClick()
 
         change(six.map { if (it.id == "1") it.copy(name = "Renamed") else it })
@@ -246,36 +302,22 @@ class FlowsFilterTest {
     }
 
     @Test
-    fun `the filter is still there after the page is restored`() {
+    fun `coming back to the page finds the search as it was, without the keyboard`() {
         flows = six
         val tester = StateRestorationTester(rule)
         tester.setContent { Page() }
-        nfcChip.performClick()
+        openSearch()
+        searchBox.performTextInput("lights")
 
         tester.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
 
+        searchBox.assertIsNotFocused()
         assertListed("Lights on")
         assertNotListed("Flow 1")
     }
 
-    @Test
-    fun `a new flow is brought into view below the search box`() {
-        val state = LazyListState()
-        var items by mutableStateOf((1..20).map { "item $it" })
-        rule.setContent {
-            FollowNewTop(state, items.first(), itemsAbove = 1)
-            LazyColumn(state = state, modifier = Modifier.height(200.dp)) {
-                item(key = "search") { Text("search box", Modifier.height(64.dp)) }
-                items(items, key = { it }) { Text(it, Modifier.height(64.dp)) }
-            }
-        }
-        // Scrolled so that the first flow is at the top, the search box just out of sight.
-        rule.runOnIdle { state.requestScrollToItem(1) }
-        rule.waitForIdle()
-
-        items = listOf("new") + items
-        rule.waitForIdle()
-
-        rule.onNodeWithText("new").assertIsDisplayed()
+    private companion object {
+        const val OPEN = "open search"
     }
 }
