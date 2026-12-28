@@ -48,8 +48,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
 
@@ -67,7 +69,11 @@ fun InputSheet(
     onSubmit: (String) -> Unit,
     onCancel: () -> Unit,
 ) {
-    var text by remember(request) { mutableStateOf(MenuPickerBridge.draft(request)) }
+    // The cursor goes after what is already there, so typing adds to a default value or a draft.
+    var field by remember(request) {
+        val draft = MenuPickerBridge.draft(request)
+        mutableStateOf(TextFieldValue(draft, TextRange(draft.length)))
+    }
     ModalBottomSheet(
         onDismissRequest = onCancel,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -80,13 +86,13 @@ fun InputSheet(
         InputSheetContent(
             flowName = request.flowName,
             title = request.title,
-            text = text,
+            field = field,
             numeric = request.numeric,
-            onTextChange = {
-                text = it.take(MAX_ANSWER_LENGTH)
-                MenuPickerBridge.updateDraft(request, text)
+            onFieldChange = {
+                field = if (it.text.length > MAX_ANSWER_LENGTH) it.copy(text = it.text.take(MAX_ANSWER_LENGTH)) else it
+                MenuPickerBridge.updateDraft(request, field.text)
             },
-            onSubmit = { onSubmit(text) },
+            onSubmit = { onSubmit(field.text) },
             onCancel = onCancel,
             modifier = Modifier.imePadding(),
             fieldModifier = Modifier.focusRequester(focus),
@@ -100,16 +106,16 @@ fun InputSheet(
 internal fun InputSheetContent(
     flowName: String,
     title: String,
-    text: String,
+    field: TextFieldValue,
     numeric: Boolean,
-    onTextChange: (String) -> Unit,
+    onFieldChange: (TextFieldValue) -> Unit,
     onSubmit: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     fieldModifier: Modifier = Modifier,
 ) {
     // An empty answer is an answer for text; a number has to be one.
-    val valid = !numeric || text.trim().toBigDecimalOrNull() != null
+    val valid = !numeric || field.text.trim().toBigDecimalOrNull() != null
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -128,8 +134,8 @@ internal fun InputSheetContent(
             }
         }
         TextField(
-            value = text,
-            onValueChange = onTextChange,
+            value = field,
+            onValueChange = onFieldChange,
             modifier = fieldModifier.fillMaxWidth(),
             singleLine = numeric,
             maxLines = if (numeric) 1 else 6,

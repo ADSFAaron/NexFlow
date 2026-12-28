@@ -18,6 +18,7 @@ package com.nexflow.ui.menu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.input.TextFieldValue
 import com.android.tools.screenshot.PreviewTest
 import com.nexflow.ui.LocaleThemePreviews
 import com.nexflow.ui.theme.NexFlowTheme
@@ -30,9 +31,9 @@ private fun InputPreview(title: String, text: String, numeric: Boolean) {
             InputSheetContent(
                 flowName = "Daily expense log",
                 title = title,
-                text = text,
+                field = TextFieldValue(text),
                 numeric = numeric,
-                onTextChange = {},
+                onFieldChange = {},
                 onSubmit = {},
                 onCancel = {},
             )
