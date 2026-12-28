@@ -351,6 +351,8 @@
 
     <!-- Flows list -->
     <string name="flows_title">我的流程</string>
+    <string name="flows_clear_filter">清除篩選</string>
+    <string name="flows_matched">符合：%1$s</string>
     <string name="flows_new_flow">新增流程</string>
     <string name="flows_create_with_ai">用 AI 建立</string>
     <string name="action_create">建立</string>

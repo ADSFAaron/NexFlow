@@ -359,6 +359,8 @@
 
     <!-- Flows list -->
     <string name="flows_title">My Flows</string>
+    <string name="flows_clear_filter">Clear filter</string>
+    <string name="flows_matched">Matches: %1$s</string>
     <string name="flows_new_flow">New Flow</string>
     <string name="flows_create_with_ai">Create with AI</string>
     <string name="action_create">Create</string>

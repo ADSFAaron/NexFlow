@@ -351,6 +351,8 @@
 
     <!-- Flows list -->
     <string name="flows_title">マイフロー</string>
+    <string name="flows_clear_filter">絞り込みを解除</string>
+    <string name="flows_matched">一致: %1$s</string>
     <string name="flows_new_flow">新しいフロー</string>
     <string name="flows_create_with_ai">AI で作成</string>
     <string name="action_create">作成</string>
