@@ -43,6 +43,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import com.nexflow.ui.common.rememberFlowSearchIndex
+import com.nexflow.ui.common.FlowSearch
+import com.nexflow.ui.common.FlowMatch
+import com.nexflow.core.automation.model.TriggerType
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -193,7 +200,6 @@ fun FlowsScreen(
     var permissionReminder by remember { mutableStateOf<PermissionReminder?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val listState = rememberLazyListState()
-    FollowNewTop(listState, flows.firstOrNull()?.id)
     // Phone in landscape: the compact-height window size class (< 480dp tall). Decides both the
     // FAB's size and the list's gutter.
     val compactHeight = !currentWindowAdaptiveInfo().windowSizeClass
@@ -385,7 +391,29 @@ fun FlowsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Before the menu's own handler, so an open menu is what back closes first.
+    val filter = rememberFlowListFilter(flows, rememberFlowSearchIndex(flows))
     BackHandler(enabled = fabMenuExpanded) { fabMenuExpanded = false }
+
+    // What sits above the first flow, for keeping a new one in view. Banners are hidden while
+    // filtering: somebody searching is after a flow, not the notices.
+    val showBanners = filter.matches == null
+    val showServiceBanner = showBanners && !serviceRunning
+    val showUpgradeNotice = showBanners && upgradedFlows > 0
+    // Not on top of the upgrade notice, which offers the same button.
+    val showBackupHint = showBanners && backupHint && upgradedFlows == 0 && flows.size >= BACKUP_HINT_FLOWS
+    val shownUpdate = updateBanner.takeIf { showBanners }
+    val itemsAboveFlows = listOf(
+        filter.barVisible, showServiceBanner, showUpgradeNotice, showBackupHint, shownUpdate != null,
+    ).count { it }
+    FollowNewTop(listState, flows.firstOrNull()?.id, itemsAboveFlows)
+    // The box arriving (a sixth flow) is put above what is on screen, where it would go unseen.
+    // Only when it arrives: coming back to the page must not move the list.
+    var barWasVisible by rememberSaveable { mutableStateOf(filter.barVisible) }
+    LaunchedEffect(filter.barVisible) {
+        if (filter.barVisible && !barWasVisible && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+        barWasVisible = filter.barVisible
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -474,7 +502,26 @@ fun FlowsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (!serviceRunning) {
+                if (filter.barVisible) {
+                    item(key = "filter_bar") {
+                        FlowFilterBar(
+                            query = filter.state.query,
+                            onQueryChange = {
+                                filter.state.query = it
+                                listState.requestScrollToItem(0)
+                            },
+                            chips = filter.chips,
+                            selected = filter.state.type,
+                            onSelect = {
+                                filter.state.type = it
+                                listState.requestScrollToItem(0)
+                            },
+                            onSearchFocus = filter.onSearchFocus,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+                if (showServiceBanner) {
                     item(key = "service_off_banner") {
                         ServiceOffBanner(
                             onStart = startService,
@@ -482,7 +529,7 @@ fun FlowsScreen(
                         )
                     }
                 }
-                if (upgradedFlows > 0) {
+                if (showUpgradeNotice) {
                     item(key = "upgrade_notice") {
                         UpgradeNoticeBanner(
                             count = upgradedFlows,
@@ -495,8 +542,7 @@ fun FlowsScreen(
                         )
                     }
                 }
-                // Not on top of the upgrade notice, which offers the same button.
-                if (backupHint && upgradedFlows == 0 && currentFlows.size >= BACKUP_HINT_FLOWS) {
+                if (showBackupHint) {
                     item(key = "backup_hint") {
                         BackupHintBanner(
                             onBackup = BackupRequests::requestExport,
@@ -508,7 +554,7 @@ fun FlowsScreen(
                         )
                     }
                 }
-                updateBanner?.let { update ->
+                shownUpdate?.let { update ->
                     item(key = "update_banner") {
                         UpdateAvailableBanner(
                             info = update,
@@ -518,7 +564,14 @@ fun FlowsScreen(
                         )
                     }
                 }
-                items(currentFlows, key = { it.id }) { flow ->
+                val matches = filter.matches
+                if (matches != null && matches.isEmpty()) {
+                    item(key = "no_matches") {
+                        NoMatchingFlows(onClear = filter.state::clear, modifier = Modifier.animateItem())
+                    }
+                }
+                items(matches ?: currentFlows.map { FlowMatch(it) }, key = { it.flow.id }) { match ->
+                    val flow = match.flow
                     var lastRunMs by remember { mutableLongStateOf(0L) }
                     // positionalThreshold is left at the spec default (56dp) — the previous 15%
                     // fraction made accidental swipes delete flows. Deletion is also recoverable
@@ -607,10 +660,13 @@ fun FlowsScreen(
                                 if (flow.askedVariables.isNotEmpty()) askBeforeRun = flow else runAnswered(flow, emptyMap())
                             },
                             onWarningClick = { vm.showMissingPermissions(flow.id) },
+                            matchReason = match.reason,
+                            firstTrigger = filter.state.type,
                         )
                     }
                 }
-                item { Spacer(Modifier.height(128.dp)) }
+                // Clears the FAB, or the keyboard (which covers the FAB) when that is taller.
+                item { Spacer(Modifier.heightIn(min = 128.dp).windowInsetsBottomHeight(WindowInsets.ime)) }
             }
         }
         }
@@ -974,6 +1030,10 @@ internal fun FlowCard(
      * had not tapped for.
      */
     running: Boolean = false,
+    /** What a search matched that the card does not otherwise show. */
+    matchReason: String? = null,
+    /** The trigger type being filtered by: named first, so it is not among the ones left out. */
+    firstTrigger: TriggerType? = null,
 ) {
     Card(
         // A card rather than a segmented tile (a flow has too much on it for one), but in the
@@ -1065,6 +1125,17 @@ internal fun FlowCard(
                 }
             }
 
+            if (matchReason != null) {
+                Text(
+                    text = stringResource(R.string.flows_matched, matchReason),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1073,7 +1144,7 @@ internal fun FlowCard(
                 // keeps TalkBack from announcing a button that does nothing. Labels come from
                 // the localized trigger catalog rather than the raw enum name.
                 val context = LocalContext.current
-                flow.triggers.take(2).forEach { trigger ->
+                FlowSearch.cardTriggers(flow.triggers, firstTrigger).forEach { trigger ->
                     Surface(
                         shape = MaterialTheme.shapes.small,
                         color = MaterialTheme.colorScheme.secondaryContainer,
