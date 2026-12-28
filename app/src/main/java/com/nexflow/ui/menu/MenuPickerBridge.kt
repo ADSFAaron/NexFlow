@@ -16,12 +16,14 @@
 package com.nexflow.ui.menu
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -29,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Carries a SHOW_MENU request from the suspended MenuActionExecutor to whichever window can
+ * Carries a question (SHOW_MENU or ASK_INPUT) from the suspended executor to whichever window can
  * render it, and the user's answer back.
  *
  * Two kinds of renderer exist, because a menu must also work when no app UI is on screen:
@@ -43,6 +45,10 @@ import java.util.concurrent.atomic.AtomicLong
  * [awaitChoice] watches for the sheet to actually appear and, if it does not, asks the caller to
  * post a notification — tapping one is always allowed to open an activity.
  *
+ * **A text question survives leaving the screen.** Typing an answer often means going elsewhere to
+ * copy something, so a window that goes away reports [hide] instead of dismissing: the request and
+ * the half-typed [draft] stay here and a notification leads back.
+ *
  * **One menu at a time, in turn.** Different flows run concurrently, so two of them can reach a
  * SHOW_MENU together. There is a single sheet, so the second waits for the first to be answered
  * instead of taking its place: replacing it left the first flow suspended forever, holding its
@@ -55,15 +61,33 @@ import java.util.concurrent.atomic.AtomicLong
 object MenuPickerBridge {
 
     /**
-     * One menu. [id] makes every request distinct even when a flow shows the same menu twice in a
-     * row: StateFlow and Compose both drop a value equal to the previous one, so without it the
-     * second menu would never reach the screen — or reach it wired to the first one's answer.
+     * One question. [id] makes every request distinct even when a flow asks the same thing twice in
+     * a row: StateFlow and Compose both drop a value equal to the previous one, so without it the
+     * second one would never reach the screen — or reach it wired to the first one's answer.
      */
-    data class Request(
-        val title: String,
-        val options: List<String>,
-        val id: Long = nextId.incrementAndGet(),
-    )
+    sealed interface Request {
+        val title: String
+        val id: Long
+
+        /** Pick one of [options]. */
+        data class Menu(
+            override val title: String,
+            val options: List<String>,
+            override val id: Long = nextId.incrementAndGet(),
+        ) : Request
+
+        /**
+         * Type an answer. [flowName] is always shown, so a flow from someone else cannot pass its
+         * question off as coming from the system.
+         */
+        data class TextInput(
+            override val title: String,
+            val flowName: String,
+            val initial: String = "",
+            val numeric: Boolean = false,
+            override val id: Long = nextId.incrementAndGet(),
+        ) : Request
+    }
 
     private val nextId = AtomicLong(0)
 
@@ -74,7 +98,10 @@ object MenuPickerBridge {
         data object TimedOut : Answer
     }
 
-    /** How long a menu waits for an answer before the run moves on without one. */
+    /**
+     * How long a menu waits for an answer before the run moves on without one. For a text question
+     * this counts from the last keystroke.
+     */
     const val TIMEOUT_MS = 5 * 60_000L
 
     /**
@@ -96,6 +123,30 @@ object MenuPickerBridge {
     private val turn = Mutex()
 
     @Volatile private var pending: CompletableDeferred<Answer>? = null
+
+    /** What has been typed into the pending text question, kept for the next window that shows it. */
+    @Volatile private var typed = ""
+
+    /** Bumped on every edit; what restarts the idle timeout of a text question. */
+    private val edits = MutableStateFlow(0L)
+
+    /** Posts the way back to the pending question; see [hide]. */
+    @Volatile private var whenHidden: (() -> Unit)? = null
+
+    /** The text to show in [request]'s field. */
+    fun draft(request: Request.TextInput): String =
+        if (_request.value === request) typed else request.initial
+
+    fun updateDraft(request: Request.TextInput, text: String) {
+        if (_request.value !== request || typed == text) return
+        typed = text
+        edits.value++
+    }
+
+    /** The window showing [request] went away without an answer. Only meaningful for text. */
+    fun hide(request: Request) {
+        if (_request.value === request) whenHidden?.invoke()
+    }
 
     /** True while an already-visible activity is rendering [request] itself. */
     val hasHost: Boolean get() = hostCount.get() > 0
@@ -133,6 +184,8 @@ object MenuPickerBridge {
     ): Answer = turn.withLock {
         val deferred = CompletableDeferred<Answer>()
         pending = deferred
+        typed = (request as? Request.TextInput)?.initial.orEmpty()
+        whenHidden = onNotShown
         _request.value = request
         try {
             coroutineScope {
@@ -141,7 +194,11 @@ object MenuPickerBridge {
                     if (appeared == null && !deferred.isCompleted) onNotShown()
                 }
                 if (!hasHost) launchFallback()
-                val answer = withTimeoutOrNull(timeoutMs) { deferred.await() } ?: Answer.TimedOut
+                val answer = if (request is Request.TextInput) {
+                    awaitWhileTyping(deferred, timeoutMs)
+                } else {
+                    withTimeoutOrNull(timeoutMs) { deferred.await() } ?: Answer.TimedOut
+                }
                 watcher.cancel()
                 answer
             }
@@ -149,13 +206,35 @@ object MenuPickerBridge {
             // Only this menu's own state: the next one in line must not be wiped by a run that
             // was cancelled while waiting.
             if (pending === deferred) pending = null
-            if (_request.value === request) _request.value = null
+            if (_request.value === request) {
+                _request.value = null
+                typed = ""
+            }
+            whenHidden = null
             onSettled()
         }
     }
 
+    /** Like a plain timeout, except that every edit starts the clock again. */
+    private suspend fun awaitWhileTyping(deferred: CompletableDeferred<Answer>, timeoutMs: Long): Answer {
+        while (true) {
+            val seen = edits.value
+            val answer = withTimeoutOrNull(timeoutMs) {
+                coroutineScope {
+                    val edited = async { edits.first { it != seen } }
+                    select<Answer?> {
+                        deferred.onAwait { it }
+                        edited.onAwait { null }
+                    }.also { edited.cancel() }
+                }
+            }
+            if (answer != null) return answer
+            if (edits.value == seen) return Answer.TimedOut
+        }
+    }
+
     /**
-     * Answers [request] — the chosen option, or null when the user dismissed it. Ignored unless
+     * Answers [request] — the chosen option or the typed text, or null when the user dismissed it. Ignored unless
      * [request] is the menu pending right now: a renderer tearing down after its answer must not
      * dismiss the next menu in line, which may already have taken its place.
      */

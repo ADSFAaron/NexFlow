@@ -1473,4 +1473,20 @@
         <item quantity="other">至少 %d 个字符</item>
     </plurals>
     <string name="backup_no_file_app">没有可以选择位置的文件应用，请启用系统的“文件”应用。</string>
+    <string name="act_ask_input_label">要求输入</string>
+    <string name="act_ask_input_desc">停下来让你输入一个值</string>
+    <string name="cfg_ask_default">默认答案（选填）</string>
+    <string name="cfg_input_type">键盘</string>
+    <string name="opt_input_text">文字</string>
+    <string name="opt_input_number">数字</string>
+    <string name="cfg_ask_variable">答案存到变量</string>
+    <string name="ask_input_from_flow">流程“%1$s”询问</string>
+    <string name="input_waiting_notification_title">流程正在等你输入</string>
+    <string name="input_waiting_notification_text">点一下来回答</string>
+    <string name="run_step_input_cancelled">没有回答就关闭</string>
+    <plurals name="run_step_input_timed_out">
+        <item quantity="other">%d 分钟内没有回答</item>
+    </plurals>
+    <string name="logmsg_ask_no_variable">没有指定存放答案的变量</string>
+    <string name="logmsg_ask_global_variable">答案只能存到这个流程的变量，不能存到 %1$s</string>
 </resources>

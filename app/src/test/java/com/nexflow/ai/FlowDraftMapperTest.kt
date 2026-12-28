@@ -212,6 +212,18 @@ class FlowDraftMapperTest {
     }
 
     @Test
+    fun `an answer can only go into a named flow variable`() {
+        fun draft(target: String) = FlowDraftMapper.fromArgs(
+            validArgs(actions = listOf("ASK_INPUT" to buildJsonObject { put("output_variable", target) })),
+            knownGlobals = setOf("counter"),
+        )
+
+        assertTrue(draft("name").isValid, "got: ${draft("name").errors}")
+        assertTrue(draft("g:counter").errors.any { "output_variable" in it })
+        assertTrue(draft(" ").errors.any { "output_variable" in it })
+    }
+
+    @Test
     fun `writing an undeclared global is an error, a declared one and a local are fine`() {
         val setGlobal = listOf(
             "SET_VARIABLE" to buildJsonObject { put("variable_name", "g:counter"); put("value", "1") },

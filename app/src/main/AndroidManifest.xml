@@ -355,6 +355,7 @@
         <activity
             android:name=".ui.menu.MenuPickerActivity"
             android:exported="false"
+            android:windowSoftInputMode="adjustResize"
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:theme="@style/Theme.NexFlow.Transparent" />
@@ -367,6 +368,7 @@
         <activity
             android:name=".shortcut.ShortcutRunActivity"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|locale|layoutDirection|fontScale"

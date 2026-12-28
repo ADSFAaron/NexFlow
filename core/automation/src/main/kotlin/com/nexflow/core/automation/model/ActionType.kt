@@ -60,4 +60,5 @@ enum class ActionType {
     UI_WAIT,
     UI_ASSERT,
     TEXT_TRANSFORM,
+    ASK_INPUT,
 }

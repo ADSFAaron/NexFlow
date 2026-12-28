@@ -1521,4 +1521,21 @@
         <item quantity="other">At least %d characters</item>
     </plurals>
     <string name="backup_no_file_app">No file app is available to choose a location. Turn on the system Files app.</string>
+    <string name="act_ask_input_label">Ask for Input</string>
+    <string name="act_ask_input_desc">Pause and let the user type a value</string>
+    <string name="cfg_ask_default">Default answer (optional)</string>
+    <string name="cfg_input_type">Keyboard</string>
+    <string name="opt_input_text">Text</string>
+    <string name="opt_input_number">Number</string>
+    <string name="cfg_ask_variable">Store answer in variable</string>
+    <string name="ask_input_from_flow">Asked by the flow “%1$s”</string>
+    <string name="input_waiting_notification_title">A flow is waiting for your input</string>
+    <string name="input_waiting_notification_text">Tap to answer</string>
+    <string name="run_step_input_cancelled">Closed without answering</string>
+    <plurals name="run_step_input_timed_out">
+        <item quantity="one">No answer within %d minute</item>
+        <item quantity="other">No answer within %d minutes</item>
+    </plurals>
+    <string name="logmsg_ask_no_variable">No variable to store the answer in</string>
+    <string name="logmsg_ask_global_variable">The answer can only go into a variable of this flow, not %1$s</string>
 </resources>

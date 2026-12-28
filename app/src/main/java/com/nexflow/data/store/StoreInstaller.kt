@@ -146,7 +146,7 @@ class StoreInstaller @Inject constructor(
         val TARGETS = ListSerializer(SetupField.Target.serializer())
 
         /** Keys whose whole value names a variable to write, as SET_VARIABLE and HTTP_REQUEST store it. */
-        private val VARIABLE_TARGET_KEYS = setOf("variable_name", "name", "response_var")
+        private val VARIABLE_TARGET_KEYS = setOf("variable_name", "name", "response_var", "output_variable")
 
         /** The `g:` prefix a copy's globals get. The first copy has no number. */
         fun globalPrefix(slug: String, seq: Int): String =

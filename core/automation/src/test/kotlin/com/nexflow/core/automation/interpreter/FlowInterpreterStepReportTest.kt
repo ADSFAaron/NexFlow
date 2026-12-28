@@ -310,4 +310,22 @@ class FlowInterpreterStepReportTest {
             assertEquals(note, steps.single().note)
         }
     }
+
+    /** The steps after a question were written expecting its answer. */
+    @Test
+    fun `a question that ends unanswered stops the run before the next step`() = runTest {
+        for (note in listOf(FlowInterpreter.NOTE_INPUT_CANCELLED, FlowInterpreter.NOTE_INPUT_TIMED_OUT)) {
+            val unanswered = object : ActionExecutor {
+                override val supportedType = ActionType.ASK_INPUT
+                override suspend fun execute(action: Action, variables: MutableMap<String, String>) =
+                    ActionResult.Skipped(note)
+            }
+            val (result, steps) = run(
+                listOf(action(ActionType.ASK_INPUT, 0), action(ActionType.TOAST, 1)),
+                extra = arrayOf(unanswered),
+            )
+            assertTrue(result is InterpreterResult.Cancelled)
+            assertEquals(note, steps.single().note)
+        }
+    }
 }

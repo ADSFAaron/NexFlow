@@ -349,6 +349,10 @@ class StoreValidator(
                 listOf("response_var", "variable_name").mapNotNullTo(tainted) { a.config[it]?.text()?.trim()?.takeIf(String::isNotEmpty) }
             }
         }
+        // What the user types at an Ask for input step is theirs, not the author's.
+        actions.filter { it.type == "ASK_INPUT" }.forEach { a ->
+            a.config["output_variable"]?.text()?.trim()?.takeIf(String::isNotEmpty)?.let { tainted += it }
+        }
         // Set variable copies taint from its value to its target; repeat until nothing changes.
         do {
             val before = tainted.size
@@ -412,7 +416,7 @@ class StoreValidator(
         private val URL_KEYS = setOf("url", "tap_url")
         private val LOCAL_DOMAINS = listOf(".localhost", ".localdomain", ".local", ".internal", ".lan", ".home.arpa")
         private val PATTERN_KEYS = listOf("keyword", "body_keyword")
-        private val VARIABLE_TARGET_KEYS = setOf("variable_name", "response_var")
+        private val VARIABLE_TARGET_KEYS = setOf("variable_name", "response_var", "output_variable")
         private const val HTTP_STATUS = "__http_status__"
         /** What Show menu stores the picked option in. */
         private const val MENU_CHOICE = "__menu_choice__"

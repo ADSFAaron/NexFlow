@@ -131,6 +131,7 @@ import com.nexflow.data.recordedTarget
 import com.nexflow.data.supportsUiSteps
 import com.nexflow.data.uiTapConfig
 import com.nexflow.data.waitTarget
+import com.nexflow.executor.AskInputActionExecutor
 import com.nexflow.executor.HttpActionExecutor
 import com.nexflow.permissions.PermissionReminder
 import com.nexflow.service.AllTriggersGate
@@ -423,6 +424,9 @@ private fun FlowDetailContent(
                             HttpActionExecutor.STATUS_VARIABLE,
                         )
                     } +
+                // What the user will be asked to type mid-run.
+                f.actions.filter { it.type == ActionType.ASK_INPUT }
+                    .mapNotNull { it.config[AskInputActionExecutor.KEY_OUTPUT]?.trim()?.takeIf { n -> n.isNotBlank() } } +
                 // Global (cross-flow) variables, referenced as {{g:name}}.
                 globalVariableRefs +
                 // What this flow's triggers report about the event, as {{trigger.name}} —

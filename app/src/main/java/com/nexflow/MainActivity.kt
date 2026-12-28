@@ -56,6 +56,8 @@ import com.nexflow.shortcut.ShortcutSyncManager
 import androidx.navigation.compose.rememberNavController
 import com.nexflow.ui.navigation.NexFlowNavigationScaffold
 import com.nexflow.ui.navigation.NexFlowNavHost
+import com.nexflow.ui.menu.MenuPickerActivity
+import com.nexflow.ui.menu.MenuPickerBridge
 import com.nexflow.ui.onboarding.OnboardingScreen
 import com.nexflow.ui.theme.NexFlowTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -177,6 +179,18 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
             }
+        }
+    }
+
+    /**
+     * A question a flow asked waits while the user is elsewhere, and its window closes meanwhile.
+     * Coming back here brings it up again: a run showing as busy with nothing to answer looks stuck,
+     * and the notification is easy to miss.
+     */
+    override fun onResume() {
+        super.onResume()
+        if (MenuPickerBridge.request.value is MenuPickerBridge.Request.TextInput && !MenuPickerBridge.hasHost) {
+            startActivity(Intent(this, MenuPickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 

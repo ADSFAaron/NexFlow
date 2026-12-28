@@ -498,6 +498,11 @@ class FlowInterpreter(
                         ),
                     )
                     run.finishStep()
+                    // An unanswered question ends the run, like a dismissed menu: the steps after
+                    // it were written expecting the answer.
+                    if (action.type == ActionType.ASK_INPUT && result is ActionResult.Skipped) {
+                        return InterpreterResult.Cancelled
+                    }
                     i++
                 }
             }
@@ -674,6 +679,8 @@ class FlowInterpreter(
 
         /** Nobody answered the menu in time; the run stopped there, as for a dismissal. */
         const val NOTE_MENU_TIMED_OUT = "menu_timed_out"
+        const val NOTE_INPUT_CANCELLED = "input_cancelled"
+        const val NOTE_INPUT_TIMED_OUT = "input_timed_out"
 
         /** Followed by the per-minute limit that was hit, e.g. `rate_limited:5`. */
         const val NOTE_RATE_LIMITED = "rate_limited:"

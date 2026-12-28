@@ -1473,4 +1473,20 @@
         <item quantity="other">%d 文字以上</item>
     </plurals>
     <string name="backup_no_file_app">保存先を選ぶファイルアプリがありません。システムの「Files」アプリを有効にしてください。</string>
+    <string name="act_ask_input_label">入力を求める</string>
+    <string name="act_ask_input_desc">一時停止して値を入力してもらいます</string>
+    <string name="cfg_ask_default">初期値（任意）</string>
+    <string name="cfg_input_type">キーボード</string>
+    <string name="opt_input_text">テキスト</string>
+    <string name="opt_input_number">数値</string>
+    <string name="cfg_ask_variable">回答を保存する変数</string>
+    <string name="ask_input_from_flow">フロー「%1$s」からの質問</string>
+    <string name="input_waiting_notification_title">フローが入力を待っています</string>
+    <string name="input_waiting_notification_text">タップして回答</string>
+    <string name="run_step_input_cancelled">回答せずに閉じました</string>
+    <plurals name="run_step_input_timed_out">
+        <item quantity="other">%d 分以内に回答がありませんでした</item>
+    </plurals>
+    <string name="logmsg_ask_no_variable">回答を保存する変数が指定されていません</string>
+    <string name="logmsg_ask_global_variable">回答はこのフローの変数にのみ保存できます（%1$s は使えません）</string>
 </resources>

@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MenuPickerSheet(
-    request: MenuPickerBridge.Request,
+    request: MenuPickerBridge.Request.Menu,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
