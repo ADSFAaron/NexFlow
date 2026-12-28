@@ -17,7 +17,11 @@ package com.nexflow.ui.flows
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
@@ -31,7 +35,7 @@ import com.nexflow.ui.PreviewSurface
 import com.nexflow.ui.common.SettingsDefaults
 
 /**
- * The Flows page's search bar and trigger chips, what it says when nothing matches, and a card
+ * The Flows page's search drawer and trigger chips, what it says when nothing matches, and a card
  * that says why a search found it. The chip labels and the reason line are the translated text.
  */
 private val chips = listOf(TriggerType.TIME, TriggerType.NFC_TAG, TriggerType.WIFI, TriggerType.MANUAL)
@@ -43,23 +47,35 @@ private fun FilterPreview(content: @Composable () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @PreviewTest
 @LocaleThemePreviews
 @Composable
-fun FlowSearchTopBarIdle() {
+fun FlowsTopBarSearching() {
     FilterPreview {
-        FlowSearchTopBar(query = "", onQueryChange = {}, chips = chips, selected = null, onSelect = {}, onClose = {})
+        FlowsTopBar(
+            filter = FlowListFilter(
+                state = FlowFilterState(remember { mutableStateOf("") }, remember { mutableStateOf<String?>(null) }),
+                available = true,
+                searching = true,
+                chips = chips,
+                matches = null,
+                open = {},
+                close = {},
+            ),
+            scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(),
+            onFilterChanged = {},
+        )
     }
 }
 
 @PreviewTest
 @LocaleThemePreviews
 @Composable
-fun FlowSearchTopBarFilteringWithNoMatch() {
+fun FlowSearchDrawerFilteringWithNoMatch() {
     FilterPreview {
-        FlowSearchTopBar(
-            query = "desk", onQueryChange = {}, chips = chips, selected = TriggerType.NFC_TAG,
-            onSelect = {}, onClose = {},
+        FlowSearchDrawer(
+            query = "desk", onQueryChange = {}, chips = chips, selected = TriggerType.NFC_TAG, onSelect = {},
         )
         NoMatchingFlows(onClear = {})
     }

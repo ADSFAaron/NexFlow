@@ -43,13 +43,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import com.nexflow.ui.common.rememberFlowSearchIndex
-import com.nexflow.ui.common.FlowSearch
-import com.nexflow.ui.common.FlowMatch
-import com.nexflow.core.automation.model.TriggerType
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import com.nexflow.core.automation.model.TriggerType
+import com.nexflow.ui.common.FlowMatch
+import com.nexflow.ui.common.FlowSearch
+import com.nexflow.ui.common.rememberFlowSearchIndex
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -71,7 +71,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Search
 import android.widget.Toast
 import com.nexflow.service.FlowRecorder
 import com.nexflow.data.askedVariables
@@ -83,7 +82,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -156,7 +154,6 @@ import com.nexflow.ui.common.FlowIcons
 import com.nexflow.ui.common.PermissionSetupDialogs
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.SettingsSwitch
-import com.nexflow.ui.common.SettingsTopAppBar
 import com.nexflow.ui.flows.detail.config.info
 import com.nexflow.service.FlowExecutionService
 import com.nexflow.service.RunningFlow
@@ -398,52 +395,23 @@ fun FlowsScreen(
     val filter = rememberFlowListFilter(flows, rememberFlowSearchIndex(flows))
     BackHandler(enabled = fabMenuExpanded) { fabMenuExpanded = false }
 
-    // The results scroll on their own, so closing the search leaves the list where it was.
-    val searchListState = rememberLazyListState()
-    // Somebody searching is after a flow, not the notices.
-    val showBanners = !filter.searching
+    // Banners wait while a filter is on: the results belong right under the chips.
+    val filtering = filter.matches != null
+    TopOnFilterChange(listState, filtering)
 
     Scaffold(
-        // The collapsing bar is gone while searching; left connected it would still swallow the
-        // first part of every scroll.
-        modifier = if (filter.searching) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         // The same page and bar as the Settings and Logs tabs, so switching tabs does not
         // change the background under the bottom bar.
         containerColor = SettingsDefaults.pageColor,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            if (filter.searching) {
-                FlowSearchTopBar(
-                    query = filter.state.query,
-                    onQueryChange = {
-                        filter.state.query = it
-                        searchListState.requestScrollToItem(0)
-                    },
-                    chips = filter.chips,
-                    selected = filter.state.type,
-                    onSelect = {
-                        filter.state.type = it
-                        searchListState.requestScrollToItem(0)
-                    },
-                    onClose = filter.close,
-                    focusRequested = filter.focusRequested,
-                    onFocusTaken = filter.onFocusTaken,
-                )
-            } else SettingsTopAppBar(
-                title = stringResource(R.string.flows_title),
+            FlowsTopBar(
+                filter = filter,
                 scrollBehavior = scrollBehavior,
+                onFilterChanged = { listState.requestScrollToItem(0) },
+                onSearchToggled = { fabMenuExpanded = false },
                 actions = {
-                    if (filter.available) {
-                        IconButton(
-                            onClick = {
-                                fabMenuExpanded = false
-                                searchListState.requestScrollToItem(0)
-                                filter.open()
-                            },
-                        ) {
-                            Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.store_search))
-                        }
-                    }
                     ServiceCapsule(
                         running = serviceRunning,
                         notification = serviceNotification,
@@ -507,20 +475,20 @@ fun FlowsScreen(
             // the spacer at the bottom already scrolls clear.
             val layoutDirection = LocalLayoutDirection.current
             LazyColumn(
-                state = if (filter.searching) searchListState else listState,
+                state = listState,
                 contentPadding = PaddingValues(
                     start = innerPadding.calculateStartPadding(layoutDirection),
                     // A step below the large title, so the first card (or the service-off banner)
                     // does not sit against it.
                     top = innerPadding.calculateTopPadding() + 8.dp,
                     end = innerPadding.calculateEndPadding(layoutDirection) +
-                        if (compactHeight && !filter.searching) FabGutter else 0.dp,
+                        if (compactHeight) FabGutter else 0.dp,
                     bottom = innerPadding.calculateBottomPadding(),
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (showBanners && !serviceRunning) {
+                if (!filtering && !serviceRunning) {
                     item(key = "service_off_banner") {
                         ServiceOffBanner(
                             onStart = startService,
@@ -528,7 +496,7 @@ fun FlowsScreen(
                         )
                     }
                 }
-                if (showBanners && upgradedFlows > 0) {
+                if (!filtering && upgradedFlows > 0) {
                     item(key = "upgrade_notice") {
                         UpgradeNoticeBanner(
                             count = upgradedFlows,
@@ -542,7 +510,7 @@ fun FlowsScreen(
                     }
                 }
                 // Not on top of the upgrade notice, which offers the same button.
-                if (showBanners && backupHint && upgradedFlows == 0 && currentFlows.size >= BACKUP_HINT_FLOWS) {
+                if (!filtering && backupHint && upgradedFlows == 0 && currentFlows.size >= BACKUP_HINT_FLOWS) {
                     item(key = "backup_hint") {
                         BackupHintBanner(
                             onBackup = BackupRequests::requestExport,
@@ -554,7 +522,7 @@ fun FlowsScreen(
                         )
                     }
                 }
-                updateBanner?.takeIf { showBanners }?.let { update ->
+                updateBanner?.takeIf { !filtering }?.let { update ->
                     item(key = "update_banner") {
                         UpdateAvailableBanner(
                             info = update,
@@ -665,11 +633,8 @@ fun FlowsScreen(
                         )
                     }
                 }
-                // Clears the FAB (there is none while searching), or the keyboard when that is taller.
-                item {
-                    val fabClearance = if (filter.searching) 16.dp else 128.dp
-                    Spacer(Modifier.heightIn(min = fabClearance).windowInsetsBottomHeight(WindowInsets.ime))
-                }
+                // Clears the FAB, or the keyboard (which covers the FAB) when that is taller.
+                item { Spacer(Modifier.heightIn(min = 128.dp).windowInsetsBottomHeight(WindowInsets.ime)) }
             }
         }
         }
@@ -677,30 +642,28 @@ fun FlowsScreen(
         // Official M3 placement: the FAB menu lives in a full-size Box and aligns itself
         // BottomEnd, handling its own 16dp edge spacing internally (per the FAB-menu spec).
         // padding(innerPadding) keeps the collapsed "x" clear of the system nav bar.
-        if (!filter.searching) {
-            FlowsFabMenu(
-                expanded = fabMenuExpanded,
-                onExpandedChange = { fabMenuExpanded = it },
-                compactHeight = compactHeight,
-                recordingAvailable = recording.available,
-                onStore = onStoreClick,
-                onImport = { filePicker.launch(arrayOf("*/*")) },
-                onRecord = {
-                    if (recorder.start()) {
-                        Toast.makeText(context, R.string.recording_started, Toast.LENGTH_LONG).show()
-                        // Out of the way, so the user can open the app to automate.
-                        (context as? android.app.Activity)?.moveTaskToBack(true)
-                    } else {
-                        Toast.makeText(context, R.string.recording_unavailable, Toast.LENGTH_LONG).show()
-                    }
-                },
-                onNewFlow = { showCreateDialog = true },
-                onAi = onAiClick,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(innerPadding),
-            )
-        }
+        FlowsFabMenu(
+            expanded = fabMenuExpanded,
+            onExpandedChange = { fabMenuExpanded = it },
+            compactHeight = compactHeight,
+            recordingAvailable = recording.available,
+            onStore = onStoreClick,
+            onImport = { filePicker.launch(arrayOf("*/*")) },
+            onRecord = {
+                if (recorder.start()) {
+                    Toast.makeText(context, R.string.recording_started, Toast.LENGTH_LONG).show()
+                    // Out of the way, so the user can open the app to automate.
+                    (context as? android.app.Activity)?.moveTaskToBack(true)
+                } else {
+                    Toast.makeText(context, R.string.recording_unavailable, Toast.LENGTH_LONG).show()
+                }
+            },
+            onNewFlow = { showCreateDialog = true },
+            onAi = onAiClick,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(innerPadding),
+        )
         }
     }
 
@@ -1048,7 +1011,10 @@ internal fun FlowCard(
         onClick = onClick,
     ) {
         Column(
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
+            modifier = Modifier
+                // A line a search adds or takes away (why this flow matched) grows in.
+                .animateContentSize(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())
+                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
