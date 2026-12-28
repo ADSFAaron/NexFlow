@@ -192,6 +192,30 @@
                 android:resource="@xml/nfc_tech_filter" />
         </activity-alias>
 
+        <!-- Receives "Share -> NexFlow". Not exported itself: the only way in from outside is the
+             alias below, which is disabled until an enabled flow takes shared content
+             (ShareDispatch). Nothing runs on arrival; the user picks a flow first. -->
+        <activity
+            android:name=".share.ShareReceiveActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|locale|layoutDirection|fontScale"
+            android:theme="@style/Theme.NexFlow.Transparent" />
+
+        <activity-alias
+            android:name=".share.ShareTargetAlias"
+            android:targetActivity=".share.ShareReceiveActivity"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Re-schedule TIME alarms as exact ones the moment the user grants
              "Alarms & reminders". Not exported: the system sends this broadcast directly. -->
         <receiver

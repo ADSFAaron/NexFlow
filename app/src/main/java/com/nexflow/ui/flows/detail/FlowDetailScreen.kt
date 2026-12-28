@@ -15,6 +15,9 @@
  */
 package com.nexflow.ui.flows.detail
 
+import com.nexflow.share.shareVariables
+import com.nexflow.share.acceptsShare
+import com.nexflow.share.ShareSheet
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -295,6 +298,8 @@ private fun FlowDetailContent(
     }
     // Outside the dialog: closing it must not cancel saving the answers and starting the run.
     val askScope = rememberCoroutineScope()
+    // A flow that takes a share asks for what it would have been shared before it runs.
+    var shareBeforeRun by remember { mutableStateOf(false) }
     if (askBeforeRun) {
         val askContext = LocalContext.current
         AskVariablesDialog(
@@ -303,9 +308,13 @@ private fun FlowDetailContent(
                 askBeforeRun = false
                 askScope.launch {
                     vm.saveRunAnswers(answers)
-                    vm.runNow()
+                    if (f.acceptsShare) {
+                        shareBeforeRun = true
+                    } else {
+                        vm.runNow()
+                        android.widget.Toast.makeText(askContext, R.string.fd_flow_started, android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
-                android.widget.Toast.makeText(askContext, R.string.fd_flow_started, android.widget.Toast.LENGTH_SHORT).show()
             },
             onDismiss = { askBeforeRun = false },
         )
@@ -332,6 +341,20 @@ private fun FlowDetailContent(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
+    if (shareBeforeRun) {
+        ShareSheet(
+            initialText = "",
+            truncated = false,
+            flows = listOf(f),
+            onPick = { _, text ->
+                shareBeforeRun = false
+                val started = vm.runNow(shareVariables(text, title = ""))
+                val message = if (started) R.string.fd_flow_started else R.string.run_control_start_failed
+                scope.launch { snackbarHostState.showSnackbar(resources.getString(message)) }
+            },
+            onDismiss = { shareBeforeRun = false },
+        )
+    }
     LaunchedEffect(vm, resources) {
         vm.editRejected.collect { detail ->
             snackbarHostState.showSnackbar(resources.getString(R.string.fd_v2_edit_failed, detail))
@@ -615,6 +638,8 @@ private fun FlowDetailContent(
                 onRun = {
                     if (f.askedVariables.isNotEmpty()) {
                         askBeforeRun = true
+                    } else if (f.acceptsShare) {
+                        shareBeforeRun = true
                     } else {
                         val started = vm.runNow()
                         val message = if (started) R.string.fd_flow_started else R.string.run_control_start_failed

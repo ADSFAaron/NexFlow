@@ -1489,4 +1489,15 @@
     </plurals>
     <string name="logmsg_ask_no_variable">沒有指定存放答案的變數</string>
     <string name="logmsg_ask_global_variable">答案只能存到這個流程的變數，不能存到 %1$s</string>
+    <string name="trg_share_label">分享到 NexFlow</string>
+    <string name="trg_share_desc">從別的 App 分享文字或網址來執行</string>
+    <string name="sum_share_text">分享的文字或網址</string>
+    <string name="share_sheet_title">分享給流程</string>
+    <string name="share_pick_flow">執行</string>
+    <plurals name="share_truncated">
+        <item quantity="other">內容太長，只保留前 %1$d 字</item>
+    </plurals>
+    <string name="share_no_flows">沒有已啟用的流程可以接收分享</string>
+    <string name="share_flow_busy">「%1$s」正在執行中</string>
+    <string name="share_flow_skipped">「%1$s」的條件不符，沒有執行</string>
 </resources>

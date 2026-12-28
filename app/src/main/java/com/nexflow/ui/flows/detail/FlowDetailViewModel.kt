@@ -438,14 +438,16 @@ class FlowDetailViewModel @Inject constructor(
 
     suspend fun saveRunAnswers(answers: Map<String, String>) = repository.saveRunAnswers(flowId, answers)
 
-    fun runNow(): Boolean {
-        if (flow.value?.hasGuardedUiSteps == true) return flowEngine.requestUserRun(flowId)
+    fun runNow(triggerVariables: Map<String, String> = emptyMap()): Boolean {
+        if (flow.value?.hasGuardedUiSteps == true) {
+            return flowEngine.requestUserRun(flowId, triggerVariables = triggerVariables)
+        }
         if (_isRunning.value) return false
         runJob = viewModelScope.launch {
             _isRunning.value = true
             yield()
             try {
-                val status = flowEngine.runNow(flowId) { actionId ->
+                val status = flowEngine.runNow(flowId, triggerVariables) { actionId ->
                     _currentActionId.value = actionId
                     delay(300)
                 }

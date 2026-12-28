@@ -15,6 +15,9 @@
  */
 package com.nexflow.ui.flows
 
+import com.nexflow.share.shareVariables
+import com.nexflow.share.acceptsShare
+import com.nexflow.share.ShareSheet
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -273,13 +276,35 @@ fun FlowsScreen(
 
     // Manual runs of a flow with asked-for variables go through the question dialog first.
     var askBeforeRun by remember { mutableStateOf<Flow?>(null) }
+    // Then, for a flow that takes a share, the sheet for what it would have been shared.
+    var shareBeforeRun by remember { mutableStateOf<Pair<Flow, Map<String, String>>?>(null) }
+    val runAnswered: (Flow, Map<String, String>) -> Unit = { flow, answers ->
+        if (flow.acceptsShare) {
+            shareBeforeRun = flow to answers
+        } else {
+            vm.runFlow(flow.id, answers)
+            scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, flow.name)) }
+        }
+    }
+    shareBeforeRun?.let { (sharing, answers) ->
+        ShareSheet(
+            initialText = "",
+            truncated = false,
+            flows = listOf(sharing),
+            onPick = { flow, text ->
+                shareBeforeRun = null
+                vm.runFlow(flow.id, answers, shareVariables(text, title = ""))
+                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, flow.name)) }
+            },
+            onDismiss = { shareBeforeRun = null },
+        )
+    }
     askBeforeRun?.let { asking ->
         AskVariablesDialog(
             flow = asking,
             onRun = { answers ->
                 askBeforeRun = null
-                vm.runFlow(asking.id, answers)
-                scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, asking.name)) }
+                runAnswered(asking, answers)
             },
             onDismiss = { askBeforeRun = null },
         )
@@ -511,8 +536,7 @@ fun FlowsScreen(
                                         if (flow.askedVariables.isNotEmpty()) {
                                             askBeforeRun = flow
                                         } else {
-                                            vm.runFlow(flow.id)
-                                            scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.flows_running, flow.name)) }
+                                            runAnswered(flow, emptyMap())
                                         }
                                     }
                                     false
@@ -583,7 +607,7 @@ fun FlowsScreen(
                             onClick = { onFlowClick(flow.id, null) },
                             onToggle = { vm.toggleEnabled(flow.id, it) },
                             onRun = {
-                                if (flow.askedVariables.isNotEmpty()) askBeforeRun = flow else vm.runFlow(flow.id)
+                                if (flow.askedVariables.isNotEmpty()) askBeforeRun = flow else runAnswered(flow, emptyMap())
                             },
                             onWarningClick = { vm.showMissingPermissions(flow.id) },
                         )

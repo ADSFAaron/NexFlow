@@ -198,16 +198,23 @@ class FlowsViewModel @Inject constructor(
     private val _runSkipped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val runSkipped: SharedFlow<Unit> = _runSkipped.asSharedFlow()
 
-    /** @param answers values for the flow's asked-for variables, saved before the run starts. */
-    fun runFlow(id: String, answers: Map<String, String> = emptyMap()) {
+    /**
+     * @param answers values for the flow's asked-for variables, saved before the run starts.
+     * @param triggerVariables what was typed into the share sheet, for a flow that takes a share.
+     */
+    fun runFlow(
+        id: String,
+        answers: Map<String, String> = emptyMap(),
+        triggerVariables: Map<String, String> = emptyMap(),
+    ) {
         viewModelScope.launch {
             repository.saveRunAnswers(id, answers)
             // If something is missing, guide the user to grant it rather than running a flow
             // that would silently no-op (or throw). Otherwise run it now.
             if (!remindIfMissingPermissions(id, autoEnable = false)) {
                 if (repository.getById(id)?.hasGuardedUiSteps == true) {
-                    flowEngine.requestUserRun(id)
-                } else if (flowEngine.runNow(id) == ExecutionStatus.SKIPPED) {
+                    flowEngine.requestUserRun(id, triggerVariables = triggerVariables)
+                } else if (flowEngine.runNow(id, triggerVariables) == ExecutionStatus.SKIPPED) {
                     _runSkipped.tryEmit(Unit)
                 }
             }

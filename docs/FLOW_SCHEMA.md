@@ -102,6 +102,7 @@ Values are JSON strings, except where a key is marked **int**, **bool** or **lis
 | `AMBIENT_LIGHT` | The light level crosses a threshold | `threshold_lux`, `mode` (`BELOW`, `ABOVE`) |
 | `DEVICE_BOOT` | The device finished booting | none |
 | `MANUAL` | Run by hand (button, widget, tile) | none |
+| `SHARE` | The user shares text or a link to NexFlow and picks this flow; or taps Run and types it | none |
 
 ### trigger_logic = ALL
 
@@ -268,6 +269,7 @@ Per trigger type:
 | `NFC_TAG` | `tag_id` |
 | `GEOFENCE` | `event` (`ENTER`/`EXIT`), `lat`, `lng` |
 | `AMBIENT_LIGHT` | `lux` |
+| `SHARE` | `text`, `url` (first web address, may be empty), `title` (all empty when run from a shortcut or widget) |
 | `DEVICE_BOOT`, `SHAKE`, `MANUAL` | — (common names only) |
 
 A value the platform withholds arrives as an empty string rather than being absent — e.g. `ssid` without location permission, or `device` without the Bluetooth permission.

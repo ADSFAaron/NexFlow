@@ -57,6 +57,7 @@ import com.nexflow.trigger.BootTriggerHandler
 import com.nexflow.trigger.GeofenceTriggerHandler
 import com.nexflow.trigger.HeadsetTriggerHandler
 import com.nexflow.trigger.ManualTriggerHandler
+import com.nexflow.trigger.ShareTriggerHandler
 import com.nexflow.trigger.NfcTagTriggerHandler
 import com.nexflow.trigger.NotificationTriggerHandler
 import com.nexflow.trigger.ScreenTriggerHandler
@@ -77,6 +78,9 @@ abstract class ExecutionModule {
 
     @Binds @IntoSet
     abstract fun bindManualTrigger(impl: ManualTriggerHandler): TriggerHandler
+
+    @Binds @IntoSet
+    abstract fun bindShareTrigger(impl: ShareTriggerHandler): TriggerHandler
 
     @Binds @IntoSet
     abstract fun bindTimeTrigger(impl: TimeTriggerHandler): TriggerHandler
