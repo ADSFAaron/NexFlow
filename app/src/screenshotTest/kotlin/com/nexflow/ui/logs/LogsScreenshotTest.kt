@@ -20,6 +20,8 @@ import com.android.tools.screenshot.PreviewTest
 import com.nexflow.core.automation.model.ExecutionLog
 import com.nexflow.core.automation.model.ExecutionStatus
 import com.nexflow.ui.LocaleThemePreviews
+import com.nexflow.ui.WidePreviews
+import com.nexflow.ui.common.PageFrame
 import com.nexflow.ui.theme.NexFlowTheme
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -59,7 +61,20 @@ private fun run(
 @PreviewTest
 @LocaleThemePreviews
 @Composable
-fun LogsGroupedByDay() {
+fun LogsGroupedByDay() = SampleLogs()
+
+/** The same page on a wide window: a column in the middle, its large title in line with it. */
+@PreviewTest
+@WidePreviews
+@Composable
+fun LogsWide() {
+    NexFlowTheme(dynamicColor = false) {
+        PageFrame { SampleLogs() }
+    }
+}
+
+@Composable
+private fun SampleLogs() {
     val entries = listOf(
         run("1", "Morning routine", today.atTime(8, 30, 5)),
         run(
