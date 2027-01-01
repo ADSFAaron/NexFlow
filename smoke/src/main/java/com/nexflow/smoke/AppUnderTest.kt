@@ -157,7 +157,7 @@ class AppUnderTest {
             // Not scrollUntil: it looks once per whole page, and a row can go by between two looks.
             repeat(MAX_SCROLLS) {
                 if (isClearOfTheBars(selector, find(list))) return
-                find(list).scroll(direction, SCROLL_STEP)
+                find(list).keepingOffTheBars().scroll(direction, SCROLL_STEP)
                 device.waitForIdle()
             }
         }
@@ -165,11 +165,20 @@ class AppUnderTest {
         find(selector)
     }
 
-    /** The list runs on underneath the top bar, and a row there counts as visible although the bar takes its taps. */
+    /**
+     * The list runs on underneath the top and bottom bars. A swipe that starts on a bar never reaches it: on a
+     * 320x640 screen the default margins start one on each bar, and the list does not move in either direction.
+     */
+    private fun UiObject2.keepingOffTheBars(): UiObject2 = apply {
+        val page = visibleBounds
+        setGestureMargins(page.width() / 10, page.height() / 4, page.width() / 10, page.height() / 4)
+    }
+
+    /** A row under one of the bars counts as visible although the bar takes its taps. */
     private fun isClearOfTheBars(selector: BySelector, list: UiObject2): Boolean = try {
         val page = list.visibleBounds
         val row = device.findObject(selector)?.visibleCenter
-        row != null && row.y > page.top + page.height() / 5 && row.y < page.bottom - page.height() / 10
+        row != null && row.y > page.top + page.height() / 4 && row.y < page.bottom - page.height() / 4
     } catch (_: StaleObjectException) {
         false
     }
@@ -237,7 +246,7 @@ class AppUnderTest {
         const val TIMEOUT_MS = 30_000L
         const val POLL_MS = 250L
         const val SCROLL_STEP = 0.4f
-        const val MAX_SCROLLS = 8
+        const val MAX_SCROLLS = 12
         const val GESTURE_STEPS = 20
         const val ANIMATION_SCALE = "animator_duration_scale"
         const val SLOW = 10
