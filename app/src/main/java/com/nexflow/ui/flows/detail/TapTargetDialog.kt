@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.nexflow.ui.common.DiscardChangesDialog
 import com.nexflow.R
 import com.nexflow.core.flowschema.Locator
 import com.nexflow.core.flowschema.TargetSpec
@@ -130,6 +131,7 @@ internal fun TargetDialog(
     var text by rememberSaveable(actionId) { mutableStateOf("") }
     var appMenuOpen by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable(actionId) { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     val defaultError = stringResource(R.string.fd_tap_target_save_failed)
     val needOne = stringResource(R.string.fd_target_need_one)
@@ -145,7 +147,10 @@ internal fun TargetDialog(
     val edited = editedTarget(choices, manual, target?.occurrence)
 
     AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
+        onDismissRequest = {
+            val changed = choices != original || resourceId.isNotBlank() || text.isNotBlank()
+            if (saving) Unit else if (changed) confirmDiscard = true else onDismiss()
+        },
         title = { Text(title) },
         text = {
             Column(
@@ -292,4 +297,6 @@ internal fun TargetDialog(
             TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+
+    if (confirmDiscard) DiscardChangesDialog(onKeep = { confirmDiscard = false }, onDiscard = onDismiss)
 }

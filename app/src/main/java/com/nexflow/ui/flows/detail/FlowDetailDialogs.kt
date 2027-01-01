@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.nexflow.ui.common.DiscardChangesDialog
 import com.nexflow.R
 import com.nexflow.data.MenuOption
 import com.nexflow.core.automation.model.Action
@@ -207,6 +208,7 @@ internal fun ShowMenuConfigDialog(
         ),
     ) { mutableStateOf(initialOptions.indices.toList()) }
 
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     // A run picks the branch by its text, so two alike would always open the first.
     val texts = options.value.map { it.trim() }
     val isValid = texts.size >= 2 && texts.all { it.isNotBlank() } && texts.distinct().size == texts.size
@@ -220,7 +222,9 @@ internal fun ShowMenuConfigDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (title != initialTitle || options.value != initialOptions) confirmDiscard = true else onDismiss()
+        },
         title = { Text(stringResource(R.string.fd_show_menu)) },
         text = {
             Column(
@@ -306,6 +310,8 @@ internal fun ShowMenuConfigDialog(
             }
         },
     )
+
+    if (confirmDiscard) DiscardChangesDialog(onKeep = { confirmDiscard = false }, onDiscard = onDismiss)
 }
 
 // ---------------------------------------------------------------------------

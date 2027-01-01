@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.flows.detail
 
+import com.nexflow.prefs.OnboardingPrefs
 import com.nexflow.share.acceptsShare
 import com.nexflow.share.RunShareSheet
 import android.content.Intent
@@ -149,6 +150,7 @@ import com.nexflow.ui.common.FlowIcons
 import com.nexflow.ui.common.NexMenu
 import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.PermissionSetupDialogs
+import com.nexflow.ui.common.RecordingIntroDialog
 import com.nexflow.ui.common.SettingsBackButton
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.aiGradientTint
@@ -249,8 +251,10 @@ private fun FlowDetailContent(
     val recordContext = LocalContext.current
     val recorder = remember(recordContext) { FlowRecorder.from(recordContext) }
     val recording by recorder.state.collectAsState()
-    val startRecording: (FlowRecorder.Mode) -> Unit = { mode ->
-        pendingConfig = null
+    // Waiting behind the first-time explanation: "" records new steps, an action's id that step's
+    // target. A Mode itself cannot be saved across a turn of the phone.
+    var explainRecording by rememberSaveable { mutableStateOf<String?>(null) }
+    val record: (FlowRecorder.Mode) -> Unit = { mode ->
         if (recorder.start(mode)) {
             val hint = if (mode is FlowRecorder.Mode.Bind) R.string.recording_bind_started else R.string.recording_started
             android.widget.Toast.makeText(recordContext, hint, android.widget.Toast.LENGTH_LONG).show()
@@ -258,6 +262,24 @@ private fun FlowDetailContent(
         } else {
             android.widget.Toast.makeText(recordContext, R.string.recording_unavailable, android.widget.Toast.LENGTH_LONG).show()
         }
+    }
+    val startRecording: (FlowRecorder.Mode) -> Unit = { mode ->
+        pendingConfig = null
+        if (OnboardingPrefs.isRecordingExplained(recordContext)) {
+            record(mode)
+        } else {
+            explainRecording = (mode as? FlowRecorder.Mode.Bind)?.actionId.orEmpty()
+        }
+    }
+    explainRecording?.let { actionId ->
+        RecordingIntroDialog(
+            onStart = {
+                explainRecording = null
+                OnboardingPrefs.setRecordingExplained(recordContext)
+                record(if (actionId.isEmpty()) FlowRecorder.Mode.Append(f.id) else FlowRecorder.Mode.Bind(f.id, actionId))
+            },
+            onDismiss = { explainRecording = null },
+        )
     }
     // Steps that point at an element can take it from a recorded touch.
     val recordTarget: (Action) -> (() -> Unit)? = { action ->

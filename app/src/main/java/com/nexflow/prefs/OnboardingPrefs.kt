@@ -22,6 +22,17 @@ import androidx.core.content.edit
 object OnboardingPrefs {
     private const val PREFS_NAME = "nexflow_settings"
     private const val KEY_ONBOARDING_DONE = "onboarding_completed"
+    private const val KEY_RECORDING_EXPLAINED = "recording_explained"
+
+    /** Whether what recording keeps and misses has been read once; see RecordingIntroDialog. */
+    fun isRecordingExplained(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_RECORDING_EXPLAINED, false)
+
+    fun setRecordingExplained(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit { putBoolean(KEY_RECORDING_EXPLAINED, true) }
+    }
 
     fun isCompleted(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

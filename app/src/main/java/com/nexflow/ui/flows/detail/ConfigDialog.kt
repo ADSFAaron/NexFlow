@@ -109,6 +109,7 @@ import com.canhub.cropper.CropImageOptions
 import com.nexflow.R
 import com.nexflow.event.NfcReaderMode
 import com.nexflow.ui.common.AppPickerDialog
+import com.nexflow.ui.common.DiscardChangesDialog
 import com.nexflow.ui.common.NexExposedMenu
 import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.ShortcutPickerDialog
@@ -170,6 +171,13 @@ internal fun ConfigDialog(
         }
     }
     val timePickerStates = remember { mutableMapOf<String, TimePickerState>() }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    // What the form opened with, to tell whether there is anything of the user's to lose.
+    fun changed(): Boolean {
+        val opened = fields.flatMap { it.preselected(isNew).entries }.associate { it.key to it.value } + initialValues
+        val times = timePickerStates.any { (key, state) -> clockText(state) != (opened[key] ?: DEFAULT_TIME) }
+        return times || values.filterValues { it.isNotEmpty() } != opened.filterValues { it.isNotEmpty() }
+    }
     val timePickerInputModes = remember { mutableStateMapOf<String, Boolean>() }
 
     val firstTextInputKey = remember(fields) {
@@ -245,7 +253,7 @@ internal fun ConfigDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (changed()) confirmDiscard = true else onDismiss() },
         title = { Text(title) },
         text = {
             if (fields.isEmpty()) {
@@ -332,7 +340,7 @@ internal fun ConfigDialog(
                             }
 
                             is ConfigField.TimePicker -> {
-                                val stored = values[field.key] ?: "08:00"
+                                val stored = values[field.key] ?: DEFAULT_TIME
                                 val parts = stored.split(":").map { it.toIntOrNull() ?: 0 }
                                 val timeState = rememberTimePickerState(
                                     initialHour = parts.getOrElse(0) { 8 },
@@ -936,7 +944,7 @@ internal fun ConfigDialog(
                 TextButton(
                     onClick = {
                         timePickerStates.forEach { (key, state) ->
-                            values[key] = "${state.hour.toString().padStart(2, '0')}:${state.minute.toString().padStart(2, '0')}"
+                            values[key] = clockText(state)
                         }
                         onConfirm(values.toMap())
                     },
@@ -946,7 +954,15 @@ internal fun ConfigDialog(
             }
         },
     )
+
+    if (confirmDiscard) DiscardChangesDialog(onKeep = { confirmDiscard = false }, onDiscard = onDismiss)
 }
+
+private const val DEFAULT_TIME = "08:00"
+
+@OptIn(ExperimentalMaterial3Api::class)
+private fun clockText(state: TimePickerState): String =
+    "${state.hour.toString().padStart(2, '0')}:${state.minute.toString().padStart(2, '0')}"
 
 @SuppressLint("MissingPermission")
 private fun fillLocation(

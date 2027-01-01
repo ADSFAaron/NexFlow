@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,8 +88,12 @@ fun GlobalVariablesScreen(
     vm: GlobalVariablesViewModel = hiltViewModel(),
 ) {
     val variables by vm.variables.collectAsState()
-    // null = no dialog; a GlobalVariable with a blank name = "add new".
-    var editing by remember { mutableStateOf<GlobalVariable?>(null) }
+    // The name of the variable being edited; null = no dialog, blank = "add new". Saved, so the
+    // dialog is still there after the phone is turned or unfolded.
+    var editingName by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = editingName?.let { name ->
+        if (name.isEmpty()) GlobalVariable("", VariableType.STRING, "", "") else variables.find { it.name == name }
+    }
     val existingNames = remember(variables) { variables.map { it.name } }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -116,7 +121,7 @@ fun GlobalVariablesScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { editing = GlobalVariable("", VariableType.STRING, "", "") },
+                onClick = { editingName = "" },
                 // The button hides its text from TalkBack; the icon's description is its name.
                 icon = { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.gv_add)) },
                 text = { Text(stringResource(R.string.gv_add)) },
@@ -149,7 +154,7 @@ fun GlobalVariablesScreen(
             // index here rather than through SettingsGroup.
             itemsIndexed(variables, key = { _, v -> v.name }) { index, variable ->
                 SegmentedListItem(
-                    onClick = { editing = variable },
+                    onClick = { editingName = variable.name },
                     shapes = ListItemDefaults.segmentedShapes(index = index, count = variables.size),
                     colors = SettingsDefaults.itemColors(),
                     modifier = Modifier
@@ -185,10 +190,10 @@ fun GlobalVariablesScreen(
             existingNames = existingNames,
             onConfirm = { updated ->
                 vm.save(originalName = variable.name.ifBlank { null }, variable = updated)
-                editing = null
+                editingName = null
             },
             onReset = { vm.resetToDefault(variable) },
-            onDismiss = { editing = null },
+            onDismiss = { editingName = null },
         )
     }
 }
@@ -217,9 +222,9 @@ private fun GlobalVariableDialog(
     onDismiss: () -> Unit,
 ) {
     val isNew = variable.name.isBlank()
-    var name by remember { mutableStateOf(variable.name) }
-    var type by remember { mutableStateOf(variable.type) }
-    var defaultValue by remember { mutableStateOf(variable.defaultValue) }
+    var name by rememberSaveable { mutableStateOf(variable.name) }
+    var type by rememberSaveable { mutableStateOf(variable.type) }
+    var defaultValue by rememberSaveable { mutableStateOf(variable.defaultValue) }
 
     // Same as the new-flow dialog: a dialog opened to type in should already be waiting for
     // typing. The delay is what makes it stick — the dialog's own window has to be attached

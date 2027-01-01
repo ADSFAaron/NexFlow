@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.flows
 
+import com.nexflow.prefs.OnboardingPrefs
 import com.nexflow.share.acceptsShare
 import com.nexflow.share.RunShareSheet
 import android.net.Uri
@@ -49,6 +50,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.ui.common.FlowMatch
 import com.nexflow.ui.common.FlowSearch
+import com.nexflow.ui.common.RecordingIntroDialog
 import com.nexflow.ui.common.rememberFlowSearchIndex
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -196,6 +198,7 @@ fun FlowsScreen(
     val heldRunning = rememberHeldRunning(runningFlows)
     val heldRunningIds = remember(heldRunning) { heldRunning.mapTo(mutableSetOf()) { it.id } }
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
+    var explainRecording by rememberSaveable { mutableStateOf(false) }
     var permissionReminder by remember { mutableStateOf<PermissionReminder?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val listState = rememberLazyListState()
@@ -343,6 +346,16 @@ fun FlowsScreen(
     // A finished recording lands here: open the flow it produced so the user can review and run it.
     val recorder = remember(context) { FlowRecorder.from(context) }
     val recording by recorder.state.collectAsState()
+    val startRecording = {
+        if (recorder.start()) {
+            Toast.makeText(context, R.string.recording_started, Toast.LENGTH_LONG).show()
+            // Out of the way, so the user can open the app to automate.
+            (context as? android.app.Activity)?.moveTaskToBack(true)
+        } else {
+            Toast.makeText(context, R.string.recording_unavailable, Toast.LENGTH_LONG).show()
+        }
+        Unit
+    }
     val unboundText = pluralStringResource(R.plurals.recording_unbound, recording.unbound, recording.unbound)
     LaunchedEffect(recording.savedFlowId, recording.failed) {
         val saved = recording.savedFlowId
@@ -650,13 +663,7 @@ fun FlowsScreen(
             onStore = onStoreClick,
             onImport = { filePicker.launch(arrayOf("*/*")) },
             onRecord = {
-                if (recorder.start()) {
-                    Toast.makeText(context, R.string.recording_started, Toast.LENGTH_LONG).show()
-                    // Out of the way, so the user can open the app to automate.
-                    (context as? android.app.Activity)?.moveTaskToBack(true)
-                } else {
-                    Toast.makeText(context, R.string.recording_unavailable, Toast.LENGTH_LONG).show()
-                }
+                if (OnboardingPrefs.isRecordingExplained(context)) startRecording() else explainRecording = true
             },
             onNewFlow = { showCreateDialog = true },
             onAi = onAiClick,
@@ -668,6 +675,17 @@ fun FlowsScreen(
     }
 
     ImportReviewHost(importVm, onOpenItem = onFlowClick)
+
+    if (explainRecording) {
+        RecordingIntroDialog(
+            onStart = {
+                explainRecording = false
+                OnboardingPrefs.setRecordingExplained(context)
+                startRecording()
+            },
+            onDismiss = { explainRecording = false },
+        )
+    }
 
     // Shared permission UI: reminder dialog + step-by-step wizard + bg-location disclosure.
     PermissionSetupDialogs(
@@ -1049,7 +1067,7 @@ internal fun FlowCard(
                     checked = flow.enabled,
                     onCheckedChange = onToggle,
                     modifier = Modifier
-                        .padding(end = 8.dp)
+                        .padding(horizontal = 8.dp)
                         .semantics { contentDescription = switchDesc },
                 )
             }

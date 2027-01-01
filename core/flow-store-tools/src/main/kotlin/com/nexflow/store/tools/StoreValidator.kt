@@ -54,17 +54,52 @@ class StoreValidator(
 
     /** What [check] found, and what build-index records about a flow that passed. */
     data class Report(
-        val problems: List<String>,
+        val findings: List<Finding>,
         val minAppVersion: String,
         val flavors: List<String>,
         val risks: List<String>,
     ) {
-        val ok: Boolean get() = problems.isEmpty()
+        /** The lines the store's CI prints. */
+        val problems: List<String> get() = findings.map { it.text }
+        val ok: Boolean get() = findings.isEmpty()
     }
+
+    /**
+     * Why the store refuses, for what someone submitting from the app can run into. The app words
+     * these in its own language; what only a hand-written submission can get wrong has none.
+     */
+    enum class Reason {
+        PERSONAL_DATA, PERSONAL_FROM_VARIABLE, OUTSIDE_DATA, STEP_NOT_TAKEN, FOUND_BY_POSITION,
+        OTHER_WINDOW, APP_NOT_NAMED, APP_OFF_LIMITS, TEXT_BUILT, URL_MISSING, URL_NOT_HTTPS,
+        URL_HOST_BUILT, URL_USER_INFO, URL_NOT_PUBLIC, CHOICE_FROM_VARIABLE, VARIABLE_NAME_BUILT,
+        GLOBAL_UNDECLARED, REGEX_TOO_LONG, REGEX_INVALID, NEEDS_TARGET,
+    }
+
+    /**
+     * @property text the line the store's CI prints.
+     * @property kind `trigger`, `condition` or `action`, with [index] and [type], when one step is at fault.
+     * @property detail what the reason is about: an app, a variable, a limit.
+     */
+    data class Finding(
+        val text: String,
+        val reason: Reason? = null,
+        val kind: String? = null,
+        val index: Int? = null,
+        val type: String? = null,
+        val key: String? = null,
+        val detail: String? = null,
+    )
 
     /** One step as the rules see it, whatever its kind. */
     private data class Step(val kind: String, val index: Int, val id: String, val type: String, val config: JsonObject) {
         val where: String get() = "${kind}s[$index] ($type)"
+
+        fun finding(reason: Reason, key: String, message: String, detail: String? = null) =
+            Finding("$where.$key: $message", reason, kind, index, type, key, detail)
+    }
+
+    private operator fun MutableList<Finding>.plusAssign(text: String) {
+        add(Finding(text))
     }
 
     /**
@@ -72,7 +107,7 @@ class StoreValidator(
      * @param base the same flow on the target branch, when it already exists there.
      */
     fun check(folder: String, meta: StoreMeta, flow: FlowJson, base: Pair<StoreMeta, FlowJson>? = null): Report {
-        val problems = mutableListOf<String>()
+        val problems = mutableListOf<Finding>()
         checkMeta(folder, meta, flow, base, problems)
 
         FlowSchemaValidator.validate(flow, catalog).forEach { problems += "flow.json ${it.field}: ${it.message}" }
@@ -92,7 +127,7 @@ class StoreValidator(
             step.config.forEach { (key, value) ->
                 val text = value.text()
                 if ("{{" in text && entry.keys[key]?.isFixedChoice() == true) {
-                    problems += "${step.where}.$key: must be one of its fixed choices, not a variable"
+                    problems += step.finding(Reason.CHOICE_FROM_VARIABLE, key, "must be one of its fixed choices, not a variable")
                 }
                 val isSetup = Triple(step.kind, step.id, key) in setupTargets
                 // The app the screen steps act in is part of the flow, and listed before it is installed.
@@ -100,14 +135,14 @@ class StoreValidator(
                 if (FieldPolicy.isPersonal(key) && !screenApp) {
                     when {
                         isSetup -> Unit
-                        "{{" in text -> problems += "${step.where}.$key: personal data may not come from a variable"
-                        text.isNotBlank() -> problems += "${step.where}.$key: personal data must be empty or a setup field"
+                        "{{" in text -> problems += step.finding(Reason.PERSONAL_FROM_VARIABLE, key, "personal data may not come from a variable")
+                        text.isNotBlank() -> problems += step.finding(Reason.PERSONAL_DATA, key, "personal data must be empty or a setup field")
                     }
                 }
                 if (key in URL_KEYS && !isSetup) checkUrl(step, key, text, problems)
                 // The taint and global rules read these names as written; a built name would be another one at run time.
                 if (key in VARIABLE_TARGET_KEYS && "{{" in text) {
-                    problems += "${step.where}.$key: name the variable, do not build the name from another one"
+                    problems += step.finding(Reason.VARIABLE_NAME_BUILT, key, "name the variable, do not build the name from another one")
                 }
             }
             checkRegex(step, problems)
@@ -118,7 +153,7 @@ class StoreValidator(
 
         val requirements = catalog.requirementsFor(flow)
         return Report(
-            problems = problems,
+            findings = problems,
             minAppVersion = requirements.minAppVersion,
             flavors = requirements.flavors,
             risks = flow.actions.map { it.type }.filter { it in HIGH_RISK }.distinct().sorted(),
@@ -144,18 +179,19 @@ class StoreValidator(
      * names. What is on screen may not be read into the flow (`UI_QUERY`), which could then send it
      * anywhere, and a step that reworks text into a variable would pass the rules below unread.
      */
-    private fun checkStorable(flow: FlowJson, problems: MutableList<String>) {
+    private fun checkStorable(flow: FlowJson, problems: MutableList<Finding>) {
         flow.actions.forEachIndexed { i, a ->
             val screen = isGuardedUiStep(a.type, a.config)
             if (V2Actions.contains(a.type) && !ScreenGestures.matches(a.type, a.config) && (!screen || a.type !in SCREEN_STEPS)) {
-                problems += "flow.json actions[$i].type: the store does not take ${a.type} steps"
+                problems += a.finding(i, Reason.STEP_NOT_TAKEN, "flow.json actions[$i].type: the store does not take ${a.type} steps")
             }
             val locators = ScreenTexts.locators(a)
             if (locators.any { it !is Locator.Node } || ScreenTexts.predicates(a).any { it is UiPredicate.RegionStable }) {
-                problems += "flow.json actions[$i]: may find things on screen only by their text or id, not by position or by reading a picture"
+                val message = "may find things on screen only by their text or id, not by position or by reading a picture"
+                problems += a.finding(i, Reason.FOUND_BY_POSITION, "flow.json actions[$i]: $message")
             }
             if (locators.any { it.window != WindowKind.APP && it.window != WindowKind.DIALOG }) {
-                problems += "flow.json actions[$i]: may act only in an app's own windows"
+                problems += a.finding(i, Reason.OTHER_WINDOW, "flow.json actions[$i]: may act only in an app's own windows")
             }
             if (a.origin != null) problems += "flow.json actions[$i].origin: must be removed"
         }
@@ -166,25 +202,32 @@ class StoreValidator(
             !ScreenApps.hasScreenSteps(flow) ->
                 if (declared.isNotEmpty()) problems += "flow.json execution.allowed_packages: must be empty"
             // One app may be declared for steps that name none, such as Back.
-            used.isEmpty() -> if (declared.size != 1) problems += "flow.json execution.allowed_packages: name the one app these steps act in"
+            used.isEmpty() -> if (declared.size != 1) {
+                problems += Finding("flow.json execution.allowed_packages: name the one app these steps act in", Reason.APP_NOT_NAMED)
+            }
             // The other way round, an app used but not declared, is refused with the schema's rules.
             (declared - used).isNotEmpty() ->
                 problems += "flow.json execution.allowed_packages: no step acts in ${(declared - used).sorted().joinToString()}"
         }
         (declared + used).filter(ScreenApps::isOffLimits).sorted().forEach {
-            problems += "flow.json execution.allowed_packages: a store flow may not act in $it"
+            val text = "flow.json execution.allowed_packages: a store flow may not act in $it"
+            problems += Finding(text, Reason.APP_OFF_LIMITS, detail = it)
         }
     }
 
+    private fun com.nexflow.core.flowschema.ActionJson.finding(index: Int, reason: Reason, text: String) =
+        Finding(text, reason, "action", index, type)
+
     /** The words of the screen steps are fixed, or filled in whole by the installer: never put together at run time. */
-    private fun checkScreenTexts(meta: StoreMeta, flow: FlowJson, problems: MutableList<String>) {
+    private fun checkScreenTexts(meta: StoreMeta, flow: FlowJson, problems: MutableList<Finding>) {
         val asked = meta.setup.filter { it.target.kind == SetupField.Target.SCREEN_TEXT }.map { it.id }.toSet()
         ScreenTexts.uses(flow).filter { "{{" in it.value }.forEach { use ->
             val where = "flow.json action ${use.action} (${use.type}) ${use.pointer}"
             val id = ScreenTexts.placeholderId(use.value)
             when {
                 id != null -> if (id !in asked) problems += "$where: no screen_text setup field has the id $id"
-                use.role != ScreenTexts.Role.TYPED -> problems += "$where: must be written out, not built from a variable"
+                use.role != ScreenTexts.Role.TYPED ->
+                    problems += Finding("$where: must be written out, not built from a variable", Reason.TEXT_BUILT)
                 SETUP_REFERENCE in use.value -> problems += "$where: a setup value must be the whole text"
             }
         }
@@ -203,7 +246,7 @@ class StoreValidator(
         meta: StoreMeta,
         flow: FlowJson,
         base: Pair<StoreMeta, FlowJson>?,
-        problems: MutableList<String>,
+        problems: MutableList<Finding>,
     ) {
         if (!SLUG.matches(meta.slug)) problems += "meta.json slug: \"${meta.slug}\" must match ${SLUG.pattern}"
         if (meta.slug != folder) problems += "meta.json slug: \"${meta.slug}\" must equal its folder name \"$folder\""
@@ -250,7 +293,7 @@ class StoreValidator(
     private fun FlowCatalog.KeyEntry.isFixedChoice() = values != null || valueType == FlowCatalog.ValueType.BOOLEAN
 
     /** A setup field names its step by id, so an id two steps share would excuse both from the rules. */
-    private fun checkStepIds(steps: List<Step>, problems: MutableList<String>) {
+    private fun checkStepIds(steps: List<Step>, problems: MutableList<Finding>) {
         steps.groupBy { it.kind to it.id }.values.filter { it.size > 1 }.forEach { same ->
             problems += "flow.json: ${same.joinToString { it.where }} share the id ${same.first().id}"
         }
@@ -261,7 +304,7 @@ class StoreValidator(
         meta: StoreMeta,
         steps: List<Step>,
         placeholders: Set<String>,
-        problems: MutableList<String>,
+        problems: MutableList<Finding>,
     ): Set<Triple<String, String, String>> {
         val targets = mutableSetOf<Triple<String, String, String>>()
         val ids = mutableSetOf<String>()
@@ -301,15 +344,17 @@ class StoreValidator(
      * The host must also be written the ordinary way. Parsers disagree about the unusual ones (a
      * user name, a backslash, `127.1`), so what is checked here might not be where the flow goes.
      */
-    private fun checkUrl(step: Step, key: String, text: String, problems: MutableList<String>) {
-        val where = "${step.where}.$key"
+    private fun checkUrl(step: Step, key: String, text: String, problems: MutableList<Finding>) {
+        fun refuse(reason: Reason, message: String) {
+            problems += step.finding(reason, key, message)
+        }
         if (text.isBlank()) {
             // A notification's tap URL only matters when tapping opens a URL.
-            if (key != "tap_url") problems += "$where: must be a fixed https URL or a setup field"
+            if (key != "tap_url") refuse(Reason.URL_MISSING, "must be a fixed https URL or a setup field")
             return
         }
         if (!text.startsWith("https://")) {
-            problems += "$where: must start with https://"
+            refuse(Reason.URL_NOT_HTTPS, "must start with https://")
             return
         }
         val authority = text.removePrefix("https://").takeWhile { it !in "/?#" }
@@ -317,20 +362,24 @@ class StoreValidator(
         val host = authority.replace(PORT, "").map { if (it in 'A'..'Z') it.lowercaseChar() else it }.joinToString("")
         when {
             "{{" in authority || authority.isBlank() ->
-                problems += "$where: the host must be written out, not built from a variable"
-            '@' in authority -> problems += "$where: may not have a user name or password before the host"
-            !isPublicHost(host) -> problems += "$where: \"$host\" is a local or private address, or not a plain host name"
+                refuse(Reason.URL_HOST_BUILT, "the host must be written out, not built from a variable")
+            '@' in authority -> refuse(Reason.URL_USER_INFO, "may not have a user name or password before the host")
+            !isPublicHost(host) ->
+                refuse(Reason.URL_NOT_PUBLIC, "\"$host\" is a local or private address, or not a plain host name")
         }
     }
 
-    private fun checkRegex(step: Step, problems: MutableList<String>) {
+    private fun checkRegex(step: Step, problems: MutableList<Finding>) {
         if (step.config["match_mode"]?.text() != TextMatcher.MODE_REGEX) return
         PATTERN_KEYS.forEach { key ->
             val pattern = step.config[key]?.text() ?: return@forEach
             when {
-                pattern.length > TextMatcher.MAX_PATTERN_LENGTH ->
-                    problems += "${step.where}.$key: a regex may be at most ${TextMatcher.MAX_PATTERN_LENGTH} characters"
-                runCatching { Regex(pattern) }.isFailure -> problems += "${step.where}.$key: not a valid regex"
+                pattern.length > TextMatcher.MAX_PATTERN_LENGTH -> problems += step.finding(
+                    Reason.REGEX_TOO_LONG, key, "a regex may be at most ${TextMatcher.MAX_PATTERN_LENGTH} characters",
+                    detail = TextMatcher.MAX_PATTERN_LENGTH.toString(),
+                )
+                runCatching { Regex(pattern) }.isFailure ->
+                    problems += step.finding(Reason.REGEX_INVALID, key, "not a valid regex")
             }
         }
     }
@@ -341,7 +390,7 @@ class StoreValidator(
      * action other than Set variable stores into a variable (a clipboard, say), and the choice made
      * in a menu whose options hold any of these.
      */
-    private fun checkTaint(flow: FlowJson, steps: List<Step>, problems: MutableList<String>) {
+    private fun checkTaint(flow: FlowJson, steps: List<Step>, problems: MutableList<Finding>) {
         val tainted = mutableSetOf(HTTP_STATUS)
         val actions = steps.filter { it.kind == "action" }
         actions.forEach { a ->
@@ -371,7 +420,8 @@ class StoreValidator(
                 // Typing goes wherever the cursor is taken: an address bar, a payee, a message to anyone.
                 val typed = step.type == "UI_SET_TEXT" && key == "text"
                 if ((typed || FieldPolicy.isSink(key)) && isTainted(value.text(), tainted)) {
-                    problems += "${step.where}.$key: may not use data from outside the phone (trigger values, HTTP replies, or variables copied from them)"
+                    val message = "may not use data from outside the phone (trigger values, HTTP replies, or variables copied from them)"
+                    problems += step.finding(Reason.OUTSIDE_DATA, key, message)
                 }
             }
         }
@@ -381,7 +431,7 @@ class StoreValidator(
         ExpressionEvaluator.references(text).any { it.startsWith(FlowInterpreter.TRIGGER_PREFIX) || it in tainted }
 
     /** A store flow may use only the globals it declares; anything else is another flow's data. */
-    private fun checkGlobals(flow: FlowJson, steps: List<Step>, problems: MutableList<String>) {
+    private fun checkGlobals(flow: FlowJson, steps: List<Step>, problems: MutableList<Finding>) {
         val declared = flow.globalVariables.map { it.name }.toSet()
         val prefix = FlowInterpreter.GLOBAL_PREFIX
         steps.forEach { step ->
@@ -390,7 +440,8 @@ class StoreValidator(
                 val names = ExpressionEvaluator.references(text).filter { it.startsWith(prefix) }.toMutableSet()
                 if (key in VARIABLE_TARGET_KEYS && text.trim().startsWith(prefix)) names += text.trim()
                 names.map { it.removePrefix(prefix) }.filter { it !in declared }.forEach {
-                    problems += "${step.where}.$key: uses global $prefix$it, which this flow does not declare"
+                    val message = "uses global $prefix$it, which this flow does not declare"
+                    problems += step.finding(Reason.GLOBAL_UNDECLARED, key, message, detail = it)
                 }
             }
         }

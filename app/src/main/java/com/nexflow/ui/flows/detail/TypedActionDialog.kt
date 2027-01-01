@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.nexflow.ui.common.DiscardChangesDialog
 import com.nexflow.R
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.flowschema.ActionJson
@@ -99,13 +100,21 @@ internal fun TypedActionDialog(
         ))
     }
     var saving by remember { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable(action.id) { mutableStateOf(false) }
+    // What the two boxes hold for a step nobody has typed in yet.
+    fun configText(of: Action) = editorJson.encodeToString(JsonObject.serializer(), of.configJson)
+    fun policyText(of: Action) = of.policy?.let { editorJson.encodeToString(ActionPolicy.serializer(), it) }.orEmpty()
     var failure by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val defaultError = stringResource(R.string.fd_typed_save_failed)
     val jsonStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
 
     AlertDialog(
-        onDismissRequest = { if (!saving) onDismiss() },
+        onDismissRequest = {
+            val changed = draft.completeBinding ||
+                draft.config != configText(draft.original) || draft.policy != policyText(draft.original)
+            if (saving) Unit else if (changed) confirmDiscard = true else onDismiss()
+        },
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,4 +195,6 @@ internal fun TypedActionDialog(
             TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+
+    if (confirmDiscard) DiscardChangesDialog(onKeep = { confirmDiscard = false }, onDiscard = onDismiss)
 }

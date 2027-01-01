@@ -82,6 +82,7 @@ import com.nexflow.R
 import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.core.flowschema.StoreExport
+import com.nexflow.store.tools.StoreValidator
 import com.nexflow.ui.common.NexMenu
 import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.SettingsDefaults
@@ -543,7 +544,7 @@ private fun ReviewStep(state: StoreSubmitState, onSaveFile: () -> Unit) {
         return
     }
     if (!built.ok) {
-        Problems(built.problems)
+        Problems(built.findings)
         return
     }
     StatusCard(stringResource(R.string.store_submit_review_ok), ok = true)
@@ -622,16 +623,22 @@ private fun StepNumber(number: Int) {
 }
 
 @Composable
-private fun Problems(problems: List<String>) {
+private fun Problems(problems: List<StoreValidator.Finding>) {
     StatusCard(stringResource(R.string.store_submit_review_problems), ok = false)
     val more = problems.size - MAX_PROBLEMS
-    // The store's own wording, in English: these are the lines its CI would print.
+    val context = LocalContext.current
     SettingsGroup(
         title = null,
         modifier = GroupGap,
         footer = if (more > 0) stringResource(R.string.store_submit_more_problems, more) else null,
     ) {
-        problems.take(MAX_PROBLEMS).forEach { problem -> item { shapes -> SettingsItem(shapes, title = problem) } }
+        problems.take(MAX_PROBLEMS).forEach { problem ->
+            // The store's own line, in English, stays underneath: it is what its CI would print.
+            val worded = storeProblemText(context, problem)
+            item { shapes ->
+                SettingsItem(shapes, title = worded ?: problem.text, summary = problem.text.takeIf { worded != null })
+            }
+        }
     }
 }
 
