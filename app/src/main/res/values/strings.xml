@@ -1639,4 +1639,16 @@
     <string name="logmsg_image_unreadable">The picture cannot be read</string>
     <string name="logmsg_image_too_large">The picture is too large to process</string>
     <string name="logmsg_image_save_failed">The picture could not be saved</string>
+    <string name="fd_var_name_invalid">A name can\'t contain { or }, or start with g: or trigger.</string>
+    <string name="var_type_string">Text</string>
+    <string name="var_type_integer">Whole number</string>
+    <string name="var_type_decimal">Decimal number</string>
+    <string name="var_type_boolean">True or false</string>
+    <string name="var_value_integer">Enter a whole number</string>
+    <string name="var_value_decimal">Enter a number</string>
+    <string name="var_value_boolean">Enter true or false</string>
+    <plurals name="gv_flows_updated">
+        <item quantity="one">Updated %d flow that uses it</item>
+        <item quantity="other">Updated %d flows that use it</item>
+    </plurals>
 </resources>

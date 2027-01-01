@@ -16,14 +16,17 @@
 package com.nexflow.ui.globalvars
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.model.VariableType
 import com.nexflow.core.automation.repository.GlobalVariableRepository
+import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
@@ -42,7 +45,7 @@ class GlobalVariablesScreenTest {
 
     @Before
     fun setUp() {
-        val vm = GlobalVariablesViewModel(repository)
+        val vm = GlobalVariablesViewModel(repository, mockk(relaxed = true))
         rule.setContent { GlobalVariablesScreen(onBack = {}, vm = vm) }
     }
 
@@ -75,6 +78,22 @@ class GlobalVariablesScreenTest {
     fun `the add button has a name for TalkBack`() {
         rule.onNodeWithContentDescription("Add variable").performClick()
         rule.onNodeWithText("New global variable").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the type is named and a value that does not suit it cannot be saved`() {
+        rule.onNodeWithText("{{g:count}}").performClick()
+        rule.onNodeWithText("Whole number").assertIsDisplayed()
+
+        rule.onNodeWithText("0").performTextReplacement("none")
+        rule.onNodeWithText("Save").assertIsNotEnabled()
+        rule.onNodeWithText("Enter a whole number").assertIsDisplayed()
+
+        rule.onNodeWithText("none").performTextReplacement(" 5 ")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+
+        assertEquals("5", repository.all.value.single().defaultValue)
     }
 
     private class FakeGlobals(vararg initial: GlobalVariable) : GlobalVariableRepository {

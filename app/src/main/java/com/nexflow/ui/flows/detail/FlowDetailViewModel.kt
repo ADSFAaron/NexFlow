@@ -31,6 +31,7 @@ import com.nexflow.core.automation.model.TriggerLogic
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.hasGuardedUiSteps
+import com.nexflow.core.automation.model.renameVariableReferences
 import com.nexflow.core.automation.repository.FlowRepository
 import com.nexflow.core.automation.repository.GlobalVariableRepository
 import com.nexflow.permissions.FlowPermissionChecker
@@ -216,10 +217,14 @@ class FlowDetailViewModel @Inject constructor(
      */
     fun restoreActions(actions: List<Action>) = edit { withSteps(actions) }
 
-    /** Adds a new variable ([originalName] = null) or replaces the one named [originalName]. */
+    /**
+     * Adds a new variable ([originalName] = null) or replaces the one named [originalName],
+     * taking the steps that use it along when its name changes.
+     */
     fun saveVariable(originalName: String?, variable: Variable) = edit {
         val others = variables.filter { it.name != originalName }
-        copy(variables = others.filter { it.name != variable.name } + variable)
+        val saved = copy(variables = others.filter { it.name != variable.name } + variable)
+        if (originalName == null) saved else saved.renameVariableReferences(originalName, variable.name)
     }
 
     fun removeVariable(name: String) = edit {

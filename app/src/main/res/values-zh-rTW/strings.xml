@@ -1589,4 +1589,15 @@
     <string name="logmsg_image_unreadable">讀不到這張圖片</string>
     <string name="logmsg_image_too_large">圖片太大，無法處理</string>
     <string name="logmsg_image_save_failed">圖片儲存失敗</string>
+    <string name="fd_var_name_invalid">名稱不能包含 { }，也不能用 g: 或 trigger. 開頭</string>
+    <string name="var_type_string">文字</string>
+    <string name="var_type_integer">整數</string>
+    <string name="var_type_decimal">小數</string>
+    <string name="var_type_boolean">是非（true／false）</string>
+    <string name="var_value_integer">請輸入整數</string>
+    <string name="var_value_decimal">請輸入數字</string>
+    <string name="var_value_boolean">請輸入 true 或 false</string>
+    <plurals name="gv_flows_updated">
+        <item quantity="other">已同步更新 %d 個使用它的流程</item>
+    </plurals>
 </resources>

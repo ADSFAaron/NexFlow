@@ -69,6 +69,8 @@ import com.nexflow.R
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.model.VariableType
+import com.nexflow.data.isValidAnswer
+import com.nexflow.data.storedValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,6 +82,8 @@ import com.nexflow.ui.common.NexExposedMenu
 import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.SettingsTopAppBar
+import com.nexflow.ui.common.labelRes
+import com.nexflow.ui.common.valueHintRes
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -109,6 +113,13 @@ fun GlobalVariablesScreen(
                 duration = SnackbarDuration.Long,
             )
             if (result == SnackbarResult.ActionPerformed) vm.restore(variable)
+        }
+    }
+
+    // Renaming changes flows this page does not show, so say that it did.
+    LaunchedEffect(vm, resources) {
+        vm.flowsUpdated.collect { count ->
+            snackbarHostState.showSnackbar(resources.getQuantityString(R.plurals.gv_flows_updated, count, count))
         }
     }
 
@@ -245,6 +256,8 @@ private fun GlobalVariableDialog(
     val nameTaken = trimmedName != variable.name && trimmedName in existingNames
     // Global names live in a {{g:name}} token, so keep them token-safe (no braces / colons / spaces).
     val nameValid = trimmedName.isNotEmpty() && trimmedName.matches(Regex("[A-Za-z0-9_]+"))
+    // A global may start empty; anything typed has to suit its type.
+    val valueInvalid = defaultValue.isNotBlank() && !isValidAnswer(type, defaultValue)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -279,6 +292,10 @@ private fun GlobalVariableDialog(
                     onValueChange = { defaultValue = it },
                     label = { Text(stringResource(R.string.fd_default_value)) },
                     singleLine = true,
+                    isError = valueInvalid,
+                    supportingText = type.valueHintRes?.takeIf { valueInvalid }?.let { hint ->
+                        { Text(stringResource(hint)) }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (!isNew) {
@@ -300,17 +317,18 @@ private fun GlobalVariableDialog(
         confirmButton = {
             TextButton(
                 onClick = {
+                    val value = if (defaultValue.isBlank()) defaultValue else storedValue(type, defaultValue)
                     onConfirm(
                         GlobalVariable(
                             name = trimmedName,
                             type = type,
-                            defaultValue = defaultValue,
+                            defaultValue = value,
                             // New vars start at their default; edits keep the running value.
-                            currentValue = if (isNew) defaultValue else variable.currentValue,
+                            currentValue = if (isNew) value else variable.currentValue,
                         ),
                     )
                 },
-                enabled = nameValid && !nameTaken,
+                enabled = nameValid && !nameTaken && !valueInvalid,
             ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
@@ -328,7 +346,7 @@ private fun TypeDropdown(
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected.name,
+            value = stringResource(selected.labelRes),
             onValueChange = {},
             readOnly = true,
             label = { Text(stringResource(R.string.gv_type)) },
@@ -342,7 +360,7 @@ private fun TypeDropdown(
             onDismissRequest = { expanded = false },
             items = VariableType.entries.map { option ->
                 NexMenuItem(
-                    text = option.name,
+                    text = stringResource(option.labelRes),
                     selected = option == selected,
                     onClick = {
                         onSelected(option)

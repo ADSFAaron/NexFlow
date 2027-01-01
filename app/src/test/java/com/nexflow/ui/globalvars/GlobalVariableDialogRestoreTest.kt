@@ -14,6 +14,7 @@ import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.repository.GlobalVariableRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import io.mockk.mockk
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,7 +38,7 @@ class GlobalVariableDialogRestoreTest {
 
     @Test
     fun `the new variable dialog and its input come back after recreation`() {
-        val viewModel = GlobalVariablesViewModel(Empty)
+        val viewModel = GlobalVariablesViewModel(Empty, mockk(relaxed = true))
         val restoration = StateRestorationTester(compose)
         restoration.setContent { GlobalVariablesScreen(onBack = {}, vm = viewModel) }
         compose.onNodeWithContentDescription(context.getString(R.string.gv_add)).performClick()

@@ -1310,6 +1310,7 @@ private fun FlowDetailContent(
         VariableDialog(
             variable = variable,
             existingNames = f.variables.map { it.name },
+            producedNames = flowVariables,
             onConfirm = { updated ->
                 vm.saveVariable(originalName = variable.name.ifBlank { null }, variable = updated)
                 editingVariable = null

@@ -1589,4 +1589,15 @@
     <string name="logmsg_image_unreadable">画像を読み込めません</string>
     <string name="logmsg_image_too_large">画像が大きすぎて処理できません</string>
     <string name="logmsg_image_save_failed">画像を保存できませんでした</string>
+    <string name="fd_var_name_invalid">名前に { } は使えません。g: や trigger. で始めることもできません</string>
+    <string name="var_type_string">テキスト</string>
+    <string name="var_type_integer">整数</string>
+    <string name="var_type_decimal">小数</string>
+    <string name="var_type_boolean">真偽（true／false）</string>
+    <string name="var_value_integer">整数を入力してください</string>
+    <string name="var_value_decimal">数値を入力してください</string>
+    <string name="var_value_boolean">true か false を入力してください</string>
+    <plurals name="gv_flows_updated">
+        <item quantity="other">この変数を使う %d 件のフローも更新しました</item>
+    </plurals>
 </resources>
