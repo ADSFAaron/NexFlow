@@ -150,18 +150,27 @@ class AppUnderTest {
 
     fun isShown(selector: BySelector): Boolean = device.hasObject(selector)
 
-    /** Brings [selector] into the middle of a page that is one long list, where a tap reaches it. */
+    /** Brings [selector] to where a tap reaches it, on a page that is one long list. */
     fun scrollTo(selector: BySelector) {
         val list = By.pkg(packageName).scrollable(true)
+        // A page that fits on the screen has nothing scrollable, and all of it is clear of the bars.
+        if (!device.wait(Until.hasObject(list), SHORT_MS)) {
+            find(selector)
+            return
+        }
         for (direction in listOf(Direction.DOWN, Direction.UP)) {
+            var before: Point? = null
             // Not scrollUntil: it looks once per whole page, and a row can go by between two looks.
             repeat(MAX_SCROLLS) {
                 if (isClearOfTheBars(selector, find(list))) return
+                // A row a swipe no longer moves is at that end of the list: it never gets to the middle.
+                val now = centerNow(selector)
+                if (now != null && now == before) return
+                before = now
                 find(list).keepingOffTheBars().scroll(direction, SCROLL_STEP)
                 device.waitForIdle()
             }
         }
-        // A row at either end of the list never gets to the middle.
         find(selector)
     }
 
@@ -177,10 +186,17 @@ class AppUnderTest {
     /** A row under one of the bars counts as visible although the bar takes its taps. */
     private fun isClearOfTheBars(selector: BySelector, list: UiObject2): Boolean = try {
         val page = list.visibleBounds
-        val row = device.findObject(selector)?.visibleCenter
+        val row = centerNow(selector)
         row != null && row.y > page.top + page.height() / 4 && row.y < page.bottom - page.height() / 4
     } catch (_: StaleObjectException) {
         false
+    }
+
+    /** Where [selector] is right now, without waiting for it. */
+    private fun centerNow(selector: BySelector): Point? = try {
+        device.findObject(selector)?.visibleCenter
+    } catch (_: StaleObjectException) {
+        null
     }
 
     /** Whether [selector] leaves the screen shortly; unlike [waitUntilGone], staying is an answer. */
@@ -225,6 +241,10 @@ class AppUnderTest {
         } else {
             device.pressBack()
         }
+    }
+
+    fun pressBackKey() {
+        device.pressBack()
     }
 
     /** Into the report `am instrument` prints. A phone's log is small and may have turned over by then. */
