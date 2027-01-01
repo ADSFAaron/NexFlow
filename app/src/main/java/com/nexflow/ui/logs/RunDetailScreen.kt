@@ -678,7 +678,7 @@ private fun noteText(context: Context, step: ExecutionStep, repeatRounds: Int): 
                 ?.let { context.resources.getQuantityString(R.plurals.run_step_rate_limited, it, it) }
                 ?: note
         // A token this build does not recognize is still better shown than swallowed.
-        else -> note
+        else -> LogMessages.render(context, note)
     }
 }
 

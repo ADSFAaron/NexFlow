@@ -31,6 +31,15 @@ sealed class ConfigField {
     open val showWhenKey: String? get() = null
     open val showWhenValue: String? get() = null
 
+    /**
+     * What a field with something always selected (a dropdown, a slider) stands for when the step
+     * stores nothing for it. The dialog fills these in, so what it shows is what gets saved.
+     *
+     * For an existing step that must be what the runtime does without the key; [isNew] lets a
+     * step being added start somewhere friendlier.
+     */
+    open fun preselected(isNew: Boolean): Map<String, String> = emptyMap()
+
     /** Whether this field should be shown given the dialog's current values. */
     fun isVisible(values: Map<String, String>): Boolean {
         val key = showWhenKey ?: return true
@@ -51,7 +60,11 @@ sealed class ConfigField {
         override val label: String,
         /** List of (storedValue, displayLabel) pairs. */
         val options: List<Pair<String, String>>,
-    ) : ConfigField()
+        /** The option the runtime acts on when the key is absent. */
+        val default: String = options.first().first,
+    ) : ConfigField() {
+        override fun preselected(isNew: Boolean) = mapOf(key to default)
+    }
 
     /**
      * Structured boolean-condition editor: `value A` [operator] `value B`.
@@ -90,7 +103,11 @@ sealed class ConfigField {
          * already means the same everywhere.
          */
         val describe: ((Context, Map<String, String>) -> String?)? = null,
-    ) : ConfigField()
+        /** The value the runtime acts on when the key is absent. */
+        val default: Int = min,
+    ) : ConfigField() {
+        override fun preselected(isNew: Boolean) = mapOf(key to default.toString())
+    }
 
     data class TimePicker(
         override val key: String,
@@ -221,7 +238,17 @@ sealed class ConfigField {
         override val label: String,
         val unitKey: String,
         val units: List<UnitDef>,
+        /** The unit the runtime reads the number in when the unit key is absent. */
+        val defaultUnit: String = units.first().id,
+        val default: Int = units.first { it.id == defaultUnit }.min,
+        val initialUnit: String = defaultUnit,
+        val initial: Int = default,
     ) : ConfigField() {
+        override fun preselected(isNew: Boolean) = mapOf(
+            unitKey to if (isNew) initialUnit else defaultUnit,
+            key to (if (isNew) initial else default).toString(),
+        )
+
         data class UnitDef(
             val id: String,
             val displayLabel: String,

@@ -138,6 +138,8 @@ internal fun ConfigDialog(
     onDismiss: () -> Unit,
     /** Shown when editing something that exists; null while adding a new one. */
     onDelete: (() -> Unit)? = null,
+    /** Adding rather than editing; an existing step that cannot be deleted says so here. */
+    isNew: Boolean = onDelete == null,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -158,7 +160,14 @@ internal fun ConfigDialog(
             },
         ),
     ) {
-        mutableStateMapOf<String, String>().also { it.putAll(initialValues) }
+        mutableStateMapOf<String, String>().also { map ->
+            map.putAll(initialValues)
+            fields.forEach { field ->
+                field.preselected(isNew).forEach { (key, value) ->
+                    if (key !in map) map[key] = value
+                }
+            }
+        }
     }
     val timePickerStates = remember { mutableMapOf<String, TimePickerState>() }
     val timePickerInputModes = remember { mutableStateMapOf<String, Boolean>() }
@@ -290,12 +299,12 @@ internal fun ConfigDialog(
 
                             is ConfigField.Dropdown -> DropdownConfigField(
                                 field = field,
-                                value = values[field.key] ?: field.options.firstOrNull()?.first ?: "",
+                                value = values[field.key] ?: field.default,
                                 onValueChange = { values[field.key] = it },
                             )
 
                             is ConfigField.Slider -> {
-                                val current = values[field.key]?.toFloatOrNull() ?: field.min.toFloat()
+                                val current = values[field.key]?.toFloatOrNull() ?: field.default.toFloat()
                                 Column {
                                     Row {
                                         Text(field.label, modifier = Modifier.weight(1f))
@@ -861,8 +870,7 @@ internal fun ConfigDialog(
                             }
 
                             is ConfigField.UnitSlider -> {
-                                val selectedUnitId = values[field.unitKey]
-                                    ?: field.units.firstOrNull()?.id ?: ""
+                                val selectedUnitId = values[field.unitKey] ?: field.defaultUnit
                                 val unitDef = field.units.find { it.id == selectedUnitId }
                                     ?: field.units.first()
                                 val current = (values[field.key]?.toFloatOrNull() ?: unitDef.min.toFloat())

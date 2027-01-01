@@ -20,6 +20,7 @@ import com.nexflow.core.automation.execution.RunPosition
 import com.nexflow.core.automation.execution.RunOutputs
 import com.nexflow.core.automation.executor.TextTransformExecutor
 import com.nexflow.core.automation.model.VariableType
+import com.nexflow.core.flowschema.BlockStructure
 import com.nexflow.core.flowschema.ScreenGestures
 import com.nexflow.core.flowschema.V2Actions
 import com.nexflow.core.automation.executor.ActionExecutor
@@ -123,6 +124,7 @@ class FlowInterpreter(
         val actions = flow.actions.sortedBy { it.order }
         executeBlock(
             actions = actions,
+            blocks = BlockStructure.of(actions.map { it.type.name }),
             variables = variables,
             startIndex = 0,
             endIndex = actions.size,
@@ -204,6 +206,7 @@ class FlowInterpreter(
 
     private suspend fun executeBlock(
         actions: List<Action>,
+        blocks: BlockStructure,
         variables: MutableMap<String, String>,
         startIndex: Int,
         endIndex: Int,
@@ -246,13 +249,24 @@ class FlowInterpreter(
             if (unavailable != null) {
                 return reportFailure(sink, action, depth, iteration, startedAt, LogText.of("output_unavailable", unavailable))
             }
+            // A block that is missing half of itself has no reading that is safely the intended one:
+            // the steps before it have run, and the run says what is wrong here.
+            val broken = when (action.type) {
+                ActionType.IF_BLOCK, ActionType.REPEAT_BLOCK, ActionType.SHOW_MENU ->
+                    if (blocks.endOf(i) == null) LogText.of("block_no_end") else null
+                ActionType.ELSE_BLOCK, ActionType.END_IF, ActionType.END_REPEAT,
+                ActionType.MENU_CASE, ActionType.END_MENU ->
+                    if (blocks.openerOf(i) == null) LogText.of("block_no_start") else null
+                else -> null
+            }
+            if (broken != null) return reportFailure(sink, action, depth, iteration, startedAt, broken)
 
             when (action.type) {
                 ActionType.IF_BLOCK -> {
                     val expression = action.config["expression"] ?: ""
                     val conditionMet = evaluateExpression(expression, variables)
-                    val elseIndex = findMatchingElse(actions, i)
-                    val endIfIndex = findMatchingEndIf(actions, i)
+                    val elseIndex = blocks.dividersOf(i).firstOrNull() ?: -1
+                    val endIfIndex = checkNotNull(blocks.endOf(i))
 
                     // Emitted before the branch runs, so the log reads in execution order: the
                     // condition row, then whatever it let through. Which way it went is the whole
@@ -272,10 +286,10 @@ class FlowInterpreter(
 
                     if (conditionMet) {
                         val blockEnd = if (elseIndex != -1) elseIndex else endIfIndex
-                        val result = executeBlock(actions, variables, i + 1, blockEnd, knownGlobals, onActionStart, onGlobalVariableSet, sink, depth + 1, iteration, run = run)
+                        val result = executeBlock(actions, blocks, variables, i + 1, blockEnd, knownGlobals, onActionStart, onGlobalVariableSet, sink, depth + 1, iteration, run = run)
                         if (result !is InterpreterResult.Success) return result
                     } else if (elseIndex != -1) {
-                        val result = executeBlock(actions, variables, elseIndex + 1, endIfIndex, knownGlobals, onActionStart, onGlobalVariableSet, sink, depth + 1, iteration, run = run)
+                        val result = executeBlock(actions, blocks, variables, elseIndex + 1, endIfIndex, knownGlobals, onActionStart, onGlobalVariableSet, sink, depth + 1, iteration, run = run)
                         if (result !is InterpreterResult.Success) return result
                     }
                     i = endIfIndex + 1
@@ -286,7 +300,7 @@ class FlowInterpreter(
                     // otherwise block the single execution dispatcher indefinitely.
                     val count = (action.config["count"]?.toIntOrNull() ?: 1)
                         .coerceIn(0, MAX_REPEAT_COUNT)
-                    val endRepeatIndex = findMatchingEndRepeat(actions, i)
+                    val endRepeatIndex = checkNotNull(blocks.endOf(i))
                     sink?.emit(
                         StepReport(
                             actionId = action.id,
@@ -304,7 +318,7 @@ class FlowInterpreter(
                         yield()
                         // The round number rides down with the block: it is what lets the log
                         // group a loop's steps by pass instead of listing count × body rows flat.
-                        val result = executeBlock(actions, variables, i + 1, endRepeatIndex, knownGlobals, onActionStart, onGlobalVariableSet, sink, depth + 1, round, run = run)
+                        val result = executeBlock(actions, blocks, variables, i + 1, endRepeatIndex, knownGlobals, onActionStart, onGlobalVariableSet, sink, depth + 1, round, run = run)
                         if (result !is InterpreterResult.Success) return result
                     }
                     i = endRepeatIndex + 1
@@ -329,7 +343,7 @@ class FlowInterpreter(
                     }
 
                     // UI writes "variable_name"; older flows and MacroDroid imports may use "name"
-                    val name = action.config["variable_name"] ?: action.config["name"]
+                    val name = (action.config["variable_name"] ?: action.config["name"])?.takeIf { it.isNotBlank() }
                         ?: return fail(LogText.of("set_var_no_name"))
                     val template = action.config["value"] ?: ""
                     val interpolated = interpolate(template, variables)
@@ -377,6 +391,11 @@ class FlowInterpreter(
                 }
 
                 ActionType.SHOW_MENU -> {
+                    val endMenuIndex = checkNotNull(blocks.endOf(i))
+                    val cases = blocks.dividersOf(i)
+                    if ((i + 1 until (cases.firstOrNull() ?: endMenuIndex)).any { actions[it].enabled }) {
+                        return reportFailure(sink, action, depth, iteration, startedAt, LogText.of("menu_stray_step"))
+                    }
                     val interpolatedAction = interpolateAction(action, variables)
                     val executor = executors[ActionType.SHOW_MENU]
                         ?: return reportFailure(sink, action, depth, iteration, startedAt, LogText.of("no_executor", ActionType.SHOW_MENU))
@@ -408,8 +427,7 @@ class FlowInterpreter(
                         return InterpreterResult.Cancelled
                     }
                     val choice = variables["__menu_choice__"] ?: ""
-                    val endMenuIndex = findMatchingEndMenu(actions, i)
-                    val caseIndex = findMenuCase(actions, i, endMenuIndex, choice)
+                    val caseIndex = cases.firstOrNull { actions[it].config["option"] == choice } ?: -1
                     // What the user picked is the branch point, and unlike an IF it is not
                     // recoverable from the flow — nothing else in the run records the choice.
                     sink?.emit(
@@ -424,8 +442,8 @@ class FlowInterpreter(
                         ),
                     )
                     if (caseIndex != -1) {
-                        val nextBoundary = findNextMenuCaseOrEnd(actions, caseIndex + 1, endMenuIndex)
-                        val blockResult = executeBlock(actions, variables, caseIndex + 1, nextBoundary, knownGlobals, onActionStart, onGlobalVariableSet, sink, depth + 1, iteration, run = run)
+                        val nextBoundary = cases.firstOrNull { it > caseIndex } ?: endMenuIndex
+                        val blockResult = executeBlock(actions, blocks, variables, caseIndex + 1, nextBoundary, knownGlobals, onActionStart, onGlobalVariableSet, sink, depth + 1, iteration, run = run)
                         if (blockResult !is InterpreterResult.Success) return blockResult
                     }
                     i = endMenuIndex + 1
@@ -456,6 +474,7 @@ class FlowInterpreter(
                                 note = "$NOTE_RATE_LIMITED${category.perMinute}",
                             ),
                         )
+                        run.recordNotDone(null)
                         i++
                         continue
                     }
@@ -497,6 +516,7 @@ class FlowInterpreter(
                             durationMs = startedAt.elapsedNow().inWholeMilliseconds,
                         ),
                     )
+                    if (result is ActionResult.Skipped && !result.done) run.recordNotDone(result.note)
                     run.finishStep()
                     // An unanswered question ends the run, like a dismissed menu: the steps after
                     // it were written expecting the answer.
@@ -551,81 +571,6 @@ class FlowInterpreter(
     /** @see ExpressionEvaluator.evaluate */
     internal fun evaluateExpression(expression: String, variables: Map<String, String>): Boolean =
         ExpressionEvaluator.evaluate(expression, variables)
-
-    private fun findMatchingEndIf(actions: List<Action>, ifIndex: Int): Int {
-        var depth = 0
-        for (i in ifIndex until actions.size) {
-            when (actions[i].type) {
-                ActionType.IF_BLOCK -> depth++
-                ActionType.END_IF -> { depth--; if (depth == 0) return i }
-                else -> {}
-            }
-        }
-        return actions.size - 1
-    }
-
-    private fun findMatchingElse(actions: List<Action>, ifIndex: Int): Int {
-        var depth = 0
-        for (i in ifIndex until actions.size) {
-            when (actions[i].type) {
-                ActionType.IF_BLOCK -> depth++
-                ActionType.END_IF -> { depth--; if (depth == 0) return -1 }
-                ActionType.ELSE_BLOCK -> { if (depth == 1) return i }
-                else -> {}
-            }
-        }
-        return -1
-    }
-
-    private fun findMatchingEndRepeat(actions: List<Action>, repeatIndex: Int): Int {
-        var depth = 0
-        for (i in repeatIndex until actions.size) {
-            when (actions[i].type) {
-                ActionType.REPEAT_BLOCK -> depth++
-                ActionType.END_REPEAT -> { depth--; if (depth == 0) return i }
-                else -> {}
-            }
-        }
-        return actions.size - 1
-    }
-
-    private fun findMatchingEndMenu(actions: List<Action>, menuIndex: Int): Int {
-        var depth = 0
-        for (i in menuIndex until actions.size) {
-            when (actions[i].type) {
-                ActionType.SHOW_MENU -> depth++
-                ActionType.END_MENU -> { depth--; if (depth == 0) return i }
-                else -> {}
-            }
-        }
-        return actions.size - 1
-    }
-
-    private fun findMenuCase(actions: List<Action>, menuIndex: Int, endMenuIndex: Int, choice: String): Int {
-        var depth = 0
-        for (i in menuIndex until endMenuIndex) {
-            when (actions[i].type) {
-                ActionType.SHOW_MENU -> depth++
-                ActionType.END_MENU -> depth--
-                ActionType.MENU_CASE -> if (depth == 1 && actions[i].config["option"] == choice) return i
-                else -> {}
-            }
-        }
-        return -1
-    }
-
-    private fun findNextMenuCaseOrEnd(actions: List<Action>, startIndex: Int, endMenuIndex: Int): Int {
-        var depth = 0
-        for (i in startIndex until endMenuIndex) {
-            when (actions[i].type) {
-                ActionType.SHOW_MENU -> depth++
-                ActionType.END_MENU -> depth--
-                ActionType.MENU_CASE -> if (depth == 0) return i
-                else -> {}
-            }
-        }
-        return endMenuIndex
-    }
 
     /** The [ActionPolicy] rule [action] breaks as configured, checked before interpolation. */
     private fun policyViolation(action: Action): String? {

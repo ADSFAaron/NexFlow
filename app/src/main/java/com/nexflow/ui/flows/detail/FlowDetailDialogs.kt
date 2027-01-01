@@ -68,6 +68,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.nexflow.R
+import com.nexflow.data.MenuOption
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.ui.common.FlowIconPickerDialog
@@ -186,7 +187,7 @@ internal fun UnsupportedConditionDialog(typeId: String, onDelete: () -> Unit, on
 internal fun ShowMenuConfigDialog(
     initialTitle: String,
     initialOptions: List<String>,
-    onConfirm: (title: String, options: List<String>) -> Unit,
+    onConfirm: (title: String, options: List<MenuOption>) -> Unit,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -197,8 +198,18 @@ internal fun ShowMenuConfigDialog(
             restore = { mutableStateOf(it) },
         ),
     ) { mutableStateOf(initialOptions) }
+    // Which of [initialOptions] each row started as, -1 for one added here. Kept beside the texts so
+    // a branch's steps stay with its row when rows above it are removed.
+    val origins = rememberSaveable(
+        saver = listSaver<MutableState<List<Int>>, Int>(
+            save = { it.value },
+            restore = { mutableStateOf(it) },
+        ),
+    ) { mutableStateOf(initialOptions.indices.toList()) }
 
-    val isValid = options.value.size >= 2 && options.value.all { it.isNotBlank() }
+    // A run picks the branch by its text, so two alike would always open the first.
+    val texts = options.value.map { it.trim() }
+    val isValid = texts.size >= 2 && texts.all { it.isNotBlank() } && texts.distinct().size == texts.size
 
     val titleFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -229,7 +240,9 @@ internal fun ShowMenuConfigDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val duplicateNote: @Composable () -> Unit = { Text(stringResource(R.string.fd_menu_duplicate)) }
                 options.value.forEachIndexed { idx, opt ->
+                    val repeated = opt.isNotBlank() && texts.count { it == opt.trim() } > 1
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -242,6 +255,8 @@ internal fun ShowMenuConfigDialog(
                                 options.value = updated
                             },
                             label = { Text(stringResource(R.string.fd_option_n, idx + 1)) },
+                            isError = repeated,
+                            supportingText = duplicateNote.takeIf { repeated },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -250,6 +265,7 @@ internal fun ShowMenuConfigDialog(
                                 val updated = options.value.toMutableList()
                                 updated.removeAt(idx)
                                 options.value = updated
+                                origins.value = origins.value.filterIndexed { i, _ -> i != idx }
                             },
                             enabled = options.value.size > 2,
                         ) {
@@ -266,6 +282,7 @@ internal fun ShowMenuConfigDialog(
                 TextButton(
                     onClick = {
                         options.value = options.value + ""
+                        origins.value = origins.value + -1
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -278,7 +295,12 @@ internal fun ShowMenuConfigDialog(
         confirmButton = {
             EditDialogButtons(onDismiss = onDismiss, onDelete = onDelete) {
                 TextButton(
-                    onClick = { onConfirm(title.trim(), options.value.map { it.trim() }) },
+                    onClick = {
+                        val rows = options.value.zip(origins.value) { text, origin ->
+                            MenuOption(text.trim(), origin.takeIf { it >= 0 })
+                        }
+                        onConfirm(title.trim(), rows)
+                    },
                     enabled = isValid,
                 ) { Text(stringResource(R.string.action_save)) }
             }

@@ -15,6 +15,7 @@
  */
 package com.nexflow.executor
 
+import kotlinx.coroutines.withTimeoutOrNull
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -36,31 +37,49 @@ class TtsActionExecutor @Inject constructor(
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
         val text = action.config["text"]?.takeIf { it.isNotBlank() }
-            ?: return ActionResult.Skipped()
+            ?: return ActionResult.Skipped(LogText.of("text_blank"))
 
-        return suspendCancellableCoroutine { cont ->
-            var tts: TextToSpeech? = null
-            tts = TextToSpeech(context) { status ->
-                if (status != TextToSpeech.SUCCESS) {
-                    cont.resume(ActionResult.Failure(LogText.of("tts_init", status)))
-                    return@TextToSpeech
-                }
-                val engine = tts ?: return@TextToSpeech
-                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) = Unit
-                    override fun onDone(id: String?) {
-                        engine.stop(); engine.shutdown()
-                        cont.resume(ActionResult.Success)
-                    }
-                    @Deprecated("Deprecated in API level 21")
-                    override fun onError(id: String?) {
-                        engine.stop(); engine.shutdown()
-                        cont.resume(ActionResult.Failure(LogText.of("tts_error")))
-                    }
-                })
-                engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nf_${System.currentTimeMillis()}")
-            }
-            cont.invokeOnCancellation { tts?.stop(); tts?.shutdown() }
+        if (text.length > TextToSpeech.getMaxSpeechInputLength()) {
+            return ActionResult.Failure(LogText.of("tts_too_long", TextToSpeech.getMaxSpeechInputLength()))
         }
+        // Some engines never call back at all, which would hold the run for good.
+        return withTimeoutOrNull(START_TIMEOUT_MS + text.length * MS_PER_CHARACTER) { speak(text) }
+            ?: ActionResult.Failure(LogText.of("tts_timeout"))
+    }
+
+    private suspend fun speak(text: String): ActionResult = suspendCancellableCoroutine { cont ->
+        var tts: TextToSpeech? = null
+        fun finish(result: ActionResult) {
+            if (!cont.isActive) return
+            tts?.stop()
+            tts?.shutdown()
+            cont.resume(result)
+        }
+        tts = TextToSpeech(context) { status ->
+            if (status != TextToSpeech.SUCCESS) {
+                finish(ActionResult.Failure(LogText.of("tts_init", status)))
+                return@TextToSpeech
+            }
+            val engine = tts ?: return@TextToSpeech
+            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) = Unit
+                override fun onDone(id: String?) = finish(ActionResult.Success)
+                override fun onStop(id: String?, interrupted: Boolean) =
+                    finish(ActionResult.Skipped(LogText.of("tts_interrupted")))
+
+                @Deprecated("Deprecated in API level 21")
+                override fun onError(id: String?) = finish(ActionResult.Failure(LogText.of("tts_error")))
+            })
+            val queued = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nf_${System.currentTimeMillis()}")
+            if (queued != TextToSpeech.SUCCESS) finish(ActionResult.Failure(LogText.of("tts_error")))
+        }
+        cont.invokeOnCancellation { tts?.stop(); tts?.shutdown() }
+    }
+
+    private companion object {
+        const val START_TIMEOUT_MS = 30_000L
+
+        /** Generous: slow speech in any language is under this per character. */
+        const val MS_PER_CHARACTER = 500L
     }
 }

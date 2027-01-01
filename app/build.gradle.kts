@@ -305,6 +305,10 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
+    // HostileConfigTest asks the real graph for every ActionExecutor, so a new one is covered
+    // without being listed anywhere.
+    testImplementation(libs.hilt.android.testing)
+    kspTest(libs.hilt.android.compiler)
     // Robolectric layer: Compose UI and navigation tests that need an Android runtime but no
     // device. See app/src/test/resources/robolectric.properties for the SDK level they run at.
     testImplementation(libs.robolectric)

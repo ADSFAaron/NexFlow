@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.flows.detail
 
+import com.nexflow.R
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -38,11 +39,16 @@ import com.nexflow.permissions.PermissionSetup
 import com.nexflow.permissions.PermissionSetupManager
 import com.nexflow.permissions.PermissionSetupResult
 import com.nexflow.data.FlowExportDocument
+import com.nexflow.data.MenuOption
+import com.nexflow.data.withMenu
 import com.nexflow.data.bindRecordedTarget
 import com.nexflow.data.bindUiTap
 import com.nexflow.data.relaxWaitsMovedFrom
 import com.nexflow.data.retargetWait
 import com.nexflow.data.stepWithGuard
+import com.nexflow.data.breaksBlocks
+import com.nexflow.data.withInserted
+import com.nexflow.data.withStep
 import com.nexflow.data.withSteps
 import com.nexflow.data.withoutStep
 import com.nexflow.data.applyTypedActionEdit
@@ -65,6 +71,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.nexflow.data.saveRunAnswers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -169,9 +176,8 @@ class FlowDetailViewModel @Inject constructor(
 
     fun removeCondition(id: String) = edit { copy(conditions = conditions.filter { it.id != id }) }
 
-    fun addAction(action: Action) = edit {
-        copy(actions = actions + action.copy(order = actions.size))
-    }
+    /** Appends [action]; see [withInserted] for what comes with it and where it lands. */
+    fun addAction(action: Action) = edit { withInserted(listOf(action)) }
 
     /** Appends a batch of actions, assigning consecutive order indices. */
     fun addActions(newActions: List<Action>) = edit {
@@ -185,83 +191,13 @@ class FlowDetailViewModel @Inject constructor(
      * block markers (Menu Case / If / Else / Repeat), where appending at the end would
      * land the new action outside the block. Falls back to appending if the anchor is gone.
      */
-    fun addActionsAfter(anchorId: String, newActions: List<Action>) = edit {
-        val sorted = actions.sortedBy { it.order }.toMutableList()
-        val idx = sorted.indexOfFirst { it.id == anchorId }
-        val insertAt = if (idx == -1) sorted.size else idx + 1
-        sorted.addAll(insertAt, newActions)
-        copy(actions = sorted.mapIndexed { i, a -> a.copy(order = i) })
-    }
+    fun addActionsAfter(anchorId: String, newActions: List<Action>) = edit { withInserted(newActions, anchorId) }
 
-    /**
-     * Updates the SHOW_MENU action's title/options and synchronises the MENU_CASE
-     * markers that follow it (by position). Extra options append empty cases;
-     * removed options drop their case marker and any body actions up to the next case.
-     */
-    fun syncMenuBlock(showMenuId: String, newTitle: String, newOptions: List<String>) = edit {
-        val sorted = actions.sortedBy { it.order }.toMutableList()
-        val showMenuIdx = sorted.indexOfFirst { it.id == showMenuId }
-        if (showMenuIdx == -1) return@edit this
+    /** Saves the menu editor: the step itself and the branches under it (see [withMenu]). */
+    fun syncMenuBlock(showMenuId: String, title: String, options: List<MenuOption>) =
+        edit { withMenu(showMenuId, title, options) }
 
-        // Find matching END_MENU
-        var depth = 0
-        var endMenuIdx = -1
-        for (k in showMenuIdx until sorted.size) {
-            when (sorted[k].type) {
-                ActionType.SHOW_MENU -> depth++
-                ActionType.END_MENU -> { depth--; if (depth == 0) { endMenuIdx = k; break } }
-                else -> {}
-            }
-        }
-        if (endMenuIdx == -1) return@edit this
-
-        // Collect direct MENU_CASE indices (depth=1)
-        val caseStartIndices = mutableListOf<Int>()
-        depth = 0
-        for (k in showMenuIdx until endMenuIdx + 1) {
-            when (sorted[k].type) {
-                ActionType.SHOW_MENU -> depth++
-                ActionType.END_MENU -> depth--
-                ActionType.MENU_CASE -> if (depth == 1) caseStartIndices.add(k)
-                else -> {}
-            }
-        }
-
-        // Derive body ranges for each existing case
-        val caseBodyRanges = caseStartIndices.mapIndexed { i, startIdx ->
-            val bodyStart = startIdx + 1
-            val bodyEnd = if (i + 1 < caseStartIndices.size) caseStartIndices[i + 1] else endMenuIdx
-            bodyStart until bodyEnd
-        }
-
-        val optionsJson = kotlinx.serialization.json.Json.encodeToString(newOptions)
-        val updatedShowMenu = sorted[showMenuIdx].withTextFields(
-            mapOf("title" to newTitle, "options" to optionsJson),
-        )
-
-        // Build new block: for each new option reuse existing case (preserving body), add empty if new
-        val newBlock = mutableListOf<Action>()
-        newOptions.forEachIndexed { i, opt ->
-            val caseId = if (i < caseStartIndices.size) sorted[caseStartIndices[i]].id
-                         else java.util.UUID.randomUUID().toString()
-            newBlock += Action(caseId, ActionType.MENU_CASE, mapOf("option" to opt), 0, true)
-            if (i < caseBodyRanges.size) {
-                newBlock += sorted.subList(caseBodyRanges[i].first, caseBodyRanges[i].last)
-            }
-        }
-
-        val before = sorted.subList(0, showMenuIdx)
-        val endMenu = sorted[endMenuIdx]
-        val after = if (endMenuIdx + 1 < sorted.size) sorted.subList(endMenuIdx + 1, sorted.size) else emptyList()
-
-        val all = (before + updatedShowMenu + newBlock + endMenu + after)
-            .mapIndexed { i, a -> a.copy(order = i) }
-        copy(actions = all)
-    }
-
-    fun updateAction(action: Action) = edit {
-        copy(actions = actions.map { if (it.id == action.id) action else it })
-    }
+    fun updateAction(action: Action) = edit { withStep(action) }
 
     /**
      * Deletes a step. A recorded step's wait goes with it, and the waits that stood next to them
@@ -433,8 +369,10 @@ class FlowDetailViewModel @Inject constructor(
      * Emits when a manual run was held back by the flow's own conditions. Without it, tapping Run
      * on a constrained flow looks like a bug: nothing happens and the only trace is a log entry.
      */
-    private val _runSkipped = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val runSkipped: SharedFlow<Unit> = _runSkipped.asSharedFlow()
+    private val _runSkipped = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+
+    /** The message for a run that did not do what it says. */
+    val runSkipped: SharedFlow<Int> = _runSkipped.asSharedFlow()
 
     suspend fun saveRunAnswers(answers: Map<String, String>) = repository.saveRunAnswers(flowId, answers)
 
@@ -447,11 +385,18 @@ class FlowDetailViewModel @Inject constructor(
             _isRunning.value = true
             yield()
             try {
-                val status = flowEngine.runNow(flowId, triggerVariables) { actionId ->
+                var notDone = false
+                val status = flowEngine.runNow(
+                    flowId,
+                    triggerVariables,
+                    onStepsNotDone = { notDone = true },
+                ) { actionId ->
                     _currentActionId.value = actionId
                     delay(300)
                 }
-                if (status == ExecutionStatus.SKIPPED) _runSkipped.tryEmit(Unit)
+                if (status == ExecutionStatus.SKIPPED) {
+                    _runSkipped.tryEmit(if (notDone) R.string.fd_run_incomplete else R.string.fd_flow_skipped)
+                }
             } finally {
                 _isRunning.value = false
                 _currentActionId.value = null
@@ -496,8 +441,41 @@ class FlowDetailViewModel @Inject constructor(
         val reordered = sorted.mapIndexed { i, a -> a.copy(order = i) }
         // A wait left in front of another step would hold for a page that never comes.
         val moved = current.copy(actions = reordered).relaxWaitsMovedFrom(current)
-        viewModelScope.launch {
+        val previous = moveJob
+        moveJob = viewModelScope.launch {
+            previous?.join()
             repository.save(moved.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    private var moveJob: Job? = null
+    private var beforeDrag: Flow? = null
+
+    private val _moveReverted = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** A drag ended somewhere that would have pulled a block apart, and was undone. */
+    val moveReverted: SharedFlow<Unit> = _moveReverted.asSharedFlow()
+
+    fun startDrag() {
+        beforeDrag = flow.value
+    }
+
+    /**
+     * Rows move one place at a time while the finger is down, passing through orders that are not
+     * meant to last, so blocks are only checked where the row is let go.
+     */
+    fun finishDrag() {
+        val before = beforeDrag ?: return
+        beforeDrag = null
+        val moves = moveJob
+        viewModelScope.launch {
+            moves?.join()
+            var reverted = false
+            repository.updateExisting(flowId) { current ->
+                reverted = before.breaksBlocks(current)
+                if (reverted) current.copy(actions = before.actions, updatedAt = System.currentTimeMillis()) else current
+            }
+            if (reverted) _moveReverted.emit(Unit)
         }
     }
 

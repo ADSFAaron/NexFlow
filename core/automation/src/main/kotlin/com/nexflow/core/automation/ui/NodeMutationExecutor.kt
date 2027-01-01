@@ -79,7 +79,7 @@ class NodeMutationExecutor(
             }
             if (result is UiResult.Failed) return@withTimeoutOrNull dispatchFailure(result, action)
             if (!(result as UiResult.Available).value) {
-                return@withTimeoutOrNull ActionResult.Skipped(NOTE_STATE_ALREADY_SET)
+                return@withTimeoutOrNull ActionResult.Skipped(NOTE_STATE_ALREADY_SET, done = true)
             }
 
             awaitStableTruth(Truth.TRUE, step.policy.stabilityWindowMs(isAssertion = false), clock) {

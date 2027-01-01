@@ -107,7 +107,7 @@ fun ConditionType.info(context: Context): ConditionInfo = when (this) {
                     "ABOVE" to context.getString(R.string.opt_at_or_above),
                 ),
             ),
-            ConfigField.Slider("level", context.getString(R.string.cfg_battery_level), 0, 100, "%"),
+            ConfigField.Slider("level", context.getString(R.string.cfg_battery_level), 0, 100, "%", default = 20),
             negateToggle(context),
         ),
     )

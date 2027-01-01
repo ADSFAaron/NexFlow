@@ -15,6 +15,7 @@
  */
 package com.nexflow.executor
 
+import com.nexflow.core.automation.LogText
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -35,7 +36,7 @@ class ClipboardActionExecutor @Inject constructor(
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
         val text = action.config["text"]?.takeIf { it.isNotBlank() }
-            ?: return ActionResult.Skipped()
+            ?: return ActionResult.Skipped(LogText.of("text_blank"))
         withContext(Dispatchers.Main) {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("NexFlow", text))

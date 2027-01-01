@@ -112,13 +112,20 @@ private fun List<Action>.waitNeighbours(): Map<String, Pair<String?, String?>> =
         wait.id to (getOrNull(i - 1)?.id to getOrNull(i + 1)?.id)
     }
 
-/** The step with the wait that guards it, which go together when it is deleted. */
+/**
+ * The rows that are deleted with a step: the wait that guards it, the step, and for an If,
+ * Repeat or menu the markers of its block.
+ */
 internal fun Flow.stepWithGuard(id: String): List<Action> {
     val sorted = actions.sortedBy { it.order }
     val index = sorted.indexOfFirst { it.id == id }
     if (index < 0) return emptyList()
-    val guard = sorted.getOrNull(index - 1)?.takeIf { it.type == ActionType.UI_WAIT && sorted[index].type != ActionType.UI_WAIT }
-    return listOfNotNull(guard, sorted[index])
+    val step = sorted[index]
+    // A wait in front of a block marker is the user's own step, not the marker's guard.
+    val guard = sorted.getOrNull(index - 1)?.takeIf {
+        it.type == ActionType.UI_WAIT && step.type != ActionType.UI_WAIT && step.type !in BLOCK_MARKERS
+    }
+    return listOfNotNull(guard, step) + sorted.markersOf(index)
 }
 
 /** Deletes a step and its guard, then relaxes the waits whose neighbours changed. */

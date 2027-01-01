@@ -196,10 +196,14 @@ private fun screenSwipeInfo(context: Context) =
         ),
     )
 
-private fun toggleOptions(context: Context) = listOf(
-    "ON" to context.getString(R.string.opt_on),
-    "OFF" to context.getString(R.string.opt_off),
-    "TOGGLE" to context.getString(R.string.opt_toggle),
+/** On, off or flip; the executors flip when a step says nothing. */
+private fun toggleField(context: Context) = ConfigField.Dropdown(
+    "state", context.getString(R.string.cfg_action), listOf(
+        "ON" to context.getString(R.string.opt_on),
+        "OFF" to context.getString(R.string.opt_off),
+        "TOGGLE" to context.getString(R.string.opt_toggle),
+    ),
+    default = "TOGGLE",
 )
 
 private fun wallpaperTargets(context: Context) = listOf(
@@ -264,15 +268,15 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
     )
     ActionType.WIFI_TOGGLE -> ActionInfo(
         context.getString(R.string.act_wifi_label), Icons.Outlined.Wifi, context.getString(R.string.act_wifi_desc),
-        listOf(ConfigField.Dropdown("state", context.getString(R.string.cfg_action), toggleOptions(context))),
+        listOf(toggleField(context)),
     )
     ActionType.BLUETOOTH_TOGGLE -> ActionInfo(
         context.getString(R.string.act_bluetooth_label), Icons.Outlined.Bluetooth, context.getString(R.string.act_bluetooth_desc),
-        listOf(ConfigField.Dropdown("state", context.getString(R.string.cfg_action), toggleOptions(context))),
+        listOf(toggleField(context)),
     )
     ActionType.DND_TOGGLE -> ActionInfo(
         context.getString(R.string.act_dnd_label), Icons.Outlined.DoNotDisturb, context.getString(R.string.act_dnd_desc),
-        listOf(ConfigField.Dropdown("state", context.getString(R.string.cfg_action), toggleOptions(context))),
+        listOf(toggleField(context)),
     )
     ActionType.VOLUME_ADJUST -> ActionInfo(
         context.getString(R.string.act_volume_label), Icons.Outlined.VolumeUp, context.getString(R.string.act_volume_desc),
@@ -284,6 +288,7 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
                     "ALARM" to context.getString(R.string.opt_alarm),
                     "NOTIFICATION" to context.getString(R.string.opt_notification),
                 ),
+                default = "MEDIA",
             ),
             ConfigField.Slider(
                 VolumeActionExecutor.PERCENT_KEY,
@@ -309,6 +314,7 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
                         )
                     }
                 },
+                default = 50,
             ),
         ),
     )
@@ -399,12 +405,17 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
                     ConfigField.UnitSlider.UnitDef("PCT", "%", 0, 100, "%"),
                     ConfigField.UnitSlider.UnitDef("RAW", "raw", 0, 255, ""),
                 ),
+                // A step with no stored unit has always been read as raw.
+                defaultUnit = "RAW",
+                default = 128,
+                initialUnit = "PCT",
+                initial = 50,
             ),
         ),
     )
     ActionType.AIRPLANE_TOGGLE -> ActionInfo(
         context.getString(R.string.act_airplane_label), Icons.Outlined.AirplanemodeActive, context.getString(R.string.act_airplane_desc),
-        listOf(ConfigField.Dropdown("state", context.getString(R.string.cfg_action), toggleOptions(context))),
+        listOf(toggleField(context)),
     )
     ActionType.MEDIA_PLAY_PAUSE -> ActionInfo(
         context.getString(R.string.act_media_label), Icons.Outlined.PlayArrow, context.getString(R.string.act_media_desc),
@@ -413,7 +424,7 @@ fun ActionType.info(context: Context): ActionInfo = when (this) {
                 "PLAY" to context.getString(R.string.opt_play),
                 "PAUSE" to context.getString(R.string.opt_pause),
                 "TOGGLE" to context.getString(R.string.opt_play_pause),
-            )),
+            ), default = "TOGGLE"),
         ),
     )
     ActionType.SEND_SMS -> ActionInfo(
