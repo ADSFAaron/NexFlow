@@ -39,7 +39,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,9 +66,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -127,6 +131,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -201,7 +206,7 @@ fun FlowsScreen(
     var explainRecording by rememberSaveable { mutableStateOf(false) }
     var permissionReminder by remember { mutableStateOf<PermissionReminder?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val listState = rememberLazyListState()
+    val listState = rememberLazyGridState()
     FollowNewTop(listState, flows.firstOrNull()?.id)
     // Phone in landscape: the compact-height window size class (< 480dp tall). Decides both the
     // FAB's size and the list's gutter.
@@ -487,167 +492,178 @@ fun FlowsScreen(
             // the cards out from under it. Upright, the FAB only overlaps the list's end, which
             // the spacer at the bottom already scrolls clear.
             val layoutDirection = LocalLayoutDirection.current
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(
-                    start = innerPadding.calculateStartPadding(layoutDirection),
-                    // A step below the large title, so the first card (or the service-off banner)
-                    // does not sit against it.
-                    top = innerPadding.calculateTopPadding() + 8.dp,
-                    end = innerPadding.calculateEndPadding(layoutDirection) +
-                        if (compactHeight) FabGutter else 0.dp,
-                    bottom = innerPadding.calculateBottomPadding(),
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                if (!filtering && !serviceRunning) {
-                    item(key = "service_off_banner") {
-                        ServiceOffBanner(
-                            onStart = startService,
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-                }
-                if (!filtering && upgradedFlows > 0) {
-                    item(key = "upgrade_notice") {
-                        UpgradeNoticeBanner(
-                            count = upgradedFlows,
-                            onBackup = BackupRequests::requestExport,
-                            onDismiss = {
-                                UpgradeNoticePrefs.set(context, 0)
-                                upgradedFlows = 0
-                            },
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-                }
-                // Not on top of the upgrade notice, which offers the same button.
-                if (!filtering && backupHint && upgradedFlows == 0 && currentFlows.size >= BACKUP_HINT_FLOWS) {
-                    item(key = "backup_hint") {
-                        BackupHintBanner(
-                            onBackup = BackupRequests::requestExport,
-                            onDismiss = {
-                                BackupPrefs.dismissHint(context)
-                                backupHint = false
-                            },
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-                }
-                updateBanner?.takeIf { !filtering }?.let { update ->
-                    item(key = "update_banner") {
-                        UpdateAvailableBanner(
-                            info = update,
-                            onUpdate = { openUpdate(context, update) },
-                            onSkip = { updateVm.skip(update) },
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-                }
-                val matches = filter.matches
-                if (matches != null && matches.isEmpty()) {
-                    item(key = "no_matches") {
-                        NoMatchingFlows(onClear = filter.state::clear, modifier = Modifier.animateItem())
-                    }
-                }
-                items(matches ?: currentFlows.map { FlowMatch(it) }, key = { it.flow.id }) { match ->
-                    val flow = match.flow
-                    var lastRunMs by remember { mutableLongStateOf(0L) }
-                    // positionalThreshold is left at the spec default (56dp) — the previous 15%
-                    // fraction made accidental swipes delete flows. Deletion is also recoverable
-                    // via the snackbar's Undo action below.
-                    val dismissState = rememberSwipeToDismissBoxState(
-                        confirmValueChange = { value ->
-                            when (value) {
-                                SwipeToDismissBoxValue.StartToEnd -> {
-                                    val now = System.currentTimeMillis()
-                                    if (now - lastRunMs > 500L) {
-                                        lastRunMs = now
-                                        if (flow.askedVariables.isNotEmpty()) {
-                                            askBeforeRun = flow
-                                        } else {
-                                            runAnswered(flow, emptyMap())
-                                        }
-                                    }
-                                    false
-                                }
-                                SwipeToDismissBoxValue.EndToStart -> if (flow.id in storeFlowIds) {
-                                    // Needs a lookup, so the row stays until it is answered.
-                                    scope.launch {
-                                        val owned = vm.ownedVariables(flow.id)
-                                        if (owned.isEmpty()) deleteWithUndo(flow, emptyList()) else askDelete = flow to owned
-                                    }
-                                    false
-                                } else {
-                                    deleteWithUndo(flow, emptyList())
-                                    true
-                                }
-                                else -> false
-                            }
-                        },
-                    )
-                    // The state is saveable and keyed by flow id, so a row restored via the
-                    // snackbar's Undo comes back with its saved *dismissed* value — it would
-                    // render as the bare red delete background forever. Animate it back to
-                    // Settled: the undone card slides in from the edge. Keyed on the state
-                    // instance so it never re-fires mid-delete for a live row.
-                    LaunchedEffect(dismissState) {
-                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                            dismissState.reset()
+            val startPadding = innerPadding.calculateStartPadding(layoutDirection)
+            val endPadding = innerPadding.calculateEndPadding(layoutDirection) +
+                if (compactHeight) FabGutter else 0.dp
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // Two cards a row on an unfolded foldable, a tablet or a phone on its side.
+                val columns = flowColumns(maxWidth - startPadding - endPadding, LocalDensity.current.fontScale)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    state = listState,
+                    contentPadding = PaddingValues(
+                        start = startPadding,
+                        // A step below the large title, so the first card (or the service-off banner)
+                        // does not sit against it.
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        end = endPadding,
+                        bottom = innerPadding.calculateBottomPadding(),
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    if (!filtering && !serviceRunning) {
+                        item(key = "service_off_banner", span = { GridItemSpan(maxLineSpan) }) {
+                            ServiceOffBanner(
+                                onStart = startService,
+                                modifier = Modifier.animateItem(),
+                            )
                         }
                     }
-                    SwipeToDismissBox(
-                        state = dismissState,
-                        enableDismissFromStartToEnd = true,
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .animateItem(),
-                        backgroundContent = {
-                            when (dismissState.dismissDirection) {
-                                SwipeToDismissBoxValue.StartToEnd -> Icon(
-                                    Icons.Filled.PlayArrow,
-                                    contentDescription = stringResource(R.string.action_run),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(MaterialTheme.shapes.medium)
-                                        .background(MaterialTheme.colorScheme.primaryContainer)
-                                        .wrapContentSize(Alignment.CenterStart)
-                                        .padding(horizontal = 24.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                                SwipeToDismissBoxValue.EndToStart -> Icon(
-                                    Icons.Outlined.Delete,
-                                    contentDescription = stringResource(R.string.action_delete),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(MaterialTheme.shapes.medium)
-                                        .background(MaterialTheme.colorScheme.errorContainer)
-                                        .wrapContentSize(Alignment.CenterEnd)
-                                        .padding(horizontal = 24.dp),
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                )
-                                SwipeToDismissBoxValue.Settled -> {}
-                            }
-                        },
-                    ) {
-                        FlowCard(
-                            flow = flow,
-                            permissionWarning = flow.id in flowsMissingPermissions,
-                            running = flow.id in heldRunningIds,
-                            onClick = { onFlowClick(flow.id, null) },
-                            onToggle = { vm.toggleEnabled(flow.id, it) },
-                            onRun = {
-                                if (flow.askedVariables.isNotEmpty()) askBeforeRun = flow else runAnswered(flow, emptyMap())
+                    if (!filtering && upgradedFlows > 0) {
+                        item(key = "upgrade_notice", span = { GridItemSpan(maxLineSpan) }) {
+                            UpgradeNoticeBanner(
+                                count = upgradedFlows,
+                                onBackup = BackupRequests::requestExport,
+                                onDismiss = {
+                                    UpgradeNoticePrefs.set(context, 0)
+                                    upgradedFlows = 0
+                                },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                    // Not on top of the upgrade notice, which offers the same button.
+                    if (!filtering && backupHint && upgradedFlows == 0 && currentFlows.size >= BACKUP_HINT_FLOWS) {
+                        item(key = "backup_hint", span = { GridItemSpan(maxLineSpan) }) {
+                            BackupHintBanner(
+                                onBackup = BackupRequests::requestExport,
+                                onDismiss = {
+                                    BackupPrefs.dismissHint(context)
+                                    backupHint = false
+                                },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                    updateBanner?.takeIf { !filtering }?.let { update ->
+                        item(key = "update_banner", span = { GridItemSpan(maxLineSpan) }) {
+                            UpdateAvailableBanner(
+                                info = update,
+                                onUpdate = { openUpdate(context, update) },
+                                onSkip = { updateVm.skip(update) },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                    val matches = filter.matches
+                    if (matches != null && matches.isEmpty()) {
+                        item(key = "no_matches", span = { GridItemSpan(maxLineSpan) }) {
+                            NoMatchingFlows(onClear = filter.state::clear, modifier = Modifier.animateItem())
+                        }
+                    }
+                    itemsIndexed(matches ?: currentFlows.map { FlowMatch(it) }, key = { _, it -> it.flow.id }) { index, match ->
+                        val flow = match.flow
+                        var lastRunMs by remember { mutableLongStateOf(0L) }
+                        // positionalThreshold is left at the spec default (56dp) — the previous 15%
+                        // fraction made accidental swipes delete flows. Deletion is also recoverable
+                        // via the snackbar's Undo action below.
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                when (value) {
+                                    SwipeToDismissBoxValue.StartToEnd -> {
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastRunMs > 500L) {
+                                            lastRunMs = now
+                                            if (flow.askedVariables.isNotEmpty()) {
+                                                askBeforeRun = flow
+                                            } else {
+                                                runAnswered(flow, emptyMap())
+                                            }
+                                        }
+                                        false
+                                    }
+                                    SwipeToDismissBoxValue.EndToStart -> if (flow.id in storeFlowIds) {
+                                        // Needs a lookup, so the row stays until it is answered.
+                                        scope.launch {
+                                            val owned = vm.ownedVariables(flow.id)
+                                            if (owned.isEmpty()) deleteWithUndo(flow, emptyList()) else askDelete = flow to owned
+                                        }
+                                        false
+                                    } else {
+                                        deleteWithUndo(flow, emptyList())
+                                        true
+                                    }
+                                    else -> false
+                                }
                             },
-                            onWarningClick = { vm.showMissingPermissions(flow.id) },
-                            matchReason = match.reason,
-                            firstTrigger = filter.state.type,
                         )
+                        // The state is saveable and keyed by flow id, so a row restored via the
+                        // snackbar's Undo comes back with its saved *dismissed* value — it would
+                        // render as the bare red delete background forever. Animate it back to
+                        // Settled: the undone card slides in from the edge. Keyed on the state
+                        // instance so it never re-fires mid-delete for a live row.
+                        LaunchedEffect(dismissState) {
+                            if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+                                dismissState.reset()
+                            }
+                        }
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = true,
+                            modifier = Modifier
+                                .flowCellPadding(index, columns)
+                                .animateItem()
+                                // Beside another card, a swiped one stays in its own cell.
+                                .then(if (columns > 1) Modifier.clip(MaterialTheme.shapes.medium) else Modifier),
+                            backgroundContent = {
+                                when (dismissState.dismissDirection) {
+                                    SwipeToDismissBoxValue.StartToEnd -> Icon(
+                                        Icons.Filled.PlayArrow,
+                                        contentDescription = stringResource(R.string.action_run),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(MaterialTheme.shapes.medium)
+                                            .background(MaterialTheme.colorScheme.primaryContainer)
+                                            .wrapContentSize(Alignment.CenterStart)
+                                            .padding(horizontal = 24.dp),
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                    SwipeToDismissBoxValue.EndToStart -> Icon(
+                                        Icons.Outlined.Delete,
+                                        contentDescription = stringResource(R.string.action_delete),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(MaterialTheme.shapes.medium)
+                                            .background(MaterialTheme.colorScheme.errorContainer)
+                                            .wrapContentSize(Alignment.CenterEnd)
+                                            .padding(horizontal = 24.dp),
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                    SwipeToDismissBoxValue.Settled -> {}
+                                }
+                            },
+                        ) {
+                            FlowCard(
+                                flow = flow,
+                                permissionWarning = flow.id in flowsMissingPermissions,
+                                running = flow.id in heldRunningIds,
+                                onClick = { onFlowClick(flow.id, null) },
+                                onToggle = { vm.toggleEnabled(flow.id, it) },
+                                onRun = {
+                                    if (flow.askedVariables.isNotEmpty()) askBeforeRun = flow else runAnswered(flow, emptyMap())
+                                },
+                                onWarningClick = { vm.showMissingPermissions(flow.id) },
+                                matchReason = match.reason,
+                                firstTrigger = filter.state.type,
+                            )
+                        }
+                    }
+                    // Clears the FAB, or the keyboard (which covers the FAB) when that is taller.
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Spacer(Modifier.heightIn(min = 128.dp).windowInsetsBottomHeight(WindowInsets.ime))
                     }
                 }
-                // Clears the FAB, or the keyboard (which covers the FAB) when that is taller.
-                item { Spacer(Modifier.heightIn(min = 128.dp).windowInsetsBottomHeight(WindowInsets.ime)) }
             }
         }
         }
@@ -1132,21 +1148,28 @@ internal fun FlowCard(
                 // Plain badges, not chips: they aren't tappable, so an onClick-less Surface
                 // keeps TalkBack from announcing a button that does nothing. Labels come from
                 // the localized trigger catalog rather than the raw enum name.
-                val context = LocalContext.current
-                FlowSearch.cardTriggers(flow.triggers, firstTrigger).forEach { trigger ->
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ) {
-                        Text(
-                            trigger.type.info(context).label,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
+                // The badges take what Run leaves and wrap inside it: two long names in a narrow
+                // card used to push the button off the row.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    val context = LocalContext.current
+                    FlowSearch.cardTriggers(flow.triggers, firstTrigger).forEach { trigger ->
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ) {
+                            Text(
+                                trigger.type.info(context).label,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.weight(1f))
                 RunCapsule(
                     running = running,
                     onClick = { if (!running) onRun() },

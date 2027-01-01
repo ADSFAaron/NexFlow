@@ -25,6 +25,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -34,7 +35,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -175,7 +175,7 @@ internal fun rememberFlowListFilter(flows: List<Flow>, index: List<FlowSearchEnt
  * card that was first, which leaves the banners that return above it out of sight.
  */
 @Composable
-internal fun TopOnFilterChange(listState: LazyListState, filtering: Boolean) {
+internal fun TopOnFilterChange(listState: LazyGridState, filtering: Boolean) {
     // Saved, so coming back to the page is not mistaken for a change and scrolled away.
     var wasFiltering by rememberSaveable { mutableStateOf(filtering) }
     LaunchedEffect(filtering) {

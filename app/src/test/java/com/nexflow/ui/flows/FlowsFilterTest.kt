@@ -18,8 +18,10 @@ package com.nexflow.ui.flows
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarDefaults
@@ -337,11 +339,11 @@ class FlowsFilterTest {
 
     @Test
     fun `a filter coming on or going off shows the top of the list`() {
-        val listState = LazyListState()
+        val listState = LazyGridState()
         var filtering by mutableStateOf(false)
         rule.setContent {
             TopOnFilterChange(listState, filtering)
-            LazyColumn(state = listState, modifier = Modifier.height(100.dp)) {
+            LazyVerticalGrid(columns = GridCells.Fixed(2), state = listState, modifier = Modifier.height(100.dp)) {
                 items(30) { Text("$it", Modifier.height(24.dp)) }
             }
         }

@@ -193,6 +193,7 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.ui.common.FlowIcons
+import com.nexflow.ui.common.PageWidth
 import com.nexflow.ui.common.MarkdownText
 import com.nexflow.ui.common.NexMenu
 import com.nexflow.ui.common.NexMenuItem
@@ -510,9 +511,11 @@ fun AiChatScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter,
         ) {
             Column(
                 modifier = Modifier
+                    .widthIn(max = PageWidth.Reading.max)
                     .fillMaxSize()
                     .imePadding(),
             ) {

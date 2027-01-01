@@ -15,7 +15,7 @@
  */
 package com.nexflow.ui.flows
 
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,14 +26,14 @@ import androidx.compose.runtime.setValue
 /**
  * Brings the list back to the top when a new item takes the first place while the list is
  * showing the top. The flow list is newest first, so a recording, an import or an AI draft lands
- * above everything — but a keyed LazyColumn keeps the item that was on top where it is, which
+ * above everything — but a keyed lazy list keeps the item that was on top where it is, which
  * puts the new one just above the viewport, unseen. A user scrolled further down stays put.
  *
  * The top key is saved with the screen: a recording saves its flow and opens it at once, so the
  * list may only get to react when the user comes back.
  */
 @Composable
-internal fun FollowNewTop(state: LazyListState, topKey: String?) {
+internal fun FollowNewTop(state: LazyGridState, topKey: String?) {
     var shownTop by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(topKey) {
         if (topKey == null) return@LaunchedEffect

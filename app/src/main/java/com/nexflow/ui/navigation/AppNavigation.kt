@@ -56,6 +56,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import com.nexflow.ui.about.AboutScreen
+import com.nexflow.ui.common.PageWidth
 import com.nexflow.ui.ai.AiChatScreen
 import com.nexflow.ui.ai.AiChatViewModel
 import com.nexflow.ui.flows.FlowsScreen
@@ -171,7 +172,7 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
             ) + fadeOut(animationSpec = fadeSpec)
         },
     ) {
-        page(Screen.Flows.route) {
+        page(Screen.Flows.route, width = PageWidth.Grid) {
             FlowsScreen(
                 onFlowClick = { flowId, focusItemId -> navController.navigate(flowRoute(flowId, focusItemId)) },
                 onAiClick = { navController.navigate("ai_chat") },
@@ -247,6 +248,8 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
         }
         page(
             AI_CHAT_ROUTE,
+            // Its glow runs edge to edge; the screen limits its own column.
+            width = PageWidth.Full,
             arguments = listOf(
                 navArgument(AiChatViewModel.ARG_FLOW_ID) {
                     type = NavType.StringType
