@@ -1600,4 +1600,5 @@
     <plurals name="gv_flows_updated">
         <item quantity="other">已同步更新 %d 个使用它的流程</item>
     </plurals>
+    <string name="nothing_can_open">这台设备无法打开这个页面</string>
 </resources>

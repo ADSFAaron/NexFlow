@@ -77,6 +77,7 @@ import com.nexflow.R
 import com.nexflow.permissions.EnabledServices
 import com.nexflow.ui.common.PageFrame
 import com.nexflow.ui.common.PermissionStatusIcon
+import com.nexflow.ui.common.launchOrExplain
 import kotlinx.coroutines.launch
 
 private const val PAGE_COUNT = 3
@@ -236,7 +237,7 @@ private fun OnboardingPermissionsPage() {
             confirmButton = {
                 TextButton(onClick = {
                     showAccessibilityDisclosure = false
-                    accessibilityLauncher.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    accessibilityLauncher.launchOrExplain(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }) { Text(stringResource(R.string.accessibility_disclosure_continue)) }
             },
             dismissButton = {
@@ -303,7 +304,10 @@ private fun OnboardingPermissionsPage() {
             granted = notifListenerGranted,
             actionLabel = stringResource(R.string.action_enable),
             onAction = {
-                notifListenerLauncher.launch(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                notifListenerLauncher.launchOrExplain(
+                    context,
+                    Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"),
+                )
             },
         )
         Spacer(Modifier.height(4.dp))

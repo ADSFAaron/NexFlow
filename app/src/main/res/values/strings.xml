@@ -1651,4 +1651,5 @@
         <item quantity="one">Updated %d flow that uses it</item>
         <item quantity="other">Updated %d flows that use it</item>
     </plurals>
+    <string name="nothing_can_open">This device can’t open that screen</string>
 </resources>

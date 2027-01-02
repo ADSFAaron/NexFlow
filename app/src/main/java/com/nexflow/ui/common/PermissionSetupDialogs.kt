@@ -173,7 +173,7 @@ fun PermissionSetupDialogs(
                         when {
                             // Denied for good → the app settings page is the only way to grant.
                             permanentlyDenied ->
-                                settingsLauncher.launch(PermissionIntents.appDetailsSettings(context))
+                                settingsLauncher.launchOrExplain(context, PermissionIntents.appDetailsSettings(context))
                             isRuntime -> {
                                 onMarkAttempted(step.runtimePermissions)
                                 permissionLauncher.launch(step.runtimePermissions.toTypedArray())
@@ -182,7 +182,7 @@ fun PermissionSetupDialogs(
                                 showBgLocationDisclosure = true
                             step.special != null -> {
                                 val intent = PermissionIntents.forSpecial(context, step.special)
-                                if (intent != null) settingsLauncher.launch(intent) else onSkip()
+                                if (intent != null) settingsLauncher.launchOrExplain(context, intent) else onSkip()
                             }
                             step.packageToInstall != null -> {
                                 // Missing app (shared/imported flow, or uninstalled later):
@@ -231,7 +231,7 @@ fun PermissionSetupDialogs(
                 TextButton(onClick = {
                     showBgLocationDisclosure = false
                     PermissionIntents.forSpecial(context, SpecialAccess.BACKGROUND_LOCATION)?.let {
-                        settingsLauncher.launch(it)
+                        settingsLauncher.launchOrExplain(context, it)
                     }
                 }) { Text(stringResource(R.string.accessibility_disclosure_continue)) }
             },

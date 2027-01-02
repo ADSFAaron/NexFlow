@@ -93,6 +93,7 @@ import com.nexflow.ui.common.SettingsRadioItem
 import com.nexflow.ui.common.SettingsSwitchItem
 import com.nexflow.ui.common.SettingsTextFieldItem
 import com.nexflow.ui.common.SettingsTopAppBar
+import com.nexflow.ui.common.startOrExplain
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -132,7 +133,7 @@ fun StoreSubmitScreen(
             val text = vm.packageText() ?: return@StoreSubmitContent
             copyToClipboard(context, text)
             scope.launch { snackbar.showSnackbar(resources.getString(R.string.store_submit_copied)) }
-            context.startActivity(submitIntent(state.slugFinal, state.language))
+            context.startOrExplain(submitIntent(state.slugFinal, state.language))
         },
         onSaveFile = {
             val text = vm.packageText() ?: return@StoreSubmitContent

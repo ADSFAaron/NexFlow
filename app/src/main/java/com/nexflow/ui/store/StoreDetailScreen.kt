@@ -81,6 +81,7 @@ import com.nexflow.ui.common.SettingsGroup
 import com.nexflow.ui.common.SettingsGroupScope
 import com.nexflow.ui.common.SettingsItem
 import com.nexflow.ui.common.SettingsTopAppBar
+import com.nexflow.ui.common.startOrExplain
 import com.nexflow.ui.flows.detail.ConfigDialog
 import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.info
@@ -170,7 +171,7 @@ internal fun StoreDetailContent(
                                     icon = Icons.Outlined.Flag,
                                     onClick = {
                                         menuOpen = false
-                                        context.startActivity(reportIntent(entry.slug, entry.version))
+                                        context.startOrExplain(reportIntent(entry.slug, entry.version))
                                     },
                                 ),
                             ),

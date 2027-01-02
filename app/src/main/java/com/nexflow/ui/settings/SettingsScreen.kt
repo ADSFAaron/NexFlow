@@ -33,6 +33,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import com.nexflow.data.deviceFlowCapabilities
 import java.io.IOException
+import com.nexflow.ui.common.launchOrExplain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.selection.selectable
@@ -288,7 +289,7 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showAccessibilityDisclosure = false
-                    systemSettingsLauncher.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    systemSettingsLauncher.launchOrExplain(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }) { Text(stringResource(R.string.accessibility_disclosure_continue)) }
             },
             dismissButton = {
@@ -495,7 +496,8 @@ fun SettingsScreen(
                                 if (!notifGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 } else {
-                                    systemSettingsLauncher.launch(
+                                    systemSettingsLauncher.launchOrExplain(
+                                        context,
                                         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                                             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
                                     )
@@ -512,7 +514,8 @@ fun SettingsScreen(
                             grantedSummary = stringResource(R.string.settings_notif_access_granted),
                             requiredSummary = stringResource(R.string.settings_notif_access_required),
                             onClick = {
-                                systemSettingsLauncher.launch(
+                                systemSettingsLauncher.launchOrExplain(
+                                    context,
                                     Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"),
                                 )
                             },
@@ -529,7 +532,10 @@ fun SettingsScreen(
                             onClick = {
                                 // The disclosure is owed before enabling, not before turning it off.
                                 if (accessibilityGranted) {
-                                    systemSettingsLauncher.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                    systemSettingsLauncher.launchOrExplain(
+                                        context,
+                                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                                    )
                                 } else {
                                     showAccessibilityDisclosure = true
                                 }
@@ -545,7 +551,8 @@ fun SettingsScreen(
                             grantedSummary = stringResource(R.string.settings_granted),
                             requiredSummary = stringResource(R.string.settings_write_settings_required),
                             onClick = {
-                                systemSettingsLauncher.launch(
+                                systemSettingsLauncher.launchOrExplain(
+                                    context,
                                     Intent(
                                         Settings.ACTION_MANAGE_WRITE_SETTINGS,
                                         "package:${context.packageName}".toUri(),
@@ -563,7 +570,8 @@ fun SettingsScreen(
                             grantedSummary = stringResource(R.string.settings_granted),
                             requiredSummary = stringResource(R.string.settings_dnd_required),
                             onClick = {
-                                systemSettingsLauncher.launch(
+                                systemSettingsLauncher.launchOrExplain(
+                                    context,
                                     Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),
                                 )
                             },

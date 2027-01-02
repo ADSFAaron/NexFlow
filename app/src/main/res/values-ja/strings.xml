@@ -1600,4 +1600,5 @@
     <plurals name="gv_flows_updated">
         <item quantity="other">この変数を使う %d 件のフローも更新しました</item>
     </plurals>
+    <string name="nothing_can_open">この端末ではこの画面を開けません</string>
 </resources>
