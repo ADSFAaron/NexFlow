@@ -15,6 +15,7 @@
  */
 package com.nexflow.executor
 
+import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
 import com.nexflow.core.automation.model.Action
@@ -27,9 +28,10 @@ class DelayActionExecutor @Inject constructor() : ActionExecutor {
     override val supportedType = ActionType.DELAY
 
     override suspend fun execute(action: Action, variables: MutableMap<String, String>): ActionResult {
-        val rawValue = action.config["duration_value"] ?: "0"
+        val rawValue = action.config["duration_value"].orEmpty().ifBlank { "0" }
         val resolved = resolveVariables(rawValue, variables)
-        val value = resolved.toDoubleOrNull() ?: 0.0
+        val value = resolved.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+            ?: return ActionResult.Failure(LogText.of("delay_bad_value", resolved.take(MAX_QUOTED)))
         val unit = action.config["duration_unit"] ?: "MS"
         val durationMs = when (unit) {
             "SEC" -> (value * 1_000.0).toLong()
@@ -38,6 +40,11 @@ class DelayActionExecutor @Inject constructor() : ActionExecutor {
 
         if (durationMs > 0) delay(durationMs)
         return ActionResult.Success
+    }
+
+    private companion object {
+        /** A variable can hold a whole web page; the log only needs enough to recognise it. */
+        const val MAX_QUOTED = 80
     }
 }
 

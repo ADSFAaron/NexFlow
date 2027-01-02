@@ -15,6 +15,7 @@
  */
 package com.nexflow.trigger
 
+import com.nexflow.core.automation.LogText
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
@@ -60,8 +61,14 @@ class GeofenceTriggerHandler @Inject constructor(
     override val supportedType = TriggerType.GEOFENCE
 
     override fun observe(trigger: Trigger): Flow<TriggerEvent> = callbackFlow {
-        val lat = trigger.config["lat"]?.toDoubleOrNull() ?: run { close(); return@callbackFlow }
-        val lng = trigger.config["lng"]?.toDoubleOrNull() ?: run { close(); return@callbackFlow }
+        val lat = trigger.config["lat"]?.toDoubleOrNull() ?: run {
+            close(TriggerUnavailableException(LogText.of("trigger_bad_place")))
+            return@callbackFlow
+        }
+        val lng = trigger.config["lng"]?.toDoubleOrNull() ?: run {
+            close(TriggerUnavailableException(LogText.of("trigger_bad_place")))
+            return@callbackFlow
+        }
         val radiusM = trigger.config["radius_m"]?.toFloatOrNull() ?: 200f
         val targetEvent = trigger.config["event"]?.uppercase() ?: "ENTER"
 
@@ -76,7 +83,7 @@ class GeofenceTriggerHandler @Inject constructor(
             context, Manifest.permission.ACCESS_FINE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED
         if (!hasFineLocation) {
-            close()
+            close(TriggerUnavailableException(LogText.of("trigger_no_location")))
             return@callbackFlow
         }
 
@@ -110,18 +117,15 @@ class GeofenceTriggerHandler @Inject constructor(
                 .addOnFailureListener { e ->
                     // Registration can fail for reasons outside our control — most commonly
                     // GEOFENCE_NOT_AVAILABLE (status 1000) when the device has no usable location
-                    // fix / NLP, or the service is briefly unavailable. Close the flow gracefully
-                    // instead of rethrowing: propagating the exception would crash the collector
-                    // coroutine in the flow engine. The geofence simply isn't armed this time.
+                    // fix / NLP, or the service is briefly unavailable. The engine catches what
+                    // this closes with and records it; the geofence isn't armed this time.
                     Log.w(TAG, "addGeofences failed for ${trigger.id}; geofence not armed", e)
-                    close()
+                    close(TriggerUnavailableException(LogText.of("trigger_geofence_failed", e.message)))
                 }
         } catch (e: SecurityException) {
-            // Permission revoked in the tiny window after the check above. Close gracefully —
-            // rethrowing (close(e)) would crash the flow-engine collector, same as a failed
-            // registration. The geofence just isn't armed.
+            // Permission revoked in the tiny window after the check above.
             Log.w(TAG, "addGeofences SecurityException for ${trigger.id}; geofence not armed", e)
-            close()
+            close(TriggerUnavailableException(LogText.of("trigger_no_location")))
             return@callbackFlow
         }
 

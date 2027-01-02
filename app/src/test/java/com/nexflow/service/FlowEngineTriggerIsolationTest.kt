@@ -15,6 +15,14 @@
  */
 package com.nexflow.service
 
+import org.junit.jupiter.api.Assertions.assertEquals
+import kotlinx.coroutines.test.TestScope
+import com.nexflow.trigger.TriggerUnavailableException
+import com.nexflow.permissions.MissingPermission
+import com.nexflow.permissions.FlowPermissionChecker
+import com.nexflow.core.automation.model.ExecutionStatus
+import com.nexflow.core.automation.model.ExecutionLog
+import com.nexflow.core.automation.LogText
 import android.util.Log
 import com.nexflow.core.automation.model.Flow
 import com.nexflow.core.automation.model.Trigger
@@ -121,6 +129,63 @@ class FlowEngineTriggerIsolationTest {
         coVerify(exactly = 0) { repository.getById("bad") }
 
         engine.stop()
+    }
+
+    @Test
+    fun `a trigger that cannot listen is written to the log once`() = runTest {
+        val flow = testFlow(id = "bad", triggerType = TriggerType.SHAKE)
+        val reason = LogText.of("trigger_no_sensor")
+        val handler = handler(TriggerType.SHAKE) { flow { throw TriggerUnavailableException(reason) } }
+
+        assertEquals(listOf(ExecutionStatus.FAIL to reason), logsFrom(flow, handler, checker = null))
+    }
+
+    @Test
+    fun `a missing permission is written even though the handler just stays quiet`() = runTest {
+        val flow = testFlow(id = "sms", triggerType = TriggerType.SMS_RECEIVED)
+        val checker = mockk<FlowPermissionChecker> {
+            every { missingPermissions(any()) } returns listOf(MissingPermission("Receive SMS"))
+        }
+        val silent = handler(TriggerType.SMS_RECEIVED) { flow { awaitCancellation() } }
+
+        assertEquals(
+            listOf(ExecutionStatus.FAIL to LogText.of("trigger_no_permission", "Receive SMS")),
+            logsFrom(flow, silent, checker),
+        )
+    }
+
+    /** Starts the engine twice, as a service restart does, and returns what reached the log. */
+    private fun TestScope.logsFrom(
+        flow: Flow,
+        handler: TriggerHandler,
+        checker: FlowPermissionChecker?,
+    ): List<Pair<ExecutionStatus, String?>> {
+        val logs = mutableListOf<ExecutionLog>()
+        val repository = mockk<FlowRepository>(relaxed = true)
+        every { repository.observeEnabled() } returns flow {
+            emit(listOf(flow))
+            awaitCancellation()
+        }
+        coEvery { repository.getById(flow.id) } returns flow
+        coEvery { repository.saveExecutionLog(capture(logs), any()) } returns Unit
+        val engine = FlowEngine(
+            repository = repository,
+            globalVariableRepository = mockk(relaxed = true),
+            triggerHandlerSet = setOf(handler),
+            actionExecutorSet = emptySet(),
+            conditionEvaluatorSet = emptySet(),
+            timeTriggerScheduler = mockk(relaxed = true),
+            nfcBackgroundDispatch = mockk(relaxed = true),
+            context = mockk(),
+            permissionChecker = checker,
+        )
+        repeat(2) {
+            engine.start(this)
+            advanceUntilIdle()
+            engine.stop()
+            advanceUntilIdle()
+        }
+        return logs.map { it.status to it.errorMessage }
     }
 
     private fun handler(

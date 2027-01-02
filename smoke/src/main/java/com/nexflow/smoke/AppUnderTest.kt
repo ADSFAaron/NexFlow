@@ -150,29 +150,57 @@ class AppUnderTest {
 
     fun isShown(selector: BySelector): Boolean = device.hasObject(selector)
 
-    /** Brings [selector] into the middle of a page that is one long list, where a tap reaches it. */
+    /** Brings [selector] to where a tap reaches it, on a page that is one long list. */
     fun scrollTo(selector: BySelector) {
         val list = By.pkg(packageName).scrollable(true)
+        // A page that fits on the screen has nothing scrollable, and all of it is clear of the bars.
+        if (!device.wait(Until.hasObject(list), SHORT_MS)) {
+            find(selector)
+            return
+        }
         for (direction in listOf(Direction.DOWN, Direction.UP)) {
+            var before: Point? = null
             // Not scrollUntil: it looks once per whole page, and a row can go by between two looks.
             repeat(MAX_SCROLLS) {
                 if (isClearOfTheBars(selector, find(list))) return
-                find(list).scroll(direction, SCROLL_STEP)
+                // A row a swipe no longer moves is at that end of the list: it never gets to the middle.
+                val now = centerNow(selector)
+                if (now != null && now == before) return
+                before = now
+                find(list).keepingOffTheBars().scroll(direction, SCROLL_STEP)
                 device.waitForIdle()
             }
         }
-        // A row at either end of the list never gets to the middle.
         find(selector)
     }
 
-    /** The list runs on underneath the top bar, and a row there counts as visible although the bar takes its taps. */
+    /**
+     * The list runs on underneath the top and bottom bars. A swipe that starts on a bar never reaches it: on a
+     * 320x640 screen the default margins start one on each bar, and the list does not move in either direction.
+     */
+    private fun UiObject2.keepingOffTheBars(): UiObject2 = apply {
+        val page = visibleBounds
+        setGestureMargins(page.width() / 10, page.height() / 4, page.width() / 10, page.height() / 4)
+    }
+
+    /** A row under one of the bars counts as visible although the bar takes its taps. */
     private fun isClearOfTheBars(selector: BySelector, list: UiObject2): Boolean = try {
         val page = list.visibleBounds
-        val row = device.findObject(selector)?.visibleCenter
-        row != null && row.y > page.top + page.height() / 5 && row.y < page.bottom - page.height() / 10
+        val row = centerNow(selector)
+        row != null && row.y > page.top + page.height() / 4 && row.y < page.bottom - page.height() / 4
     } catch (_: StaleObjectException) {
         false
     }
+
+    /** Where [selector] is right now, without waiting for it. */
+    private fun centerNow(selector: BySelector): Point? = try {
+        device.findObject(selector)?.visibleCenter
+    } catch (_: StaleObjectException) {
+        null
+    }
+
+    /** Whether [selector] leaves the screen shortly; unlike [waitUntilGone], staying is an answer. */
+    fun goesAway(selector: BySelector): Boolean = device.wait(Until.gone(selector), SHORT_MS) == true
 
     fun waitUntilGone(selector: BySelector) {
         if (!device.wait(Until.gone(selector), TIMEOUT_MS)) throw AssertionError("Still on screen: $selector")
@@ -215,6 +243,10 @@ class AppUnderTest {
         }
     }
 
+    fun pressBackKey() {
+        device.pressBack()
+    }
+
     /** Into the report `am instrument` prints. A phone's log is small and may have turned over by then. */
     private fun report(line: String) = instrumentation.sendStatus(IN_PROGRESS, Bundle().apply { putString("nexflow", line) })
 
@@ -234,10 +266,11 @@ class AppUnderTest {
         const val TIMEOUT_MS = 30_000L
         const val POLL_MS = 250L
         const val SCROLL_STEP = 0.4f
-        const val MAX_SCROLLS = 8
+        const val MAX_SCROLLS = 12
         const val GESTURE_STEPS = 20
         const val ANIMATION_SCALE = "animator_duration_scale"
         const val SLOW = 10
+        const val SHORT_MS = 1_500L
         const val SETTING_ARRIVES_MS = 500L
 
         /** Neither a pass (0, which check-instrumentation.sh counts) nor a failure (below 0). */

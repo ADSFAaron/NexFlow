@@ -61,7 +61,8 @@ class BluetoothActionExecutor @Inject constructor(
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 },
             )
-            return ActionResult.Success
+            // Opening the screen is not switching it: the user still has to.
+            return ActionResult.Skipped(LogText.of("bt_manual"))
         }
 
         // API 31–32: BLUETOOTH_CONNECT is a runtime-dangerous permission.

@@ -15,6 +15,7 @@
  */
 package com.nexflow.ui.flows.detail
 
+import com.nexflow.prefs.OnboardingPrefs
 import com.nexflow.share.acceptsShare
 import com.nexflow.share.RunShareSheet
 import android.content.Intent
@@ -110,6 +111,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nexflow.FlavorFeatures
 import com.nexflow.FlavorGates
 import com.nexflow.R
+import com.nexflow.data.canDelete
+import com.nexflow.data.duplicatesOption
+import com.nexflow.data.menuOptions
+import com.nexflow.data.offersStep
 import com.nexflow.data.store.StoreUpdater
 import com.nexflow.core.automation.execution.RunPhase
 import com.nexflow.core.automation.model.Action
@@ -145,10 +150,12 @@ import com.nexflow.ui.common.FlowIcons
 import com.nexflow.ui.common.NexMenu
 import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.PermissionSetupDialogs
+import com.nexflow.ui.common.RecordingIntroDialog
 import com.nexflow.ui.common.SettingsBackButton
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.aiGradientTint
 import com.nexflow.ui.flows.AskVariablesDialog
+import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.NEGATE_KEY
 import com.nexflow.ui.flows.detail.config.category
 import com.nexflow.ui.flows.detail.config.configSummary
@@ -244,8 +251,10 @@ private fun FlowDetailContent(
     val recordContext = LocalContext.current
     val recorder = remember(recordContext) { FlowRecorder.from(recordContext) }
     val recording by recorder.state.collectAsState()
-    val startRecording: (FlowRecorder.Mode) -> Unit = { mode ->
-        pendingConfig = null
+    // Waiting behind the first-time explanation: "" records new steps, an action's id that step's
+    // target. A Mode itself cannot be saved across a turn of the phone.
+    var explainRecording by rememberSaveable { mutableStateOf<String?>(null) }
+    val record: (FlowRecorder.Mode) -> Unit = { mode ->
         if (recorder.start(mode)) {
             val hint = if (mode is FlowRecorder.Mode.Bind) R.string.recording_bind_started else R.string.recording_started
             android.widget.Toast.makeText(recordContext, hint, android.widget.Toast.LENGTH_LONG).show()
@@ -253,6 +262,24 @@ private fun FlowDetailContent(
         } else {
             android.widget.Toast.makeText(recordContext, R.string.recording_unavailable, android.widget.Toast.LENGTH_LONG).show()
         }
+    }
+    val startRecording: (FlowRecorder.Mode) -> Unit = { mode ->
+        pendingConfig = null
+        if (OnboardingPrefs.isRecordingExplained(recordContext)) {
+            record(mode)
+        } else {
+            explainRecording = (mode as? FlowRecorder.Mode.Bind)?.actionId.orEmpty()
+        }
+    }
+    explainRecording?.let { actionId ->
+        RecordingIntroDialog(
+            onStart = {
+                explainRecording = null
+                OnboardingPrefs.setRecordingExplained(recordContext)
+                record(if (actionId.isEmpty()) FlowRecorder.Mode.Append(f.id) else FlowRecorder.Mode.Bind(f.id, actionId))
+            },
+            onDismiss = { explainRecording = null },
+        )
     }
     // Steps that point at an element can take it from a recorded touch.
     val recordTarget: (Action) -> (() -> Unit)? = { action ->
@@ -353,6 +380,12 @@ private fun FlowDetailContent(
         )
     }
     LaunchedEffect(vm, resources) {
+        vm.moveReverted.collect {
+            snackbarHostState.showSnackbar(resources.getString(R.string.fd_move_breaks_block))
+        }
+    }
+
+    LaunchedEffect(vm, resources) {
         vm.editRejected.collect { detail ->
             snackbarHostState.showSnackbar(resources.getString(R.string.fd_v2_edit_failed, detail))
         }
@@ -402,9 +435,8 @@ private fun FlowDetailContent(
         }
     }
     // A run the flow's own conditions held back has no visible effect otherwise.
-    val skippedMessage = stringResource(R.string.fd_flow_skipped)
     LaunchedEffect(vm) {
-        vm.runSkipped.collect { snackbarHostState.showSnackbar(skippedMessage) }
+        vm.runSkipped.collect { snackbarHostState.showSnackbar(resources.getString(it)) }
     }
     LaunchedEffect(vm) {
         vm.setupComplete.collect { result ->
@@ -833,7 +865,11 @@ private fun FlowDetailContent(
                         dragging = isDragging,
                         // Long-press anywhere on the row to start reordering (no visible handle).
                         dragModifier = if (isExecuting) Modifier else Modifier.longPressDraggableHandle(
-                            onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                            onDragStarted = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                vm.startDrag()
+                            },
+                            onDragStopped = { vm.finishDrag() },
                         ),
                         // Tap edits, long-press drags: the two gestures do not overlap.
                         onClick = { pendingConfig = PendingConfig.EditAction(action.id) },
@@ -1011,9 +1047,10 @@ private fun FlowDetailContent(
 
     if (showActionPicker) {
         SearchPickerSheet(
-            entries = remember {
+            entries = remember(f.actions) {
                 val screenSteps = if (supportsUiSteps) ActionKind.screenKinds else emptyList()
-                (ActionType.entries.filter { it !in FlavorFeatures.hiddenActionTypes }.map { ActionKind(it) } + screenSteps)
+                val types = ActionType.entries.filter { it !in FlavorFeatures.hiddenActionTypes && f.offersStep(it) }
+                (types.map { ActionKind(it) } + screenSteps)
                     .map {
                         val ai = it.info(context)
                         PickerEntry(it, ai.label, ai.icon, ai.description, resources.getString(it.type.category.labelRes), it.type.category.ordinal)
@@ -1142,10 +1179,11 @@ private fun FlowDetailContent(
                     onConfirm = { title, options ->
                         val base = f.actions.size
                         val menuId = UUID.randomUUID().toString()
-                        val optionsJson = Json.encodeToString(options)
+                        val texts = options.map { it.text }
+                        val optionsJson = Json.encodeToString(texts)
                         val block = listOf(
                             Action(menuId, ActionType.SHOW_MENU, mapOf("title" to title, "options" to optionsJson), base, true),
-                        ) + options.mapIndexed { i, opt ->
+                        ) + texts.mapIndexed { i, opt ->
                             Action(UUID.randomUUID().toString(), ActionType.MENU_CASE, mapOf("option" to opt), base + 1 + i, true)
                         } + Action(UUID.randomUUID().toString(), ActionType.END_MENU, emptyMap(), base + 1 + options.size, true)
                         if (cfg.anchorId != null) vm.addActionsAfter(cfg.anchorId, block)
@@ -1223,9 +1261,7 @@ private fun FlowDetailContent(
                         onRecordTarget = recordTarget(action),
                     )
                     action.type == ActionType.SHOW_MENU -> {
-                        val currentOptions = runCatching {
-                            Json.decodeFromString<List<String>>(action.config["options"] ?: "[]")
-                        }.getOrElse { listOf("", "") }
+                        val currentOptions = action.menuOptions()
                         ShowMenuConfigDialog(
                             initialTitle = action.config["title"] ?: "",
                             initialOptions = currentOptions.ifEmpty { listOf("", "") },
@@ -1239,16 +1275,31 @@ private fun FlowDetailContent(
                     }
                     else -> ConfigDialog(
                         title = action.kind.info(context).label,
-                        fields = action.kind.info(context).fields,
+                        fields = action.kind.info(context).fields + listOfNotNull(
+                            // An end or a menu branch goes when its block does, not on its own.
+                            ConfigField.InfoText(
+                                "_block_marker_info",
+                                stringResource(R.string.cfg_info_note_label),
+                                stringResource(R.string.fd_marker_note),
+                            ).takeUnless { f.canDelete(action.id) },
+                        ),
                         initialValues = action.config,
                         availableVariables = flowVariables,
                         onConfirm = { values ->
                             val fields = if (isScreenStep) ScreenGestures.complete(action.type.name, values) else values
-                            vm.updateAction(action.withTextFields(fields))
+                            val updated = action.withTextFields(fields)
+                            if (f.duplicatesOption(updated)) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(resources.getString(R.string.fd_menu_duplicate))
+                                }
+                            } else {
+                                vm.updateAction(updated)
+                            }
                             pendingConfig = null
                         },
                         onDismiss = { pendingConfig = null },
-                        onDelete = deleteAction,
+                        onDelete = deleteAction.takeIf { f.canDelete(action.id) },
+                        isNew = false,
                     )
                 }
             }
@@ -1259,6 +1310,7 @@ private fun FlowDetailContent(
         VariableDialog(
             variable = variable,
             existingNames = f.variables.map { it.name },
+            producedNames = flowVariables,
             onConfirm = { updated ->
                 vm.saveVariable(originalName = variable.name.ifBlank { null }, variable = updated)
                 editingVariable = null

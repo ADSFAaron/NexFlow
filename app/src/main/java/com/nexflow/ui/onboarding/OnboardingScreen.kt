@@ -75,7 +75,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.nexflow.R
 import com.nexflow.permissions.EnabledServices
+import com.nexflow.ui.common.PageFrame
 import com.nexflow.ui.common.PermissionStatusIcon
+import com.nexflow.ui.common.launchOrExplain
 import kotlinx.coroutines.launch
 
 private const val PAGE_COUNT = 3
@@ -91,68 +93,70 @@ fun OnboardingScreen(onFinished: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     val scope = rememberCoroutineScope()
 
-    Scaffold { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            HorizontalPager(
-                state = pagerState,
+    PageFrame(background = MaterialTheme.colorScheme.background) {
+        Scaffold { innerPadding ->
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) { page ->
-                when (page) {
-                    0 -> OnboardingInfoPage(
-                        icon = Icons.Filled.Bolt,
-                        title = stringResource(R.string.onboarding_welcome_title),
-                        body = stringResource(R.string.onboarding_welcome_body),
-                    )
-                    1 -> OnboardingInfoPage(
-                        icon = Icons.Outlined.AutoAwesome,
-                        title = stringResource(R.string.onboarding_how_title),
-                        body = stringResource(R.string.onboarding_how_body),
-                    )
-                    else -> OnboardingPermissionsPage()
-                }
-            }
-
-            PageIndicator(
-                pageCount = PAGE_COUNT,
-                currentPage = pagerState.currentPage,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(vertical = 12.dp),
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxSize()
+                    .padding(innerPadding),
             ) {
-                val isLastPage = pagerState.currentPage == PAGE_COUNT - 1
-                TextButton(onClick = onFinished) {
-                    Text(stringResource(R.string.onboarding_skip))
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) { page ->
+                    when (page) {
+                        0 -> OnboardingInfoPage(
+                            icon = Icons.Filled.Bolt,
+                            title = stringResource(R.string.onboarding_welcome_title),
+                            body = stringResource(R.string.onboarding_welcome_body),
+                        )
+                        1 -> OnboardingInfoPage(
+                            icon = Icons.Outlined.AutoAwesome,
+                            title = stringResource(R.string.onboarding_how_title),
+                            body = stringResource(R.string.onboarding_how_body),
+                        )
+                        else -> OnboardingPermissionsPage()
+                    }
                 }
-                Button(
-                    onClick = {
-                        if (isLastPage) {
-                            onFinished()
-                        } else {
-                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                        }
-                    },
+
+                PageIndicator(
+                    pageCount = PAGE_COUNT,
+                    currentPage = pagerState.currentPage,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(vertical = 12.dp),
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        if (isLastPage) {
-                            stringResource(R.string.onboarding_get_started)
-                        } else {
-                            stringResource(R.string.onboarding_next)
+                    val isLastPage = pagerState.currentPage == PAGE_COUNT - 1
+                    TextButton(onClick = onFinished) {
+                        Text(stringResource(R.string.onboarding_skip))
+                    }
+                    Button(
+                        onClick = {
+                            if (isLastPage) {
+                                onFinished()
+                            } else {
+                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                            }
                         },
-                    )
+                    ) {
+                        Text(
+                            if (isLastPage) {
+                                stringResource(R.string.onboarding_get_started)
+                            } else {
+                                stringResource(R.string.onboarding_next)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -233,7 +237,7 @@ private fun OnboardingPermissionsPage() {
             confirmButton = {
                 TextButton(onClick = {
                     showAccessibilityDisclosure = false
-                    accessibilityLauncher.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    accessibilityLauncher.launchOrExplain(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }) { Text(stringResource(R.string.accessibility_disclosure_continue)) }
             },
             dismissButton = {
@@ -300,7 +304,10 @@ private fun OnboardingPermissionsPage() {
             granted = notifListenerGranted,
             actionLabel = stringResource(R.string.action_enable),
             onAction = {
-                notifListenerLauncher.launch(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                notifListenerLauncher.launchOrExplain(
+                    context,
+                    Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"),
+                )
             },
         )
         Spacer(Modifier.height(4.dp))

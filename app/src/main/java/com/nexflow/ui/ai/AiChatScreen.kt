@@ -193,11 +193,13 @@ import com.nexflow.core.automation.model.ActionType
 import com.nexflow.core.automation.model.TriggerType
 import com.nexflow.core.flowschema.FlowJson
 import com.nexflow.ui.common.FlowIcons
+import com.nexflow.ui.common.PageWidth
 import com.nexflow.ui.common.MarkdownText
 import com.nexflow.ui.common.NexMenu
 import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.aiGradientLoop
 import com.nexflow.ui.common.aiGradientTint
+import com.nexflow.ui.flows.detail.config.ConfigField
 import com.nexflow.ui.flows.detail.config.configSummary
 import com.nexflow.ui.flows.detail.config.ActionKind
 import com.nexflow.ui.flows.detail.config.info
@@ -509,9 +511,11 @@ fun AiChatScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter,
         ) {
             Column(
                 modifier = Modifier
+                    .widthIn(max = PageWidth.Reading.max)
                     .fillMaxSize()
                     .imePadding(),
             ) {
@@ -1898,24 +1902,27 @@ private fun previewStep(row: FlowDiffRow, context: Context, isTrigger: Boolean):
     val icon: ImageVector?
     val label: String
     val summary: String
+    val fields: List<ConfigField>
     if (isTrigger) {
         val type = runCatching { TriggerType.valueOf(row.type) }.getOrNull()
         icon = type?.info(context)?.icon
         label = type?.info(context)?.label ?: row.type
+        fields = type?.info(context)?.fields.orEmpty()
         summary = type?.configSummary(context, row.config.toStringMap()).orEmpty()
     } else {
         val kind = runCatching { ActionType.valueOf(row.type) }.getOrNull()?.let { ActionKind.of(it, row.config) }
         icon = kind?.info(context)?.icon
         label = kind?.info(context)?.label ?: row.type
+        fields = kind?.info(context)?.fields.orEmpty()
         summary = kind?.configSummary(context, row.config.toStringMap()).orEmpty()
     }
     val changes = if (row.kind == DiffKind.CHANGED) {
         // Values as a person typed them: 50, not the JSON literal "50".
-        val before = row.previousConfig.toStringMap()
-        val after = row.config.toStringMap()
-        row.changedKeys.map { key ->
-            context.getString(R.string.ai_diff_field_change, key, before[key].orEmpty(), after[key].orEmpty())
-        }
+        fieldChangeLines(
+            context, fields, row.changedKeys,
+            before = row.previousConfig.toStringMap(),
+            after = row.config.toStringMap(),
+        )
     } else {
         emptyList()
     }

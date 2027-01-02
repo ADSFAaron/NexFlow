@@ -73,6 +73,7 @@ import com.nexflow.ui.common.SettingsGroup
 import com.nexflow.ui.common.SettingsItem
 import com.nexflow.ui.common.SettingsTopAppBar
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.nexflow.ui.common.startOrExplain
 import com.nexflow.ui.update.UpdateSettingsGroup
 import com.nexflow.ui.update.UpdateViewModel
 import com.nexflow.ui.update.openUpdate
@@ -164,7 +165,7 @@ fun AboutScreen(onBack: () -> Unit, updateVm: UpdateViewModel = hiltViewModel())
                         icon = Icons.Outlined.Code,
                         label = "GitHub",
                         onClick = {
-                            context.startActivity(
+                            context.startOrExplain(
                                 Intent(
                                     Intent.ACTION_VIEW,
                                     "https://github.com/ADSFAaron/NexFlow".toUri(),
@@ -176,7 +177,7 @@ fun AboutScreen(onBack: () -> Unit, updateVm: UpdateViewModel = hiltViewModel())
                         icon = Icons.Outlined.BugReport,
                         label = stringResource(R.string.about_report_issue),
                         onClick = {
-                            context.startActivity(
+                            context.startOrExplain(
                                 Intent(
                                     Intent.ACTION_VIEW,
                                     "https://github.com/ADSFAaron/NexFlow/issues".toUri(),
@@ -249,7 +250,7 @@ private fun LegalLinkItem(shapes: ListItemShapes, title: String, url: String) {
         shapes = shapes,
         title = title,
         trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
-        onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) },
+        onClick = { context.startOrExplain(Intent(Intent.ACTION_VIEW, url.toUri())) },
     )
 }
 

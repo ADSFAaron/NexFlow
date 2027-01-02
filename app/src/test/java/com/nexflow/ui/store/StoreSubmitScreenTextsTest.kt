@@ -219,7 +219,7 @@ class StoreSubmitScreenTextsTest {
             },
         )
         val vm = viewModel(unbound)
-        assertTrue(vm.state.value.blockers.toString(), vm.state.value.blockers.any { "choose what it acts on" in it })
+        assertTrue(vm.state.value.blockers.toString(), vm.state.value.blockers.any { "choose what it acts on" in it.text })
         vm.state.value.texts.forEach { vm.setTextChoice(it.text.value, ScreenText.PUBLIC) }
         assertEquals(0, vm.state.value.pending)
         assertFalse("answering everything does not make the store take it", vm.state.value.canContinue)
@@ -232,7 +232,7 @@ class StoreSubmitScreenTextsTest {
 
     @Test
     fun `a recorded flow with nothing wrong is not blocked`() {
-        assertEquals(emptyList<String>(), viewModel().state.value.blockers)
+        assertEquals(emptyList<String>(), viewModel().state.value.blockers.map { it.text })
     }
 
     // --- the screens ---

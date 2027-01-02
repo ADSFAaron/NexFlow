@@ -158,43 +158,46 @@ object FlowSchemaValidator {
     }
 
     private fun validateControlFlow(actions: List<ActionJson>): List<ValidationError> {
-        val errors = mutableListOf<ValidationError>()
-        val stack = ArrayDeque<String>()
-        for ((index, action) in actions.withIndex().sortedBy { it.value.order }) {
-            val field = "actions[$index].type"
-            val type = action.type
-            when (type) {
-                "IF_BLOCK", "REPEAT_BLOCK", "SHOW_MENU" -> {
-                    if (stack.size >= MAX_ACTIONS_NESTING) {
-                        errors += ValidationError(field, "Control-flow nesting exceeds $MAX_ACTIONS_NESTING")
-                        return errors
-                    }
-                    stack.addLast(type)
+        val sorted = actions.withIndex().sortedBy { it.value.order }
+        val types = sorted.map { it.value.type }
+        val blocks = BlockStructure.of(types)
+        fun field(position: Int) = "actions[${sorted[position].index}].type"
+
+        var depth = 0
+        for ((position, type) in types.withIndex()) {
+            if (type == "IF_BLOCK" || type == "REPEAT_BLOCK" || type == "SHOW_MENU") {
+                if (depth >= MAX_ACTIONS_NESTING) {
+                    return listOf(ValidationError(field(position), "Control-flow nesting exceeds $MAX_ACTIONS_NESTING"))
                 }
-                "ELSE_BLOCK" -> {
-                    if (stack.lastOrNull() == "IF_BLOCK") {
-                        stack.removeLast()
-                        stack.addLast(type)
-                    } else {
-                        errors += ValidationError(field, "ELSE_BLOCK requires an IF_BLOCK without an ELSE")
-                    }
-                }
-                "MENU_CASE" -> if (stack.lastOrNull() != "SHOW_MENU") {
-                    errors += ValidationError(field, "MENU_CASE requires an enclosing SHOW_MENU")
-                }
-                "END_IF", "END_REPEAT", "END_MENU" -> {
-                    val matches = when (type) {
-                        "END_IF" -> stack.lastOrNull() in setOf("IF_BLOCK", "ELSE_BLOCK")
-                        "END_REPEAT" -> stack.lastOrNull() == "REPEAT_BLOCK"
-                        else -> stack.lastOrNull() == "SHOW_MENU"
-                    }
-                    if (matches) stack.removeLast()
-                    else errors += ValidationError(field, "Unexpected $type inside ${stack.lastOrNull() ?: "top level"}")
-                }
+                depth++
+            } else if (type.startsWith("END_") && blocks.openerOf(position) != null) {
+                depth--
             }
         }
-        if (stack.isNotEmpty()) errors += ValidationError("actions", "Unclosed control flow: ${stack.joinToString()}")
-        return errors
+
+        val unclosed = mutableListOf<String>()
+        val errors = blocks.problems.mapNotNull { (position, kind) ->
+            val type = types[position]
+            when (kind) {
+                BlockStructure.Kind.UNCLOSED -> {
+                    unclosed += if (type == "IF_BLOCK" && blocks.dividersOf(position).isNotEmpty()) "ELSE_BLOCK" else type
+                    null
+                }
+                BlockStructure.Kind.UNOPENED -> ValidationError(
+                    field(position),
+                    when (type) {
+                        "ELSE_BLOCK" -> "ELSE_BLOCK requires an IF_BLOCK without an ELSE"
+                        "MENU_CASE" -> "MENU_CASE requires an enclosing SHOW_MENU"
+                        else -> "Unexpected $type: nothing open for it to close"
+                    },
+                )
+                BlockStructure.Kind.STEP_BEFORE_OPTION ->
+                    if (!sorted[position].value.enabled) null
+                    else ValidationError(field(position), "Step between SHOW_MENU and its first MENU_CASE never runs")
+            }
+        }
+        if (unclosed.isEmpty()) return errors
+        return errors + ValidationError("actions", "Unclosed control flow: ${unclosed.joinToString()}")
     }
 }
 

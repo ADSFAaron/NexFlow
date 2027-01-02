@@ -16,6 +16,7 @@
 package com.nexflow.service
 
 import android.util.Log
+import com.nexflow.core.automation.LogText
 import com.nexflow.core.automation.condition.ConditionEvaluator
 import com.nexflow.core.automation.executor.ActionExecutor
 import com.nexflow.core.automation.executor.ActionResult
@@ -129,6 +130,33 @@ class FlowEngineConditionTest {
             logged.captured.errorMessage?.contains("CHARGING") == true,
             "the log must name the condition, got ${logged.captured.errorMessage}",
         )
+    }
+
+    @Test
+    fun `a run with a step that could not be done is not a success`() = runTest {
+        val reason = LogText.of("bt_manual")
+        listOf(
+            ActionResult.Skipped(reason) to (ExecutionStatus.SKIPPED to reason),
+            // Nothing was left to do, so nothing was left undone.
+            ActionResult.Skipped("already", done = true) to (ExecutionStatus.SUCCESS to null),
+        ).forEach { (result, expected) ->
+            val executor = object : ActionExecutor {
+                override val supportedType = ActionType.TOAST
+                override suspend fun execute(action: Action, variables: MutableMap<String, String>) = result
+            }
+            val repository = mockk<FlowRepository>(relaxed = true)
+            val flow = testFlow()
+            val engine = engineFor(flow, repository, executor, emptySet())
+            val logged = slot<ExecutionLog>()
+            coEvery { repository.saveExecutionLog(capture(logged), any()) } returns Unit
+            var notDone = false
+
+            val status = engine.runNow(flow.id, onStepsNotDone = { notDone = true })
+
+            assertEquals(expected.first, status)
+            assertEquals(expected, logged.captured.status to logged.captured.errorMessage)
+            assertEquals(expected.first == ExecutionStatus.SKIPPED, notDone)
+        }
     }
 
     @Test

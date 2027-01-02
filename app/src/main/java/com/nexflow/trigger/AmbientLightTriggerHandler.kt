@@ -15,6 +15,7 @@
  */
 package com.nexflow.trigger
 
+import com.nexflow.core.automation.LogText
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -52,7 +53,7 @@ class AmbientLightTriggerHandler @Inject constructor(
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
         if (lightSensor == null) {
-            close()
+            close(TriggerUnavailableException(LogText.of("trigger_no_sensor")))
             return@callbackFlow
         }
 

@@ -22,6 +22,7 @@ import com.nexflow.core.flowschema.ScreenTexts
 import com.nexflow.core.flowschema.StoreExport
 import com.nexflow.core.flowschema.StoreJson
 import com.nexflow.core.flowschema.StoreMeta
+import com.nexflow.store.tools.StoreValidator
 import com.nexflow.store.tools.SubmissionBuilder
 import com.nexflow.ui.LocaleThemePreviews
 import com.nexflow.ui.theme.NexFlowTheme
@@ -145,7 +146,12 @@ fun StoreSubmitReviewRefused() {
                 step = SubmitStep.REVIEW,
                 built = SubmissionBuilder.Built(
                     submission,
-                    listOf("action[0] (SEND_SMS).number: personal data must be empty or a setup field"),
+                    listOf(
+                        StoreValidator.Finding(
+                            "action[0] (SEND_SMS).number: personal data must be empty or a setup field",
+                            StoreValidator.Reason.PERSONAL_DATA, "action", 0, "SEND_SMS", "number",
+                        ),
+                    ),
                     emptyList(),
                 ),
             ),

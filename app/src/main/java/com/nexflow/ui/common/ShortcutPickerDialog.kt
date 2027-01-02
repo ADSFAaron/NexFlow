@@ -215,7 +215,7 @@ private fun ShortcutList(
             .padding(horizontal = 4.dp),
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
         }
         AppIcon(app.icon, size = 28)
         Text(

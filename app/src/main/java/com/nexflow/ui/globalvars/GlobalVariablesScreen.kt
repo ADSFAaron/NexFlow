@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +69,8 @@ import com.nexflow.R
 import com.nexflow.core.automation.interpreter.FlowInterpreter
 import com.nexflow.core.automation.model.GlobalVariable
 import com.nexflow.core.automation.model.VariableType
+import com.nexflow.data.isValidAnswer
+import com.nexflow.data.storedValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.PaddingValues
@@ -79,6 +82,8 @@ import com.nexflow.ui.common.NexExposedMenu
 import com.nexflow.ui.common.NexMenuItem
 import com.nexflow.ui.common.SettingsDefaults
 import com.nexflow.ui.common.SettingsTopAppBar
+import com.nexflow.ui.common.labelRes
+import com.nexflow.ui.common.valueHintRes
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -87,8 +92,12 @@ fun GlobalVariablesScreen(
     vm: GlobalVariablesViewModel = hiltViewModel(),
 ) {
     val variables by vm.variables.collectAsState()
-    // null = no dialog; a GlobalVariable with a blank name = "add new".
-    var editing by remember { mutableStateOf<GlobalVariable?>(null) }
+    // The name of the variable being edited; null = no dialog, blank = "add new". Saved, so the
+    // dialog is still there after the phone is turned or unfolded.
+    var editingName by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = editingName?.let { name ->
+        if (name.isEmpty()) GlobalVariable("", VariableType.STRING, "", "") else variables.find { it.name == name }
+    }
     val existingNames = remember(variables) { variables.map { it.name } }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -107,6 +116,13 @@ fun GlobalVariablesScreen(
         }
     }
 
+    // Renaming changes flows this page does not show, so say that it did.
+    LaunchedEffect(vm, resources) {
+        vm.flowsUpdated.collect { count ->
+            snackbarHostState.showSnackbar(resources.getQuantityString(R.plurals.gv_flows_updated, count, count))
+        }
+    }
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
@@ -116,7 +132,7 @@ fun GlobalVariablesScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { editing = GlobalVariable("", VariableType.STRING, "", "") },
+                onClick = { editingName = "" },
                 // The button hides its text from TalkBack; the icon's description is its name.
                 icon = { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.gv_add)) },
                 text = { Text(stringResource(R.string.gv_add)) },
@@ -149,7 +165,7 @@ fun GlobalVariablesScreen(
             // index here rather than through SettingsGroup.
             itemsIndexed(variables, key = { _, v -> v.name }) { index, variable ->
                 SegmentedListItem(
-                    onClick = { editing = variable },
+                    onClick = { editingName = variable.name },
                     shapes = ListItemDefaults.segmentedShapes(index = index, count = variables.size),
                     colors = SettingsDefaults.itemColors(),
                     modifier = Modifier
@@ -185,10 +201,10 @@ fun GlobalVariablesScreen(
             existingNames = existingNames,
             onConfirm = { updated ->
                 vm.save(originalName = variable.name.ifBlank { null }, variable = updated)
-                editing = null
+                editingName = null
             },
             onReset = { vm.resetToDefault(variable) },
-            onDismiss = { editing = null },
+            onDismiss = { editingName = null },
         )
     }
 }
@@ -217,9 +233,9 @@ private fun GlobalVariableDialog(
     onDismiss: () -> Unit,
 ) {
     val isNew = variable.name.isBlank()
-    var name by remember { mutableStateOf(variable.name) }
-    var type by remember { mutableStateOf(variable.type) }
-    var defaultValue by remember { mutableStateOf(variable.defaultValue) }
+    var name by rememberSaveable { mutableStateOf(variable.name) }
+    var type by rememberSaveable { mutableStateOf(variable.type) }
+    var defaultValue by rememberSaveable { mutableStateOf(variable.defaultValue) }
 
     // Same as the new-flow dialog: a dialog opened to type in should already be waiting for
     // typing. The delay is what makes it stick — the dialog's own window has to be attached
@@ -240,6 +256,8 @@ private fun GlobalVariableDialog(
     val nameTaken = trimmedName != variable.name && trimmedName in existingNames
     // Global names live in a {{g:name}} token, so keep them token-safe (no braces / colons / spaces).
     val nameValid = trimmedName.isNotEmpty() && trimmedName.matches(Regex("[A-Za-z0-9_]+"))
+    // A global may start empty; anything typed has to suit its type.
+    val valueInvalid = defaultValue.isNotBlank() && !isValidAnswer(type, defaultValue)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -274,6 +292,10 @@ private fun GlobalVariableDialog(
                     onValueChange = { defaultValue = it },
                     label = { Text(stringResource(R.string.fd_default_value)) },
                     singleLine = true,
+                    isError = valueInvalid,
+                    supportingText = type.valueHintRes?.takeIf { valueInvalid }?.let { hint ->
+                        { Text(stringResource(hint)) }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (!isNew) {
@@ -295,17 +317,18 @@ private fun GlobalVariableDialog(
         confirmButton = {
             TextButton(
                 onClick = {
+                    val value = if (defaultValue.isBlank()) defaultValue else storedValue(type, defaultValue)
                     onConfirm(
                         GlobalVariable(
                             name = trimmedName,
                             type = type,
-                            defaultValue = defaultValue,
+                            defaultValue = value,
                             // New vars start at their default; edits keep the running value.
-                            currentValue = if (isNew) defaultValue else variable.currentValue,
+                            currentValue = if (isNew) value else variable.currentValue,
                         ),
                     )
                 },
-                enabled = nameValid && !nameTaken,
+                enabled = nameValid && !nameTaken && !valueInvalid,
             ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
@@ -323,7 +346,7 @@ private fun TypeDropdown(
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected.name,
+            value = stringResource(selected.labelRes),
             onValueChange = {},
             readOnly = true,
             label = { Text(stringResource(R.string.gv_type)) },
@@ -337,7 +360,7 @@ private fun TypeDropdown(
             onDismissRequest = { expanded = false },
             items = VariableType.entries.map { option ->
                 NexMenuItem(
-                    text = option.name,
+                    text = stringResource(option.labelRes),
                     selected = option == selected,
                     onClick = {
                         onSelected(option)

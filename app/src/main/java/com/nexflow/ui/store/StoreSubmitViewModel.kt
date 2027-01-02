@@ -76,7 +76,7 @@ data class StoreSubmitState(
     val texts: List<SubmitText> = emptyList(),
     val apps: List<String> = emptyList(),
     /** What the store would refuse whatever is decided here, such as a step with no target yet. */
-    val blockers: List<String> = emptyList(),
+    val blockers: List<StoreValidator.Finding> = emptyList(),
     /** This phone, as the store page would show it; null when it makes no difference to the flow. */
     val device: StoreMeta.TestedOn? = null,
     val shareDevice: Boolean = true,
@@ -248,14 +248,14 @@ class StoreSubmitViewModel @Inject constructor(
     }
 
     /** The check with every open question answered in the way that can cause no problem of its own. */
-    private fun blockersIn(document: FlowJson): List<String> = builder.build(
+    private fun blockersIn(document: FlowJson): List<StoreValidator.Finding> = builder.build(
         document,
         SubmissionBuilder.Draft(
             slug = "check-only", language = "en", title = "Check", description = "", tags = emptyList(),
             screenChoices = ScreenTexts.texts(document).associate { it.value to StoreExport.ScreenChoice(ScreenText.PUBLIC) },
             testedOn = StoreMeta.TestedOn("en"),
         ),
-    ).problems
+    ).findings
 
     private fun thisDevice() = StoreMeta.TestedOn(
         language = StoreListing.storeLanguage(phoneLocale(context)),

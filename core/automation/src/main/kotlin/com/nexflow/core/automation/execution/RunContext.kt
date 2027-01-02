@@ -56,6 +56,18 @@ class RunContext(
 
     internal lateinit var outputs: RunOutputs
 
+    /**
+     * Set when a step was passed over because it could not be done, so the run must not be
+     * reported as a success. Holds the first such step's reason.
+     */
+    @Volatile
+    var notDone: String? = null
+        private set
+
+    internal fun recordNotDone(note: String?) {
+        if (notDone == null) notDone = note?.takeIf(LogText::isEncoded) ?: LogText.of("steps_not_done")
+    }
+
     internal var currentDepth: Int = 0
     internal var currentIteration: Int = 0
 

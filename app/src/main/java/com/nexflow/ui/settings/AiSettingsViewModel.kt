@@ -16,6 +16,9 @@
 package com.nexflow.ui.settings
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexflow.ai.AiServices
@@ -47,6 +50,12 @@ class AiSettingsViewModel @Inject constructor(
         data class Loaded(val models: List<ModelOption>) : ModelsState
         data class Error(val message: String?) : ModelsState
     }
+
+    /**
+     * What is typed into the open setting's dialog, null while it is untouched. Held here so that
+     * it survives turning the phone, and deliberately not in saved instance state: it may be a key.
+     */
+    var draft by mutableStateOf<String?>(null)
 
     private val _modelsState = MutableStateFlow<ModelsState>(ModelsState.Idle)
     val modelsState: StateFlow<ModelsState> = _modelsState.asStateFlow()

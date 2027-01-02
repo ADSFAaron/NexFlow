@@ -16,6 +16,8 @@
 package com.nexflow.ui.navigation
 
 import androidx.compose.animation.AnimatedContentScope
+import com.nexflow.ui.common.PageFrame
+import com.nexflow.ui.common.PageWidth
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -46,6 +48,8 @@ internal fun NavGraphBuilder.page(
     arguments: List<NamedNavArgument> = emptyList(),
     enterTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition?)? = null,
     popExitTransition: (AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition?)? = null,
+    /** How wide the page may grow on a large window. */
+    width: PageWidth = PageWidth.Reading,
     content: @Composable (NavBackStackEntry) -> Unit,
 ) = composable(
     route = route,
@@ -53,7 +57,9 @@ internal fun NavGraphBuilder.page(
     enterTransition = enterTransition,
     popExitTransition = popExitTransition,
 ) { entry ->
-    Box(Modifier.outOfReachWhen { isLeaving }, propagateMinConstraints = true) { content(entry) }
+    Box(Modifier.outOfReachWhen { isLeaving }, propagateMinConstraints = true) {
+        PageFrame(width) { content(entry) }
+    }
 }
 
 private val AnimatedContentScope.isLeaving: Boolean

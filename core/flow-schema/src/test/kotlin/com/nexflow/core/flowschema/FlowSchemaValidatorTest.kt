@@ -95,10 +95,15 @@ class FlowSchemaValidatorTest {
 
     @Test
     fun `nesting limit counts all block types together`() {
-        val types = List(10) { "IF_BLOCK" } + List(10) { "SHOW_MENU" }
+        val types = List(10) { "IF_BLOCK" } + List(10) { listOf("SHOW_MENU", "MENU_CASE") }.flatten()
         val closing = List(10) { "END_MENU" } + List(10) { "END_IF" }
         assertTrue(blocks(*(types + closing).toTypedArray()).isEmpty())
-        assertEquals("actions[20].type", blocks(*(types + "REPEAT_BLOCK").toTypedArray()).single().field)
+        assertEquals("actions[30].type", blocks(*(types + "REPEAT_BLOCK").toTypedArray()).single().field)
+    }
+
+    @Test
+    fun `a step no menu option would run is an error unless it is switched off`() {
+        assertEquals("actions[1].type", blocks("SHOW_MENU", "TOAST", "MENU_CASE", "END_MENU").single().field)
     }
 
     @Test

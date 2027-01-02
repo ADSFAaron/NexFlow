@@ -89,7 +89,7 @@ core/flow-store-tools/      # 流程商店 CLI（validate／dry-run／build-inde
 #### JVM 單元 + Robolectric
 
 - `./gradlew :app:testGithubDebugUnitTest --quiet --console=plain --warning-mode=none`（`:app` 有 flavor，`testDebugUnitTest` 會因名稱歧義失敗）
-- **CI 只把 github flavor 的測試完整跑一遍**；play 只跑「結果會隨 flavor 改變」的測試（`ci.yml` 的 `--tests` 清單：`ImportViewModelTest`、`AiCatalogTest`），其餘測試的參數與 flavor 無關、結果相同，不跑第二遍。**新增依 `BuildConfig.FLAVOR`／`FlavorFeatures` 分支的測試，要加進那份清單**；play 的編譯是否過由這一步一併把關
+- **CI 只把 github flavor 的測試完整跑一遍**；play 只跑「結果會隨 flavor 改變」的測試（`ci.yml` 的 `--tests` 清單：`ImportViewModelTest`、`AiCatalogTest`、`HostileConfigTest`），其餘測試的參數與 flavor 無關、結果相同，不跑第二遍。**新增依 `BuildConfig.FLAVOR`／`FlavorFeatures` 分支的測試，要加進那份清單**；play 的編譯是否過由這一步一併把關
 - 新增 JVM 測試模組時，`testRuntimeOnly(libs.junit5.platform.launcher)` 不能漏，否則 Gradle 9 會報 `Failed to load JUnit Platform`
 - **Robolectric 與 Compose 測試是 JUnit 4，整個專案卻是 `useJUnitPlatform()`**：靠 `testRuntimeOnly(libs.junit5.vintage.engine)` 才跑得起來，漏了會「測試不見了但 build 成功」
 - `app/src/test/resources/robolectric.properties` 釘了 `sdk=37`（跟 targetSdk 一致；Robolectric 4.16 只到 API 36，所以以前釘 36，4.18 起能跑 37）與 `application=android.app.Application`（避免每個測試都去啟動 `@HiltAndroidApp` 的 `NexFlowApplication`）。要注入的 Robolectric 測試自己標 `@Config(application = HiltTestApplication::class)`
@@ -159,6 +159,9 @@ ANDROID_SERIAL=<裝置> tools/run-smoke.sh \
 - **備份與還原的完整操作**在 `BackupSmokeTest`，**不在 CI**：它要操作系統的檔案畫面（DocumentsUI），各廠牌與版本不同，目前只在一台 Android 12 實機上驗過。動到備份或發版前手動跑，指令最後加上類別名稱 `com.nexflow.smoke.BackupSmokeTest`。跑的時候手機要解鎖、不要操作
 - 檔案畫面只用 resource-id 定位（語言跟著手機走），只開啟與刪除測試自己取的唯一檔名，不要讀出或記錄畫面上其他檔案
 - `adb shell am instrument` 失敗時 exit code 仍是 0，成敗以 `tools/check-instrumentation.sh` 解析的結果為準（略過也算失敗）
+- `tools/run-monkey.sh`：固定種子的隨機點擊，有 crash／ANR 就失敗，CI 在冒煙測試後跑。**只在模擬器**（腳本會拒絕實機）：它什麼都會按，包括流程的執行鈕
+- 新增頁面、底部面板或對話框時，在 `NavigationSmokeTest.everyScreenLeadsBack` 加一筆
+- 不靠人想情境的單元測試，新類型會自動涵蓋：`HostileConfigTest`（每個動作類型餵壞設定）、`StepRoundTripTest`（儲存／匯出／備份往返）、`RandomEditTest`（隨機編輯序列）、`RandomBlockStructureTest`（隨機區塊結構）。失敗訊息裡的種子可以重現
 
 #### Lint
 

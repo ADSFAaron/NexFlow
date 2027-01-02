@@ -54,8 +54,13 @@ class SubmissionBuilder(catalog: FlowCatalog) {
      * @property problems empty when the submission would pass `validate` and the dry run.
      * @property risks the high-risk actions the flow uses, which the store lists on its page.
      */
-    data class Built(val submission: StoreExport.Submission, val problems: List<String>, val risks: List<String>) {
-        val ok: Boolean get() = problems.isEmpty()
+    data class Built(
+        val submission: StoreExport.Submission,
+        val findings: List<StoreValidator.Finding>,
+        val risks: List<String>,
+    ) {
+        val problems: List<String> get() = findings.map { it.text }
+        val ok: Boolean get() = findings.isEmpty()
     }
 
     fun build(export: FlowJson, draft: Draft): Built {
@@ -65,21 +70,24 @@ class SubmissionBuilder(catalog: FlowCatalog) {
         )
         val report = validator.check(draft.slug, submission.meta, submission.flow)
         val dry = if (report.ok) DryRun.run(submission.meta, submission.flow) else null
-        val problems = authoring(export, draft) + report.problems + listOfNotNull(dry?.takeIf { !it.ok }?.let { "dry run: ${it.message}" })
-        return Built(submission, problems, report.risks)
+        val failedRun = dry?.takeIf { !it.ok }?.let { StoreValidator.Finding("dry run: ${it.message}") }
+        return Built(submission, authoring(export, draft) + report.findings + listOfNotNull(failedRun), report.risks)
     }
 
     /** What the finished submission can no longer show, because making it took it out. */
-    private fun authoring(export: FlowJson, draft: Draft): List<String> = buildList {
-        export.actions.filter { it.origin?.bindingStatus == BindingStatus.NEEDS_BINDING }.forEach {
-            add("step ${it.order + 1} (${it.type}): choose what it acts on first")
+    private fun authoring(export: FlowJson, draft: Draft): List<StoreValidator.Finding> = buildList {
+        export.actions.forEachIndexed { i, a ->
+            if (a.origin?.bindingStatus != BindingStatus.NEEDS_BINDING) return@forEachIndexed
+            val text = "step ${a.order + 1} (${a.type}): choose what it acts on first"
+            add(StoreValidator.Finding(text, StoreValidator.Reason.NEEDS_TARGET, "action", i, a.type))
         }
         ScreenTexts.texts(export).filter { it.value !in draft.screenChoices }.forEach {
-            add("\"${it.value}\": decide whether this text on screen may be public")
+            add(StoreValidator.Finding("\"${it.value}\": decide whether this text on screen may be public"))
         }
         val removed = draft.screenChoices.filterValues { it.what == StoreExport.ScreenText.REMOVE }.keys
         if (removed.isNotEmpty() && ScreenTexts.without(export, removed) == null) {
-            add("${removed.joinToString { "\"$it\"" }}: cannot be left out, a step would have nothing to find its place by")
+            val names = removed.joinToString { "\"$it\"" }
+            add(StoreValidator.Finding("$names: cannot be left out, a step would have nothing to find its place by"))
         }
     }
 

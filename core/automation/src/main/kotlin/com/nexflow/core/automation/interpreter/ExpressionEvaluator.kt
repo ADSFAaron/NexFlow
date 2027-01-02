@@ -43,6 +43,10 @@ object ExpressionEvaluator {
     fun references(template: String): Set<String> =
         REFERENCE.findAll(template).map { it.groupValues[1].trim() }.toSet()
 
+    /** [template] with every `{{from}}`, however it is spaced, now reading `{{to}}`. */
+    fun renameReference(template: String, from: String, to: String): String =
+        REFERENCE.replace(template) { match -> if (match.groupValues[1].trim() == from) "{{$to}}" else match.value }
+
     /**
      * Interpolates [template] and reports whether every `{{name}}` in it resolved.
      *

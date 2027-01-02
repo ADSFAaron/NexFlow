@@ -67,7 +67,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.nexflow.ui.common.DiscardChangesDialog
 import com.nexflow.R
+import com.nexflow.data.MenuOption
+import com.nexflow.data.isValidAnswer
+import com.nexflow.data.isValidVariableName
+import com.nexflow.data.storedValue
+import com.nexflow.ui.common.valueHintRes
 import com.nexflow.core.automation.model.Action
 import com.nexflow.core.automation.model.Variable
 import com.nexflow.ui.common.FlowIconPickerDialog
@@ -186,7 +192,7 @@ internal fun UnsupportedConditionDialog(typeId: String, onDelete: () -> Unit, on
 internal fun ShowMenuConfigDialog(
     initialTitle: String,
     initialOptions: List<String>,
-    onConfirm: (title: String, options: List<String>) -> Unit,
+    onConfirm: (title: String, options: List<MenuOption>) -> Unit,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -197,8 +203,19 @@ internal fun ShowMenuConfigDialog(
             restore = { mutableStateOf(it) },
         ),
     ) { mutableStateOf(initialOptions) }
+    // Which of [initialOptions] each row started as, -1 for one added here. Kept beside the texts so
+    // a branch's steps stay with its row when rows above it are removed.
+    val origins = rememberSaveable(
+        saver = listSaver<MutableState<List<Int>>, Int>(
+            save = { it.value },
+            restore = { mutableStateOf(it) },
+        ),
+    ) { mutableStateOf(initialOptions.indices.toList()) }
 
-    val isValid = options.value.size >= 2 && options.value.all { it.isNotBlank() }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    // A run picks the branch by its text, so two alike would always open the first.
+    val texts = options.value.map { it.trim() }
+    val isValid = texts.size >= 2 && texts.all { it.isNotBlank() } && texts.distinct().size == texts.size
 
     val titleFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -209,7 +226,9 @@ internal fun ShowMenuConfigDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (title != initialTitle || options.value != initialOptions) confirmDiscard = true else onDismiss()
+        },
         title = { Text(stringResource(R.string.fd_show_menu)) },
         text = {
             Column(
@@ -229,7 +248,9 @@ internal fun ShowMenuConfigDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val duplicateNote: @Composable () -> Unit = { Text(stringResource(R.string.fd_menu_duplicate)) }
                 options.value.forEachIndexed { idx, opt ->
+                    val repeated = opt.isNotBlank() && texts.count { it == opt.trim() } > 1
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -242,6 +263,8 @@ internal fun ShowMenuConfigDialog(
                                 options.value = updated
                             },
                             label = { Text(stringResource(R.string.fd_option_n, idx + 1)) },
+                            isError = repeated,
+                            supportingText = duplicateNote.takeIf { repeated },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -250,6 +273,7 @@ internal fun ShowMenuConfigDialog(
                                 val updated = options.value.toMutableList()
                                 updated.removeAt(idx)
                                 options.value = updated
+                                origins.value = origins.value.filterIndexed { i, _ -> i != idx }
                             },
                             enabled = options.value.size > 2,
                         ) {
@@ -266,6 +290,7 @@ internal fun ShowMenuConfigDialog(
                 TextButton(
                     onClick = {
                         options.value = options.value + ""
+                        origins.value = origins.value + -1
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -278,12 +303,19 @@ internal fun ShowMenuConfigDialog(
         confirmButton = {
             EditDialogButtons(onDismiss = onDismiss, onDelete = onDelete) {
                 TextButton(
-                    onClick = { onConfirm(title.trim(), options.value.map { it.trim() }) },
+                    onClick = {
+                        val rows = options.value.zip(origins.value) { text, origin ->
+                            MenuOption(text.trim(), origin.takeIf { it >= 0 })
+                        }
+                        onConfirm(title.trim(), rows)
+                    },
                     enabled = isValid,
                 ) { Text(stringResource(R.string.action_save)) }
             }
         },
     )
+
+    if (confirmDiscard) DiscardChangesDialog(onKeep = { confirmDiscard = false }, onDiscard = onDismiss)
 }
 
 // ---------------------------------------------------------------------------
@@ -297,6 +329,8 @@ internal fun VariableDialog(
     onConfirm: (Variable) -> Unit,
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    /** Names the steps and triggers already fill in; renaming onto one would merge the two. */
+    producedNames: List<String> = emptyList(),
 ) {
     val isNew = variable.name.isBlank()
     var name by rememberSaveable { mutableStateOf(variable.name) }
@@ -305,7 +339,11 @@ internal fun VariableDialog(
     var prompt by rememberSaveable { mutableStateOf(variable.prompt.orEmpty()) }
 
     val trimmedName = name.trim()
-    val nameTaken = isNew && trimmedName in existingNames
+    // Only a name being changed is judged: one already stored stays editable as it is.
+    val renamed = trimmedName != variable.name
+    val nameTaken = renamed && (trimmedName in existingNames || (!isNew && trimmedName in producedNames))
+    val nameInvalid = renamed && !isValidVariableName(trimmedName)
+    val valueInvalid = !isValidAnswer(variable.type, value)
 
     val nameFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -329,11 +367,15 @@ internal fun VariableDialog(
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.field_name)) },
                     singleLine = true,
-                    isError = nameTaken,
-                    supportingText = if (nameTaken) {
-                        { Text(stringResource(R.string.fd_var_name_taken)) }
-                    } else {
-                        { Text(stringResource(R.string.fd_var_name_hint, trimmedName)) }
+                    isError = nameTaken || nameInvalid,
+                    supportingText = {
+                        Text(
+                            when {
+                                nameTaken -> stringResource(R.string.fd_var_name_taken)
+                                nameInvalid -> stringResource(R.string.fd_var_name_invalid)
+                                else -> stringResource(R.string.fd_var_name_hint, trimmedName)
+                            },
+                        )
                     },
                     modifier = Modifier.fillMaxWidth().focusRequester(nameFocusRequester),
                 )
@@ -341,6 +383,10 @@ internal fun VariableDialog(
                     value = value,
                     onValueChange = { value = it },
                     label = { Text(stringResource(R.string.fd_default_value)) },
+                    isError = valueInvalid,
+                    supportingText = variable.type.valueHintRes?.takeIf { valueInvalid }?.let { hint ->
+                        { Text(stringResource(hint)) }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
@@ -376,12 +422,12 @@ internal fun VariableDialog(
                 TextButton(
                     onClick = {
                         onConfirm(Variable(
-                            trimmedName, variable.type, value,
+                            trimmedName, variable.type, storedValue(variable.type, value),
                             askOnRun = askOnRun,
                             prompt = prompt.trim().takeIf { askOnRun && it.isNotEmpty() },
                         ))
                     },
-                    enabled = trimmedName.isNotBlank() && !nameTaken,
+                    enabled = trimmedName.isNotBlank() && !nameTaken && !nameInvalid && !valueInvalid,
                 ) { Text(stringResource(R.string.action_save)) }
             }
         },

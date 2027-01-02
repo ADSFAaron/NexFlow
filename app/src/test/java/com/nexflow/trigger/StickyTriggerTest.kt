@@ -30,6 +30,7 @@ import com.nexflow.core.automation.trigger.TriggerEvent
 import com.nexflow.core.automation.trigger.TriggerHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -57,9 +58,10 @@ class StickyTriggerTest {
     @After
     fun tearDown() = scope.cancel()
 
-    private fun observe(handler: TriggerHandler, type: TriggerType, config: Map<String, String>) {
-        handler.observe(Trigger("t", type, config)).onEach { events += it }.launchIn(scope)
+    private fun observe(handler: TriggerHandler, type: TriggerType, config: Map<String, String>): Job {
+        val job = handler.observe(Trigger("t", type, config)).onEach { events += it }.launchIn(scope)
         idle()
+        return job
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
@@ -105,6 +107,33 @@ class StickyTriggerTest {
         broadcast(battery(50))
         broadcast(battery(15))
         assertEquals(1, events.size)
+    }
+
+    private fun battery(level: Int, charging: Boolean) = battery(level).putExtra(
+        BatteryManager.EXTRA_STATUS,
+        if (charging) BatteryManager.BATTERY_STATUS_CHARGING else BatteryManager.BATTERY_STATUS_DISCHARGING,
+    )
+
+    private fun crossingsFired(chargingChoice: String?, whileCharging: Boolean): Int {
+        events.clear()
+        broadcast(battery(50, whileCharging))
+        val config = mapOf("level" to "20", "direction" to "BELOW") +
+            listOfNotNull(chargingChoice?.let { "charging" to it })
+        val subscription = observe(BatteryTriggerHandler(context), TriggerType.BATTERY, config)
+        broadcast(battery(15, whileCharging))
+        subscription.cancel()
+        idle()
+        return events.size
+    }
+
+    @Test
+    fun batteryChargingChoice_limitsWhenItFires() {
+        assertEquals(1, crossingsFired("CHARGING", whileCharging = true))
+        assertEquals(0, crossingsFired("CHARGING", whileCharging = false))
+        assertEquals(0, crossingsFired("DISCHARGING", whileCharging = true))
+        assertEquals(1, crossingsFired("DISCHARGING", whileCharging = false))
+        assertEquals(1, crossingsFired("ANY", whileCharging = true))
+        assertEquals(1, crossingsFired(null, whileCharging = false))
     }
 
     @Test

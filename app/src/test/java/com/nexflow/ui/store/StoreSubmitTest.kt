@@ -34,6 +34,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nexflow.store.tools.StoreValidator
 import com.nexflow.R
 import com.nexflow.core.flowschema.SetupField
 import com.nexflow.data.local.NexFlowDatabase
@@ -711,7 +712,7 @@ class StoreSubmitTest {
         val vm = viewModel(saveFlow())
         vm.review()
         // The wizard no longer lets a refusable value through, but the store's own check stays the last word.
-        val state = vm.state.value.let { it.copy(built = it.built!!.copy(problems = listOf("action[0] (SEND_SMS).number: not allowed"))) }
+        val state = vm.state.value.let { it.copy(built = it.built!!.copy(findings = listOf(StoreValidator.Finding("action[0] (SEND_SMS).number: not allowed")))) }
         rule.setContent { StoreSubmitContent(state, onBack = {}, onNext = {}) }
 
         rule.onNodeWithText(text(R.string.store_submit_review_problems)).assertExists()

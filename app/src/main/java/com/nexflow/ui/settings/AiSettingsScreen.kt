@@ -51,6 +51,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -175,14 +176,16 @@ fun AiSettingsScreen(
 ) {
     val context = LocalContext.current
     var state by remember { mutableStateOf(AiSettingsState.read(context)) }
-    var editing by remember { mutableStateOf<AiField?>(null) }
+    var editing by rememberSaveable { mutableStateOf<AiField?>(null) }
     // The service whose model list is open.
-    var modelSheetFor by remember { mutableStateOf<AiProvider?>(null) }
+    var modelSheetFor by rememberSaveable { mutableStateOf<AiProvider?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     editing?.let { field ->
         AiFieldDialog(
             field = field,
+            draft = vm.draft,
+            onDraftChange = { vm.draft = it },
             onDismiss = { editing = null },
             onSaved = {
                 editing = null
@@ -226,7 +229,10 @@ fun AiSettingsScreen(
                 AiPrefs.setProvider(context, provider)
                 state = AiSettingsState.read(context)
             },
-            onEdit = { editing = it },
+            onEdit = {
+                vm.draft = null
+                editing = it
+            },
             onHidePersonal = { hide ->
                 AiPrefs.setHidesPersonal(context, hide)
                 state = AiSettingsState.read(context)
@@ -400,7 +406,13 @@ private fun missingMark(missing: Boolean): (@Composable () -> Unit)? = if (missi
 
 /** Edits one field and stores it; [onSaved] is called only once something valid was stored. */
 @Composable
-internal fun AiFieldDialog(field: AiField, onDismiss: () -> Unit, onSaved: () -> Unit) {
+internal fun AiFieldDialog(
+    field: AiField,
+    draft: String?,
+    onDraftChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+) {
     val context = LocalContext.current
     when (field) {
         AiField.GEMINI_KEY, AiField.OPENAI_KEY, AiField.ANTHROPIC_KEY, AiField.OPENROUTER_KEY -> {
@@ -411,6 +423,8 @@ internal fun AiFieldDialog(field: AiField, onDismiss: () -> Unit, onSaved: () ->
                 description = stringResource(R.string.settings_ai_api_key_desc),
                 placeholder = stringResource(R.string.settings_ai_api_key_hint),
                 secret = true,
+                draft = draft,
+                onDraftChange = onDraftChange,
                 onDismiss = onDismiss,
                 // Blank clears the key — the way to remove one.
                 onSave = {
@@ -428,6 +442,8 @@ internal fun AiFieldDialog(field: AiField, onDismiss: () -> Unit, onSaved: () ->
             rule = stringResource(R.string.settings_ai_custom_url_error),
             keyboardType = KeyboardType.Uri,
             isValid = { CustomEndpoint.normalizeBaseUrl(it) != null },
+            draft = draft,
+            onDraftChange = onDraftChange,
             onDismiss = onDismiss,
             onSave = {
                 AiPrefs.setCustomBaseUrl(context, CustomEndpoint.normalizeBaseUrl(it)!!)
@@ -439,6 +455,8 @@ internal fun AiFieldDialog(field: AiField, onDismiss: () -> Unit, onSaved: () ->
             title = stringResource(R.string.settings_ai_custom_key),
             initialValue = AiPrefs.getCustomApiKey(context).orEmpty(),
             secret = true,
+            draft = draft,
+            onDraftChange = onDraftChange,
             onDismiss = onDismiss,
             onSave = {
                 AiPrefs.setCustomApiKey(context, it)
@@ -451,6 +469,8 @@ internal fun AiFieldDialog(field: AiField, onDismiss: () -> Unit, onSaved: () ->
             initialValue = AiPrefs.getCustomModel(context).orEmpty(),
             error = stringResource(R.string.settings_ai_custom_model_error),
             isValid = { it.isNotBlank() },
+            draft = draft,
+            onDraftChange = onDraftChange,
             onDismiss = onDismiss,
             onSave = {
                 AiPrefs.setCustomModel(context, it)
@@ -471,6 +491,8 @@ internal fun AiFieldDialog(field: AiField, onDismiss: () -> Unit, onSaved: () ->
 internal fun SettingsTextFieldDialog(
     title: String,
     initialValue: String,
+    draft: String?,
+    onDraftChange: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
     description: String? = null,
@@ -484,7 +506,10 @@ internal fun SettingsTextFieldDialog(
     // Opened with what is stored already selected: replacing a key or an address is usually one
     // paste, and a cursor parked in front of thirty masked dots helps nobody.
     var value by remember {
-        mutableStateOf(TextFieldValue(initialValue, selection = TextRange(0, initialValue.length)))
+        val text = draft ?: initialValue
+        // Someone coming back to what they were typing carries on at its end.
+        val selection = if (draft == null) TextRange(0, text.length) else TextRange(text.length)
+        mutableStateOf(TextFieldValue(text, selection))
     }
     var invalid by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
@@ -516,6 +541,7 @@ internal fun SettingsTextFieldDialog(
                 OutlinedTextField(
                     value = value,
                     onValueChange = {
+                        if (it.text != value.text) onDraftChange(it.text)
                         value = it
                         invalid = false
                     },

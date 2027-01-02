@@ -70,81 +70,83 @@ fun FlowPickerPage(
     var query by rememberSaveable { mutableStateOf("") }
     val index = rememberFlowSearchIndex(flows)
     val shown = remember(index, query) { FlowSearch.filter(index, query, type = null).map { it.flow } }
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = SettingsDefaults.pageColor,
-        topBar = {
-            Column {
-                SettingsTopAppBar(
-                    title = stringResource(R.string.widget_configure_title),
-                    scrollBehavior = scrollBehavior,
-                    onBack = onBack,
-                )
-                // Part of the bar, so it can still be reached after scrolling down the list.
-                if (flows.size >= SEARCH_MIN_FLOWS || query.isNotEmpty()) {
-                    NexSearchField(
-                        query = query,
-                        onQueryChange = { query = it },
-                        placeholder = stringResource(R.string.store_search),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(SettingsDefaults.pageColor)
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 8.dp),
+    PageFrame {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = SettingsDefaults.pageColor,
+            topBar = {
+                Column {
+                    SettingsTopAppBar(
+                        title = stringResource(R.string.widget_configure_title),
+                        scrollBehavior = scrollBehavior,
+                        onBack = onBack,
                     )
-                }
-            }
-        },
-    ) { innerPadding ->
-        if (flows.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(innerPadding).padding(32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.widget_no_flows),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(
-                    top = innerPadding.calculateTopPadding() + 8.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 24.dp,
-                ),
-                // TalkBack reads "n of m" across the radio tiles.
-                modifier = Modifier.fillMaxSize().selectableGroup(),
-            ) {
-                if (shown.isEmpty()) {
-                    item(key = "no_matches") {
-                        Text(
-                            text = stringResource(R.string.store_no_results),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
+                    // Part of the bar, so it can still be reached after scrolling down the list.
+                    if (flows.size >= SEARCH_MIN_FLOWS || query.isNotEmpty()) {
+                        NexSearchField(
+                            query = query,
+                            onQueryChange = { query = it },
+                            placeholder = stringResource(R.string.store_search),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 16.dp)
-                                .semantics { liveRegion = LiveRegionMode.Polite },
+                                .background(SettingsDefaults.pageColor)
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 8.dp),
                         )
                     }
                 }
-                itemsIndexed(shown, key = { _, flow -> flow.id }) { index, flow ->
-                    SettingsRadioItem(
-                        shapes = settingsItemShapes(index, shown.size),
-                        title = flow.name,
-                        summary = flow.description.takeIf { it.isNotBlank() },
-                        // Descriptions run to five lines; at two the list stays something to scan.
-                        summaryMaxLines = 2,
-                        selected = flow.id == selectedId,
-                        onClick = { onPick(flow) },
-                        modifier = Modifier.settingsItemPadding(index),
+            },
+        ) { innerPadding ->
+            if (flows.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding).padding(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.widget_no_flows),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
                 }
-                // So the last flow can be scrolled above the keyboard.
-                item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime)) }
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                    ),
+                    // TalkBack reads "n of m" across the radio tiles.
+                    modifier = Modifier.fillMaxSize().selectableGroup(),
+                ) {
+                    if (shown.isEmpty()) {
+                        item(key = "no_matches") {
+                            Text(
+                                text = stringResource(R.string.store_no_results),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                    }
+                    itemsIndexed(shown, key = { _, flow -> flow.id }) { index, flow ->
+                        SettingsRadioItem(
+                            shapes = settingsItemShapes(index, shown.size),
+                            title = flow.name,
+                            summary = flow.description.takeIf { it.isNotBlank() },
+                            // Descriptions run to five lines; at two the list stays something to scan.
+                            summaryMaxLines = 2,
+                            selected = flow.id == selectedId,
+                            onClick = { onPick(flow) },
+                            modifier = Modifier.settingsItemPadding(index),
+                        )
+                    }
+                    // So the last flow can be scrolled above the keyboard.
+                    item { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime)) }
+                }
             }
         }
     }

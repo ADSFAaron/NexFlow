@@ -437,4 +437,79 @@ class FlowInterpreterTest {
         assertTrue(result is InterpreterResult.Failure)
         assertTrue(executor.messages.isEmpty())
     }
+
+    /** Runs TOAST steps and block markers, one per word; a word that is no type is a toast saying it. */
+    private suspend fun runBlocks(vararg words: String): Pair<InterpreterResult, List<String>> {
+        val executor = RecordingExecutor()
+        val actions = words.mapIndexed { i, word ->
+            val type = ActionType.entries.find { it.name == word }
+            when (type) {
+                null -> action(ActionType.TOAST, i, mapOf("message" to word))
+                ActionType.IF_BLOCK -> action(type, i, mapOf("expression" to "1 < 2"))
+                ActionType.REPEAT_BLOCK -> action(type, i, mapOf("count" to "2"))
+                else -> action(type, i)
+            }
+        }
+        return interpreter(executor).execute(flow(actions)) to executor.messages
+    }
+
+    private fun InterpreterResult.message() = (this as InterpreterResult.Failure).message
+
+    @Test
+    fun `a block with no end fails where it opens, after the steps before it`() = runTest {
+        listOf("IF_BLOCK", "REPEAT_BLOCK").forEach { opener ->
+            val (result, ran) = runBlocks("before", opener, "inside", "last")
+            assertEquals(LogText.of("block_no_end"), result.message(), opener)
+            assertEquals(listOf("before"), ran, opener)
+        }
+    }
+
+    @Test
+    fun `an end or else with nothing to open it fails there`() = runTest {
+        listOf("END_IF", "END_REPEAT", "END_MENU", "ELSE_BLOCK", "MENU_CASE").forEach { marker ->
+            val (result, ran) = runBlocks("before", marker, "after")
+            assertEquals(LogText.of("block_no_start"), result.message(), marker)
+            assertEquals(listOf("before"), ran, marker)
+        }
+    }
+
+    @Test
+    fun `crossed blocks do not borrow each other's end`() = runTest {
+        val (result, ran) = runBlocks("IF_BLOCK", "REPEAT_BLOCK", "x", "END_IF", "END_REPEAT")
+        assertEquals(LogText.of("block_no_end"), result.message())
+        assertEquals(emptyList<String>(), ran)
+    }
+
+    @Test
+    fun `a second else is not swallowed`() = runTest {
+        val (result, _) = runBlocks("IF_BLOCK", "a", "ELSE_BLOCK", "b", "ELSE_BLOCK", "c", "END_IF")
+        // The condition holds, so only the first branch runs and the stray row is never reached.
+        assertEquals(InterpreterResult.Success, runBlocks("IF_BLOCK", "a", "ELSE_BLOCK", "b", "END_IF").first)
+        assertEquals(InterpreterResult.Success, result)
+    }
+
+    @Test
+    fun `steps between a menu and its first option stop the run before the menu shows`() = runTest {
+        val (result, ran) = runBlocks("before", "SHOW_MENU", "lost", "MENU_CASE", "END_MENU")
+        assertEquals(LogText.of("menu_stray_step"), result.message())
+        assertEquals(listOf("before"), ran)
+    }
+
+    @Test
+    fun `nested blocks that are whole still run`() = runTest {
+        val (result, ran) = runBlocks("REPEAT_BLOCK", "IF_BLOCK", "x", "ELSE_BLOCK", "y", "END_IF", "END_REPEAT", "z")
+        assertEquals(InterpreterResult.Success, result)
+        assertEquals(listOf("x", "x", "z"), ran)
+    }
+
+    @Test
+    fun `set variable with a blank name fails instead of setting nothing`() = runTest {
+        for (name in listOf("", "  ")) {
+            val step = action(ActionType.SET_VARIABLE, 0, mapOf("variable_name" to name, "value" to "1"))
+
+            val result = interpreter().execute(flow(listOf(step)))
+
+            assertEquals(LogText.of("set_var_no_name"), (result as? InterpreterResult.Failure)?.message)
+        }
+    }
 }
