@@ -41,7 +41,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
@@ -118,13 +118,14 @@ class RandomEditTest {
                 mockk(relaxed = true) { every { runningFlows } returns MutableStateFlow(emptyList()) },
                 mockk(relaxed = true), mockk(relaxed = true),
             )
-            val watching: Job = viewModel.viewModelScope.launch { viewModel.flow.collect {} }
+            viewModel.viewModelScope.launch { viewModel.flow.collect {} }
             settle()
             repeat(OPERATIONS) {
                 operate()
                 check()
             }
-            watching.cancel()
+            // Joined, not only cancelled: work still on its way back to Main would collide with resetMain().
+            viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
             repository.delete(id)
         }
 

@@ -41,10 +41,12 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -92,7 +94,7 @@ class VariableEditTest {
             mockk(relaxed = true) { every { runningFlows } returns MutableStateFlow(emptyList()) },
             mockk(relaxed = true), mockk(relaxed = true),
         )
-        val watching = viewModel.viewModelScope.launch { viewModel.flow.collect {} }
+        viewModel.viewModelScope.launch { viewModel.flow.collect {} }
         withTimeout(TIMEOUT) { viewModel.flow.filterNotNull().first() }
 
         viewModel.saveVariable("city", variable.copy(name = "town"))
@@ -109,7 +111,8 @@ class VariableEditTest {
         assertEquals("{{town}} / {{other}}", steps[0].config["message"])
         assertEquals("town", steps[1].config["variable_name"])
         assertEquals("{{town}}!", steps[1].config["value"])
-        watching.cancel()
+        // Joined, not only cancelled: work still on its way back to Main would collide with resetMain().
+        viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
     }
 
     @Test
@@ -136,6 +139,7 @@ class VariableEditTest {
         // The flow's own variable of the same name is another thing, and the list keeps its order.
         assertEquals("{{g:house}} {{home}}", saved.actions.single().config["message"])
         assertEquals(untouched, saved.updatedAt)
+        viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
     }
 
     private suspend fun save(variables: List<Variable>, vararg actions: Action) {
